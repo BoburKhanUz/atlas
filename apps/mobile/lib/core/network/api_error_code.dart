@@ -49,6 +49,7 @@ enum ApiErrorCode {
   purchaseInvalid('PURCHASE_INVALID', ApiErrorKind.invalidRequest),
   purchaseInUse('PURCHASE_IN_USE', ApiErrorKind.conflict),
   paymentUnavailable('PAYMENT_UNAVAILABLE', ApiErrorKind.server),
+  wardrobeTooSmall('WARDROBE_TOO_SMALL', ApiErrorKind.conflict),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);

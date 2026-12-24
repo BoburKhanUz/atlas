@@ -16,7 +16,7 @@ const PLANS = {
   yearlyTiyin: 49_000_000,
   trialDays: 7,
   premiumFeatures: ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe'],
-  premiumLimits: { stylistChat: 50, outfitExplanation: 30, clothingAnalysis: 50, colorAnalysis: 10, wardrobeItems: null },
+  premiumLimits: { stylistChat: 50, outfitExplanation: 30, clothingAnalysis: 50, colorAnalysis: 10, purchaseCheck: 20, wardrobeItems: null },
   providers: ['click', 'payme'],
 }
 const order = (state: string, extra: Record<string, unknown> = {}) => ({

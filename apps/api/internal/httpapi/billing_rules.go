@@ -163,7 +163,7 @@ func AdminPaymentsPricesBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-var limitMembers = []string{"stylistChat", "outfitExplanation", "clothingAnalysis", "colorAnalysis"}
+var limitMembers = []string{"stylistChat", "outfitExplanation", "clothingAnalysis", "colorAnalysis", "purchaseCheck"}
 
 // AdminPaymentsLimitsBody is the body of PUT /api/admin/v1/payments/limits.
 func AdminPaymentsLimitsBody(raw []byte) ([]byte, *apierr.Error) {

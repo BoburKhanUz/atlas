@@ -5,7 +5,7 @@ import { signedInSuperAdmin } from './admin-helpers'
 
 // AI markazi (docs/plan/B8.md: Page map, B8.4): every figure is the API's; the mocked answers keep to the contract.
 type Figures = { calls: number; failures: number; failureShare: number | null; avgLatencyMs: number | null; inputTokens: number; outputTokens: number; costUsd: number | null }
-type Part = 'clothing_analysis' | 'outfit_explanation' | 'stylist_chat' | 'color_analysis'
+type Part = 'clothing_analysis' | 'outfit_explanation' | 'stylist_chat' | 'color_analysis' | 'purchase_check'
 type Centre = {
   period: { key: string; from: string; to: string }
   totals: Figures
@@ -24,7 +24,13 @@ type Centre = {
 
 const headers = { 'cache-control': 'no-store' }
 const NONE = 'Hozircha ma’lumot yo‘q'
-const PART_NAMES: Record<Part, string> = { clothing_analysis: 'Kiyim tahlili', outfit_explanation: 'Obraz tushuntirishi', stylist_chat: 'Stilist suhbati', color_analysis: 'Rang tahlili' }
+const PART_NAMES: Record<Part, string> = {
+  clothing_analysis: 'Kiyim tahlili',
+  outfit_explanation: 'Obraz tushuntirishi',
+  stylist_chat: 'Stilist suhbati',
+  color_analysis: 'Rang tahlili',
+  purchase_check: 'Xarid maslahati',
+}
 const PROVIDER_NAMES: Record<string, string> = { openai: 'OpenAI', gemini: 'Gemini', mock: 'Sinov (mock)', deterministic: 'Ilovaning o‘zi' }
 const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 const isCentre = (r: Response, period = '7d') => {
@@ -45,7 +51,7 @@ const fig = (calls: number, failures: number, avgLatencyMs: number | null, input
 const COLOR_MODEL = 'color-analysis-v2'
 
 /**
- * Figures worked out by hand. The four parts add up to the totals: 500 + 400 + 300 + 50 = 1 250 calls, 10 + 6 + 9 + 0 = 25 failures
+ * Figures worked out by hand. The buying advisor (BA2, off by default) has made no call; the other four parts add up to the totals: 500 + 400 + 300 + 50 = 1 250 calls, 10 + 6 + 9 + 0 = 25 failures
  * (2%), 60 000 + 40 000 + 20 000 = 120 000 tokens in, 20 000 + 15 000 + 10 000 = 45 000 out, $6 + $4 + $2.50 = $12.50; the average
  * time (500·3 000 + 400·1 500 + 300·2 100 + 50·400) / 1 250 = 2 200 ms, of the OpenAI model (the first three parts) 2 730 000 / 1 200 = 2 275 ms.
  * The colour analysis is the app's own: its model is the analysis' version, as Go sends it.
@@ -60,6 +66,7 @@ function sample(real: Centre): Centre {
       { feature: 'outfit_explanation', figures: fig(400, 6, 1500, 40_000, 15_000, 4) },
       { feature: 'stylist_chat', figures: fig(300, 9, 2100, 20_000, 10_000, 2.5) },
       { feature: 'color_analysis', figures: fig(50, 0, 400, 0, 0, 0) },
+      { feature: 'purchase_check', figures: fig(0, 0, null, 0, 0, 0) },
     ],
     models: [
       { provider: 'openai', model: 'gpt-4.1-mini', figures: fig(1200, 25, 2275, 120_000, 45_000, 12.5) },
@@ -77,6 +84,7 @@ function sample(real: Centre): Centre {
         { feature: 'outfit_explanation', provider: 'openai', model: 'gpt-4.1-mini' },
         { feature: 'stylist_chat', provider: 'openai', model: 'gpt-4.1-mini' },
         { feature: 'color_analysis', provider: 'deterministic', model: COLOR_MODEL },
+        { feature: 'purchase_check', provider: 'openai', model: 'gpt-4.1-mini' },
       ],
       keys: [
         { provider: 'openai', set: true },
@@ -87,6 +95,7 @@ function sample(real: Centre): Centre {
         { feature: 'outfit_explanation', limit: 30 },
         { feature: 'stylist_chat', limit: 20 },
         { feature: 'color_analysis', limit: 5 },
+        { feature: 'purchase_check', limit: 5 },
       ],
     },
   }
@@ -119,7 +128,7 @@ test.describe('admin AI centre', () => {
     expect(c.period.key).toBe('7d')
     const empty = c.totals.calls === 0 && c.previous.calls === 0
     await expect(card(page, 'So‘rovlar')).toContainText(empty ? NONE : spaced(c.totals.calls))
-    // the four parts, in the contract's order
+    // the five parts, in the contract's order
     await expect(card(page, 'Bo‘limlar bo‘yicha').getByRole('rowheader')).toHaveText(Object.values(PART_NAMES))
     // the server's settings as sent: who answers each part, the prompt versions, the daily limits
     await expect(section(page, 'Bo‘limlar va modellar').getByRole('definition')).toHaveText(
@@ -170,6 +179,8 @@ test.describe('admin AI centre', () => {
     await expect(row(parts, 'Obraz tushuntirishi')).toHaveText(['400', '6 (1,5%)', '1,5 s', '40 000 / 15 000', '$4,00'])
     await expect(row(parts, 'Stilist suhbati')).toHaveText(['300', '9 (3%)', '2,1 s', '20 000 / 10 000', '$2,50'])
     await expect(row(parts, 'Rang tahlili')).toHaveText(['50', '0 (0%)', '0,4 s', '0 / 0', '$0,00'])
+    // no check made yet: no time and no cost to show
+    await expect(row(parts, 'Xarid maslahati')).toHaveText(['0', '0', NONE, '0 / 0', NONE])
 
     const models = card(page, 'Modellar bo‘yicha').getByRole('table')
     await expect(models.getByRole('rowheader')).toHaveText(['gpt-4.1-miniOpenAI', 'color-analysis-v2Ilovaning o‘zi'])
@@ -189,10 +200,11 @@ test.describe('admin AI centre', () => {
       'OpenAI · gpt-4.1-mini',
       'OpenAI · gpt-4.1-mini',
       'Ilovaning o‘zi · color-analysis-v2',
+      'OpenAI · gpt-4.1-mini',
     ])
     await expect(section(page, 'API kalitlari').getByRole('term')).toHaveText(['OpenAI', 'Gemini'])
     await expect(section(page, 'API kalitlari').getByRole('definition')).toHaveText(['Kalit o‘rnatilgan', 'Kalit o‘rnatilmagan'])
-    await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(['Kuniga 1 500 ta', 'Kuniga 30 ta', 'Kuniga 20 ta', 'Kuniga 5 ta'])
+    await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(['Kuniga 1 500 ta', 'Kuniga 30 ta', 'Kuniga 20 ta', 'Kuniga 5 ta', 'Kuniga 5 ta'])
     // no key's value ever reaches the page: the answer has none to send
     await expect(card(page, 'Sozlamalar')).not.toContainText('sk-')
   })
@@ -200,7 +212,7 @@ test.describe('admin AI centre', () => {
   test('while payments are on (B11) each part shows the free and the Premium limit', async ({ page }) => {
     await serve(page, (real) => {
       const s = sample(real)
-      return { ...s, settings: { ...s.settings, dailyLimits: s.settings.dailyLimits.map((l, i) => ({ ...l, premiumLimit: [3000, 60, 40, 10][i] })) } }
+      return { ...s, settings: { ...s.settings, dailyLimits: s.settings.dailyLimits.map((l, i) => ({ ...l, premiumLimit: [3000, 60, 40, 10, 20][i] })) } }
     })
     await openCentre(page, 'ai-tiers')
     await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText([
@@ -208,6 +220,7 @@ test.describe('admin AI centre', () => {
       'Bepul: kuniga 30 ta · Premium: kuniga 60 ta',
       'Bepul: kuniga 20 ta · Premium: kuniga 40 ta',
       'Bepul: kuniga 5 ta · Premium: kuniga 10 ta',
+      'Bepul: kuniga 5 ta · Premium: kuniga 20 ta',
     ])
   })
 

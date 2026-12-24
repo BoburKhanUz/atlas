@@ -105,6 +105,19 @@ type AnalyzerConfig struct {
 	// (P1.4); off analyses without AI, as the server's own switch does.
 	Allowed ai.Allowed
 	Log     *slog.Logger
+	// Feature is the AI part the analyses are charged, counted and recorded
+	// under: ai.ClothingAnalysis when empty; ai.PurchaseCheck for the
+	// buying advisor's checks (docs/plan/BA2.md).
+	Feature ai.Feature
+	// Strict: an analysis is the provider's or none. Where the owner's
+	// switch or the rollout leaves the user out, or the provider is the
+	// mock and MockAllowed is false, it is refused (AIUnavailable) instead
+	// of made by the development mock: a purchase check's made-up analysis
+	// would give a made-up verdict.
+	Strict bool
+	// MockAllowed: in Strict mode, the mock provider may analyse (a server
+	// that is not deployed: development and tests).
+	MockAllowed bool
 }
 
 // Analyzer analyses uploaded garments.
@@ -113,7 +126,38 @@ type Analyzer struct {
 }
 
 // NewAnalyzer returns the analyzer.
-func NewAnalyzer(c AnalyzerConfig) *Analyzer { return &Analyzer{c: c} }
+func NewAnalyzer(c AnalyzerConfig) *Analyzer {
+	if c.Feature == "" {
+		c.Feature = ai.ClothingAnalysis
+	}
+	return &Analyzer{c: c}
+}
+
+// MockProviderRefused is the Refund of a Strict analysis refused because the
+// provider is the development mock on a server where it may not analyse.
+const MockProviderRefused = "mock_provider"
+
+// refused is the Strict refusal of a route the mock would take, nil when
+// the mock may analyse it (the mock provider where MockAllowed).
+func (a *Analyzer) refused(disabled string) *Failure {
+	if !a.c.Strict {
+		return nil
+	}
+	switch {
+	case disabled != "":
+		return &Failure{Kind: AIUnavailable, Refund: disabled, Final: true}
+	case !a.c.MockAllowed:
+		return &Failure{Kind: AIUnavailable, Refund: MockProviderRefused, Final: true}
+	}
+	return nil
+}
+
+// recordRefused tells the monitoring that a Strict analysis was refused:
+// no provider was asked, no unit is held.
+func (a *Analyzer) recordRefused(ctx context.Context, refused *Failure) {
+	provider, _ := a.c.Client.VisionProvider()
+	a.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: a.c.Feature, Provider: provider, Outcome: "disabled", Reason: refused.Refund})
+}
 
 // Analysis is what is stored with the item.
 type Analysis struct {
@@ -135,7 +179,7 @@ func (a *Analyzer) route(ctx context.Context, userID string) (provider, disabled
 		return "", ai.AdminDisabled, true
 	}
 	provider, _ = a.c.Client.VisionProvider()
-	if eligible, reason := ai.Eligible(ai.ClothingAnalysis, userID, a.c.Rollout); !eligible {
+	if eligible, reason := ai.Eligible(a.c.Feature, userID, a.c.Rollout); !eligible {
 		return "", reason, true
 	}
 	if provider == config.AIMock {
@@ -167,6 +211,10 @@ type Admission struct {
 func (a *Analyzer) Admit(ctx context.Context, userID string, file []byte) (Admission, error) {
 	provider, disabled, mock := a.route(ctx, userID)
 	if mock {
+		if refused := a.refused(disabled); refused != nil {
+			a.recordRefused(ctx, refused)
+			return Admission{}, refused
+		}
 		return Admission{Mock: true, Disabled: disabled}, nil
 	}
 	started := time.Now()
@@ -191,6 +239,10 @@ func (a *Analyzer) Admit(ctx context.Context, userID string, file []byte) (Admis
 func (a *Analyzer) AdmitAgain(ctx context.Context, userID string) (Admission, error) {
 	provider, disabled, mock := a.route(ctx, userID)
 	if mock {
+		if refused := a.refused(disabled); refused != nil {
+			a.recordRefused(ctx, refused)
+			return Admission{}, refused
+		}
 		return Admission{Mock: true, Disabled: disabled}, nil
 	}
 	charge, err := a.charge(ctx, userID, provider, time.Now())
@@ -237,6 +289,14 @@ func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error
 	// An upload admitted for the mock stays with it, even if the provider
 	// would take the user now: it holds no unit.
 	provider, disabled, mock := a.route(ctx, s.UserID)
+	if !s.Mock && mock {
+		// Strict: the owner's switch or the rollout left the user out
+		// since the admission; the unit goes back (not Billable).
+		if refused := a.refused(disabled); refused != nil {
+			a.recordRefused(ctx, refused)
+			return Analysis{}, refused
+		}
+	}
 	if s.Mock || mock {
 		return a.mock(ctx, s.Sample, s.HintName, disabled), nil
 	}
@@ -257,7 +317,7 @@ func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error
 // earlier one: no analysis, no charge.
 func (a *Analyzer) Replayed(ctx context.Context) {
 	provider, _ := a.c.Client.VisionProvider()
-	a.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.ClothingAnalysis, Provider: provider, Outcome: "replay"})
+	a.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: a.c.Feature, Provider: provider, Outcome: "replay"})
 }
 
 // mock is the development mock's analysis; disabled is why the rollout
@@ -267,14 +327,14 @@ func (a *Analyzer) mock(ctx context.Context, sample []byte, hintName, disabled s
 	detection := Mock(sample, hintName)
 	latency := time.Since(started)
 	a.c.Monitor.RecordCall(ctx, ai.CallRecord{
-		Feature: ai.ClothingAnalysis, Provider: MockProvider, Model: MockModel, Outcome: "ok", Latency: latency, Attempts: 1,
+		Feature: a.c.Feature, Provider: MockProvider, Model: MockModel, Outcome: "ok", Latency: latency, Attempts: 1,
 	})
 	outcome := "ok"
 	if disabled != "" {
 		outcome = "disabled"
 	}
 	a.c.Monitor.RecordRequest(ctx, ai.RequestRecord{
-		Feature: ai.ClothingAnalysis, Provider: MockProvider, Model: MockModel, Outcome: outcome, Reason: disabled, Latency: &latency,
+		Feature: a.c.Feature, Provider: MockProvider, Model: MockModel, Outcome: outcome, Reason: disabled, Latency: &latency,
 	})
 	return Analysis{Detection: detection, Provider: MockProvider, Model: MockModel, Version: MockVersion}
 }
@@ -283,7 +343,7 @@ func (a *Analyzer) mock(ctx context.Context, sample []byte, hintName, disabled s
 func (a *Analyzer) request(ctx context.Context, provider string, started time.Time, outcome, reason string, billable bool) {
 	latency := time.Since(started)
 	a.c.Monitor.RecordRequest(ctx, ai.RequestRecord{
-		Feature: ai.ClothingAnalysis, Provider: provider, Model: a.c.Settings.Model, Outcome: outcome, Reason: reason,
+		Feature: a.c.Feature, Provider: provider, Model: a.c.Settings.Model, Outcome: outcome, Reason: reason,
 		Billable: billable, Latency: &latency,
 	})
 }
@@ -315,7 +375,7 @@ func (a *Analyzer) blurred(ctx context.Context, picture imaging.VisionInput, pro
 // charge takes the day's unit, just before the provider. A refund goes to
 // the day that was charged.
 func (a *Analyzer) charge(ctx context.Context, userID, provider string, started time.Time) (quota.Charge, error) {
-	charge, err := a.c.Quotas.Charge(ctx, userID, ai.ClothingAnalysis, provider)
+	charge, err := a.c.Quotas.Charge(ctx, userID, a.c.Feature, provider)
 	if err != nil {
 		return quota.Charge{}, err
 	}
@@ -332,7 +392,7 @@ func (a *Analyzer) charge(ctx context.Context, userID, provider string, started 
 // Refund names why for the monitoring.
 func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provider string, started time.Time) (Analysis, error) {
 	settings := a.c.Settings
-	result, err := a.c.Client.AnalyzeImage(ctx, ai.ClothingAnalysis, GarmentRequest(picture, settings.MaxSide, ai.VisionOptions{
+	result, err := a.c.Client.AnalyzeImage(ctx, a.c.Feature, GarmentRequest(picture, settings.MaxSide, ai.VisionOptions{
 		GeminiMediaResolution: settings.GeminiMediaResolution, GeminiThinkingLevel: settings.GeminiThinkingLevel,
 		OpenAIDetail: settings.OpenAIDetail,
 	}))

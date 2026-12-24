@@ -627,6 +627,65 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."SubscriptionAccount"`:                                            `r`,
 		`table public."SubscriptionEvent"`:                                              `r`,
 	})
+	// 00021_purchase_check: the buying advisor's purchase checks (BA2,
+	// docs/plan/BA2.md).
+	maps.Copy(want, map[string]string{
+		`column public."PurchaseCheck"."addedItemId"`:                          `text`,
+		`column public."PurchaseCheck"."analysisModel"`:                        `text`,
+		`column public."PurchaseCheck"."analysisProvider"`:                     `text`,
+		`column public."PurchaseCheck"."analysisRawConfidences"`:               `text`,
+		`column public."PurchaseCheck"."analysisVersion"`:                      `text`,
+		`column public."PurchaseCheck"."analyzedAt"`:                           `timestamp(3) without time zone`,
+		`column public."PurchaseCheck"."boughtAt"`:                             `timestamp(3) without time zone`,
+		`column public."PurchaseCheck"."chargedDay"`:                           `date`,
+		`column public."PurchaseCheck"."correctionLog"`:                        `text not null default '[]'::text`,
+		`column public."PurchaseCheck"."createdAt"`:                            `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."PurchaseCheck"."displayKey"`:                           `text not null`,
+		`column public."PurchaseCheck"."hintName"`:                             `text not null`,
+		`column public."PurchaseCheck"."mimeType"`:                             `text not null`,
+		`column public."PurchaseCheck"."sleeveLength"`:                         `text`,
+		`column public."PurchaseCheck"."storageKey"`:                           `text not null`,
+		`column public."PurchaseCheck"."thumbnailKey"`:                         `text not null`,
+		`column public."PurchaseCheck"."updatedAt"`:                            `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."PurchaseCheck"."userId"`:                               `text not null`,
+		`column public."PurchaseCheck"."wasCorrected"`:                         `boolean not null default false`,
+		`column public."PurchaseCheck".bytes`:                                  `integer not null`,
+		`column public."PurchaseCheck".category`:                               `text`,
+		`column public."PurchaseCheck".colors`:                                 `text not null default '[]'::text`,
+		`column public."PurchaseCheck".confidences`:                            `text not null default '{}'::text`,
+		`column public."PurchaseCheck".fit`:                                    `text`,
+		`column public."PurchaseCheck".formality`:                              `text`,
+		`column public."PurchaseCheck".gender`:                                 `text`,
+		`column public."PurchaseCheck".height`:                                 `integer not null`,
+		`column public."PurchaseCheck".id`:                                     `text not null`,
+		`column public."PurchaseCheck".material`:                               `text`,
+		`column public."PurchaseCheck".pattern`:                                `text`,
+		`column public."PurchaseCheck".reason`:                                 `text`,
+		`column public."PurchaseCheck".sample`:                                 `bytea not null`,
+		`column public."PurchaseCheck".season`:                                 `text not null default '[]'::text`,
+		`column public."PurchaseCheck".sha256`:                                 `text not null`,
+		`column public."PurchaseCheck".state`:                                  `text not null`,
+		`column public."PurchaseCheck".style`:                                  `text`,
+		`column public."PurchaseCheck".subcategory`:                            `text`,
+		`column public."PurchaseCheck".width`:                                  `integer not null`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_addedItemId_fkey"`:   `FOREIGN KEY ("addedItemId") REFERENCES "WardrobeItem"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_bought_check"`:       `CHECK ((("boughtAt" IS NOT NULL) OR ("addedItemId" IS NULL)))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_bought_ready_check"`: `CHECK ((("boughtAt" IS NULL) OR (state = 'ready'::text)))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_charged_check"`:      `CHECK ((("chargedDay" IS NULL) OR (state = 'analysing'::text)))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_hintName_check"`:     `CHECK ((char_length("hintName") <= 255))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_pkey"`:               `PRIMARY KEY (id)`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_ready_check"`:        `CHECK (((state <> 'ready'::text) OR ((category IS NOT NULL) AND ("analyzedAt" IS NOT NULL))))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_reason_check"`:       `CHECK ((((state = ANY (ARRAY['analysing'::text, 'ready'::text])) AND (reason IS NULL)) OR ((state = 'failed'::text) AND (reason IS NOT NULL) AND (reason = 'ai_unavailable'::text)) OR ((state = 'rejected'::text) AND (reason IS NOT NULL) AND (reason = ANY (ARRAY['multiple_garments'::text, 'no_garment'::text, 'unclear'::text, 'image_rejected'::text])))))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_sample_check"`:       `CHECK ((octet_length(sample) = 3072))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_state_check"`:        `CHECK ((state = ANY (ARRAY['analysing'::text, 'ready'::text, 'failed'::text, 'rejected'::text])))`,
+		`constraint public."PurchaseCheck"."PurchaseCheck_userId_fkey"`:        `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."PurchaseCheck_addedItemId_idx"`:                         `CREATE INDEX "PurchaseCheck_addedItemId_idx" ON public."PurchaseCheck" USING btree ("addedItemId") WHERE ("addedItemId" IS NOT NULL)`,
+		`index public."PurchaseCheck_createdAt_idx"`:                           `CREATE INDEX "PurchaseCheck_createdAt_idx" ON public."PurchaseCheck" USING btree ("createdAt")`,
+		`index public."PurchaseCheck_pkey"`:                                    `CREATE UNIQUE INDEX "PurchaseCheck_pkey" ON public."PurchaseCheck" USING btree (id)`,
+		`index public."PurchaseCheck_userId_createdAt_id_idx"`:                 `CREATE INDEX "PurchaseCheck_userId_createdAt_id_idx" ON public."PurchaseCheck" USING btree ("userId", "createdAt", id)`,
+		`rows public."PurchaseCheck"`:                                          `0`,
+		`table public."PurchaseCheck"`:                                         `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1780,6 +1839,77 @@ func TestThePremiumMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 19))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00021 adds the buying advisor's purchase checks (BA2, docs/plan/BA2.md).
+// The table holds its rules: a state and the reason it allows, a ready check
+// with its attributes, a unit held only while analysing, "Sotib oldim" only
+// of a ready check; a check goes with its account and outlives the item it
+// was added as; rolling back leaves the schema of 00020.
+func TestThePurchaseCheckMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 20)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 21); err != nil {
+		t.Fatalf("migrate up to 21: %v", err)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%v\n%s", err, sql)
+		}
+	}
+	insert := func(id, columns, values string) string {
+		return `INSERT INTO "PurchaseCheck" (id, "userId", "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName"` + columns + `)
+			VALUES ('` + id + `', 'u1', 'k', 'd', 't', 10, 10, 'image/png', 10, 'ab', decode(repeat('00', 3072), 'hex'), 'x'` + values + `)`
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'one@test.local', 'x', now())`)
+	exec(`INSERT INTO "WardrobeItem" (id, "userId", category, "updatedAt") VALUES ('i1', 'u1', 'shirt', now())`)
+	exec(insert("c1", `, state, "chargedDay"`, `, 'analysing', current_date`))
+	exec(insert("c2", `, state, category, "analyzedAt", "boughtAt", "addedItemId"`, `, 'ready', 'shirt', now(), now(), 'i1'`))
+	exec(insert("c3", `, state, reason`, `, 'rejected', 'no_garment'`))
+
+	for name, sql := range map[string]string{
+		"an unknown state":                  insert("x1", `, state`, `, 'done'`),
+		"a failed check without a reason":   insert("x2", `, state`, `, 'failed'`),
+		"a rejection's reason on a failure": insert("x3", `, state, reason`, `, 'failed', 'no_garment'`),
+		"a reason on a ready check":         insert("x4", `, state, reason, category, "analyzedAt"`, `, 'ready', 'unclear', 'shirt', now()`),
+		"a ready check without a category":  insert("x5", `, state, "analyzedAt"`, `, 'ready', now()`),
+		"a unit held once ready":            insert("x6", `, state, category, "analyzedAt", "chargedDay"`, `, 'ready', 'shirt', now(), current_date`),
+		"an item without Sotib oldim":       insert("x7", `, state, category, "analyzedAt", "addedItemId"`, `, 'ready', 'shirt', now(), 'i1'`),
+		"Sotib oldim while analysing":       insert("x8", `, state, "boughtAt"`, `, 'analysing', now()`),
+		"a long name":                       insert("x9", `, state, "hintName"`, `, 'analysing', repeat('a', 256)`),
+		"a short sample":                    `UPDATE "PurchaseCheck" SET sample = '\x00'::bytea WHERE id = 'c1'`,
+		"another user's check":              `INSERT INTO "PurchaseCheck" (id, "userId", state, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName") SELECT 'x10', 'nobody', state, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName" FROM "PurchaseCheck" WHERE id = 'c3'`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	// The item goes: the check stays, marked bought.
+	exec(`DELETE FROM "WardrobeItem" WHERE id = 'i1'`)
+	var added *string
+	var bought bool
+	if err := pool.QueryRow(ctx, `SELECT "addedItemId", "boughtAt" IS NOT NULL FROM "PurchaseCheck" WHERE id = 'c2'`).Scan(&added, &bought); err != nil || added != nil || !bought {
+		t.Errorf("after the item went: %v, %v, %v", added, bought, err)
+	}
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "PurchaseCheck"`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d checks after the account went, %v", left, err)
+	}
+
+	if _, err := p.DownTo(ctx, 20); err != nil {
+		t.Fatalf("roll back to 00020: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 20))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

@@ -88,7 +88,7 @@ func (a Access) Tiered() bool { return a.PaymentsOn || a.Premium }
 // quota, today's), or for a Premium kept to its end, Premium's but never
 // below the server's own (which everyone else has then).
 func (a Access) DailyLimit(kind string) int {
-	own := appsettings.Billing{}.Limit(appsettings.TierFree, kind)
+	own := appsettings.OwnLimits()[kind]
 	switch {
 	case a.Premium && a.PaymentsOn:
 		return a.billing.Limit(appsettings.TierPremium, kind)
@@ -139,17 +139,18 @@ func (a Access) WardrobeLimit() (limit int, ok bool) {
 	return a.billing.FreeWardrobeItems, true
 }
 
-// Limits are the daily limits of the four AI kinds and the wardrobe's
-// tier limit (nil: none).
+// Limits are the daily limits of the AI kinds and the wardrobe's tier
+// limit (nil: none).
 type Limits struct {
-	StylistChat, OutfitExplanation, ClothingAnalysis, ColorAnalysis int
-	WardrobeItems                                                   *int
+	StylistChat, OutfitExplanation, ClothingAnalysis, ColorAnalysis, PurchaseCheck int
+	WardrobeItems                                                                  *int
 }
 
 func (a Access) limits() Limits {
 	l := Limits{
 		StylistChat: a.DailyLimit(appsettings.LimitStylistChat), OutfitExplanation: a.DailyLimit(appsettings.LimitOutfitExplanation),
 		ClothingAnalysis: a.DailyLimit(appsettings.LimitClothingAnalysis), ColorAnalysis: a.DailyLimit(appsettings.LimitColorAnalysis),
+		PurchaseCheck: a.DailyLimit(appsettings.LimitPurchaseCheck),
 	}
 	if n, ok := a.WardrobeLimit(); ok {
 		l.WardrobeItems = &n

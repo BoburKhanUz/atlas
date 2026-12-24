@@ -309,6 +309,47 @@ type PhoneCode struct {
 	Ip        *string
 }
 
+type PurchaseCheck struct {
+	ID                     string
+	UserId                 string
+	State                  string
+	Reason                 *string
+	StorageKey             string
+	DisplayKey             string
+	ThumbnailKey           string
+	Width                  int32
+	Height                 int32
+	MimeType               string
+	Bytes                  int32
+	Sha256                 string
+	Sample                 []byte
+	HintName               string
+	ChargedDay             pgtype.Date
+	Category               *string
+	Subcategory            *string
+	Colors                 string
+	Pattern                *string
+	Material               *string
+	SleeveLength           *string
+	Fit                    *string
+	Style                  *string
+	Season                 string
+	Gender                 *string
+	Formality              *string
+	Confidences            string
+	WasCorrected           bool
+	CorrectionLog          string
+	AnalysisProvider       *string
+	AnalysisModel          *string
+	AnalysisVersion        *string
+	AnalysisRawConfidences *string
+	AnalyzedAt             *time.Time
+	BoughtAt               *time.Time
+	AddedItemId            *string
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
 type RateLimitBucket struct {
 	Key     string
 	Count   int32

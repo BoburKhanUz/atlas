@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { confirmMessage, FEATURES, featuresRequest, serverLack, switchLocked } from '@/lib/admin/features'
 import type { AdminFeatureSettings } from '@/lib/admin/types'
 
-// Funksiyalar (P1.4; SMS sign-in, docs/plan/B9.md; the e-mail code, docs/plan/B9-email.md): which switches the panel
+// Funksiyalar (P1.4; SMS sign-in, docs/plan/B9.md; the e-mail code, docs/plan/B9-email.md; the buying advisor,
+// docs/plan/BA2.md): which switches the panel
 // shows, what a save sends, what the server itself lacks, and which turns ask first.
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
 const schemas = contract.components.schemas
@@ -16,6 +17,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   outfitAi: true,
   smsSignIn: false,
   emailVerification: false,
+  buyingAdvisor: false,
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
   serverSms: true,
   serverMail: true,
@@ -23,8 +25,8 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
 })
 
 describe('the switches', () => {
-  it('are every switch the contract lets the owner save, SMS sign-in then the e-mail code last', () => {
-    expect([...FEATURES]).toEqual(['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'smsSignIn', 'emailVerification'])
+  it('are every switch the contract lets the owner save, the buying advisor after the AI, SMS sign-in then the e-mail code last', () => {
+    expect([...FEATURES]).toEqual(['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'buyingAdvisor', 'smsSignIn', 'emailVerification'])
     expect([...FEATURES].sort()).toEqual(Object.keys(schemas.AdminFeatureSettingsRequest.properties).sort())
   })
 
@@ -34,12 +36,13 @@ describe('the switches', () => {
 })
 
 describe('a save', () => {
-  it('sends all six switches as they are, with the one turned', () => {
+  it('sends all seven switches as they are, with the one turned', () => {
     expect(featuresRequest(features(), 'emailVerification', true)).toEqual({
       stylist: true,
       colorProfile: true,
       visionAi: true,
       outfitAi: true,
+      buyingAdvisor: false,
       smsSignIn: false,
       emailVerification: true,
     })
@@ -48,9 +51,11 @@ describe('a save', () => {
       colorProfile: true,
       visionAi: true,
       outfitAi: true,
+      buyingAdvisor: false,
       smsSignIn: true,
       emailVerification: true,
     })
+    expect(featuresRequest(features(), 'buyingAdvisor', true).buyingAdvisor).toBe(true)
   })
 
   it('never sends the read-only server fields', () => {
@@ -74,7 +79,12 @@ describe('what the server itself lacks', () => {
     expect(serverLack(features({ serverSms: false }), 'smsSignIn')).toBe('serverSmsOff')
     expect(serverLack(features({ serverSms: false }), 'emailVerification')).toBeNull()
     const noAi = features({ serverAi: { stylist: false, visionAi: false, outfitAi: false } })
-    expect(FEATURES.map((k) => serverLack(noAi, k))).toEqual(['serverAiOff', null, 'serverAiOff', 'serverAiOff', null, null])
+    expect(FEATURES.map((k) => serverLack(noAi, k))).toEqual(['serverAiOff', null, 'serverAiOff', 'serverAiOff', 'serverAiOff', null, null])
+  })
+
+  it('the buying advisor needs the server’s vision AI, and only that', () => {
+    expect(serverLack(features({ serverAi: { stylist: true, visionAi: false, outfitAi: true } }), 'buyingAdvisor')).toBe('serverAiOff')
+    expect(serverLack(features({ serverAi: { stylist: false, visionAi: true, outfitAi: false } }), 'buyingAdvisor')).toBeNull()
   })
 })
 
@@ -99,9 +109,10 @@ describe('which turns ask first', () => {
     for (const k of FEATURES) expect(confirmMessage(k, false), k).toBe(`featureOff.${k}`)
   })
 
-  it('turning on asks only for SMS sign-in (paid SMS) and the e-mail code (older apps cannot register)', () => {
+  it('turning on asks only for SMS sign-in (paid SMS), the e-mail code (older apps cannot register) and the buying advisor (paid AI)', () => {
     expect(confirmMessage('smsSignIn', true)).toBe('featureOn.smsSignIn')
     expect(confirmMessage('emailVerification', true)).toBe('featureOn.emailVerification')
+    expect(confirmMessage('buyingAdvisor', true)).toBe('featureOn.buyingAdvisor')
     for (const k of ['stylist', 'colorProfile', 'visionAi', 'outfitAi'] as const) expect(confirmMessage(k, true), k).toBeNull()
   })
 })

@@ -15,12 +15,19 @@ class _$AppFeatures extends AppFeatures {
   final bool? smsSignIn;
   @override
   final bool? emailVerification;
+  @override
+  final bool? buyingAdvisor;
 
   factory _$AppFeatures([void Function(AppFeaturesBuilder)? updates]) =>
       (AppFeaturesBuilder()..update(updates))._build();
 
-  _$AppFeatures._({required this.stylist, required this.colorProfile, this.smsSignIn, this.emailVerification})
-    : super._();
+  _$AppFeatures._({
+    required this.stylist,
+    required this.colorProfile,
+    this.smsSignIn,
+    this.emailVerification,
+    this.buyingAdvisor,
+  }) : super._();
   @override
   AppFeatures rebuild(void Function(AppFeaturesBuilder) updates) => (toBuilder()..update(updates)).build();
 
@@ -34,7 +41,8 @@ class _$AppFeatures extends AppFeatures {
         stylist == other.stylist &&
         colorProfile == other.colorProfile &&
         smsSignIn == other.smsSignIn &&
-        emailVerification == other.emailVerification;
+        emailVerification == other.emailVerification &&
+        buyingAdvisor == other.buyingAdvisor;
   }
 
   @override
@@ -44,6 +52,7 @@ class _$AppFeatures extends AppFeatures {
     _$hash = $jc(_$hash, colorProfile.hashCode);
     _$hash = $jc(_$hash, smsSignIn.hashCode);
     _$hash = $jc(_$hash, emailVerification.hashCode);
+    _$hash = $jc(_$hash, buyingAdvisor.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -54,7 +63,8 @@ class _$AppFeatures extends AppFeatures {
           ..add('stylist', stylist)
           ..add('colorProfile', colorProfile)
           ..add('smsSignIn', smsSignIn)
-          ..add('emailVerification', emailVerification))
+          ..add('emailVerification', emailVerification)
+          ..add('buyingAdvisor', buyingAdvisor))
         .toString();
   }
 }
@@ -78,6 +88,10 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
   bool? get emailVerification => _$this._emailVerification;
   set emailVerification(bool? emailVerification) => _$this._emailVerification = emailVerification;
 
+  bool? _buyingAdvisor;
+  bool? get buyingAdvisor => _$this._buyingAdvisor;
+  set buyingAdvisor(bool? buyingAdvisor) => _$this._buyingAdvisor = buyingAdvisor;
+
   AppFeaturesBuilder() {
     AppFeatures._defaults(this);
   }
@@ -89,6 +103,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
       _colorProfile = $v.colorProfile;
       _smsSignIn = $v.smsSignIn;
       _emailVerification = $v.emailVerification;
+      _buyingAdvisor = $v.buyingAdvisor;
       _$v = null;
     }
     return this;
@@ -115,6 +130,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
           colorProfile: BuiltValueNullFieldError.checkNotNull(colorProfile, r'AppFeatures', 'colorProfile'),
           smsSignIn: smsSignIn,
           emailVerification: emailVerification,
+          buyingAdvisor: buyingAdvisor,
         );
     replace(_$result);
     return _$result;

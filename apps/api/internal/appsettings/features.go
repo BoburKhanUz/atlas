@@ -14,30 +14,38 @@ package appsettings
 // The sixth, the e-mail code at registration (B9, docs/plan/B9-email.md),
 // is off by default too: on only when stored as "true", so older apps,
 // which send no code, keep registering until the owner turns it on.
+//
+// The seventh, the buying advisor (Xarid maslahati, docs/plan/BA2.md; owner
+// decision 3 of 2026-12-24), is off by default as well: the owner turns it
+// on after the live check on a phone.
 const (
-	KeyFeatureStylist      = "features.stylist"
-	KeyFeatureColorProfile = "features.colorProfile"
-	KeyFeatureVisionAI     = "features.visionAi"
-	KeyFeatureOutfitAI     = "features.outfitAi"
-	KeyFeatureSMSSignIn    = "features.smsSignIn"
-	KeyFeatureEmailCode    = "features.emailVerification"
+	KeyFeatureStylist       = "features.stylist"
+	KeyFeatureColorProfile  = "features.colorProfile"
+	KeyFeatureVisionAI      = "features.visionAi"
+	KeyFeatureOutfitAI      = "features.outfitAi"
+	KeyFeatureSMSSignIn     = "features.smsSignIn"
+	KeyFeatureEmailCode     = "features.emailVerification"
+	KeyFeatureBuyingAdvisor = "features.buyingAdvisor"
 )
 
 // FeatureKeys are the switches' keys.
-var FeatureKeys = []string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode}
+var FeatureKeys = []string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode, KeyFeatureBuyingAdvisor}
 
-// Features say which sections are off, and whether SMS sign-in and the
-// e-mail code are on. The zero value is every section on and both off, so
-// a policy that could not be read (apppolicy's fail-open) turns no section
-// off, opens no SMS sending and asks no registration for a code.
+// Features say which sections are off, and whether SMS sign-in, the e-mail
+// code and the buying advisor are on. The zero value is every section on
+// and those three off, so a policy that could not be read (apppolicy's
+// fail-open) turns no section off, opens no SMS sending, asks no
+// registration for a code and takes no purchase check.
 type Features struct {
 	StylistOff, ColorProfileOff, VisionAIOff, OutfitAIOff bool
 	SMSSignInOn                                           bool
 	EmailCodeOn                                           bool
+	BuyingAdvisorOn                                       bool
 }
 
 // featuresFrom reads the switches: a section is off only when stored as
-// "false", SMS sign-in and the e-mail code on only when stored as "true".
+// "false", SMS sign-in, the e-mail code and the buying advisor on only when
+// stored as "true".
 func featuresFrom(text func(key string) *string) Features {
 	is := func(key, want string) bool {
 		v := text(key)
@@ -47,5 +55,6 @@ func featuresFrom(text func(key string) *string) Features {
 		StylistOff: is(KeyFeatureStylist, "false"), ColorProfileOff: is(KeyFeatureColorProfile, "false"),
 		VisionAIOff: is(KeyFeatureVisionAI, "false"), OutfitAIOff: is(KeyFeatureOutfitAI, "false"),
 		SMSSignInOn: is(KeyFeatureSMSSignIn, "true"), EmailCodeOn: is(KeyFeatureEmailCode, "true"),
+		BuyingAdvisorOn: is(KeyFeatureBuyingAdvisor, "true"),
 	}
 }

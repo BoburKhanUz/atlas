@@ -1,6 +1,6 @@
 {
  "generatedBy": "the DEFAULT_MESSAGES table of apps/web/src/server/http.ts at e57764f (the last commit with the Next.js server), read as TestMessagesMatchTheNodeServer read it",
- "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md); MAINTENANCE (P0, docs/plan/P0-app-policy.md); FEATURE_DISABLED (P1.4, docs/plan/P1-admin-insights.md); PHONE_CODE_INVALID, PHONE_CODE_EXPIRED, PHONE_IN_USE and SMS_UNAVAILABLE (B9, docs/plan/B9.md); EMAIL_CODE_INVALID and EMAIL_CODE_EXPIRED (B9, docs/plan/B9-email.md); PREMIUM_REQUIRED, WARDROBE_LIMIT_REACHED, TRIAL_ALREADY_USED, SUBSCRIPTION_ACTIVE, PURCHASE_INVALID, PURCHASE_IN_USE and PAYMENT_UNAVAILABLE (B11, docs/plan/B11.md).",
+ "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md); MAINTENANCE (P0, docs/plan/P0-app-policy.md); FEATURE_DISABLED (P1.4, docs/plan/P1-admin-insights.md); PHONE_CODE_INVALID, PHONE_CODE_EXPIRED, PHONE_IN_USE and SMS_UNAVAILABLE (B9, docs/plan/B9.md); EMAIL_CODE_INVALID and EMAIL_CODE_EXPIRED (B9, docs/plan/B9-email.md); PREMIUM_REQUIRED, WARDROBE_LIMIT_REACHED, TRIAL_ALREADY_USED, SUBSCRIPTION_ACTIVE, PURCHASE_INVALID, PURCHASE_IN_USE and PAYMENT_UNAVAILABLE (B11, docs/plan/B11.md); WARDROBE_TOO_SMALL (BA2, docs/plan/BA2.md).",
  "messages": {
   "ACCOUNT_BLOCKED": "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.",
   "AI_QUOTA_EXCEEDED": "Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
@@ -49,6 +49,7 @@
   "UNSUPPORTED_IMAGE_FORMAT": "Faqat JPG, PNG yoki WEBP rasmlar qabul qilinadi (HEIC emas)",
   "UNSUPPORTED_MEDIA_TYPE": "Qo‘llab-quvvatlanmaydigan format",
   "VALIDATION_ERROR": "Ma’lumotlar noto‘g‘ri",
-  "WARDROBE_LIMIT_REACHED": "Bepul garderob to‘ldi. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring."
+  "WARDROBE_LIMIT_REACHED": "Bepul garderob to‘ldi. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring.",
+  "WARDROBE_TOO_SMALL": "Avval garderobingizga kamida 3 ta kiyim qo‘shing."
  }
 }

@@ -5,12 +5,13 @@
 export const ROLE_LABELS = { super_admin: 'Super Admin', admin: 'Admin' } as const
 export type AdminRole = keyof typeof ROLE_LABELS
 
-/** The four AI parts, in the order of the charts (AdminAiCentre.parts). */
+/** The five AI parts, in the order of the charts (AdminAiCentre.parts). */
 export const AI_PART_LABELS = {
   clothing_analysis: 'Kiyim tahlili',
   outfit_explanation: 'Obraz tushuntirishi',
   stylist_chat: 'Stilist suhbati',
   color_analysis: 'Rang tahlili',
+  purchase_check: 'Xarid maslahati',
 } as const
 export type AiPart = keyof typeof AI_PART_LABELS
 
@@ -220,5 +221,6 @@ export const PREMIUM_FEATURE_LABELS = {
   wardrobeInsights: 'Garderob balansi va maslahatlar',
   unlimitedWardrobe: 'Cheksiz garderob',
   calendar: 'Obrazlar kalendari',
+  buyingAdvisor: 'Xarid maslahati',
 } as const
 export type PremiumFeature = keyof typeof PREMIUM_FEATURE_LABELS

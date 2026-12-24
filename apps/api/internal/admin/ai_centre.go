@@ -162,6 +162,9 @@ func NewAISettings(cfg config.AI, color AIRoute, prompts PromptVersions) AISetti
 	}
 	color.Feature = ai.ColorAnalysis
 	out.Routes = append(out.Routes, color)
+	// The buying advisor's check (BA2) is analysed by the vision's
+	// provider and model (its verdict text, from BA2.5, by the same).
+	out.Routes = append(out.Routes, AIRoute{Feature: ai.PurchaseCheck, Provider: cfg.Vision.Provider, Model: cfg.Vision.Model})
 	// Each provider a part may be switched to says whether its key is set.
 	for _, provider := range cfg.Approved {
 		out.Keys = append(out.Keys, AIKey{Provider: provider, Set: cfg.KeySet[provider]})

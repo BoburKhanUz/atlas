@@ -448,3 +448,32 @@ func TestSweepKeepsTheFilesOfAnUpload(t *testing.T) {
 		t.Errorf("stored %v, report %+v", got, report)
 	}
 }
+
+// check stores a purchase check of the user (BA2) naming its three files.
+func (w *sweepWorld) check(user, master, display, thumbnail string) {
+	w.t.Helper()
+	w.user(user)
+	w.items++
+	w.exec(`INSERT INTO "PurchaseCheck" (id, "userId", state, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName")
+		VALUES ($1, $2, 'analysing', $3, $4, $5, 800, 600, 'image/jpeg', 1000, 'ab', decode(repeat('00', 3072), 'hex'), 'shirt.jpg')`, fmt.Sprintf("check%d", w.items), user, master, display, thumbnail)
+}
+
+// A purchase check's files are kept as an item's are, and a check alone
+// shows the database is this storage's.
+func TestSweepKeepsTheFilesOfAPurchaseCheck(t *testing.T) {
+	t.Parallel()
+	w := newSweepWorld(t)
+	files := []string{key("u_one", 1, ".jpg"), key("u_one", 1, "_display.webp"), key("u_one", 1, "_thumb.webp")}
+	w.check("u_one", files[0], files[1], files[2])
+	orphan := key("u_one", 2, ".jpg")
+	for _, k := range append(slices.Clone(files), orphan) {
+		w.file(k, 2*time.Hour)
+	}
+	report, err := w.sweep()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.stored(); !slices.Equal(got, files) || report.Removed != 1 || report.Referenced != 3 {
+		t.Errorf("stored %v, report %+v", got, report)
+	}
+}

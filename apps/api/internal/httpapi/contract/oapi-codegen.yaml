@@ -138,3 +138,7 @@ output-options:
     - listAdminSubscriptions
     - getAdminUserSubscription
     - endAdminUserPremium
+    - createPurchaseCheck
+    - listPurchaseChecks
+    - getPurchaseCheck
+    - deletePurchaseCheck

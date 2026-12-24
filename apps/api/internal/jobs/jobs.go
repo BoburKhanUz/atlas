@@ -238,6 +238,12 @@ type Workers struct {
 	// Abandoned ends the analyses whose job is gone.
 	Rejected  RejectedRemover
 	Abandoned AbandonedEnder
+	// CheckAnalyses analyse purchase checks (BA2; one attempt is bounded
+	// by AnalysisTimeout too); Checks removes those kept a week;
+	// AbandonedChecks ends the analyses whose job is gone.
+	CheckAnalyses   Analyser
+	Checks          CheckRemover
+	AbandonedChecks AbandonedEnder
 	// Answers prepare the stylist's answers and end those whose job is
 	// gone; AnswerTimeout bounds one attempt (AnswerTimeout of the
 	// stylist's deadline).
@@ -293,7 +299,12 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &analyseUploadWorker{analyses: w.Analyses, timeout: w.AnalysisTimeout}); err != nil {
 		return nil, err
 	}
-	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{remover: w.Rejected, abandoned: w.Abandoned, log: log}); err != nil {
+	if err := river.AddWorkerSafely(workers, &analysePurchaseCheckWorker{analyses: w.CheckAnalyses, timeout: w.AnalysisTimeout}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{
+		remover: w.Rejected, abandoned: w.Abandoned, checks: w.Checks, abandonedChecks: w.AbandonedChecks, log: log,
+	}); err != nil {
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &stylistAnswerWorker{answers: w.Answers, timeout: w.AnswerTimeout}); err != nil {

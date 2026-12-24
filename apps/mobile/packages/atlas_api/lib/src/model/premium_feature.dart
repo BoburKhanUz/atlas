@@ -10,23 +10,27 @@ import 'package:built_value/serializer.dart';
 part 'premium_feature.g.dart';
 
 class PremiumFeature extends EnumClass {
-  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
   @BuiltValueEnumConst(wireName: r'colorProfile')
   static const PremiumFeature colorProfile = _$colorProfile;
 
-  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
   @BuiltValueEnumConst(wireName: r'wardrobeInsights')
   static const PremiumFeature wardrobeInsights = _$wardrobeInsights;
 
-  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
   @BuiltValueEnumConst(wireName: r'unlimitedWardrobe')
   static const PremiumFeature unlimitedWardrobe = _$unlimitedWardrobe;
 
-  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
   @BuiltValueEnumConst(wireName: r'calendar')
   static const PremiumFeature calendar = _$calendar;
 
-  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
+  @BuiltValueEnumConst(wireName: r'buyingAdvisor')
+  static const PremiumFeature buyingAdvisor = _$buyingAdvisor;
+
+  /// A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
   @BuiltValueEnumConst(wireName: r'unknown_default_open_api', fallback: true)
   static const PremiumFeature unknownDefaultOpenApi = _$unknownDefaultOpenApi;
 

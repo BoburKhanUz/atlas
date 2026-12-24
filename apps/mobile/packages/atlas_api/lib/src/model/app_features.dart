@@ -15,6 +15,7 @@ part 'app_features.g.dart';
 /// * [colorProfile] - The colour profile takes a new analysis.
 /// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 /// * [emailVerification] - Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
+/// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
 @BuiltValue()
 abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The stylist chat takes new messages.
@@ -32,6 +33,10 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
   @BuiltValueField(wireName: r'emailVerification')
   bool? get emailVerification;
+
+  /// The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+  @BuiltValueField(wireName: r'buyingAdvisor')
+  bool? get buyingAdvisor;
 
   AppFeatures._();
 
@@ -68,6 +73,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
       yield r'emailVerification';
       yield serializers.serialize(object.emailVerification, specifiedType: const FullType(bool));
     }
+    if (object.buyingAdvisor != null) {
+      yield r'buyingAdvisor';
+      yield serializers.serialize(object.buyingAdvisor, specifiedType: const FullType(bool));
+    }
   }
 
   @override
@@ -102,6 +111,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
         case r'emailVerification':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.emailVerification = valueDes;
+          break;
+        case r'buyingAdvisor':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.buyingAdvisor = valueDes;
           break;
         default:
           unhandled.add(key);

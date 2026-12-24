@@ -156,6 +156,10 @@ type apiOptions struct {
 	sms accounts.SMSSender
 	// queue replaces the job queue (River on the test's database).
 	queue accounts.Queue
+	// checkEnv is the environment the purchase checks' analyzer is made
+	// for (app.CheckAnalyzer): the test environment when empty, where the
+	// mock may analyse.
+	checkEnv config.Env
 	// weather replaces the weather provider (the mock).
 	weather weather.Provider
 	// ai replaces the AI configuration (the mock everywhere, the rollout
@@ -243,6 +247,9 @@ type api struct {
 	analyses *wardrobe.Analyses
 	// analysisQueue queues them.
 	analysisQueue wardrobe.AnalysisQueue
+	// checkAnalyses run the analysis job of a purchase check
+	// (analyseCheck).
+	checkAnalyses *wardrobe.CheckAnalyses
 	// stylist admits the chat's messages and answers them (answerAll).
 	stylist *stylist.Service
 	// picker asks for the stylist's outfit choices and makes them (pickAll).
@@ -363,6 +370,18 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		t.Fatalf("the queue %T does not queue analyses", queue)
 	}
 	a.analysisQueue = uploadQueue
+	checkQueue, ok := queue.(wardrobe.CheckQueue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue purchase checks", queue)
+	}
+	checkEnv := o.checkEnv
+	if checkEnv == "" {
+		checkEnv = config.Test
+	}
+	checkAnalyzer := newCheckAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt, tiers, checkEnv, a.policy.VisionAIAllowed)
+	a.checkAnalyses = wardrobe.NewCheckAnalyses(wardrobe.AnalysesConfig{
+		Pool: pool, Images: a.images, Analyzer: checkAnalyzer, Events: ai.NewMonitor(log, "test"), Log: log,
+	})
 	keys := idempotency.New(pool)
 	aiSettings := testAI(t)
 	if o.ai != nil {
@@ -401,6 +420,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
+			Tiers: tiers,
+		}),
+		Checks: wardrobe.NewChecks(wardrobe.ChecksConfig{
+			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: checkAnalyzer, Limiter: limiter, Keys: keys, Queue: checkQueue, Log: log,
 			Tiers: tiers,
 		}),
 		Stylist:         a.stylist,

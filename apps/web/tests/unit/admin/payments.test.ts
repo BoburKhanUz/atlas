@@ -30,7 +30,7 @@ describe('Obuna va to‘lovlar: money and limits', () => {
     expect(limitOf('50', 1, 1000)).toBe(50)
   })
   it('the limits’ request, or the boxes that are wrong', () => {
-    const limits = { stylistChat: 10, outfitExplanation: 10, clothingAnalysis: 30, colorAnalysis: 10 }
+    const limits = { stylistChat: 10, outfitExplanation: 10, clothingAnalysis: 30, colorAnalysis: 10, purchaseCheck: 3 }
     const draft = limitsDraft({ free: limits, premium: { ...limits, stylistChat: 50 } }, 100)
     expect(limitsRequest(draft)).toEqual({ body: { free: limits, premium: { ...limits, stylistChat: 50 }, freeWardrobeItems: 100 } })
     expect(limitsRequest({ ...draft, free: { ...draft.free, colorAnalysis: '0' }, freeWardrobeItems: '5' })).toEqual({ wrong: ['free.colorAnalysis', 'freeWardrobeItems'] })

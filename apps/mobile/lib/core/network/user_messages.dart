@@ -103,6 +103,8 @@ abstract final class UserMessages {
       ApiErrorCode.purchaseInvalid => _l.errorPurchaseInvalid,
       ApiErrorCode.purchaseInUse => _l.errorPurchaseInUse,
       ApiErrorCode.paymentUnavailable => _l.errorPaymentUnavailable,
+      // The server's own text names the minimum (BA2's purchase check).
+      ApiErrorCode.wardrobeTooSmall => null,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

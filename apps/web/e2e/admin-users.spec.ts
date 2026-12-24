@@ -245,7 +245,13 @@ test.describe('admin users', () => {
 
     const ai = page.getByRole('table', { name: 'AI foydalanish' })
     await expect(ai.getByRole('columnheader')).toHaveText(['Qism', 'Bugun', 'Kunlik limit', 'So‘nggi 30 kun'])
-    const names: Record<string, string> = { clothing_analysis: 'Kiyim tahlili', outfit_explanation: 'Obraz tushuntirishi', stylist_chat: 'Stilist suhbati', color_analysis: 'Rang tahlili' }
+    const names: Record<string, string> = {
+      clothing_analysis: 'Kiyim tahlili',
+      outfit_explanation: 'Obraz tushuntirishi',
+      stylist_chat: 'Stilist suhbati',
+      color_analysis: 'Rang tahlili',
+      purchase_check: 'Xarid maslahati',
+    }
     await expect(ai.locator('tbody tr')).toHaveCount(card.aiUse.length)
     for (const [i, use] of card.aiUse.entries()) {
       await expect(ai.locator('tbody tr').nth(i).getByRole('cell')).toHaveText([names[use.feature], String(use.today), String(use.dailyLimit), String(use.last30Days)])

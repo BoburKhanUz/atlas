@@ -53,7 +53,9 @@ func AllowlistDigest(userID string) string {
 // validation and monitoring apply to an eligible user as to any. The user
 // id is only hashed; the reason is a fixed code.
 func Eligible(feature Feature, userID string, rollout config.AIRollout) (bool, string) {
-	on := map[Feature]bool{StylistChat: rollout.Stylist, ClothingAnalysis: rollout.Vision, OutfitExplanation: rollout.Outfit}[feature]
+	// A purchase check's analysis is the garment analysis: the vision's
+	// switch and rollout decide it too.
+	on := map[Feature]bool{StylistChat: rollout.Stylist, ClothingAnalysis: rollout.Vision, OutfitExplanation: rollout.Outfit, PurchaseCheck: rollout.Vision}[feature]
 	switch {
 	case !on:
 		return false, FeatureDisabled

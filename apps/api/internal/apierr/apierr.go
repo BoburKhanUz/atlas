@@ -66,6 +66,8 @@ const (
 	PurchaseInvalid      Code = "PURCHASE_INVALID"
 	PurchaseInUse        Code = "PURCHASE_IN_USE"
 	PaymentUnavailable   Code = "PAYMENT_UNAVAILABLE"
+	// The buying advisor (BA2, docs/plan/BA2.md).
+	WardrobeTooSmall Code = "WARDROBE_TOO_SMALL"
 )
 
 type entry struct {
@@ -192,6 +194,9 @@ var table = map[Code]entry{
 	PaymentUnavailable: {http.StatusServiceUnavailable, i18n.T("To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
 		"The payment service is not available right now. Please try again in a little while.",
 		"Платёжный сервис сейчас недоступен. Попробуйте ещё раз немного позже.")},
+	// The buying advisor (BA2): the owner's text of the unhappy path.
+	WardrobeTooSmall: {http.StatusConflict, i18n.T("Avval garderobingizga kamida 3 ta kiyim qo‘shing.",
+		"First add at least 3 garments to your wardrobe.", "Сначала добавьте в гардероб хотя бы 3 вещи.")},
 }
 
 // order is the contract's order (for Codes).
@@ -200,6 +205,7 @@ var order = []Code{
 	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
+	WardrobeTooSmall,
 }
 
 // Codes returns every code, in the contract's order.

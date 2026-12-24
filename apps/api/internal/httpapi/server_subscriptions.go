@@ -80,7 +80,7 @@ func appSource(v subscriptions.Source) contract.EntitlementSource {
 func limitsBody(l subscriptions.Limits) contract.SubscriptionLimits {
 	out := contract.SubscriptionLimits{
 		StylistChat: l.StylistChat, OutfitExplanation: l.OutfitExplanation, ClothingAnalysis: l.ClothingAnalysis, ColorAnalysis: l.ColorAnalysis,
-		WardrobeItems: nullable.NewNullNullable[int](),
+		PurchaseCheck: l.PurchaseCheck, WardrobeItems: nullable.NewNullNullable[int](),
 	}
 	if l.WardrobeItems != nil {
 		out.WardrobeItems = nullable.NewNullableWithValue(*l.WardrobeItems)
@@ -403,6 +403,7 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 		return contract.AdminTierLimits{
 			StylistChat: b.Limit(t, appsettings.LimitStylistChat), OutfitExplanation: b.Limit(t, appsettings.LimitOutfitExplanation),
 			ClothingAnalysis: b.Limit(t, appsettings.LimitClothingAnalysis), ColorAnalysis: b.Limit(t, appsettings.LimitColorAnalysis),
+			PurchaseCheck: b.Limit(t, appsettings.LimitPurchaseCheck),
 		}
 	}
 	price := func(p *int64) nullable.Nullable[int] {
@@ -414,6 +415,7 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 		PremiumOnly: contract.AdminPremiumOnly{
 			ColorProfile: b.IsPremiumOnly(appsettings.PremiumColorProfile), WardrobeInsights: b.IsPremiumOnly(appsettings.PremiumWardrobeInsights),
 			UnlimitedWardrobe: b.IsPremiumOnly(appsettings.PremiumUnlimitedWardrobe), Calendar: b.IsPremiumOnly(appsettings.PremiumCalendar),
+			BuyingAdvisor: b.IsPremiumOnly(appsettings.PremiumBuyingAdvisor),
 		},
 		Policy: contract.AdminPaymentsPolicy(s.appPolicy(ctx).State),
 	}
@@ -486,6 +488,7 @@ func (s *Server) PutAdminPaymentsLimits(ctx context.Context, request contract.Pu
 		values[appsettings.KeyTierLimit(t, appsettings.LimitOutfitExplanation)] = text(strconv.Itoa(l.OutfitExplanation))
 		values[appsettings.KeyTierLimit(t, appsettings.LimitClothingAnalysis)] = text(strconv.Itoa(l.ClothingAnalysis))
 		values[appsettings.KeyTierLimit(t, appsettings.LimitColorAnalysis)] = text(strconv.Itoa(l.ColorAnalysis))
+		values[appsettings.KeyTierLimit(t, appsettings.LimitPurchaseCheck)] = text(strconv.Itoa(l.PurchaseCheck))
 	}
 	body, err := s.savePayments(ctx, values)
 	if err != nil {
@@ -502,6 +505,7 @@ func (s *Server) PutAdminPaymentsFeatures(ctx context.Context, request contract.
 		appsettings.KeyPremiumOnly(appsettings.PremiumWardrobeInsights):  text(strconv.FormatBool(b.WardrobeInsights)),
 		appsettings.KeyPremiumOnly(appsettings.PremiumUnlimitedWardrobe): text(strconv.FormatBool(b.UnlimitedWardrobe)),
 		appsettings.KeyPremiumOnly(appsettings.PremiumCalendar):          text(strconv.FormatBool(b.Calendar)),
+		appsettings.KeyPremiumOnly(appsettings.PremiumBuyingAdvisor):     text(strconv.FormatBool(b.BuyingAdvisor)),
 	})
 	if err != nil {
 		return nil, err

@@ -82,12 +82,14 @@ func (a *api) paymentsOn(token string) {
 func (a *api) features(token string, colorProfile, insights, unlimited, calendar bool) {
 	a.t.Helper()
 	a.is(a.putPayments(token, "features", map[string]any{
-		"colorProfile": colorProfile, "wardrobeInsights": insights, "unlimitedWardrobe": unlimited, "calendar": calendar,
+		"colorProfile": colorProfile, "wardrobeInsights": insights, "unlimitedWardrobe": unlimited, "calendar": calendar, "buyingAdvisor": true,
 	}), http.StatusOK, "")
 }
 
+// tierLimits are a tier's limits; the purchase check's (BA2) is the colour
+// analysis's.
 func tierLimits(chat, outfit, clothing, colour int) map[string]any {
-	return map[string]any{"stylistChat": chat, "outfitExplanation": outfit, "clothingAnalysis": clothing, "colorAnalysis": colour}
+	return map[string]any{"stylistChat": chat, "outfitExplanation": outfit, "clothingAnalysis": clothing, "colorAnalysis": colour, "purchaseCheck": colour}
 }
 
 func (a *api) entitlement(m mobileSession) map[string]any {
@@ -256,7 +258,7 @@ func TestSwitchingPaymentsOffKeepsPaidPremiumToItsEnd(t *testing.T) {
 		}
 		// Premium's limits, but never below the server's own (which hold
 		// for everyone else now): clothing analysis is the server's 30.
-		if got := compactJSON(t, e["limits"]); got != `{"clothingAnalysis":30,"colorAnalysis":12,"outfitExplanation":30,"stylistChat":50,"wardrobeItems":null}` {
+		if got := compactJSON(t, e["limits"]); got != `{"clothingAnalysis":30,"colorAnalysis":12,"outfitExplanation":30,"purchaseCheck":12,"stylistChat":50,"wardrobeItems":null}` {
 			t.Errorf("%s's limits after the switch went off: %s", who, got)
 		}
 		sameStrings(t, who+"'s locked features", e["lockedFeatures"])
@@ -378,8 +380,8 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	got := a.adminPayments(token)
 	a.is(got, http.StatusOK, "")
 	want := `{"counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"enabled":false,"freeWardrobeItems":10,` +
-		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"stylistChat":50}},` +
-		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
+		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"purchaseCheck":3,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"purchaseCheck":20,"stylistChat":50}},` +
+		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"buyingAdvisor":true,"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
 		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"switchStored":false,"trialDays":7,"yearlyTiyin":null}`
 	if section(t, got, "payments") != want {
 		t.Errorf("payments\n got %s\nwant %s", section(t, got, "payments"), want)
@@ -402,7 +404,7 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 
 	a.paymentsOn(token)
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(5, 20, 8, 3), "premium": tierLimits(60, 40, 70, 12), "freeWardrobeItems": 120}), http.StatusOK, "")
-	saved := a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": true})
+	saved := a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": true, "buyingAdvisor": true})
 	a.is(saved, http.StatusOK, "")
 	p := saved.body["payments"].(map[string]any)
 	if p["enabled"] != true || p["switchStored"] != true || p["monthlyTiyin"] != float64(monthlyTiyin) || p["freeWardrobeItems"] != 120.0 ||
@@ -412,7 +414,7 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	// The website sells at once.
 	plans := a.publicJSON("/api/v1/billing/plans")
 	if !strings.Contains(plans, `"enabled":true,"monthlyTiyin":4900000`) || !strings.Contains(plans, `"providers":["click","payme"]`) ||
-		!strings.Contains(plans, `"premiumFeatures":["wardrobeInsights","unlimitedWardrobe","calendar"]`) {
+		!strings.Contains(plans, `"premiumFeatures":["wardrobeInsights","unlimitedWardrobe","calendar","buyingAdvisor"]`) {
 		t.Errorf("plans: %s", plans)
 	}
 
@@ -637,8 +639,8 @@ func TestPremiumOnlyFeaturesAreLockedForFreeUsers(t *testing.T) {
 	}
 
 	e := a.entitlement(m)
-	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
-	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
+	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe", "buyingAdvisor")
+	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe", "buyingAdvisor")
 	if e["limits"].(map[string]any)["wardrobeItems"] != 10.0 || e["premiumLimits"].(map[string]any)["wardrobeItems"] != nil {
 		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
 	}

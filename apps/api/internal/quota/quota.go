@@ -31,12 +31,15 @@ var limits = map[ai.Feature]int32{
 	ai.ColorAnalysis:    10,
 	// One call per generation of outfits.
 	ai.OutfitExplanation: 10,
+	// One unit per purchase check (its analysis and its verdict text), the
+	// limit while payments are off (owner decision, 2026-12-24).
+	ai.PurchaseCheck: 5,
 }
 
 // Limited are the features with a daily limit, in the order the admin
 // panel lists the parts of the app (docs/plan/B8.md, "AI markazi").
 func Limited() []ai.Feature {
-	return []ai.Feature{ai.ClothingAnalysis, ai.OutfitExplanation, ai.StylistChat, ai.ColorAnalysis}
+	return []ai.Feature{ai.ClothingAnalysis, ai.OutfitExplanation, ai.StylistChat, ai.ColorAnalysis, ai.PurchaseCheck}
 }
 
 // Limit is a feature's calls per user and day; ok is false for a feature

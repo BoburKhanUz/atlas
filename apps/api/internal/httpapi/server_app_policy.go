@@ -56,8 +56,13 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
 	// The e-mail code at registration (B9) likewise: the switch and mail.
 	emailCode := p.Features.EmailCodeOn && s.s.Accounts.MailEnabled()
+	// The buying advisor (BA2): its entry points show while the switch is
+	// on; a check also needs the vision AI, which the check's own refusal
+	// says.
+	buyingAdvisor := p.Features.BuyingAdvisorOn
 	body.Features = &contract.AppFeatures{
 		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailVerification: &emailCode,
+		BuyingAdvisor: &buyingAdvisor,
 	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
@@ -190,6 +195,10 @@ func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.P
 	// released before it saves the others.
 	if b.EmailVerification != nil {
 		values[appsettings.KeyFeatureEmailCode] = value(*b.EmailVerification)
+	}
+	// So is the buying advisor's (BA2).
+	if b.BuyingAdvisor != nil {
+		values[appsettings.KeyFeatureBuyingAdvisor] = value(*b.BuyingAdvisor)
 	}
 	settings, err := s.saveSettings(ctx, values)
 	if err != nil {

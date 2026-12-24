@@ -82,3 +82,25 @@ func TestTheEmailCodeSwitchIsOffUnlessTurnedOn(t *testing.T) {
 		t.Error("the switch is not one of the feature keys under its name")
 	}
 }
+
+// The buying advisor's switch (BA2, owner decision 3 of 2026-12-24) is off
+// unless stored as "true": nothing stored and a value that is not valid
+// leave it off.
+func TestTheBuyingAdvisorIsOffUnlessTurnedOn(t *testing.T) {
+	t.Parallel()
+	if appsettings.KeyFeatureBuyingAdvisor != "features.buyingAdvisor" || !slices.Contains(appsettings.FeatureKeys, appsettings.KeyFeatureBuyingAdvisor) {
+		t.Fatal("the switch's key")
+	}
+	if got := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureBuyingAdvisor: "true"}).Features; got != (appsettings.Features{BuyingAdvisorOn: true}) {
+		t.Errorf("stored true: %+v", got)
+	}
+	for _, v := range []string{"false", "yes", ""} {
+		p := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureBuyingAdvisor: v})
+		if p.Features.BuyingAdvisorOn {
+			t.Errorf("stored %q: on", v)
+		}
+		if invalid := slices.Contains(p.Invalid, appsettings.KeyFeatureBuyingAdvisor); invalid == (v == "false") {
+			t.Errorf("stored %q: invalid %v", v, invalid)
+		}
+	}
+}

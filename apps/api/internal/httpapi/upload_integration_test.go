@@ -946,7 +946,7 @@ func TestOnlyTheUploadsHaveALargerBudget(t *testing.T) {
 		body, timeout := httpapi.RouteBudget(pattern)
 		wantBody, wantTimeout := int64(httpapi.DefaultBodyLimit), httpapi.RequestTimeout
 		switch pattern {
-		case "POST /api/v1/wardrobe/items", "POST /api/v1/color-profile/analyze":
+		case "POST /api/v1/wardrobe/items", "POST /api/v1/color-profile/analyze", "POST /api/v1/purchase-checks":
 			wantBody, wantTimeout = httpapi.UploadBodyLimit, httpapi.UploadTimeout
 		case "POST /api/v1/subscription/restore":
 			wantBody = httpapi.RestoreBodyLimit

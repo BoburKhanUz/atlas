@@ -45,11 +45,13 @@ type Services struct {
 	Profile  *profile.Service
 	Wardrobe *wardrobe.Service
 	Uploads  *wardrobe.Uploads
-	Weather  *weather.Service
-	Outfits  *outfits.Service
-	Stylist  *stylist.Service
-	Colors   *color.Service
-	Reports  *clienterrors.Service
+	// Checks are the buying advisor's purchase checks (BA2).
+	Checks  *wardrobe.Checks
+	Weather *weather.Service
+	Outfits *outfits.Service
+	Stylist *stylist.Service
+	Colors  *color.Service
+	Reports *clienterrors.Service
 	// AiReports takes the users' reports of AI content (Shikoyat qilish).
 	AiReports *aireports.Service
 	// Settings reads the values the owner edits in the admin panel: the

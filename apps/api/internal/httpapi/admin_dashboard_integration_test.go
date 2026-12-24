@@ -147,13 +147,15 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 		return jsonOf(t, map[string]any{"itemsAdded": items, "candidatesShown": candidates, "savedOutfits": saved, "stylistMessages": messages})
 	}
 	// bucket is a bucket's start with its new users and the calls of the
-	// four parts in the contract's order.
+	// five parts in the contract's order (the purchase check's, BA2, has
+	// none here).
 	bucket := func(start time.Time, newUsers int, clothing, outfit, stylist, color int) map[string]any {
 		return map[string]any{"start": start.UTC().Format(time.RFC3339), "newUsers": newUsers, "aiCalls": []any{
 			map[string]any{"feature": "clothing_analysis", "calls": clothing},
 			map[string]any{"feature": "outfit_explanation", "calls": outfit},
 			map[string]any{"feature": "stylist_chat", "calls": stylist},
 			map[string]any{"feature": "color_analysis", "calls": color},
+			map[string]any{"feature": "purchase_check", "calls": 0},
 		}}
 	}
 

@@ -11,11 +11,12 @@ import (
 )
 
 const anyStoredPicture = `-- name: AnyStoredPicture :one
-SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload"))::boolean AS present
+SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload")
+        OR EXISTS (SELECT 1 FROM "PurchaseCheck"))::boolean AS present
 `
 
-// Whether the database names any stored picture at all: an image row or an
-// upload.
+// Whether the database names any stored picture at all: an image row, an
+// upload or a purchase check.
 func (q *Queries) AnyStoredPicture(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, anyStoredPicture)
 	var present bool
@@ -364,6 +365,10 @@ UNION ALL
 SELECT up."storageKey", up."displayKey", up."thumbnailKey"
   FROM "WardrobeUpload" up
  WHERE up."userId" = ANY($1::text[])
+UNION ALL
+SELECT pc."storageKey", pc."displayKey", pc."thumbnailKey"
+  FROM "PurchaseCheck" pc
+ WHERE pc."userId" = ANY($1::text[])
 `
 
 type StoredKeysOfUsersRow struct {
@@ -372,8 +377,9 @@ type StoredKeysOfUsersRow struct {
 	ThumbnailKey *string
 }
 
-// Every storage key these users' items and uploads name (the sweep keeps
-// those files). By the owner indexes, not by reading the whole tables.
+// Every storage key these users' items, uploads and purchase checks name
+// (the sweep keeps those files). By the owner indexes, not by reading the
+// whole tables.
 func (q *Queries) StoredKeysOfUsers(ctx context.Context, userIds []string) ([]StoredKeysOfUsersRow, error) {
 	rows, err := q.db.Query(ctx, storedKeysOfUsers, userIds)
 	if err != nil {

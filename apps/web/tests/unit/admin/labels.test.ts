@@ -106,7 +106,7 @@ describe('the panel names every value the contract sends', () => {
   })
   it('AI parts, in the order of the charts', () => {
     expect(Object.keys(AI_PART_LABELS)).toEqual(schemas.AdminAiPart.properties.feature.enum)
-    expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili'])
+    expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili', 'Xarid maslahati'])
   })
   it('scheduled jobs, as docs/plan/B8.md words them', () => {
     expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish', wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish', stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash' })

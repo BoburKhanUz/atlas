@@ -77,6 +77,7 @@ const SETTING_LABELS: Record<string, string> = {
   'features.outfitAi': 'Obraz izohlarida AI',
   'features.smsSignIn': 'SMS orqali kirish',
   'features.emailVerification': 'Emailni kod bilan tasdiqlash',
+  'features.buyingAdvisor': 'Xarid maslahati',
   // Obuna va to‘lovlar (B11).
   'payments.enabled': 'To‘lovlar',
   'payments.price.monthly': 'Oylik narx (tiyin)',
@@ -85,15 +86,18 @@ const SETTING_LABELS: Record<string, string> = {
   'tier.free.outfit_explanation': 'Bepul: obraz tushuntirishi',
   'tier.free.clothing_analysis': 'Bepul: kiyim tahlili',
   'tier.free.color_analysis': 'Bepul: rang tahlili',
+  'tier.free.purchase_check': 'Bepul: xarid maslahati',
   'tier.free.wardrobeItems': 'Bepul garderob chegarasi',
   'tier.premium.stylist_chat': 'Premium: stilist suhbati',
   'tier.premium.outfit_explanation': 'Premium: obraz tushuntirishi',
   'tier.premium.clothing_analysis': 'Premium: kiyim tahlili',
   'tier.premium.color_analysis': 'Premium: rang tahlili',
+  'tier.premium.purchase_check': 'Premium: xarid maslahati',
   'premium.only.colorProfile': 'Faqat Premium: rang profili',
   'premium.only.wardrobeInsights': 'Faqat Premium: garderob balansi',
   'premium.only.unlimitedWardrobe': 'Faqat Premium: cheksiz garderob',
   'premium.only.calendar': 'Faqat Premium: kalendar',
+  'premium.only.buyingAdvisor': 'Faqat Premium: xarid maslahati',
 }
 
 export function settingLabel(key: string): string {

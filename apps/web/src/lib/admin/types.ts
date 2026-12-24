@@ -133,7 +133,8 @@ export type AdminSettings = {
  * Funksiyalar (P1.4): the owner's switches, the server's own AI switches (read only), and SMS sign-in (B9): off until
  * turned on, and working only when the server also has an SMS provider (serverSms, read only). The e-mail code at
  * registration (emailVerification, docs/plan/B9-email.md) is likewise off until turned on, and works only while the
- * server can send mail (serverMail, read only).
+ * server can send mail (serverMail, read only). The buying advisor (buyingAdvisor, docs/plan/BA2.md) is off until turned
+ * on, and checks garments only while the vision AI is on.
  */
 export type AdminFeatureSettings = {
   stylist: boolean
@@ -142,6 +143,7 @@ export type AdminFeatureSettings = {
   outfitAi: boolean
   smsSignIn: boolean
   emailVerification: boolean
+  buyingAdvisor: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
   serverSms: boolean
   serverMail: boolean
@@ -303,8 +305,8 @@ export type AdminAiReport = AdminAiReportRow & { note: string | null; content: A
 export type AdminAiReportReviewResponse = { report: AdminAiReportRow; review: AdminAiReportReview }
 
 /** Premium (B11): one tier's daily AI limits. */
-export type AdminTierLimits = { stylistChat: number; outfitExplanation: number; clothingAnalysis: number; colorAnalysis: number }
-export type AdminPremiumOnly = { colorProfile: boolean; wardrobeInsights: boolean; unlimitedWardrobe: boolean; calendar: boolean }
+export type AdminTierLimits = { stylistChat: number; outfitExplanation: number; clothingAnalysis: number; colorAnalysis: number; purchaseCheck: number }
+export type AdminPremiumOnly = { colorProfile: boolean; wardrobeInsights: boolean; unlimitedWardrobe: boolean; calendar: boolean; buyingAdvisor: boolean }
 
 /** GET /payments: the payments' settings as saved, the payment ways the server has keys for, the counts. */
 export type AdminPayments = {

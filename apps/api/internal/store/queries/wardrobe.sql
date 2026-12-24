@@ -111,8 +111,9 @@ SELECT img."storageKey", img."displayKey", img."thumbnailKey"
  WHERE item."userId" = ANY(sqlc.arg(user_ids)::text[]);
 
 -- name: StoredKeysOfUsers :many
--- Every storage key these users' items and uploads name (the sweep keeps
--- those files). By the owner indexes, not by reading the whole tables.
+-- Every storage key these users' items, uploads and purchase checks name
+-- (the sweep keeps those files). By the owner indexes, not by reading the
+-- whole tables.
 SELECT img."storageKey", img."displayKey", img."thumbnailKey"
   FROM "WardrobeItem" item
   JOIN "WardrobeImage" img ON img."wardrobeItemId" = item."id"
@@ -120,12 +121,17 @@ SELECT img."storageKey", img."displayKey", img."thumbnailKey"
 UNION ALL
 SELECT up."storageKey", up."displayKey", up."thumbnailKey"
   FROM "WardrobeUpload" up
- WHERE up."userId" = ANY(sqlc.arg(user_ids)::text[]);
+ WHERE up."userId" = ANY(sqlc.arg(user_ids)::text[])
+UNION ALL
+SELECT pc."storageKey", pc."displayKey", pc."thumbnailKey"
+  FROM "PurchaseCheck" pc
+ WHERE pc."userId" = ANY(sqlc.arg(user_ids)::text[]);
 
 -- name: AnyStoredPicture :one
--- Whether the database names any stored picture at all: an image row or an
--- upload.
-SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload"))::boolean AS present;
+-- Whether the database names any stored picture at all: an image row, an
+-- upload or a purchase check.
+SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload")
+        OR EXISTS (SELECT 1 FROM "PurchaseCheck"))::boolean AS present;
 
 -- name: WardrobeForStats :many
 -- What the user's wardrobe statistics read of each item (G1). The limit is
