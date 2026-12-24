@@ -14,7 +14,7 @@ A competitor is already in the stores, so the first release comes before the rem
 polish. In this order: W0 (done) → D1 (the owner's VPS; one server, GitHub Actions deploys
 it) → M6 and M7 (device testing, release readiness) → **the first release: Android first,
 free** (no subscription yet) → B11 (subscriptions) in the first update → a buying advisor
-(a photo of a garment in a shop compared with the user's wardrobe, a new stage after B11)
+(a photo of a garment in a shop compared with the user's wardrobe, a new stage after B11: BA2 below)
 → the rest. **Updated 2026-12-19** (below): R1–R3 come before the first release, and
 Russian comes with B11. Moved after the first release: B9/M8 (sign-up by code and
 SMS; the phone sign-in itself is built and R3 puts it first), B10/M3 (three languages), B12, M2, M4. iPhone follows Android (TestFlight needs
@@ -130,6 +130,12 @@ boshla", 2026-12-09). Subscriptions come in a later version.
 | G2 | The stylist's answer shows the wardrobe items it names as pictures, "Obraz sifatida saqlash", and quick replies ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh") (spec `G2.md`; started at `3b38c88`; **done** 2026-12-09, no prompt change: the owner approved the screens, "Ha davom et", and both review axes' findings are fixed) | Tests green; prompt approved; owner approves the screens |
 | G3 | A morning reminder on the phone (08:00 phone time by default, changeable or off) and a calendar: plan a saved outfit for a day and mark it "Kiydim"; worn counts later feed the statistics (spec `G3.md`; started at `6503fbd`; owner decisions 2026-12-10; server and app built and tested through `6844c04`, ADR 0014; the owner approved the screens and the refused-permission rule, "ha, keyingi bosqichga ot", 2026-12-10; the Android device check is still pending) | Tests green; checked on an Android device; owner approves the screens |
 | G4 | Background removal on iOS (Apple Vision, iOS 17+) and a studio backdrop with a soft shadow for cut-out items in the wardrobe grid (spec `G4.md`; started at `22f974b`; ADR 0015; built and tested through `163cf5a`, CI green including the new `ios` job (simulator build and native tests); the owner approved the look, "ha", 2026-12-10; the TestFlight check waits for the Apple account) | Tests green; iOS checked through TestFlight; owner approves |
+
+## Buying advisor (after B11)
+
+| Stage | Goal | Exit criteria |
+|---|---|---|
+| BA2 | The check before buying (BA1, the size passport, was removed on 2026-12-20; this keeps the advisor's planned second id): the user photographs a garment in a shop or picks a listing's screenshot; Lookly analyses it with the existing garment analysis and shows, from the user's own wardrobe and without adding the garment to it, how many outfits it makes (the best three as pictures), near-duplicates and similar items it already owns, the colour-profile fit, style notes and the gaps it fills, and a verdict ("Olsa arziydi", "O‘ylab ko‘ring", "Shart emas") decided by fixed rules and worded by AI with fixed texts as the fallback; "Sotib oldim — garderobga qo‘sh" makes it an item without a second analysis; checks kept 7 days; a new AI kind with per-tier limits, a feature switch and a Premium switch (spec `BA2.md`). **Spec written, waiting for owner decisions** (2026-12-24) | Rules, engine pairing and HTTP integration tests green; admin Playwright specs green; the prompt approved and evaluated live within the owner's cap; the app's tests green and its screens approved by the owner; the Android device check |
 
 ## Final
 
