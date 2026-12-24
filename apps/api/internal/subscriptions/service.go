@@ -554,7 +554,10 @@ func (s *Service) ApplyStoreToKnown(ctx context.Context, w StoreWord) (ok bool, 
 
 func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWord, restored bool) (store.Subscription, error) {
 	start, end := w.StartsAt.UTC(), w.EndsAt.UTC()
-	if w.Lapsed && w.SignedAt.Before(end) {
+	// A lapse ends access at the read; a revoked word keeps the purchase's
+	// own end (the revocation already ends access), so that a later word
+	// is compared with the refunded period, not with the time of the read.
+	if w.Lapsed && w.RevokedAt == nil && w.SignedAt.Before(end) {
 		end = w.SignedAt.UTC()
 	}
 	if !end.After(start) {
@@ -593,26 +596,52 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 	if existing.UserId != userID {
 		return store.Subscription{}, ErrPurchaseInUse
 	}
+	var update store.UpdateStoreSubscriptionParams
 	if existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
-		return existing, nil // an older word than the one recorded
+		if !lateGoogleRefund(w, existing) {
+			return existing, nil // an older word than the one recorded
+		}
+		// The refund is taken from the older word with Google's state then
+		// and its period's end (the refunded period, which a later word is
+		// compared with); the grant keeps the recorded word's stamp, so the
+		// words older than that one still change nothing.
+		refundedEnd := end
+		if !googleEnded(w.StoreState, w.RevokedAt) && existing.EndsAt.After(end) {
+			refundedEnd = existing.EndsAt // within the margin of the refunded period
+		}
+		update = store.UpdateStoreSubscriptionParams{
+			ID: existing.ID, Plan: existing.Plan, State: "revoked", StartsAt: existing.StartsAt, EndsAt: refundedEnd,
+			AutoRenew: false, ProductID: existing.ProductId, StoreState: &w.StoreState,
+			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt,
+		}
+	} else {
+		revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
+		// A Google refund holds: a later word about the refunded period
+		// (Google keeps a voided purchase's end in the future, and stamps
+		// every word with the time it was read) gives nothing back, and the
+		// grant keeps the refunded period. Only a new period, ending past
+		// the refunded one (a renewal or a resubscription), clears it; the
+		// database keeps microseconds, so a minute's margin is "past". A
+		// refund of a purchase Google ended (EXPIRED) is never cleared: an
+		// ended purchase does not renew (a new subscription is a new
+		// purchase token), so a later word of it is a stale read; the grant
+		// keeps Google's state at the refund, which says so. Not
+		// Apple's: Apple signs each word when it is made, so a later word
+		// without the revocation is Apple's own (REFUND_REVERSED gives the
+		// grant back), and an older one is ignored above.
+		storeState := &w.StoreState
+		if w.Source == GooglePlay && existing.State == "revoked" && w.RevokedAt == nil &&
+			(googleEnded(deref(existing.StoreState), existing.RevokedAt) || !end.After(existing.EndsAt.Add(time.Minute))) {
+			state, revokedAt, autoRenew = "revoked", existing.RevokedAt, false
+			start, end, storeState = existing.StartsAt, existing.EndsAt, existing.StoreState
+		}
+		update = store.UpdateStoreSubscriptionParams{
+			ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
+			AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: storeState,
+			StoreSignedAt: &signed, RevokedAt: revokedAt,
+		}
 	}
-	revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
-	// A Google refund holds: a later word about the refunded period (Google
-	// keeps a voided purchase's end in the future, and stamps every word
-	// with the time it was read) gives nothing back. Only a new period,
-	// ending past the refunded one (a renewal or a resubscription), clears
-	// it; the database keeps microseconds, so a minute's margin is "past".
-	// Not Apple's: Apple signs each word when it is made, so a later word
-	// without the revocation is Apple's own (REFUND_REVERSED gives the
-	// grant back), and an older one is ignored above.
-	if w.Source == GooglePlay && existing.State == "revoked" && w.RevokedAt == nil && !end.After(existing.EndsAt.Add(time.Minute)) {
-		state, revokedAt, autoRenew = "revoked", existing.RevokedAt, false
-	}
-	row, err := q.UpdateStoreSubscription(ctx, store.UpdateStoreSubscriptionParams{
-		ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
-		AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: &w.StoreState,
-		StoreSignedAt: &signed, RevokedAt: revokedAt,
-	})
+	row, err := q.UpdateStoreSubscription(ctx, update)
 	if err != nil {
 		return store.Subscription{}, fmt.Errorf("subscriptions: update the purchase: %w", err)
 	}
@@ -622,6 +651,46 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 		}
 	}
 	return row, nil
+}
+
+// lateGoogleRefund says whether an older Google word than the one recorded
+// still takes the purchase back. Google stamps a word with the time the
+// server read the purchase, so a refund (a voided purchase, a revocation)
+// can be read before another word about the purchase (the app's
+// submission or restore, another notification) and recorded after it; no
+// later word repeats the refund, so dropping it as older would leave the
+// refunded purchase giving Premium to its period's end. The refund is kept
+// unless the recorded word is about a new period, ending past the refunded
+// one: the rule a refund recorded first follows (a renewal, a recovery from
+// hold), so the order the two words are recorded in gives the same result.
+// A refund of a purchase Google ended (EXPIRED) is kept whatever the
+// recorded word says: an ended purchase does not renew, so a word showing
+// it running is a read from before the refund. Apple signs each word when
+// it is made, so an older Apple word stays older.
+func lateGoogleRefund(w StoreWord, existing store.Subscription) bool {
+	if w.Source != GooglePlay || w.RevokedAt == nil || existing.State == "revoked" {
+		return false
+	}
+	return googleEnded(w.StoreState, w.RevokedAt) || !existing.EndsAt.After(w.EndsAt.UTC().Add(time.Minute))
+}
+
+// GoogleStateExpired is Google Play's state of a subscription that has ended
+// for good (SubscriptionPurchaseV2.subscriptionState): it never renews; a
+// new subscription is a new purchase token.
+const GoogleStateExpired = "SUBSCRIPTION_STATE_EXPIRED"
+
+// googleEnded says whether a Google refund is of a purchase Google ended:
+// its state at the refund is EXPIRED (a revocation ends it), not a refund of
+// an order whose purchase runs on (active, cancelled, on hold, paused).
+func googleEnded(storeState string, revokedAt *time.Time) bool {
+	return revokedAt != nil && storeState == GoogleStateExpired
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // storeEvents are the history entries a store's word makes: what changed.
