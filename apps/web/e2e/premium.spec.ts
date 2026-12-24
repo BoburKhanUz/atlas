@@ -15,7 +15,7 @@ const PLANS = {
   monthlyTiyin: 4_900_000,
   yearlyTiyin: 49_000_000,
   trialDays: 7,
-  premiumFeatures: ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe'],
+  premiumFeatures: ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe', 'buyingAdvisor'],
   premiumLimits: { stylistChat: 50, outfitExplanation: 30, clothingAnalysis: 50, colorAnalysis: 10, purchaseCheck: 20, wardrobeItems: null },
   providers: ['click', 'payme'],
 }
@@ -59,6 +59,8 @@ test.describe('the website’s Premium', () => {
     await page.goto('/premium')
     await expect(page.getByRole('heading', { name: 'Premium’da nimalar bor' })).toBeVisible()
     await expect(page.getByText('Garderob balansi va maslahatlar')).toBeVisible()
+    await expect(page.getByText('Xarid maslahati: do‘kondagi kiyim garderobingizga mosmi')).toBeVisible()
+    await expect(page.getByText(/premium\.features\./)).toHaveCount(0)
     await expect(page.getByText('Ko‘proq AI: kuniga 50 ta stilist xabari, 50 ta kiyim tahlili')).toBeVisible()
 
     // A wrong password is the server's refusal.

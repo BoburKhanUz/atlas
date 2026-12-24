@@ -825,6 +825,7 @@
       "checksAddedShareNote": "Tahlil qilingan tekshiruvlardan",
       "checksNoShare": "tahlil qilingani yo‘q",
       "chartChecks": "Tekshiruvlar",
+      "chartReady": "Tahlil qilingan",
       "chartAdded": "Qo‘shilgan"
     },
     "clientErrors": {
@@ -938,7 +939,8 @@
       "colorProfile": "Rang profili: sizga mos ranglar",
       "wardrobeInsights": "Garderob balansi va maslahatlar",
       "unlimitedWardrobe": "Cheksiz garderob",
-      "calendar": "Obrazlar kalendari"
+      "calendar": "Obrazlar kalendari",
+      "buyingAdvisor": "Xarid maslahati: do‘kondagi kiyim garderobingizga mosmi"
     },
     "limits": "Ko‘proq AI: kuniga {chat} ta stilist xabari, {analysis} ta kiyim tahlili",
     "trialNote": "Ilovada {days} kunlik bepul sinov bor (har bir hisobga bir marta).",

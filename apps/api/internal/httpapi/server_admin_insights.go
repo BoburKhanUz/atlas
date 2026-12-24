@@ -48,7 +48,7 @@ func (s *Server) GetAdminAnalytics(ctx context.Context, _ contract.GetAdminAnaly
 		Days: []contract.AdminPurchaseCheckDay{}, Checks: pc.Checks, Ready: pc.Ready, Added: pc.Added, AddedShare: optionalNumber(pc.AddedShare),
 	}
 	for _, d := range pc.Days {
-		out.PurchaseChecks.Days = append(out.PurchaseChecks.Days, contract.AdminPurchaseCheckDay{Day: d.Day.Format(dayFormat), Checks: d.Checks, Added: d.Added})
+		out.PurchaseChecks.Days = append(out.PurchaseChecks.Days, contract.AdminPurchaseCheckDay{Day: d.Day.Format(dayFormat), Checks: d.Checks, Ready: d.Ready, Added: d.Added})
 	}
 	return contract.GetAdminAnalytics200JSONResponse(out), nil
 }

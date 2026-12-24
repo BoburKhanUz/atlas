@@ -477,3 +477,51 @@ func TestSweepKeepsTheFilesOfAPurchaseCheck(t *testing.T) {
 		t.Errorf("stored %v, report %+v", got, report)
 	}
 }
+
+// chunks is a store that records each removal's keys and whether its
+// context had a deadline of its own.
+type chunks struct {
+	storage.Store
+	mu        *sync.Mutex
+	calls     *[]int
+	deadlines *[]time.Time
+}
+
+func (s chunks) Delete(ctx context.Context, keys ...string) error {
+	s.mu.Lock()
+	*s.calls = append(*s.calls, len(keys))
+	d, _ := ctx.Deadline()
+	*s.deadlines = append(*s.deadlines, d)
+	s.mu.Unlock()
+	return s.Store.Delete(ctx, keys...)
+}
+
+// The expired checks are removed in chunks, each chunk's rows with its
+// files and the files' removal under its own time limit: a backlog never
+// spends one short limit on hundreds of files and leaves shop photos past
+// their 7 days.
+func TestExpiredChecksAreRemovedInChunksEachWithItsOwnTimeLimit(t *testing.T) {
+	t.Parallel()
+	w := newSweepWorld(t)
+	const n = 2*wardrobe.CheckRemovalChunk + 7
+	for i := range n {
+		w.check("u_old", key("u_old", i, ".jpg"), key("u_old", i, "_display.webp"), key("u_old", i, "_thumb.webp"))
+	}
+	w.exec(`UPDATE "PurchaseCheck" SET state = 'ready', category = 'shirt', "analyzedAt" = now(), "createdAt" = now() - interval '8 days'`)
+	var mu sync.Mutex
+	var calls []int
+	var deadlines []time.Time
+	images := chunks{w.images, &mu, &calls, &deadlines}
+	removed, err := wardrobe.New(w.pool, images, slog.New(slog.DiscardHandler)).RemoveExpiredChecks(context.Background(), 500)
+	if err != nil || removed != n {
+		t.Fatalf("removed %d, %v", removed, err)
+	}
+	if !slices.Equal(calls, []int{3 * wardrobe.CheckRemovalChunk, 3 * wardrobe.CheckRemovalChunk, 3 * 7}) {
+		t.Errorf("removals of %v files", calls)
+	}
+	for i, d := range deadlines {
+		if d.IsZero() || (i > 0 && !d.After(deadlines[i-1])) {
+			t.Errorf("removal %d's deadline %v (all %v)", i, d, deadlines)
+		}
+	}
+}

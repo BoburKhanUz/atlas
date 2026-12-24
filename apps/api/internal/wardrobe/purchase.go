@@ -523,36 +523,58 @@ func (c *Checks) Delete(ctx context.Context, userID, id string) error {
 	return nil
 }
 
+// CheckRemovalChunk is how many expired checks are removed together: their
+// rows, then their files under a time limit of their own.
+const CheckRemovalChunk = 50
+
 // RemoveExpiredChecks removes up to limit checks older than ChecksKept that
 // are not analysing, with the files of those that were not added, and says
-// how many it removed. A file that cannot be removed is logged and left to
-// the sweep.
+// how many it removed. It works in chunks of CheckRemovalChunk, each
+// chunk's files removed under their own time limit, so a backlog's files
+// are not cut short by one limit for all; it stops early when ctx ends,
+// leaving the rest (rows and files together) to the next run. A file that
+// cannot be removed is logged and left to the sweep.
 func (s *Service) RemoveExpiredChecks(ctx context.Context, limit int) (int, error) {
 	q := store.New(s.pool)
 	now, err := q.WardrobeNow(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("wardrobe: clock: %w", err)
 	}
-	rows, err := q.DeleteExpiredPurchaseChecks(ctx, store.DeleteExpiredPurchaseChecksParams{
-		Before: now.Add(-ChecksKept).UTC(), RowLimit: int32(limit),
-	})
-	if err != nil {
-		return 0, fmt.Errorf("wardrobe: remove expired purchase checks: %w", err)
+	removed := 0
+	for removed < limit && ctx.Err() == nil {
+		chunk := min(CheckRemovalChunk, limit-removed)
+		rows, err := q.DeleteExpiredPurchaseChecks(ctx, store.DeleteExpiredPurchaseChecksParams{
+			Before: now.Add(-ChecksKept).UTC(), RowLimit: int32(chunk),
+		})
+		if err != nil {
+			return removed, fmt.Errorf("wardrobe: remove expired purchase checks: %w", err)
+		}
+		s.removeCheckFiles(ctx, rows)
+		removed += len(rows)
+		if len(rows) < chunk {
+			break
+		}
 	}
+	return removed, nil
+}
+
+// removeCheckFiles removes the files of removed checks that were not added
+// (an added check's files are the item's), under a time limit of its own.
+func (s *Service) removeCheckFiles(ctx context.Context, rows []store.DeleteExpiredPurchaseChecksRow) {
 	var keys []string
 	for _, row := range rows {
 		if row.BoughtAt == nil {
 			keys = append(keys, row.StorageKey, row.DisplayKey, row.ThumbnailKey)
 		}
 	}
-	if len(keys) > 0 {
-		removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
-		defer cancel()
-		if err := s.images.Delete(removeCtx, keys...); err != nil {
-			s.log.Warn("wardrobe: files of expired purchase checks not removed; the sweep removes them", "checks", len(rows), "err", err.Error())
-		}
+	if len(keys) == 0 {
+		return
 	}
-	return len(rows), nil
+	removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
+	defer cancel()
+	if err := s.images.Delete(removeCtx, keys...); err != nil {
+		s.log.Warn("wardrobe: files of expired purchase checks not removed; the sweep removes them", "checks", len(rows), "err", err.Error())
+	}
 }
 
 // checkOf reads a stored check: the garment only once it is ready, its

@@ -42,6 +42,10 @@ func New(pool *pgxpool.Pool, policy PolicySource, log *slog.Logger) *Service {
 	return &Service{pool: pool, q: store.New(pool), policy: policy, log: log}
 }
 
+// Policy is the app's policy in force: the payments' settings and the
+// feature switches.
+func (s *Service) Policy(ctx context.Context) appsettings.Policy { return s.policy.Current(ctx).Policy }
+
 // Billing is the payments' settings in force; while none could ever be
 // read, payments are off (nothing is sold, nothing is locked).
 func (s *Service) Billing(ctx context.Context) appsettings.Billing {
@@ -177,7 +181,8 @@ type Entitlement struct {
 // at the first read while payments are on (the app gives it to the store
 // with a purchase); while they are off there is none to give.
 func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, error) {
-	b := s.Billing(ctx)
+	policy := s.policy.Current(ctx).Policy
+	b := policy.Billing
 	token, err := s.storeToken(ctx, userID, b.Enabled)
 	if err != nil {
 		return Entitlement{}, err
@@ -195,7 +200,7 @@ func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, 
 	if b.Enabled {
 		premium := Access{PaymentsOn: true, Premium: true, billing: b}.limits()
 		e.PremiumLimits = &premium
-		for _, f := range appsettings.PremiumFeatureNames {
+		for _, f := range offered(policy.Features) {
 			if b.IsPremiumOnly(f) {
 				e.PremiumFeatures = append(e.PremiumFeatures, f)
 			}
@@ -207,15 +212,30 @@ func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, 
 	return e, nil
 }
 
+// offered are the Premium-only features that exist for users now: the
+// buying advisor only while its switch is on (it ships off), so Premium
+// never promises, and a free user is never told is locked, a feature
+// nobody can use.
+func offered(f appsettings.Features) []string {
+	out := make([]string, 0, len(appsettings.PremiumFeatureNames))
+	for _, name := range appsettings.PremiumFeatureNames {
+		if name == appsettings.PremiumBuyingAdvisor && !f.BuyingAdvisorOn {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 // PremiumFeatures are the features only Premium has now (the website's
 // plans); empty while payments are off.
-func PremiumFeatures(b appsettings.Billing) []string {
+func PremiumFeatures(p appsettings.Policy) []string {
 	out := []string{}
-	if !b.Enabled {
+	if !p.Billing.Enabled {
 		return out
 	}
-	for _, f := range appsettings.PremiumFeatureNames {
-		if b.IsPremiumOnly(f) {
+	for _, f := range offered(p.Features) {
+		if p.Billing.IsPremiumOnly(f) {
 			out = append(out, f)
 		}
 	}

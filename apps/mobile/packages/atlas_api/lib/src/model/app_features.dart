@@ -15,7 +15,7 @@ part 'app_features.g.dart';
 /// * [colorProfile] - The colour profile takes a new analysis.
 /// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 /// * [emailVerification] - Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
-/// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+/// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
 @BuiltValue()
 abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The stylist chat takes new messages.
@@ -34,7 +34,7 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   @BuiltValueField(wireName: r'emailVerification')
   bool? get emailVerification;
 
-  /// The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+  /// The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
   @BuiltValueField(wireName: r'buyingAdvisor')
   bool? get buyingAdvisor;
 

@@ -327,9 +327,11 @@ func (s *Server) AddPurchaseCheckToWardrobe(ctx context.Context, request contrac
 	case err != nil:
 		return nil, err
 	}
+	// The item can be deleted (another device) between the addition and
+	// this read: NOT_FOUND, as any item gone.
 	item, err := s.s.Wardrobe.Get(ctx, id.UserID, added.ItemID)
 	if err != nil {
-		return nil, err
+		return nil, wardrobeError(err)
 	}
 	return checkAddedResponse{body: wardrobeItemOnly{Item: s.itemBody(item)}, again: added.Again}, nil
 }
@@ -398,6 +400,10 @@ func (s *Server) resultBody(a wardrobe.Advice, c wardrobe.Check, lang i18n.Lang,
 		ColorFit: checkColorFitBody{Locked: r.Color.Locked, HasProfile: r.Color.HasProfile},
 		Style:    checkStyleBody{DislikedStyle: r.Style.DislikedStyle, DislikedColor: r.Style.DislikedColor, Matches: r.Style.Matches},
 		Gaps:     make([]checkGapBody, len(r.Gaps)),
+	}
+	if r.Style.Matches {
+		label := advisor.StyleMatchesLabel().In(lang)
+		body.Style.Label = &label
 	}
 	if r.Slot != "" {
 		slot := string(r.Slot)
@@ -515,9 +521,10 @@ type checkColorFitBody struct {
 }
 
 type checkStyleBody struct {
-	DislikedStyle bool `json:"dislikedStyle"`
-	DislikedColor bool `json:"dislikedColor"`
-	Matches       bool `json:"matches"`
+	DislikedStyle bool    `json:"dislikedStyle"`
+	DislikedColor bool    `json:"dislikedColor"`
+	Matches       bool    `json:"matches"`
+	Label         *string `json:"label"`
 }
 
 type checkGapBody struct {

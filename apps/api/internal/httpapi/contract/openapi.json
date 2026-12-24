@@ -7523,6 +7523,11 @@
             "minimum": 0,
             "description": "Purchase checks made that day."
           },
+          "ready": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, analysed: a verdict was shown."
+          },
           "added": {
             "type": "integer",
             "minimum": 0,
@@ -7532,6 +7537,7 @@
         "required": [
           "day",
           "checks",
+          "ready",
           "added"
         ],
         "type": "object"
@@ -8124,7 +8130,7 @@
           },
           "buyingAdvisor": {
             "type": "boolean",
-            "description": "The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off."
+            "description": "The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off."
           }
         },
         "required": [
@@ -10085,6 +10091,43 @@
           }
         }
       },
+      "AdminTierLimitsRequest": {
+        "type": "object",
+        "required": [
+          "stylistChat",
+          "outfitExplanation",
+          "clothingAnalysis",
+          "colorAnalysis"
+        ],
+        "properties": {
+          "stylistChat": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "outfitExplanation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "clothingAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "colorAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "purchaseCheck": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "description": "A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept."
+      },
       "AdminPremiumOnly": {
         "type": "object",
         "additionalProperties": false,
@@ -10309,10 +10352,10 @@
         ],
         "properties": {
           "free": {
-            "$ref": "#/components/schemas/AdminTierLimits"
+            "$ref": "#/components/schemas/AdminTierLimitsRequest"
           },
           "premium": {
-            "$ref": "#/components/schemas/AdminTierLimits"
+            "$ref": "#/components/schemas/AdminTierLimitsRequest"
           },
           "freeWardrobeItems": {
             "type": "integer",
@@ -10322,7 +10365,31 @@
         }
       },
       "AdminPaymentsFeaturesRequest": {
-        "$ref": "#/components/schemas/AdminPremiumOnly"
+        "type": "object",
+        "required": [
+          "colorProfile",
+          "wardrobeInsights",
+          "unlimitedWardrobe",
+          "calendar"
+        ],
+        "description": "The Premium-only switches as the admin panel sends them; buyingAdvisor may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.",
+        "properties": {
+          "colorProfile": {
+            "type": "boolean"
+          },
+          "wardrobeInsights": {
+            "type": "boolean"
+          },
+          "unlimitedWardrobe": {
+            "type": "boolean"
+          },
+          "calendar": {
+            "type": "boolean"
+          },
+          "buyingAdvisor": {
+            "type": "boolean"
+          }
+        }
       },
       "AdminSubscriptionState": {
         "type": "string",
@@ -11180,7 +11247,8 @@
         "required": [
           "dislikedStyle",
           "dislikedColor",
-          "matches"
+          "matches",
+          "label"
         ],
         "properties": {
           "dislikedStyle": {
@@ -11192,6 +11260,17 @@
           "matches": {
             "type": "boolean",
             "description": "Uslubingizga mos."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Uslubingizga mos\" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label)."
           }
         }
       },
@@ -11583,7 +11662,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.8.0"
+    "version": "0.8.1"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -26177,7 +26256,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's purchase checks are used up; RATE_LIMITED: three of the user's checks are analysing)",
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's purchase checks are used up, or 100 photos were processed today without a check coming of them (wardrobe.DailyCheckAttempts), until the Tashkent midnight; RATE_LIMITED: three of the user's checks are analysing)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",

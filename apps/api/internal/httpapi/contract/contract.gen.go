@@ -5260,14 +5260,23 @@ type AdminPaymentsPolicy string
 // AdminPaymentsTrialDays defines model for AdminPayments.TrialDays.
 type AdminPaymentsTrialDays int
 
-// AdminPaymentsFeaturesRequest true: Premium-only; false: for everyone.
-type AdminPaymentsFeaturesRequest = AdminPremiumOnly
+// AdminPaymentsFeaturesRequest The Premium-only switches as the admin panel sends them; buyingAdvisor may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+type AdminPaymentsFeaturesRequest struct {
+	BuyingAdvisor     *bool `json:"buyingAdvisor,omitempty"`
+	Calendar          bool  `json:"calendar"`
+	ColorProfile      bool  `json:"colorProfile"`
+	UnlimitedWardrobe bool  `json:"unlimitedWardrobe"`
+	WardrobeInsights  bool  `json:"wardrobeInsights"`
+}
 
 // AdminPaymentsLimitsRequest defines model for AdminPaymentsLimitsRequest.
 type AdminPaymentsLimitsRequest struct {
-	Free              AdminTierLimits `json:"free"`
-	FreeWardrobeItems int             `json:"freeWardrobeItems"`
-	Premium           AdminTierLimits `json:"premium"`
+	// Free A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+	Free              AdminTierLimitsRequest `json:"free"`
+	FreeWardrobeItems int                    `json:"freeWardrobeItems"`
+
+	// Premium A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+	Premium AdminTierLimitsRequest `json:"premium"`
 }
 
 // AdminPaymentsPricesRequest Whole so‘m from 1 000 to 10 000 000, in tiyin (a multiple of 100).
@@ -5355,6 +5364,9 @@ type AdminPurchaseCheckDay struct {
 
 	// Day The Tashkent day.
 	Day string `json:"day"`
+
+	// Ready Of them, analysed: a verdict was shown.
+	Ready int `json:"ready"`
 }
 
 // AdminPurchaseChecks The buying advisor's purchase checks (BA2, "Xarid maslahati") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.
@@ -5623,6 +5635,15 @@ type AdminTierLimits struct {
 	OutfitExplanation int `json:"outfitExplanation"`
 	PurchaseCheck     int `json:"purchaseCheck"`
 	StylistChat       int `json:"stylistChat"`
+}
+
+// AdminTierLimitsRequest A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+type AdminTierLimitsRequest struct {
+	ClothingAnalysis  int  `json:"clothingAnalysis"`
+	ColorAnalysis     int  `json:"colorAnalysis"`
+	OutfitExplanation int  `json:"outfitExplanation"`
+	PurchaseCheck     *int `json:"purchaseCheck,omitempty"`
+	StylistChat       int  `json:"stylistChat"`
 }
 
 // AdminUserBlock defines model for AdminUserBlock.
@@ -5896,7 +5917,7 @@ type AiReportResponse struct {
 
 // AppFeatures The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.
 type AppFeatures struct {
-	// BuyingAdvisor The buying advisor (Xarid maslahati) takes new checks; off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+	// BuyingAdvisor The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
 	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
 
 	// ColorProfile The colour profile takes a new analysis.
@@ -7127,6 +7148,9 @@ type PurchaseCheckSimilarLevel string
 type PurchaseCheckStyle struct {
 	DislikedColor bool `json:"dislikedColor"`
 	DislikedStyle bool `json:"dislikedStyle"`
+
+	// Label "Uslubingizga mos" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label).
+	Label nullable.Nullable[string] `json:"label"`
 
 	// Matches Uslubingizga mos.
 	Matches bool `json:"matches"`

@@ -48,9 +48,10 @@ the gallery. Within seconds Lookly shows, from the user's own wardrobe:
 
 The photographed garment is **not** added to the wardrobe. Under the result,
 **"Sotib oldim — garderobga qo‘sh"** makes it a wardrobe item with the same pictures
-and attributes, without a second analysis. Otherwise the check stays in "Oxirgi
-tekshiruvlar" for 7 days (owner decision 5) and is then deleted with its photo; the user
-can delete it at once.
+and attributes, without a second analysis. Every check stays in "Oxirgi tekshiruvlar"
+for 7 days from when it was made (owner decision 5) and is then deleted; the user can
+delete it at once. A check's photo is deleted with it, unless the check was added: then
+the photo is the item's and stays with the item.
 
 Everything except the photo's analysis and the verdict's wording is deterministic: the
 outfit count, the similar items, the colour fit, the gaps and the level cost nothing and
@@ -131,6 +132,11 @@ are the same every time for the same wardrobe.
   the unit is kept (the provider did the work), as for uploads.
 - At most 3 of a user's checks analyse at once; a fourth is refused with `RATE_LIMITED`
   ("Oldingi tekshiruvlaringiz hali tahlil qilinmoqda").
+- At most 100 photos a day may be processed without a check coming of them (each was
+  decoded and checked before the unit is taken, as uploads are bounded); the 101st is
+  refused with `AI_QUOTA_EXCEEDED` until the Tashkent midnight. An accepted check gives its
+  attempt back, so the day's checks are bounded by the daily limit alone
+  (`wardrobe.DailyCheckAttempts`).
 - Low-confidence attributes get the existing "Tekshiring" mark.
 
 ### The result (deterministic, recomputed on every read)
@@ -173,7 +179,8 @@ wardrobe items count; uploads never do.
 6. **Style.** A warning when the garment's style or main colour is among the user's
    disliked styles or colours (profile preferences); a "Uslubingizga mos" note when its
    style is the user's preferred style or the most common style in the wardrobe (or in
-   the same style family).
+   the same style family). The answer carries the note's words (`style.label`, null when
+   there is no note), as the other parts carry theirs.
 7. **Gaps and balance.** Whether the garment adds a key kind the wardrobe lacks or fills
    the current season's gap (G1's rules), and, for a wardrobe of at least 5 items whose
    balance the user may see (B11), the balance score before and after.
@@ -226,12 +233,18 @@ with the verdict rules):
 - Occasions: an occasion is listed when the garment's formality is one it takes (a
   garment of unknown formality fits all) and its style is not one the occasion
   discourages (sporty and streetwear for work and weddings).
-- **A bag or an accessory** complements an outfit when the engine's accessory score
-  reaches its minimum (65) without occasion **or for one of the occasions the garment
-  fits**. The engine's accessory score rewards a bag or a watch only for an occasion (a
-  tote for work, a clutch for a wedding); read strictly without occasion, almost no bag
-  reaches 65, so every bag would be "Shart emas". This reading was chosen in BA2.1; it is
-  one line to change if the owner prefers the strict one.
+- **A bag or an accessory — awaiting the owner's decision.** The code today counts an
+  outfit for a bag or an accessory when the engine's accessory score reaches its minimum
+  (65) without occasion **or for one of the occasions the garment fits**.
+  - *Before (the engine's rule read strictly):* the bag must score 65 with no occasion
+    in mind. The engine rewards a bag or a watch only for an occasion (a tote for work,
+    a clutch for a wedding), so almost no bag reaches 65 and nearly every bag would get
+    "Shart emas".
+  - *After (what BA2.1 built, not yet approved):* the bag counts when it scores 65 for
+    at least one occasion it suits, so a work tote counts for the outfits it suits at
+    work.
+  - Until the owner answers, the code keeps the "after" rule; going back is one line in
+    `engine/pairing.go`.
 
 ### The verdict text
 
@@ -261,8 +274,9 @@ item's correction log if the user adds it.
 - Makes a wardrobe item from the check: the same pictures, the analysed (and corrected)
   attributes, the analysis's provider, model and version. No analysis, no unit of the
   analysis limit, not counted as one of the day's uploads.
-- The wardrobe limits apply (B11's free limit, 1000 for everyone):
-  `WARDROBE_LIMIT_REACHED`; the check stays.
+- The wardrobe limits apply, as for an upload: B11's free limit gives
+  `WARDROBE_LIMIT_REACHED` (with the limit); the 1000 items everyone may have give
+  `VALIDATION_ERROR`, as an upload into a full wardrobe does. The check stays either way.
 - Once added, the check is marked bought, its photo belongs to the item (the 7-day
   cleanup still removes the check a week after it was made, but never the photo), and
   the result screen opens the new item. A second tap
@@ -275,10 +289,19 @@ item's correction log if the user adds it.
 
 - "Oxirgi tekshiruvlar": the user's checks of the last 7 days, newest first (at most 20),
   with the picture, the level and the date.
-- Deleting a check deletes its pictures (not those of a check already added).
-- The hourly maintenance deletes checks older than 7 days that were not added, with
-  their pictures; the media sweep keeps the files a check names until then.
+- Every check is removed 7 days after it was made, added or not: its `expiresAt` is
+  always its creation plus 7 days.
+- Deleting a check deletes its pictures, unless it was added: an added check's pictures
+  are the item's and stay with it.
+- The hourly maintenance deletes the checks older than 7 days (not those still
+  analysing), with the pictures of those that were not added; the media sweep keeps the
+  files a check names until then.
+- If the user deletes the item an added check became, the item's pictures go with it;
+  the check stays in the list until its 7 days end, without a picture to show.
 - Every check and picture is deleted with the account.
+- **Open for the owner** (code unchanged): deleting a check that is still analysing
+  keeps its unit of the day's checks, as deleting an upload during its analysis does
+  (the uploads precedent); the alternative is to give the unit back.
 
 ### Access, limits and switches
 
@@ -337,10 +360,13 @@ New operations, all bearer or cookie session, consent required, stopped by maint
 Changes to existing operations (additive):
 
 - `GET /api/v1/subscription`: `limits.purchaseCheck`; `buyingAdvisor` may appear in
-  `lockedFeatures` and `premiumFeatures`.
-- The app's feature switches answer (P1.4): `buyingAdvisor`.
+  `lockedFeatures` and `premiumFeatures`, and in the website's plans' `premiumFeatures`,
+  only while its feature switch is on (Premium never promises a feature nobody can use).
+- The app's feature switches answer (P1.4): `buyingAdvisor`, on only while its switch is
+  on and the vision AI is not switched off.
 - `POST /api/v1/ai-reports` (R4): a new kind for a verdict text, with a copy of it.
-- Admin: the payments limits and features calls take `purchaseCheck` and `buyingAdvisor`;
+- Admin: the payments limits and features calls take `purchaseCheck` and `buyingAdvisor`,
+  both optional (an admin tab opened before the deploy keeps the stored values);
   the feature switches take "Xarid maslahati"; the AI centre lists the new part
   (`purchase_check`); Analitika gets the daily checks and the share added
   (`purchaseChecks`: the last 7 Tashkent days only, since a check is kept 7 days; checks

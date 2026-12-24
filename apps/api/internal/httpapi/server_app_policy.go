@@ -56,10 +56,10 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
 	// The e-mail code at registration (B9) likewise: the switch and mail.
 	emailCode := p.Features.EmailCodeOn && s.s.Accounts.MailEnabled()
-	// The buying advisor (BA2): its entry points show while the switch is
-	// on; a check also needs the vision AI, which the check's own refusal
-	// says.
-	buyingAdvisor := p.Features.BuyingAdvisorOn
+	// The buying advisor (BA2): its entry points show while its switch is
+	// on and the vision AI is not switched off (without it every new check
+	// is refused with AI_UNAVAILABLE).
+	buyingAdvisor := p.Features.BuyingAdvisorOn && !p.Features.VisionAIOff
 	body.Features = &contract.AppFeatures{
 		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailVerification: &emailCode,
 		BuyingAdvisor: &buyingAdvisor,

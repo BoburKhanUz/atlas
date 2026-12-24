@@ -414,7 +414,7 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	// The website sells at once.
 	plans := a.publicJSON("/api/v1/billing/plans")
 	if !strings.Contains(plans, `"enabled":true,"monthlyTiyin":4900000`) || !strings.Contains(plans, `"providers":["click","payme"]`) ||
-		!strings.Contains(plans, `"premiumFeatures":["wardrobeInsights","unlimitedWardrobe","calendar","buyingAdvisor"]`) {
+		!strings.Contains(plans, `"premiumFeatures":["wardrobeInsights","unlimitedWardrobe","calendar"]`) { // the buying advisor is switched off
 		t.Errorf("plans: %s", plans)
 	}
 
@@ -638,9 +638,22 @@ func TestPremiumOnlyFeaturesAreLockedForFreeUsers(t *testing.T) {
 		a.insertItem(user, row)
 	}
 
+	// The buying advisor ships switched off: Premium does not promise it.
 	e := a.entitlement(m)
+	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
+	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
+	if plans := a.publicJSON("/api/v1/billing/plans"); !strings.Contains(plans, `"premiumFeatures":["colorProfile","wardrobeInsights","unlimitedWardrobe"]`) {
+		t.Errorf("plans with the buying advisor off: %s", plans)
+	}
+	switches := featureSwitches(true, true, true, true)
+	switches["buyingAdvisor"] = true
+	a.is(a.putSettings(token, "features", switches), http.StatusOK, "")
+	e = a.entitlement(m)
 	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe", "buyingAdvisor")
 	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe", "buyingAdvisor")
+	if plans := a.publicJSON("/api/v1/billing/plans"); !strings.Contains(plans, `"premiumFeatures":["colorProfile","wardrobeInsights","unlimitedWardrobe","buyingAdvisor"]`) {
+		t.Errorf("plans with the buying advisor on: %s", plans)
+	}
 	if e["limits"].(map[string]any)["wardrobeItems"] != 10.0 || e["premiumLimits"].(map[string]any)["wardrobeItems"] != nil {
 		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
 	}

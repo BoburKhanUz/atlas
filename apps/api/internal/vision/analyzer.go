@@ -289,6 +289,14 @@ func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error
 	// An upload admitted for the mock stays with it, even if the provider
 	// would take the user now: it holds no unit.
 	provider, disabled, mock := a.route(ctx, s.UserID)
+	if s.Mock && a.c.Strict && !a.c.MockAllowed {
+		// Strict on a server where the mock may not analyse: a stored
+		// upload admitted for the mock (whatever admitted it) is refused,
+		// never given a made-up analysis. It holds no unit.
+		refused := &Failure{Kind: AIUnavailable, Refund: MockProviderRefused, Final: true}
+		a.recordRefused(ctx, refused)
+		return Analysis{}, refused
+	}
 	if !s.Mock && mock {
 		// Strict: the owner's switch or the rollout left the user out
 		// since the admission; the unit goes back (not Billable).

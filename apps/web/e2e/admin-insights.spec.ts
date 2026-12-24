@@ -14,7 +14,7 @@ type Analytics = {
   retention: { from: string; to: string; size: number; day1: Day; day7: Day; day30: Day }[]
   clients: { web: number; mobile: number }
   funnel: { step: string; users: number; share: number | null }[]
-  purchaseChecks: { days: { day: string; checks: number; added: number }[]; checks: number; ready: number; added: number; addedShare: number | null }
+  purchaseChecks: { days: { day: string; checks: number; ready: number; added: number }[]; checks: number; ready: number; added: number; addedShare: number | null }
 }
 type ClientErrors = {
   period: { key: string; from: string; to: string }
@@ -57,7 +57,7 @@ function analyticsAnswer(real: Analytics): Analytics {
     clients: { web: 900, mobile: 1100 },
     funnel: STEPS.map((step, i) => ({ step, users: funnel[i], share: funnel[i] / 400 })),
     purchaseChecks: {
-      days: real.purchaseChecks.days.map((d, i) => ({ ...d, checks: 20 + i, added: i })),
+      days: real.purchaseChecks.days.map((d, i) => ({ ...d, checks: 20 + i, ready: 18 + i, added: i })),
       checks: 1250,
       ready: 1200,
       added: 300,
@@ -141,7 +141,7 @@ test.describe('admin analytics', () => {
   test('Xarid maslahati: nothing analysed yet is no share, not 0%', async ({ page }) => {
     await page.route('**/api/admin/v1/analytics', async (route) => {
       const real = (await (await route.fetch()).json()) as Analytics
-      const days = real.purchaseChecks.days.map((d, i) => ({ ...d, checks: i === 6 ? 2 : 0, added: 0 }))
+      const days = real.purchaseChecks.days.map((d, i) => ({ ...d, checks: i === 6 ? 2 : 0, ready: 0, added: 0 }))
       await route.fulfill({ json: { ...real, purchaseChecks: { days, checks: 2, ready: 0, added: 0, addedShare: null } }, headers: NO_STORE })
     })
     await openAnalytics(page)
@@ -158,7 +158,7 @@ test.describe('admin analytics', () => {
         retention: real.retention.map((c) => ({ ...c, size: 0 })),
         clients: { web: 0, mobile: 0 },
         funnel: STEPS.map((step) => ({ step, users: 0, share: null })),
-        purchaseChecks: { days: real.purchaseChecks.days.map((d) => ({ ...d, checks: 0, added: 0 })), checks: 0, ready: 0, added: 0, addedShare: null },
+        purchaseChecks: { days: real.purchaseChecks.days.map((d) => ({ ...d, checks: 0, ready: 0, added: 0 })), checks: 0, ready: 0, added: 0, addedShare: null },
       }
       await route.fulfill({ json: empty, headers: NO_STORE })
     })

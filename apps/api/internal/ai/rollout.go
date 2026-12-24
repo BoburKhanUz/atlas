@@ -47,7 +47,8 @@ func AllowlistDigest(userID string) string {
 }
 
 // Eligible decides whether a user gets a feature with its real provider
-// (StylistChat, ClothingAnalysis or OutfitExplanation): the feature's
+// (StylistChat, ClothingAnalysis, OutfitExplanation, or PurchaseCheck,
+// which follows the vision's switch and rollout): the feature's
 // switch, then the allowlist, then the user's bucket against the
 // percentage. It selects no provider and relaxes no other check: quotas,
 // validation and monitoring apply to an eligible user as to any. The user

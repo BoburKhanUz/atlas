@@ -104,3 +104,26 @@ func TestOnlyASuperAdminChangesTheSwitchesAndEachIsRequired(t *testing.T) {
 		t.Errorf("%d changes audited", n)
 	}
 }
+
+// The app is told the buying advisor is on only while its switch is on and
+// the vision AI is not switched off: without the vision AI every new check
+// is refused (AI_UNAVAILABLE), so the entry points stay hidden.
+func TestTheAppIsToldTheBuyingAdvisorIsOnOnlyWithTheVisionAI(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	told := func(visionAI bool) any {
+		t.Helper()
+		switches := featureSwitches(true, true, visionAI, true)
+		switches["buyingAdvisor"] = true
+		a.is(a.putSettings(token, "features", switches), http.StatusOK, "")
+		v := a.appAsks("android", "1.2.0", "/api/v1/app/version")
+		return v.body["features"].(map[string]any)["buyingAdvisor"]
+	}
+	if got := told(false); got != false {
+		t.Errorf("with the vision AI off the app is told %v", got)
+	}
+	if got := told(true); got != true {
+		t.Errorf("with the vision AI on the app is told %v", got)
+	}
+}

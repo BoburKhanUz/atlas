@@ -245,7 +245,7 @@ export type AdminAnalytics = {
   funnel: { step: FunnelStepId; users: number; share: number | null }[]
   /** Xarid maslahati (docs/plan/BA2.md): the checks of the last 7 days only, as a check is kept 7 days. */
   purchaseChecks: {
-    days: { day: string; checks: number; added: number }[]
+    days: { day: string; checks: number; ready: number; added: number }[]
     checks: number
     ready: number
     added: number

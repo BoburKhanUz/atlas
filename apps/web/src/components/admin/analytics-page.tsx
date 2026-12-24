@@ -187,6 +187,7 @@ function PurchaseChecks({ a }: { a: AdminAnalytics }) {
   ]
   const series = [
     { key: 'checks', label: t('chartChecks'), color: 'var(--primary)' },
+    { key: 'ready', label: t('chartReady'), color: 'var(--success)' },
     { key: 'added', label: t('chartAdded'), color: 'var(--accent-bright)', dashed: true },
   ]
   return (
@@ -219,7 +220,7 @@ function PurchaseChecks({ a }: { a: AdminAnalytics }) {
           <LinesChart
             title={t('purchaseChecks')}
             series={series}
-            buckets={pc.days.map((d) => ({ key: d.day, label: bucketLabel(`${d.day}T00:00:00Z`, 'day'), values: [d.checks, d.added] }))}
+            buckets={pc.days.map((d) => ({ key: d.day, label: bucketLabel(`${d.day}T00:00:00Z`, 'day'), values: [d.checks, d.ready, d.added] }))}
           />
         </div>
       )}

@@ -313,11 +313,12 @@ func (s *Server) GetBillingPlans(ctx context.Context, _ contract.GetBillingPlans
 	if err := notApp(ctx); err != nil {
 		return nil, err
 	}
-	b := s.s.Subscriptions.Billing(ctx)
+	policy := s.s.Subscriptions.Policy(ctx)
+	b := policy.Billing
 	body := contract.BillingPlansResponse{
 		Enabled: b.Enabled, TrialDays: subscriptions.TrialDays,
 		MonthlyTiyin: nullable.NewNullNullable[int](), YearlyTiyin: nullable.NewNullNullable[int](),
-		PremiumFeatures: featuresBody(subscriptions.PremiumFeatures(b)), PremiumLimits: nullable.NewNullNullable[contract.SubscriptionLimits](),
+		PremiumFeatures: featuresBody(subscriptions.PremiumFeatures(policy)), PremiumLimits: nullable.NewNullNullable[contract.SubscriptionLimits](),
 		Providers: []contract.BillingPlansResponseProviders{},
 	}
 	if b.Enabled {
@@ -483,12 +484,16 @@ func (s *Server) PutAdminPaymentsPrices(ctx context.Context, request contract.Pu
 // PutAdminPaymentsLimits: the limits per tier.
 func (s *Server) PutAdminPaymentsLimits(ctx context.Context, request contract.PutAdminPaymentsLimitsRequestObject) (contract.PutAdminPaymentsLimitsResponseObject, error) {
 	values := map[string]*string{appsettings.KeyFreeWardrobeItems: text(strconv.Itoa(request.Body.FreeWardrobeItems))}
-	for t, l := range map[appsettings.Tier]contract.AdminTierLimits{appsettings.TierFree: request.Body.Free, appsettings.TierPremium: request.Body.Premium} {
+	for t, l := range map[appsettings.Tier]contract.AdminTierLimitsRequest{appsettings.TierFree: request.Body.Free, appsettings.TierPremium: request.Body.Premium} {
 		values[appsettings.KeyTierLimit(t, appsettings.LimitStylistChat)] = text(strconv.Itoa(l.StylistChat))
 		values[appsettings.KeyTierLimit(t, appsettings.LimitOutfitExplanation)] = text(strconv.Itoa(l.OutfitExplanation))
 		values[appsettings.KeyTierLimit(t, appsettings.LimitClothingAnalysis)] = text(strconv.Itoa(l.ClothingAnalysis))
 		values[appsettings.KeyTierLimit(t, appsettings.LimitColorAnalysis)] = text(strconv.Itoa(l.ColorAnalysis))
-		values[appsettings.KeyTierLimit(t, appsettings.LimitPurchaseCheck)] = text(strconv.Itoa(l.PurchaseCheck))
+		// Left out by an admin tab opened before the buying advisor's
+		// deploy: the stored value is kept.
+		if l.PurchaseCheck != nil {
+			values[appsettings.KeyTierLimit(t, appsettings.LimitPurchaseCheck)] = text(strconv.Itoa(*l.PurchaseCheck))
+		}
 	}
 	body, err := s.savePayments(ctx, values)
 	if err != nil {
@@ -500,13 +505,18 @@ func (s *Server) PutAdminPaymentsLimits(ctx context.Context, request contract.Pu
 // PutAdminPaymentsFeatures: which features are Premium-only.
 func (s *Server) PutAdminPaymentsFeatures(ctx context.Context, request contract.PutAdminPaymentsFeaturesRequestObject) (contract.PutAdminPaymentsFeaturesResponseObject, error) {
 	b := request.Body
-	body, err := s.savePayments(ctx, map[string]*string{
+	values := map[string]*string{
 		appsettings.KeyPremiumOnly(appsettings.PremiumColorProfile):      text(strconv.FormatBool(b.ColorProfile)),
 		appsettings.KeyPremiumOnly(appsettings.PremiumWardrobeInsights):  text(strconv.FormatBool(b.WardrobeInsights)),
 		appsettings.KeyPremiumOnly(appsettings.PremiumUnlimitedWardrobe): text(strconv.FormatBool(b.UnlimitedWardrobe)),
 		appsettings.KeyPremiumOnly(appsettings.PremiumCalendar):          text(strconv.FormatBool(b.Calendar)),
-		appsettings.KeyPremiumOnly(appsettings.PremiumBuyingAdvisor):     text(strconv.FormatBool(b.BuyingAdvisor)),
-	})
+	}
+	// Left out by an admin tab opened before the buying advisor's deploy:
+	// the stored value is kept.
+	if b.BuyingAdvisor != nil {
+		values[appsettings.KeyPremiumOnly(appsettings.PremiumBuyingAdvisor)] = text(strconv.FormatBool(*b.BuyingAdvisor))
+	}
+	body, err := s.savePayments(ctx, values)
 	if err != nil {
 		return nil, err
 	}

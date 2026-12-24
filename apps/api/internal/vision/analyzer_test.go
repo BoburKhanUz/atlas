@@ -111,15 +111,34 @@ func TestAStrictAnalysisIsTheProvidersOrNone(t *testing.T) {
 				if len(monitor.requests) != 0 {
 					t.Errorf("requests %+v", monitor.requests)
 				}
+			} else {
+				if len(monitor.requests) != 2 {
+					t.Fatalf("requests %+v", monitor.requests)
+				}
+				for _, r := range monitor.requests {
+					if r.Feature != ai.PurchaseCheck || r.Outcome != "disabled" || r.Reason != c.refund {
+						t.Errorf("request %+v", r)
+					}
+				}
+			}
+
+			// A check admitted for the mock (it holds no unit) is analysed
+			// by the mock only where the mock may analyse: a deployed
+			// server refuses it, whatever the admission said.
+			monitor.requests = nil
+			stored, err := a.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", HintName: "shirt.jpg", Mock: true})
+			if c.mockAllowed {
+				if err != nil || stored.Used || stored.Provider != config.AIMock {
+					t.Errorf("a check stored for the mock where it may analyse: %+v, %v", stored, err)
+				}
 				return
 			}
-			if len(monitor.requests) != 2 {
-				t.Fatalf("requests %+v", monitor.requests)
+			var f *vision.Failure
+			if !errors.As(err, &f) || f.Kind != vision.AIUnavailable || !f.Final || f.Refund != vision.MockProviderRefused {
+				t.Errorf("a check stored for the mock on a deployed server: %+v, %v", stored, err)
 			}
-			for _, r := range monitor.requests {
-				if r.Feature != ai.PurchaseCheck || r.Outcome != "disabled" || r.Reason != c.refund {
-					t.Errorf("request %+v", r)
-				}
+			if len(monitor.requests) != 1 || monitor.requests[0].Outcome != "disabled" || monitor.requests[0].Reason != vision.MockProviderRefused {
+				t.Errorf("requests %+v", monitor.requests)
 			}
 		})
 	}

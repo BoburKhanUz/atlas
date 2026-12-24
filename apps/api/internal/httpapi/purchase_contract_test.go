@@ -16,7 +16,7 @@ func TestACheckResultWithoutASlotIsTheContracts(t *testing.T) {
 			`"text":{"state":"none","source":"rules","text":"x"},"slot":` + slot + `,"outfitCount":0,"outfitsCapped":false,"outfitCap":50,` +
 			`"outfits":[],"occasions":[],"missing":[],"similar":[],"sameKind":0,` +
 			`"colorFit":{"fit":null,"label":null,"locked":false,"hasProfile":false},` +
-			`"style":{"dislikedStyle":false,"dislikedColor":false,"matches":false},"gaps":[],"balance":null}`
+			`"style":{"dislikedStyle":false,"dislikedColor":false,"matches":false,"label":null},"gaps":[],"balance":null}`
 		contracttest.Schema(t, "PurchaseCheckAdvice", []byte(body))
 	}
 }

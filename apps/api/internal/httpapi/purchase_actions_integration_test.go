@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -383,4 +384,168 @@ func TestSotibOldimKeepsTheFreeWardrobeLimitUnderConcurrentCalls(t *testing.T) {
 	if c := w.read(ids[n]); c["addedItemId"] != nil {
 		t.Errorf("a refused check %v", c)
 	}
+}
+
+// The style part says in words when the garment is of the user's style,
+// as the other parts carry their labels; a disliked style has none (its
+// reason is in the verdict).
+func TestTheStylePartIsWorded(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans())) // a casual garment
+	id := w.ready(garmentPhoto(t))
+	prefer := func(preferred, disliked string) map[string]any {
+		w.t.Helper()
+		w.exec(`INSERT INTO "UserPreferences" (id, "userId", "preferredStyles", "dislikedStyles", "updatedAt") VALUES ($1 || '_p', $1, $2, $3, now())
+			ON CONFLICT ("userId") DO UPDATE SET "preferredStyles" = excluded."preferredStyles", "dislikedStyles" = excluded."dislikedStyles"`, w.user, preferred, disliked)
+		return w.read(id)["result"].(map[string]any)["style"].(map[string]any)
+	}
+	if s := prefer(`[]`, `["casual"]`); s["matches"] != false || s["dislikedStyle"] != true || s["label"] != nil {
+		t.Errorf("a disliked style %v", s)
+	}
+	if s := prefer(`["casual"]`, `[]`); s["matches"] != true || s["label"] != "Uslubingizga mos" {
+		t.Errorf("the user's style %v", s)
+	}
+}
+
+// With payments on, the day's checks are the tier's: a free user's 4th
+// and a Premium user's 21st are refused, with no unit taken
+// (BA2.md, "Access, limits and switches").
+func TestTheDaysChecksAreTheTiersWhenPaymentsAreOn(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans()))
+	w.paymentsOn(w.token)
+	// Open to everyone, so a free user may check at all.
+	w.is(w.putPayments(w.token, "features", map[string]any{
+		"colorProfile": true, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": false, "buyingAdvisor": false,
+	}), http.StatusOK, "")
+	checkUntil := func(n int) {
+		t.Helper()
+		for w.checksCharged() < n {
+			w.ready(garmentPhoto(t))
+		}
+	}
+	refused := func(who string, units int) {
+		t.Helper()
+		got := w.do(checkCall(w.t, w.m, "", filePart("photo.png", "image/png", garmentPhoto(t))))
+		w.is(got, http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
+		if got.header.Get("Retry-After") == "" || w.checksCharged() != units {
+			t.Errorf("%s: Retry-After %q, %d units, want %d", who, got.header.Get("Retry-After"), w.checksCharged(), units)
+		}
+	}
+	checkUntil(3)
+	refused("a free user's 4th", 3)
+
+	w.is(w.startTrial(w.m), http.StatusCreated, "")
+	checkUntil(20)
+	refused("a Premium user's 21st", 20)
+}
+
+// A check deleted while it is analysing: its job finds nothing to do. It
+// asks no provider and writes nothing; the unit stays taken (as an upload
+// deleted during its analysis keeps it), and the files went with the check.
+func TestACheckDeletedMidAnalysisIsNotAnalysed(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, says(jeans()))
+	before := w.files()
+	id := w.accepted(garmentPhoto(t))
+	units := w.checksCharged()
+	if units != 1 || len(w.files()) != len(before)+3 {
+		t.Fatalf("%d units, %d files for an accepted check", units, len(w.files())-len(before))
+	}
+	w.is(w.do(checkOne(w.m, http.MethodDelete, id)), http.StatusOK, "")
+	if err := w.analyseCheck(id, false); err != nil {
+		t.Errorf("the job of a deleted check: %v", err)
+	}
+	if len(p.asked()) != 0 || w.checksCharged() != units || w.checks() != 0 || w.analysesToday() != 0 {
+		t.Errorf("asked %d, units %d, checks %d, analyses %d", len(p.asked()), w.checksCharged(), w.checks(), w.analysesToday())
+	}
+	if now := w.files(); !slices.Equal(now, before) {
+		t.Errorf("files %v, before %v", now, before)
+	}
+}
+
+// The account deleted while a check is analysing: the job finds nothing to
+// do and asks no provider; the account's files are purged with it.
+func TestAChecksAccountDeletedMidAnalysisIsNotAnalysed(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, says(jeans()))
+	id := w.accepted(garmentPhoto(t))
+	w.is(w.do(deleteAccount(w.m)), http.StatusOK, "")
+	if err := w.analyseCheck(id, false); err != nil {
+		t.Errorf("the job of a deleted account's check: %v", err)
+	}
+	if n := query[int](w.api, `SELECT count(*)::int FROM "PurchaseCheck" WHERE "id" = $1`, id); n != 0 || len(p.asked()) != 0 {
+		t.Errorf("%d checks left, asked %d", n, len(p.asked()))
+	}
+	if n := query[int](w.api, `SELECT count(*)::int FROM "AiUsage" WHERE "userId" = $1`, w.user); n != 0 {
+		t.Errorf("%d usage rows left of a deleted account", n)
+	}
+	purged := false
+	for _, raw := range w.queued("account_purge_images") {
+		purged = purged || strings.Contains(raw, w.user)
+	}
+	if !purged {
+		t.Errorf("the account's files are not purged")
+	}
+}
+
+// The item "Sotib oldim" answers with can be deleted between the addition
+// and its read (another device): the answer is NOT_FOUND, not a server
+// error. The window is made here by pointing an added check at an item
+// that is gone, past the foreign key.
+func TestSotibOldimWhoseItemIsGoneByItsReadIsNotFound(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans()))
+	id := w.ready(garmentPhoto(t))
+	w.is(w.do(checkAction(w.m, id, "wardrobe", nil)), http.StatusCreated, "")
+	ctx := context.Background()
+	tx, err := w.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE "PurchaseCheck" SET "addedItemId" = 'item-gone' WHERE "id" = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w.is(w.do(checkAction(w.m, id, "wardrobe", nil)), http.StatusNotFound, "NOT_FOUND")
+}
+
+// An admin tab opened before the buying advisor's deploy sends the
+// payments' limits and Premium-only switches without its members: they are
+// saved, and the buying advisor's stored values are kept.
+func TestPaymentsSavedWithoutTheBuyingAdvisorsMembersKeepItsValues(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 10, 30, 4), "premium": tierLimits(50, 30, 50, 25), "freeWardrobeItems": 10}), http.StatusOK, "")
+	a.is(a.putPayments(token, "features", map[string]any{"colorProfile": true, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": false, "buyingAdvisor": false}), http.StatusOK, "")
+
+	old := func(chat, outfit, clothing, colour int) map[string]any {
+		l := tierLimits(chat, outfit, clothing, colour)
+		delete(l, "purchaseCheck")
+		return l
+	}
+	a.is(a.putPayments(token, "limits", map[string]any{"free": old(11, 10, 30, 10), "premium": old(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
+	a.is(a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": false}), http.StatusOK, "")
+
+	p := a.adminPayments(token)
+	a.is(p, http.StatusOK, "")
+	payments := p.body["payments"].(map[string]any)
+	limits := payments["limits"].(map[string]any)
+	free, premium := limits["free"].(map[string]any), limits["premium"].(map[string]any)
+	only := payments["premiumOnly"].(map[string]any)
+	if free["stylistChat"] != 11.0 || free["purchaseCheck"] != 4.0 || premium["purchaseCheck"] != 25.0 || only["colorProfile"] != false || only["buyingAdvisor"] != false {
+		t.Errorf("after saves without the buying advisor's members: %s", p.raw)
+	}
+	// Present, they are still checked.
+	a.is(a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": false, "buyingAdvisor": "yes"}), http.StatusBadRequest, "VALIDATION_ERROR")
+	bad := old(11, 10, 30, 10)
+	bad["purchaseCheck"] = 0
+	a.is(a.putPayments(token, "limits", map[string]any{"free": bad, "premium": old(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusBadRequest, "VALIDATION_ERROR")
 }

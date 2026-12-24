@@ -68,11 +68,11 @@ type FunnelStep struct {
 	Share *float64
 }
 
-// PurchaseCheckDay is a Tashkent day's purchase checks and how many of them
-// were added to the wardrobe since.
+// PurchaseCheckDay is a Tashkent day's purchase checks, how many of them
+// were analysed, and how many were added to the wardrobe since.
 type PurchaseCheckDay struct {
-	Day           time.Time // the day's midnight in Tashkent
-	Checks, Added int
+	Day                  time.Time // the day's midnight in Tashkent
+	Checks, Ready, Added int
 }
 
 // PurchaseChecks are the buying advisor's checks of the last 7 days (BA2):
@@ -215,7 +215,7 @@ func purchaseChecks(ctx context.Context, q *store.Queries, today time.Time) (Pur
 		if i < 0 || i >= purchaseCheckDays {
 			continue
 		}
-		out.Days[i].Checks, out.Days[i].Added = int(r.Checks), int(r.Added)
+		out.Days[i].Checks, out.Days[i].Ready, out.Days[i].Added = int(r.Checks), int(r.Ready), int(r.Added)
 		out.Checks += int(r.Checks)
 		out.Ready += int(r.Ready)
 		out.Added += int(r.Added)

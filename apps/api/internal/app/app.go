@@ -724,11 +724,11 @@ func AdminAISettings(cfg config.AI) admin.AISettings {
 // advisor's checks (docs/plan/BA2.md): charged under the purchase check's
 // quota, and strict: refused (AI_UNAVAILABLE) where the owner's switch or
 // the rollout leaves the user out, and the development mock analyses only
-// on a server that is not deployed, because a made-up analysis would give a
-// made-up verdict.
+// on a development or test server (an allow-list: any other environment is
+// refused), because a made-up analysis would give a made-up verdict.
 func CheckAnalyzer(env config.Env, c vision.AnalyzerConfig) vision.AnalyzerConfig {
 	c.Feature = ai.PurchaseCheck
 	c.Strict = true
-	c.MockAllowed = env != config.Production && env != config.Staging
+	c.MockAllowed = env == config.Development || env == config.Test
 	return c
 }

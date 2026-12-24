@@ -14,8 +14,17 @@ const tErrors = createTranslator({ locale: 'uz', messages: uzMessages, namespace
 
 export type Plan = 'monthly' | 'yearly'
 export type Provider = 'click' | 'payme'
-export type PremiumFeature = 'colorProfile' | 'wardrobeInsights' | 'unlimitedWardrobe' | 'calendar'
-export type Limits = { stylistChat: number; outfitExplanation: number; clothingAnalysis: number; colorAnalysis: number; wardrobeItems: number | null }
+/** The features the admin panel can make Premium-only, in the contract's order (PremiumFeature). */
+export const PREMIUM_FEATURES = ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe', 'calendar', 'buyingAdvisor'] as const
+export type PremiumFeature = (typeof PREMIUM_FEATURES)[number]
+export type Limits = {
+  stylistChat: number
+  outfitExplanation: number
+  clothingAnalysis: number
+  colorAnalysis: number
+  purchaseCheck: number
+  wardrobeItems: number | null
+}
 
 export type BillingPlans = {
   enabled: boolean

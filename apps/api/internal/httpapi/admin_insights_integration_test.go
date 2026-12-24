@@ -182,11 +182,11 @@ func TestTheAnalyticsCountThePurchaseChecksOfTheWeek(t *testing.T) {
 
 	got := a.adminInsight(token, "analytics", nil)
 	a.is(got, http.StatusOK, "")
-	pcDay := func(ago, checks, added int) map[string]any {
-		return map[string]any{"day": day(ago), "checks": checks, "added": added}
+	pcDay := func(ago, checks, ready, added int) map[string]any {
+		return map[string]any{"day": day(ago), "checks": checks, "ready": ready, "added": added}
 	}
 	want := map[string]any{
-		"days":   []any{pcDay(6, 1, 0), pcDay(5, 0, 0), pcDay(4, 0, 0), pcDay(3, 0, 0), pcDay(2, 0, 0), pcDay(1, 1, 1), pcDay(0, 4, 1)},
+		"days":   []any{pcDay(6, 1, 0, 0), pcDay(5, 0, 0, 0), pcDay(4, 0, 0, 0), pcDay(3, 0, 0, 0), pcDay(2, 0, 0, 0), pcDay(1, 1, 1, 1), pcDay(0, 4, 2, 1)},
 		"checks": 6, "ready": 3, "added": 2, "addedShare": 2.0 / 3,
 	}
 	if g := section(t, got, "purchaseChecks"); g != jsonOf(t, want) {

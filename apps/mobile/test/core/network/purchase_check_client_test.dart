@@ -28,7 +28,7 @@ String _check({required String state, String? slot, bool ready = true}) {
             '"occasions":[{"occasion":"casual","count":3}],"missing":[],'
             '"similar":[{"itemId":"c-tee","level":"near_duplicate","label":"x","image":null}],"sameKind":2,'
             '"colorFit":{"fit":null,"label":null,"locked":true,"hasProfile":false},'
-            '"style":{"dislikedStyle":false,"dislikedColor":false,"matches":true},'
+            '"style":{"dislikedStyle":false,"dislikedColor":false,"matches":true,"label":"Uslubingizga mos"},'
             '"gaps":[{"kind":"season","kinds":["outerwear"]}],"balance":{"before":60,"after":64}}'
       : 'null';
   return '{"check":{"id":"c1","state":"$state","reason":null,"message":null,"image":$_image,"garment":$garment,'
@@ -53,6 +53,7 @@ void main() {
     expect(result.gaps.single.kinds.single.name, 'outerwear');
     expect(result.balance!.after, 64);
     expect(result.style.matches, isTrue);
+    expect(result.style.label, 'Uslubingizga mos');
   });
 
   test('a result without a slot, and a check still analysing, read too', () {

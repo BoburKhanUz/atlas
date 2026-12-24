@@ -1,12 +1,24 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import uz from '../../../messages/uz.json'
 import { ApiError } from '@/lib/api-client'
-import { currentUser, orderIdOf, perMonth, safePaymentUrl, signOut, startCheckout } from '@/lib/premium'
+import { PREMIUM_FEATURES, currentUser, orderIdOf, perMonth, safePaymentUrl, signOut, startCheckout } from '@/lib/premium'
+
+const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
 
 const json = (status: number, body: unknown) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the website’s Premium checkout', () => {
+  it('names every Premium feature the contract can send (the offer lists the plans’ premiumFeatures)', () => {
+    const sent: string[] = contract.components.schemas.PremiumFeature.enum
+    expect([...PREMIUM_FEATURES]).toEqual(sent)
+    const labels = uz.premium.features as Record<string, string>
+    for (const f of sent) expect(labels[f], f).toMatch(/\S/)
+    expect(Object.keys(labels)).toEqual(sent)
+  })
   it('sends the browser only to Click’s or Payme’s https page', () => {
     expect(safePaymentUrl('https://my.click.uz/services/pay?service_id=1&amount=49000.00')).toBe('https://my.click.uz/services/pay?service_id=1&amount=49000.00')
     expect(safePaymentUrl('https://checkout.paycom.uz/bT0xMjM=')).toBe('https://checkout.paycom.uz/bT0xMjM=')
