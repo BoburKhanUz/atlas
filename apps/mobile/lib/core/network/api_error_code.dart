@@ -134,8 +134,9 @@ enum ApiErrorKind {
   /// 403 PREMIUM_REQUIRED or WARDROBE_LIMIT_REACHED (B11, docs/plan/B11.md):
   /// the section is Premium-only, or the free wardrobe is full. Repeating it
   /// cannot help: the section says so in place of its content or the upload
-  /// is refused for good. The app sells nothing yet (no paywall, no store
-  /// purchase), and it never points to the website's payment (store rules).
+  /// is refused for good. While the owner's payments switch is on, the app
+  /// offers its paywall (store purchases); it never points to the website's
+  /// payment (store rules).
   premiumRequired(retryable: false),
   unknown(retryable: false);
 

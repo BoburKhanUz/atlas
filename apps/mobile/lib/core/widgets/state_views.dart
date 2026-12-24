@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
+import '../subscription/premium_offer_button.dart';
+import '../subscription/providers.dart';
 import 'lookly_pill_button.dart';
 import 'lucide_icon.dart';
 
@@ -116,16 +119,17 @@ class EmptyStateView extends StatelessWidget {
 }
 
 /// A section refused because it is Premium-only (B11, [ApiFailure.needsPremium]):
-/// the message and nothing to press. A retry cannot help, the app sells
-/// nothing yet (no paywall, no store purchase), and store rules forbid
-/// pointing to the website's payment.
-class PremiumStateView extends StatelessWidget {
+/// the message, and "Premium’ni ko‘rish" (the paywall) while the owner's
+/// payments switch is on and the user is free. Never a retry (it cannot
+/// help) nor a website payment link (store rules); with payments off it
+/// shows the message alone, as before B11.
+class PremiumStateView extends ConsumerWidget {
   const PremiumStateView({super.key = const Key('premiumRequired'), required this.message});
 
   final String message;
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
     liveRegion: true,
     child: _MessageView(
       glyph: LucideGlyph.gem,
@@ -133,6 +137,7 @@ class PremiumStateView extends StatelessWidget {
       iconBackground: context.palette.accentSoft,
       title: context.l10n.premiumStateTitle,
       message: message,
+      action: ref.watch(premiumOfferProvider) ? const PremiumOfferButton() : null,
     ),
   );
 }

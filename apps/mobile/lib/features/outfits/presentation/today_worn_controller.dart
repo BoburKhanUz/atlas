@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/subscription/providers.dart';
 import '../domain/calendar.dart';
 import '../providers.dart';
 
@@ -35,6 +36,8 @@ class TodayWornController extends Notifier<TodayWornState> {
 
   @override
   TodayWornState build() {
+    // Premium gained (B11): the button works again.
+    refreshWhenPremiumGained(ref, () => state = TodayWornState(today: state.today, busy: state.busy));
     Future.microtask(_load);
     return const TodayWornState();
   }

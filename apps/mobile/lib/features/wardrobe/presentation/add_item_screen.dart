@@ -7,6 +7,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/subscription/premium_offer_button.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -649,6 +650,10 @@ class _Batch extends ConsumerWidget {
               ],
             ),
           ),
+        // The free wardrobe filled up on the way (B11): the paywall while
+        // payments are on.
+        if (problems.any((p) => p.$2.reject == RejectReason.wardrobeFull))
+          const PremiumOfferButton(key: Key('batch.premium'), topGap: AtlasSpacing.lg),
         const SizedBox(height: AtlasSpacing.lg),
         if (state.canRetry) ...[
           LooklyPillButton(
@@ -760,9 +765,11 @@ class _Rejected extends StatelessWidget {
             ),
           ),
         ),
-        // Premium-only (B11): another photo cannot help, and the app sells
-        // nothing yet; the back button leaves.
-        if (!full) ...[
+        // The free wardrobe is full (B11): another photo cannot help; the
+        // paywall while payments are on, else the back button leaves.
+        if (full)
+          const PremiumOfferButton(topGap: AtlasSpacing.lg)
+        else ...[
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
             key: const Key('add.pickAgain'),

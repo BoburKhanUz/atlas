@@ -14,6 +14,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/subscription/providers.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
@@ -252,10 +253,24 @@ class _TodayWornButton extends ConsumerWidget {
             ? null
             : () async {
                 final messenger = ScaffoldMessenger.of(context);
+                final router = GoRouter.of(context);
                 final l = context.l10n;
                 final failure = await c.toggle();
                 if (failure != null) {
-                  messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
+                  // Premium-only (B11): the paywall while payments are on.
+                  final offer = failure.needsPremium && ref.read(premiumOfferProvider);
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(failure.userMessage),
+                      action: offer
+                          ? SnackBarAction(
+                              key: const Key('outfitDetail.premium'),
+                              label: l.premiumSeeOffer,
+                              onPressed: () => router.push(AtlasRoutes.premium),
+                            )
+                          : null,
+                    ),
+                  );
                 } else {
                   unawaited(HapticFeedback.mediumImpact());
                   messenger.showSnackBar(SnackBar(content: Text(worn ? l.outfitMarkRemoved : l.outfitMarkedWorn)));

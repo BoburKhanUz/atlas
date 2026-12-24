@@ -39,6 +39,7 @@ apps/mobile/
       analysis/ format/ text/  confidence bands; date and phone formats; Uzbek text normalisation
       time/ links/ domain/     refresh throttle; link launching; list equality
       ai_report/     (R4)      "Shikoyat qilish": the report of an AI text, its sheet, button and mark
+      subscription/  (B11)     the user's Premium (GET /subscription), the paywall offer button
       session/       (3.3)     token store (secure storage), refresh coordinator (recovery vectors),
                                the per-user local keys removed on account deletion
     features/
@@ -51,6 +52,8 @@ apps/mobile/
       legal/                   consent and legal document screens
       intro/ update/           first-launch slides; the update screen and prompt
       maintenance/ about/      the maintenance screen; the about page
+      premium/       (B11)     the paywall, store purchases (ADR 0019), restore, the trial, the
+                               profile's Premium entry
       <feature>/data           API calls; maps the generated models to the feature's domain models
       <feature>/domain         plain Dart models and pure rules of the feature
       <feature>/presentation   screens, widgets, controllers (Riverpod Notifiers); never atlas_api
@@ -131,6 +134,17 @@ Spec: `docs/plan/M8.md`; the server side: `docs/plan/B9.md`.
 - **Sign-in (`lib/features/auth/`):** `/phone` and `/phone/code` (the first screen while the switch is on, R3). The phone screen follows the owner's mockup `design/m8-phone-sign-in.jpg`: the Lookly logo, the phone picture (`PhoneSignInArt`: a phone outline with Lucide's handset, filled, and the sparkles in a lavender circle, decorative), the title, the number field on the page (`PhoneNumberField` in `PhoneEntryView`, also used by linking; no visible label, read as "Telefon raqami") with "+998", a small arrow and a full-height divider in front (the arrow opens the "Davlat kodi" sheet: Uzbekistan only, `showCountryCodes`), and the mockup's block buttons (`LooklyBlockButton`: violet "Kod olish", outlined "Email bilan kirish") on an even lilac-white ground (`AtlasColors.signInGround`), with near-black text and a neutral grey (`AtlasColors.signInQuiet`) for the subtitle and the legal line. The typed number and "+998" shrink (their font size, not the text scale, so an error under the field keeps the phone's size) to stay whole on a narrow phone at large text. The right code signs in through `SessionController.signInWithPhone` (`POST /api/v1/auth/phone/verify`, unsigned): an existing account goes home, a new one (201) through the consent screen like any account without consent. A sign-in already running (e-mail) wins: the code is not sent.
 - **Linking (`lib/features/profile/`):** `/profile/phone` and `/profile/phone/code`, for a signed-in account without a number. The right code links it (`POST /api/v1/profile/phone/verify`), the profile is read again and the user is back on the profile with "Telefon raqami bog‘landi."; a failed re-read does not undo that, the profile loads again. An e-mail account with a number shows it as a "Telefon raqami" card; a phone-only account shows it on its top card.
 - **Birth date in the profile (M8.4):** the profile editor's "Tug‘ilgan sana" card uses the registration's field (`lib/core/profile/birth_date_field.dart`, `titled`); the date goes in the editor's one PATCH only when its day changed, `null` to clear it. The generated client cannot send a null, so `ProfileRepository.update` adds `"birthDate": null` to the generated body and sends it itself (PATCH, JSON, bearer), then checks the answer against `ProfilePatchResponse`. Under 13 today in Tashkent is refused before sending. The birth date is the fifth step of the profile's progress.
+
+## Premium (B11, implemented; real store purchases not yet tried)
+
+Spec: `docs/plan/B11.md`; the store plugin: ADR 0019.
+
+- **What the app knows (`SubscriptionController`, `lib/core/subscription/`):** `GET /api/v1/subscription` once a user is in (the tab shell keeps it, `PremiumKeeper` in `lib/app`), again on the profile's pull to refresh and after a refusal that says it changed; every purchase, trial and restore answers the entitlement, which replaces it. Not read while signed out. Unknown, or `paymentsEnabled` false, counts as payments off: nothing of Premium shows (no profile entry, no paywall offer, the store untouched), as before B11.
+- **The offer (`PremiumOfferButton`):** "Premium’ni ko‘rish" opens `/premium` (a modal page) where a Premium-only refusal used to be a dead end: `PremiumStateView` (colour profile, calendar), the wardrobe balance's lock, a full free wardrobe (one upload, a batch), the selfie's refusal and "Bugun kiydim" (its snackbar). Only while payments are on and the user is free; never a website link or price (store rules).
+- **The paywall (`lib/features/premium/presentation/paywall_screen.dart`):** the violet card with the user's Premium and its end date while it runs, what Premium gives (the server's `premiumFeatures`, then each AI limit Premium raises, against the user's free limit), the monthly and yearly plans with the store's own prices for the server's product ids (`StoreOffersController`), "Obuna bo‘lish", "7 kun bepul sinab ko‘ring" while `trialAvailable` (`POST /subscription/trial`), "Xaridlarni tiklash", the store's subscription terms and the legal documents. The result of each step is announced (a live region): green for Premium gained, the amber notice for anything else.
+- **Buying (`PremiumPurchaseController`):** the store's sheet with the user's `storeAccountToken`; each purchase the store reports (now, a pending one that completed, one left unfinished) goes to the server (`POST /subscription/google` or `/apple`); a StoreKit transaction is finished only once the server recorded it or refused it for good (`PURCHASE_INVALID`, `PURCHASE_IN_USE`); Android acknowledges nothing. A purchase the server did not get (no network, `PAYMENT_UNAVAILABLE`) is kept and "Qayta yuborish" sends it again. Pending, cancelled, failed, already owned (restored instead) and no answer within 5 minutes each end with their message; nothing waits without end.
+- **Restore:** the store's purchases on this phone (at most ten) to `POST /subscription/restore`; none in the store is said without asking the server. From the paywall and from the profile's Premium card (a snackbar).
+- **Gained Premium:** the colour profile, the calendar, the wardrobe statistics and "Bugun kiydim" read again when the tier turns to Premium (`refreshWhenPremiumGained`).
 
 ## Intro slides (M5, implemented)
 

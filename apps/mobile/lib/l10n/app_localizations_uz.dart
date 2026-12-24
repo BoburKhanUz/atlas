@@ -3091,4 +3091,178 @@ class AppLocalizationsUz extends AppLocalizations {
   String statsCategorySpoken(String category, int count, int percent) {
     return '$category: $count ta, $percent foiz';
   }
+
+  @override
+  String get premiumSeeOffer => 'Premium’ni ko‘rish';
+
+  @override
+  String get paywallTitle => 'Lookly Premium';
+
+  @override
+  String get paywallLead => 'Ko‘proq AI yordami va faqat Premium’dagi imkoniyatlar.';
+
+  @override
+  String paywallStateActive(String date) {
+    return 'Premium ${date}gacha faol';
+  }
+
+  @override
+  String paywallStateTrial(String date) {
+    return 'Bepul sinov ${date}gacha';
+  }
+
+  @override
+  String get paywallStateRenews => 'Obuna har davr oxirida avtomatik yangilanadi.';
+
+  @override
+  String get paywallBenefitsTitle => 'Premium’da nimalar bor';
+
+  @override
+  String get premiumFeatureColorProfile => 'Rang profili';
+
+  @override
+  String get premiumFeatureColorProfileHint => 'Sizga mos ranglar selfi asosida';
+
+  @override
+  String get premiumFeatureInsights => 'Garderob balansi va maslahatlar';
+
+  @override
+  String get premiumFeatureInsightsHint => 'Garderobingizda nima yetishmasligi';
+
+  @override
+  String get premiumFeatureUnlimited => 'Cheksiz garderob';
+
+  @override
+  String premiumFeatureUnlimitedHint(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(limit, locale: localeName, other: 'Bepul tarifda $limit tagacha kiyim');
+    return '$_temp0';
+  }
+
+  @override
+  String get premiumFeatureCalendar => 'Obrazlar kalendari';
+
+  @override
+  String get premiumFeatureCalendarHint => 'Kunlar bo‘yicha obrazlarni rejalashtirish';
+
+  @override
+  String get premiumAiStylistChat => 'Stilist bilan suhbat';
+
+  @override
+  String get premiumAiOutfitChoice => 'Stilist tanlovi';
+
+  @override
+  String get premiumAiClothingAnalysis => 'Kiyim tahlili';
+
+  @override
+  String get premiumAiColorAnalysis => 'Rang tahlili';
+
+  @override
+  String premiumLimitDaily(int count) {
+    return 'Kuniga $count ta';
+  }
+
+  @override
+  String premiumLimitCompared(int premium, int free) {
+    return 'Kuniga $premium ta, bepul tarifda $free ta';
+  }
+
+  @override
+  String get paywallPlansTitle => 'Tarifni tanlang';
+
+  @override
+  String get paywallPlanMonthly => 'Oylik';
+
+  @override
+  String get paywallPlanYearly => 'Yillik';
+
+  @override
+  String paywallPerMonth(String price) {
+    return '$price / oy';
+  }
+
+  @override
+  String paywallPerYear(String price) {
+    return '$price / yil';
+  }
+
+  @override
+  String get paywallBuy => 'Obuna bo‘lish';
+
+  @override
+  String paywallTrial(int days) {
+    return '$days kun bepul sinab ko‘ring';
+  }
+
+  @override
+  String get paywallTrialNote => 'Bepul sinov uchun to‘lov ma’lumotlari kerak emas.';
+
+  @override
+  String get paywallRestore => 'Xaridlarni tiklash';
+
+  @override
+  String get paywallPricesFailed => 'Narxlarni do‘kondan olib bo‘lmadi.';
+
+  @override
+  String get paywallStoreUnavailable => 'Bu telefonda do‘kon orqali obuna bo‘lib bo‘lmaydi.';
+
+  @override
+  String get paywallFinePrintGoogle =>
+      'Obuna Google Play hisobingizdan to‘lanadi va bekor qilinmaguncha har davr oxirida avtomatik yangilanadi. Uni Google Play’dagi «To‘lovlar va obunalar» bo‘limida bekor qilishingiz mumkin.';
+
+  @override
+  String get paywallFinePrintApple =>
+      'Obuna Apple ID hisobingizdan to‘lanadi va joriy davr tugashidan kamida 24 soat oldin bekor qilinmasa, avtomatik yangilanadi. Uni iPhone sozlamalarida, Apple ID bo‘limidagi «Obunalar»da bekor qilishingiz mumkin.';
+
+  @override
+  String get paywallNotOnSaleTitle => 'Premium hozir sotilmaydi';
+
+  @override
+  String get paywallNotOnSaleMessage => 'Hozircha barcha imkoniyatlar hamma uchun ochiq.';
+
+  @override
+  String get purchasePremiumOn => 'Premium yoqildi. Rahmat!';
+
+  @override
+  String get purchaseTrialStarted => 'Bepul sinov boshlandi.';
+
+  @override
+  String get purchaseRestored => 'Xaridlar tiklandi: Premium yoqildi.';
+
+  @override
+  String get purchaseNothingToRestore => 'Tiklanadigan obuna topilmadi.';
+
+  @override
+  String get purchaseNothingRestored =>
+      'Do‘kondagi xaridlar Premium bermadi: ularning muddati tugagan yoki ular boshqa hisobga tegishli.';
+
+  @override
+  String get purchasePending => 'To‘lov kutilmoqda. U tasdiqlangach Premium yoqiladi.';
+
+  @override
+  String get purchaseCancelled => 'Xarid bekor qilindi.';
+
+  @override
+  String get purchaseStoreFailed => 'Do‘kon xaridni amalga oshirmadi. Qayta urinib ko‘ring.';
+
+  @override
+  String get purchaseNoAnswer => 'Do‘kon javob bermadi. Xarid qilgan bo‘lsangiz, «Xaridlarni tiklash»ni bosing.';
+
+  @override
+  String purchaseNotSent(String reason) {
+    return 'Xarid qilindi, lekin uni hali tasdiqlab bo‘lmadi: $reason';
+  }
+
+  @override
+  String get purchaseResend => 'Qayta yuborish';
+
+  @override
+  String get premiumValueFree => 'Bepul';
+
+  @override
+  String premiumValueUntil(String date) {
+    return '${date}gacha';
+  }
+
+  @override
+  String get premiumFeatureUnlimitedPlain => 'Kiyimlar soniga cheklov yo‘q';
 }

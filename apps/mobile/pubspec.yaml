@@ -26,6 +26,11 @@ dependencies:
   geolocator: ^14.0.1
   go_router: ^18.0.2
   image_picker: ^1.2.3
+  # Premium through the stores (B11, ADR 0019): Google Play Billing and
+  # StoreKit 2 behind lib/features/premium/data/store_billing.dart. The
+  # Android part is named for its platform addition (past purchases).
+  in_app_purchase: ^3.3.2
+  in_app_purchase_android: ^0.5.5
   # Plural rules and number formats of the three languages (gen_l10n).
   intl: ^0.20.2
   material_ui: ^1.5.0
@@ -41,6 +46,9 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The store plugin's platform faked in its adapter's tests (ADR 0019).
+  in_app_purchase_platform_interface: ^1.4.1
+  plugin_platform_interface: ^2.1.8
 
 flutter:
   uses-material-design: true

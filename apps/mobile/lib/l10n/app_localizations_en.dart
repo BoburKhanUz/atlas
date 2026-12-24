@@ -3184,4 +3184,190 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count items', one: '$count item');
     return '$category: $_temp0, $percent percent';
   }
+
+  @override
+  String get premiumSeeOffer => 'See Premium';
+
+  @override
+  String get paywallTitle => 'Lookly Premium';
+
+  @override
+  String get paywallLead => 'More help from AI, and features only Premium has.';
+
+  @override
+  String paywallStateActive(String date) {
+    return 'Premium is active until $date';
+  }
+
+  @override
+  String paywallStateTrial(String date) {
+    return 'Free trial until $date';
+  }
+
+  @override
+  String get paywallStateRenews => 'Your subscription renews automatically at the end of each period.';
+
+  @override
+  String get paywallBenefitsTitle => 'What Premium gives';
+
+  @override
+  String get premiumFeatureColorProfile => 'Colour profile';
+
+  @override
+  String get premiumFeatureColorProfileHint => 'The colours that suit you, from a selfie';
+
+  @override
+  String get premiumFeatureInsights => 'Wardrobe balance and tips';
+
+  @override
+  String get premiumFeatureInsightsHint => 'What your wardrobe is missing';
+
+  @override
+  String get premiumFeatureUnlimited => 'Unlimited wardrobe';
+
+  @override
+  String premiumFeatureUnlimitedHint(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: 'Up to $limit items on the free plan',
+      one: 'Up to $limit item on the free plan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get premiumFeatureCalendar => 'Outfit calendar';
+
+  @override
+  String get premiumFeatureCalendarHint => 'Plan your outfits day by day';
+
+  @override
+  String get premiumAiStylistChat => 'Stylist chat';
+
+  @override
+  String get premiumAiOutfitChoice => 'Stylist’s choice';
+
+  @override
+  String get premiumAiClothingAnalysis => 'Clothing analysis';
+
+  @override
+  String get premiumAiColorAnalysis => 'Colour analysis';
+
+  @override
+  String premiumLimitDaily(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count a day', one: '$count a day');
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitCompared(int premium, int free) {
+    return '$premium a day, $free on the free plan';
+  }
+
+  @override
+  String get paywallPlansTitle => 'Choose a plan';
+
+  @override
+  String get paywallPlanMonthly => 'Monthly';
+
+  @override
+  String get paywallPlanYearly => 'Yearly';
+
+  @override
+  String paywallPerMonth(String price) {
+    return '$price / month';
+  }
+
+  @override
+  String paywallPerYear(String price) {
+    return '$price / year';
+  }
+
+  @override
+  String get paywallBuy => 'Subscribe';
+
+  @override
+  String paywallTrial(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Try $days days free',
+      one: 'Try $days day free',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialNote => 'The free trial needs no payment details.';
+
+  @override
+  String get paywallRestore => 'Restore purchases';
+
+  @override
+  String get paywallPricesFailed => 'The store’s prices could not be loaded.';
+
+  @override
+  String get paywallStoreUnavailable => 'Subscribing through the store isn’t available on this phone.';
+
+  @override
+  String get paywallFinePrintGoogle =>
+      'The subscription is paid from your Google Play account and renews automatically at the end of each period until you cancel it. You can cancel it in Google Play under “Payments & subscriptions”.';
+
+  @override
+  String get paywallFinePrintApple =>
+      'The subscription is paid from your Apple ID and renews automatically unless you cancel it at least 24 hours before the current period ends. You can cancel it in your iPhone’s settings, under your Apple ID, in “Subscriptions”.';
+
+  @override
+  String get paywallNotOnSaleTitle => 'Premium isn’t on sale right now';
+
+  @override
+  String get paywallNotOnSaleMessage => 'For now, every feature is open to everyone.';
+
+  @override
+  String get purchasePremiumOn => 'Premium is on. Thank you!';
+
+  @override
+  String get purchaseTrialStarted => 'Your free trial has started.';
+
+  @override
+  String get purchaseRestored => 'Purchases restored: Premium is on.';
+
+  @override
+  String get purchaseNothingToRestore => 'No subscription to restore was found.';
+
+  @override
+  String get purchaseNothingRestored =>
+      'The store’s purchases give no Premium: they have ended or belong to another account.';
+
+  @override
+  String get purchasePending => 'The payment is pending. Premium turns on once it’s confirmed.';
+
+  @override
+  String get purchaseCancelled => 'The purchase was cancelled.';
+
+  @override
+  String get purchaseStoreFailed => 'The store didn’t complete the purchase. Please try again.';
+
+  @override
+  String get purchaseNoAnswer => 'The store didn’t answer. If you did buy, tap “Restore purchases”.';
+
+  @override
+  String purchaseNotSent(String reason) {
+    return 'Your purchase went through but couldn’t be confirmed yet: $reason';
+  }
+
+  @override
+  String get purchaseResend => 'Send again';
+
+  @override
+  String get premiumValueFree => 'Free';
+
+  @override
+  String premiumValueUntil(String date) {
+    return 'Until $date';
+  }
+
+  @override
+  String get premiumFeatureUnlimitedPlain => 'No limit on the number of items';
 }

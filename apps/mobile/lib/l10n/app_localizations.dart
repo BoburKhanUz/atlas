@@ -5816,6 +5816,306 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'{category}: {count} ta, {percent} foiz'**
   String statsCategorySpoken(String category, int count, int percent);
+
+  /// Opens the paywall from a feature refused to a free user (B11).
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium’ni ko‘rish'**
+  String get premiumSeeOffer;
+
+  /// The paywall's title and the profile's Premium row (a product name).
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly Premium'**
+  String get paywallTitle;
+
+  /// The line under the paywall's title.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ko‘proq AI yordami va faqat Premium’dagi imkoniyatlar.'**
+  String get paywallLead;
+
+  /// The user's Premium on the paywall; date is a day and month ("5-noyabr").
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium {date}gacha faol'**
+  String paywallStateActive(String date);
+
+  /// The user's running trial on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinov {date}gacha'**
+  String paywallStateTrial(String date);
+
+  /// Under the state of a store subscription that will renew.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obuna har davr oxirida avtomatik yangilanadi.'**
+  String get paywallStateRenews;
+
+  /// The heading of the paywall's list of what Premium gives.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium’da nimalar bor'**
+  String get paywallBenefitsTitle;
+
+  /// A Premium-only feature: the colour profile.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rang profili'**
+  String get premiumFeatureColorProfile;
+
+  /// The line under the colour profile on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sizga mos ranglar selfi asosida'**
+  String get premiumFeatureColorProfileHint;
+
+  /// A Premium-only feature: the wardrobe balance with its tips.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderob balansi va maslahatlar'**
+  String get premiumFeatureInsights;
+
+  /// The line under the wardrobe balance on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobingizda nima yetishmasligi'**
+  String get premiumFeatureInsightsHint;
+
+  /// A Premium-only feature: no free wardrobe limit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Cheksiz garderob'**
+  String get premiumFeatureUnlimited;
+
+  /// The free wardrobe limit under the unlimited wardrobe.
+  ///
+  /// In uz, this message translates to:
+  /// **'{limit, plural, other{Bepul tarifda {limit} tagacha kiyim}}'**
+  String premiumFeatureUnlimitedHint(int limit);
+
+  /// A Premium-only feature: the outfit calendar.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obrazlar kalendari'**
+  String get premiumFeatureCalendar;
+
+  /// The line under the calendar on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kunlar bo‘yicha obrazlarni rejalashtirish'**
+  String get premiumFeatureCalendarHint;
+
+  /// An AI kind with a daily limit: the stylist chat.
+  ///
+  /// In uz, this message translates to:
+  /// **'Stilist bilan suhbat'**
+  String get premiumAiStylistChat;
+
+  /// An AI kind with a daily limit: the stylist's choice among the outfits.
+  ///
+  /// In uz, this message translates to:
+  /// **'Stilist tanlovi'**
+  String get premiumAiOutfitChoice;
+
+  /// An AI kind with a daily limit: analysing a garment photo.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim tahlili'**
+  String get premiumAiClothingAnalysis;
+
+  /// An AI kind with a daily limit: the colour analysis of a selfie.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rang tahlili'**
+  String get premiumAiColorAnalysis;
+
+  /// Premium's daily limit of an AI kind.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta'**
+  String premiumLimitDaily(int count);
+
+  /// Premium's daily limit of an AI kind against the user's free one.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {premium} ta, bepul tarifda {free} ta'**
+  String premiumLimitCompared(int premium, int free);
+
+  /// The heading over the monthly and yearly plans.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tarifni tanlang'**
+  String get paywallPlansTitle;
+
+  /// The monthly plan.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oylik'**
+  String get paywallPlanMonthly;
+
+  /// The yearly plan.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yillik'**
+  String get paywallPlanYearly;
+
+  /// A monthly plan's price as the store formats it.
+  ///
+  /// In uz, this message translates to:
+  /// **'{price} / oy'**
+  String paywallPerMonth(String price);
+
+  /// A yearly plan's price as the store formats it.
+  ///
+  /// In uz, this message translates to:
+  /// **'{price} / yil'**
+  String paywallPerYear(String price);
+
+  /// The paywall's main button: buy the chosen plan in the store.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obuna bo‘lish'**
+  String get paywallBuy;
+
+  /// Starts the server's free trial (B11).
+  ///
+  /// In uz, this message translates to:
+  /// **'{days} kun bepul sinab ko‘ring'**
+  String paywallTrial(int days);
+
+  /// Under the trial button.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinov uchun to‘lov ma’lumotlari kerak emas.'**
+  String get paywallTrialNote;
+
+  /// Restores the store's purchases on this phone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xaridlarni tiklash'**
+  String get paywallRestore;
+
+  /// The store did not answer for the prices.
+  ///
+  /// In uz, this message translates to:
+  /// **'Narxlarni do‘kondan olib bo‘lmadi.'**
+  String get paywallPricesFailed;
+
+  /// The store cannot sell here, or has no Premium products.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu telefonda do‘kon orqali obuna bo‘lib bo‘lmaydi.'**
+  String get paywallStoreUnavailable;
+
+  /// The store's subscription terms on Android.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obuna Google Play hisobingizdan to‘lanadi va bekor qilinmaguncha har davr oxirida avtomatik yangilanadi. Uni Google Play’dagi «To‘lovlar va obunalar» bo‘limida bekor qilishingiz mumkin.'**
+  String get paywallFinePrintGoogle;
+
+  /// The store's subscription terms on the iPhone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obuna Apple ID hisobingizdan to‘lanadi va joriy davr tugashidan kamida 24 soat oldin bekor qilinmasa, avtomatik yangilanadi. Uni iPhone sozlamalarida, Apple ID bo‘limidagi «Obunalar»da bekor qilishingiz mumkin.'**
+  String get paywallFinePrintApple;
+
+  /// The paywall while the owner's payments switch is off.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium hozir sotilmaydi'**
+  String get paywallNotOnSaleTitle;
+
+  /// Under the title while payments are off.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozircha barcha imkoniyatlar hamma uchun ochiq.'**
+  String get paywallNotOnSaleMessage;
+
+  /// The server verified the store purchase.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium yoqildi. Rahmat!'**
+  String get purchasePremiumOn;
+
+  /// The trial started.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinov boshlandi.'**
+  String get purchaseTrialStarted;
+
+  /// A restore gave or extended Premium.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xaridlar tiklandi: Premium yoqildi.'**
+  String get purchaseRestored;
+
+  /// The store has no purchase on this phone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tiklanadigan obuna topilmadi.'**
+  String get purchaseNothingToRestore;
+
+  /// The server skipped every restored purchase.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kondagi xaridlar Premium bermadi: ularning muddati tugagan yoki ular boshqa hisobga tegishli.'**
+  String get purchaseNothingRestored;
+
+  /// The store waits for the payment.
+  ///
+  /// In uz, this message translates to:
+  /// **'To‘lov kutilmoqda. U tasdiqlangach Premium yoqiladi.'**
+  String get purchasePending;
+
+  /// The user closed the store's sheet.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xarid bekor qilindi.'**
+  String get purchaseCancelled;
+
+  /// The store refused the purchase.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kon xaridni amalga oshirmadi. Qayta urinib ko‘ring.'**
+  String get purchaseStoreFailed;
+
+  /// The store did not answer in time.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kon javob bermadi. Xarid qilgan bo‘lsangiz, «Xaridlarni tiklash»ni bosing.'**
+  String get purchaseNoAnswer;
+
+  /// The store took the purchase; the server did not get it. reason is the network or server message.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xarid qilindi, lekin uni hali tasdiqlab bo‘lmadi: {reason}'**
+  String purchaseNotSent(String reason);
+
+  /// Sends the purchase to the server again.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qayta yuborish'**
+  String get purchaseResend;
+
+  /// The profile's Premium row while the user is on the free plan.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul'**
+  String get premiumValueFree;
+
+  /// The profile's Premium row while Premium runs.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date}gacha'**
+  String premiumValueUntil(String date);
+
+  /// The line under the unlimited wardrobe when the free limit is not known (the user is Premium).
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyimlar soniga cheklov yo‘q'**
+  String get premiumFeatureUnlimitedPlain;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

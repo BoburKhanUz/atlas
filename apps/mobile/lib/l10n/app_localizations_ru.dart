@@ -3282,4 +3282,201 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$category: $_temp0, $_temp1';
   }
+
+  @override
+  String get premiumSeeOffer => 'Подробнее о Premium';
+
+  @override
+  String get paywallTitle => 'Lookly Premium';
+
+  @override
+  String get paywallLead => 'Больше помощи ИИ и возможности, которые есть только в Premium.';
+
+  @override
+  String paywallStateActive(String date) {
+    return 'Premium активен до $date';
+  }
+
+  @override
+  String paywallStateTrial(String date) {
+    return 'Бесплатный период до $date';
+  }
+
+  @override
+  String get paywallStateRenews => 'Подписка продлевается автоматически в конце каждого периода.';
+
+  @override
+  String get paywallBenefitsTitle => 'Что даёт Premium';
+
+  @override
+  String get premiumFeatureColorProfile => 'Цветотип';
+
+  @override
+  String get premiumFeatureColorProfileHint => 'Цвета, которые вам идут, по селфи';
+
+  @override
+  String get premiumFeatureInsights => 'Баланс гардероба и советы';
+
+  @override
+  String get premiumFeatureInsightsHint => 'Чего не хватает в вашем гардеробе';
+
+  @override
+  String get premiumFeatureUnlimited => 'Гардероб без ограничений';
+
+  @override
+  String premiumFeatureUnlimitedHint(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: 'В бесплатном тарифе до $limit вещи',
+      many: 'В бесплатном тарифе до $limit вещей',
+      few: 'В бесплатном тарифе до $limit вещей',
+      one: 'В бесплатном тарифе до $limit вещи',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get premiumFeatureCalendar => 'Календарь образов';
+
+  @override
+  String get premiumFeatureCalendarHint => 'Планируйте образы по дням';
+
+  @override
+  String get premiumAiStylistChat => 'Чат со стилистом';
+
+  @override
+  String get premiumAiOutfitChoice => 'Выбор стилиста';
+
+  @override
+  String get premiumAiClothingAnalysis => 'Анализ одежды';
+
+  @override
+  String get premiumAiColorAnalysis => 'Анализ цветотипа';
+
+  @override
+  String premiumLimitDaily(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count раза в день',
+      many: '$count раз в день',
+      few: '$count раза в день',
+      one: '$count раз в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitCompared(int premium, int free) {
+    return '$premium в день, в бесплатном тарифе $free';
+  }
+
+  @override
+  String get paywallPlansTitle => 'Выберите тариф';
+
+  @override
+  String get paywallPlanMonthly => 'На месяц';
+
+  @override
+  String get paywallPlanYearly => 'На год';
+
+  @override
+  String paywallPerMonth(String price) {
+    return '$price / месяц';
+  }
+
+  @override
+  String paywallPerYear(String price) {
+    return '$price / год';
+  }
+
+  @override
+  String get paywallBuy => 'Оформить подписку';
+
+  @override
+  String paywallTrial(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня бесплатно',
+      many: '$days дней бесплатно',
+      few: '$days дня бесплатно',
+      one: '$days день бесплатно',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialNote => 'Для пробного периода не нужны платёжные данные.';
+
+  @override
+  String get paywallRestore => 'Восстановить покупки';
+
+  @override
+  String get paywallPricesFailed => 'Не удалось загрузить цены из магазина.';
+
+  @override
+  String get paywallStoreUnavailable => 'На этом телефоне нельзя оформить подписку через магазин.';
+
+  @override
+  String get paywallFinePrintGoogle =>
+      'Подписка оплачивается с вашего аккаунта Google Play и продлевается автоматически в конце каждого периода, пока вы её не отмените. Отменить её можно в Google Play в разделе «Платежи и подписки».';
+
+  @override
+  String get paywallFinePrintApple =>
+      'Подписка оплачивается с вашего Apple ID и продлевается автоматически, если не отменить её минимум за 24 часа до конца текущего периода. Отменить её можно в настройках iPhone: Apple ID, раздел «Подписки».';
+
+  @override
+  String get paywallNotOnSaleTitle => 'Premium сейчас не продаётся';
+
+  @override
+  String get paywallNotOnSaleMessage => 'Сейчас все возможности доступны всем.';
+
+  @override
+  String get purchasePremiumOn => 'Premium включён. Спасибо!';
+
+  @override
+  String get purchaseTrialStarted => 'Пробный период начался.';
+
+  @override
+  String get purchaseRestored => 'Покупки восстановлены: Premium включён.';
+
+  @override
+  String get purchaseNothingToRestore => 'Подписка для восстановления не найдена.';
+
+  @override
+  String get purchaseNothingRestored =>
+      'Покупки в магазине не дают Premium: их срок истёк или они привязаны к другому аккаунту.';
+
+  @override
+  String get purchasePending => 'Платёж ожидает подтверждения. Premium включится, когда он пройдёт.';
+
+  @override
+  String get purchaseCancelled => 'Покупка отменена.';
+
+  @override
+  String get purchaseStoreFailed => 'Магазин не завершил покупку. Попробуйте ещё раз.';
+
+  @override
+  String get purchaseNoAnswer => 'Магазин не ответил. Если вы оплатили, нажмите «Восстановить покупки».';
+
+  @override
+  String purchaseNotSent(String reason) {
+    return 'Покупка прошла, но её пока не удалось подтвердить: $reason';
+  }
+
+  @override
+  String get purchaseResend => 'Отправить ещё раз';
+
+  @override
+  String get premiumValueFree => 'Бесплатно';
+
+  @override
+  String premiumValueUntil(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String get premiumFeatureUnlimitedPlain => 'Без ограничения числа вещей';
 }

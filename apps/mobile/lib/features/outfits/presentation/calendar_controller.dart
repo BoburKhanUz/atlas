@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/subscription/providers.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../data/outfits_repository.dart';
 import '../domain/calendar.dart';
@@ -75,6 +76,8 @@ class CalendarController extends Notifier<CalendarState> {
   CalendarState build() {
     _images = RefreshThrottle.forSignedUrls(ref);
     final today = _today();
+    // A month refused as Premium-only is read again once Premium is on (B11).
+    refreshWhenPremiumGained(ref, () => unawaited(refresh()));
     Future.microtask(_load);
     return CalendarState(month: today.firstOfMonth, today: today);
   }

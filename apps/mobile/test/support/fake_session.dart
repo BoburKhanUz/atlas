@@ -24,6 +24,7 @@ import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/intro/intro_gate.dart';
 import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
+import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
@@ -34,6 +35,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'fake_http.dart';
 import 'fake_location.dart';
 import 'fake_reminders.dart';
+import 'premium_fixtures.dart';
 
 /// Test tokens, assembled at runtime (no realistic token literals in the
 /// sources). Each is unique and easy to grep for in captured logs.
@@ -312,6 +314,11 @@ abstract final class P {
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
   static const phoneLinkVerify = '/api/v1/profile/phone/verify';
+  static const subscription = '/api/v1/subscription';
+  static const trial = '/api/v1/subscription/trial';
+  static const googlePurchase = '/api/v1/subscription/google';
+  static const applePurchase = '/api/v1/subscription/apple';
+  static const restorePurchases = '/api/v1/subscription/restore';
 }
 
 /// GET /api/v1/legal: both documents, one section each (a paragraph and a
@@ -403,6 +410,9 @@ class SessionHarness {
     ]);
     // The register screen and the legal pages read the documents.
     backend.script(P.legal, [JsonReply(200, legalJson())]);
+    // The signed-in app reads the user's Premium (B11): the payments switch
+    // is off by default, as at release.
+    backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
     store = TokenStore(kv);
     final config = AtlasEnvironmentConfig.fromValues(environment: 'development', apiBaseUrl: 'http://api.test');
     session = SessionController(
@@ -442,6 +452,9 @@ class SessionHarness {
 
   final backend = FakeBackend();
   final kv = MemorySecureStore();
+
+  /// The phone's store (Google Play by default); never the plugin in tests.
+  final billing = FakeStoreBilling();
 
   /// The app's language (Accept-Language of every request).
   final language = CurrentLanguage();
@@ -566,6 +579,8 @@ List<Override> appOverrides(
     sessionControllerProvider.overrideWithValue(h.session),
     // The morning reminder schedules on a fake: no plugin in tests.
     reminderNotificationsProvider.overrideWithValue(h.reminders),
+    // The store sells through a fake: no platform channels in tests.
+    storeBillingProvider.overrideWithValue(h.billing),
     secureKeyValueStoreProvider.overrideWithValue(h.kv),
     dioProvider.overrideWithValue(h.dio),
     consentRefusalsProvider.overrideWithValue(h.consentRefusals),

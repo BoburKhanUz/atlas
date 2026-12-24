@@ -9,8 +9,10 @@ import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
+import 'package:atlas_mobile/core/subscription/providers.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
+import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,7 @@ import '../features/wardrobe/wardrobe_fixtures.dart';
 import 'app_fonts.dart';
 import 'fake_http.dart';
 import 'fake_session.dart';
+import 'premium_fixtures.dart';
 
 /// The fixed moment of every screen picture: 2026-10-05 10:00 UTC (15:00 in
 /// Tashkent), the day the fixtures were made. The screens show times in the
@@ -259,11 +262,20 @@ class ScreensApp {
         outfitPickClockProvider.overrideWithValue(() => screensNow),
         reminderClockProvider.overrideWithValue(() => screensNow),
         weatherClockProvider.overrideWithValue(() => screensNow),
+        premiumClockProvider.overrideWithValue(() => screensNow),
       ],
     );
     addTearDown(container.dispose);
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
+    await settle();
+  }
+
+  /// The owner's payments switch on (B11): Premium as [subscription] (by
+  /// default the free user with the trial still unused), read again now.
+  Future<void> enablePayments([Map<String, Object?>? subscription]) async {
+    h.backend.script(P.subscription, [JsonReply(200, subscription ?? subscriptionJson(payments: true))]);
+    unawaited(container.read(subscriptionProvider.notifier).refresh());
     await settle();
   }
 
