@@ -377,7 +377,7 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 
 	got := a.adminPayments(token)
 	a.is(got, http.StatusOK, "")
-	want := `{"counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"enabled":false,"freeWardrobeItems":100,` +
+	want := `{"counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"enabled":false,"freeWardrobeItems":10,` +
 		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"stylistChat":50}},` +
 		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
 		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"switchStored":false,"trialDays":7,"yearlyTiyin":null}`
@@ -639,7 +639,7 @@ func TestPremiumOnlyFeaturesAreLockedForFreeUsers(t *testing.T) {
 	e := a.entitlement(m)
 	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
 	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
-	if e["limits"].(map[string]any)["wardrobeItems"] != 100.0 || e["premiumLimits"].(map[string]any)["wardrobeItems"] != nil {
+	if e["limits"].(map[string]any)["wardrobeItems"] != 10.0 || e["premiumLimits"].(map[string]any)["wardrobeItems"] != nil {
 		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
 	}
 

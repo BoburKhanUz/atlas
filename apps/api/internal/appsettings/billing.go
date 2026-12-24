@@ -82,7 +82,7 @@ const (
 )
 
 // The defaults, until the owner saves others: the free tier keeps the
-// limits of today (owner decision 2026-12-19) and 100 items (2026-12-23);
+// limits of today (owner decision 2026-12-19) and 10 items (2026-12-24);
 // Premium gets the limits before the 2026-12-19 cut.
 var (
 	defaultLimits = map[Tier]map[string]int{
@@ -105,7 +105,7 @@ func OwnLimits() map[string]int {
 }
 
 // DefaultFreeWardrobeItems is the free wardrobe's limit by default.
-const DefaultFreeWardrobeItems = 100
+const DefaultFreeWardrobeItems = 10
 
 // Billing is the payments' settings in force.
 type Billing struct {
