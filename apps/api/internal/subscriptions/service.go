@@ -484,7 +484,8 @@ type StoreWord struct {
 	// a revocation).
 	RevokedAt *time.Time
 	// Lapsed: the store gives no access now although the period has not
-	// ended (on hold, paused): the period is cut at SignedAt.
+	// ended (on hold, paused): the period is cut at SignedAt, unless the
+	// word is a revocation (which already ends access and keeps its end).
 	Lapsed bool
 	// RefundReversed: the store took its refund back (Apple's
 	// REFUND_REVERSED): the refunded grant gives Premium again, recorded
@@ -506,7 +507,7 @@ func (s *Service) ApplyStore(ctx context.Context, userID string, w StoreWord, re
 		if _, err := q.LockUser(ctx, userID); err != nil {
 			return fmt.Errorf("subscriptions: lock the user: %w", err)
 		}
-		row, err := applyStore(ctx, q, userID, w, restored)
+		row, err := s.applyStore(ctx, q, userID, w, restored)
 		out = row
 		return err
 	})
@@ -546,13 +547,13 @@ func (s *Service) ApplyStoreToKnown(ctx context.Context, w StoreWord) (ok bool, 
 			return fmt.Errorf("subscriptions: find the purchase: %w", err)
 		}
 		ok = true
-		_, err = applyStore(ctx, q, existing.UserId, w, false)
+		_, err = s.applyStore(ctx, q, existing.UserId, w, false)
 		return err
 	})
 	return ok, err
 }
 
-func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWord, restored bool) (store.Subscription, error) {
+func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWord, restored bool) (store.Subscription, error) {
 	start, end := w.StartsAt.UTC(), w.EndsAt.UTC()
 	// A lapse ends access at the read; a revoked word keeps the purchase's
 	// own end (the revocation already ends access), so that a later word
@@ -599,6 +600,14 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 	var update store.UpdateStoreSubscriptionParams
 	if existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
 		if !lateGoogleRefund(w, existing) {
+			if w.Source == GooglePlay && w.RevokedAt != nil && existing.State != "revoked" {
+				// A refund read before a word about a later paid period
+				// changes nothing, and Google does not send it again: the
+				// log is its only trace (no purchase token in it).
+				s.log.InfoContext(ctx, "subscriptions: a late Google refund changed nothing: the recorded word is about a later period",
+					"grant", existing.ID, "source", string(w.Source), "refundedAt", w.RevokedAt.UTC(),
+					"refundedEndsAt", w.EndsAt.UTC(), "recordedEndsAt", existing.EndsAt.UTC())
+			}
 			return existing, nil // an older word than the one recorded
 		}
 		// The refund is taken from the older word with Google's state then

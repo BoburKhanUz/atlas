@@ -1,8 +1,10 @@
 # Google refund of an older order: which Premium it takes away
 
-Status: **open business decision for the owner** (raised 2026-12-24 with the Google refund
-fix on `claude/google-refund-fix`). This is a policy question, not a defect: the code does
-what is described under "Today", and that behaviour is pinned by tests.
+Status: **option A accepted by the owner as the interim policy for the launch
+(2026-12-24); not the final business decision.** Raised with the Google refund fix on
+`claude/google-refund-fix`. This is a policy question, not a defect: the code does what is
+described under "Today", and that behaviour is pinned by tests. Option B is to be
+reconsidered once exact refund data from Google Play exists.
 
 ## The case
 

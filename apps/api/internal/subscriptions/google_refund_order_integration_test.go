@@ -3,8 +3,12 @@
 package subscriptions_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -24,6 +28,7 @@ import (
 
 // grantRow is the stored grant of a purchase, as the database has it.
 type grantRow struct {
+	id            string
 	state         string
 	revokedAt     *time.Time
 	autoRenew     bool
@@ -36,12 +41,17 @@ func grantOf(t *testing.T, pool *pgxpool.Pool, source subscriptions.Source, exte
 	t.Helper()
 	var g grantRow
 	err := pool.QueryRow(context.Background(),
-		`SELECT state, "revokedAt", "autoRenew", "endsAt", "storeSignedAt", "storeState" FROM "Subscription" WHERE source = $1 AND "externalId" = $2`,
-		string(source), external).Scan(&g.state, &g.revokedAt, &g.autoRenew, &g.endsAt, &g.storeSignedAt, &g.storeState)
+		`SELECT id, state, "revokedAt", "autoRenew", "endsAt", "storeSignedAt", "storeState" FROM "Subscription" WHERE source = $1 AND "externalId" = $2`,
+		string(source), external).Scan(&g.id, &g.state, &g.revokedAt, &g.autoRenew, &g.endsAt, &g.storeSignedAt, &g.storeState)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return g
+}
+
+// logLines are the records a JSON log handler wrote, one per line.
+func logLines(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == '\n' })
 }
 
 // kindsOf counts the user's history entries by kind, read from the table.
@@ -344,7 +354,11 @@ func TestALateGoogleRefundOfAReplacedPeriodKeepsTheRenewal(t *testing.T) {
 	if _, err := s.ApplyStoreWord(context.Background(), user, app, false); err != nil {
 		t.Fatal(err)
 	}
-	if known, err := s.ApplyStoreToKnown(context.Background(), refund); err != nil || !known {
+	// The refund changes nothing, so Google will not send it again: the
+	// server logs it (without the purchase token) to leave a trace.
+	var logs bytes.Buffer
+	logged := subscriptions.New(pool, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+	if known, err := logged.ApplyStoreToKnown(context.Background(), refund); err != nil || !known {
 		t.Fatalf("the refund: known %v, %v", known, err)
 	}
 	if g := grantOf(t, pool, app.Source, app.ExternalID); g.state != "active" || g.revokedAt != nil || !g.endsAt.Equal(app.EndsAt) {
@@ -355,6 +369,36 @@ func TestALateGoogleRefundOfAReplacedPeriodKeepsTheRenewal(t *testing.T) {
 	}
 	if got := kindsOf(t, pool, user); !sameKinds(got, map[string]int{"purchased": 1}) {
 		t.Errorf("history %v; want only purchased", got)
+	}
+	if strings.Contains(logs.String(), app.ExternalID) {
+		t.Errorf("the log holds the purchase token: %s", logs.String())
+	}
+	lines := logLines(logs.String())
+	if len(lines) != 1 {
+		t.Fatalf("log lines %q; want one for the refund that changed nothing", lines)
+	}
+	var rec struct {
+		Level, Msg     string
+		Grant, Source  string
+		RefundedEndsAt time.Time `json:"refundedEndsAt"`
+		RecordedEndsAt time.Time `json:"recordedEndsAt"`
+	}
+	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+		t.Fatalf("the log line %q: %v", lines[0], err)
+	}
+	g := grantOf(t, pool, app.Source, app.ExternalID)
+	if rec.Level != "INFO" || !strings.Contains(rec.Msg, "late Google refund") || rec.Grant != g.id ||
+		rec.Source != string(subscriptions.GooglePlay) || !rec.RefundedEndsAt.Equal(refund.EndsAt) || !rec.RecordedEndsAt.Equal(app.EndsAt) {
+		t.Errorf("the log line %+v; want the refund kept with no change, grant %s, ends %v and %v", rec, g.id, refund.EndsAt, app.EndsAt)
+	}
+	// An older word that is not a refund changes nothing and logs nothing.
+	old := app
+	old.SignedAt = refundRead.Add(-time.Second)
+	if _, err := logged.ApplyStoreToKnown(context.Background(), old); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(logLines(logs.String())); n != 1 {
+		t.Errorf("log lines after an older plain word: %d; want still one", n)
 	}
 }
 
