@@ -1277,43 +1277,87 @@ func bestAccessory(candidates []Item, main []Piece, ctx *context) *Item {
 // signalOrder is the order the signals are summed in.
 var signalOrder = []string{"weather", "occasion", "color", "profile", "style", "layering", "preference", "feedback"}
 
-func scoreComposition(pieces []Piece, ctx *context) Candidate {
-	mainKey := keyOf(pieces)
-	weather, hasWeather := weatherSignal(pieces, ctx)
-	occasion, occasionAvailability, hasOccasion := occasionSignal(pieces, ctx)
-	color := colorSignal(pieces, ctx.occasion)
-	profile, profileAvailability, hasProfile := profileSignal(pieces, ctx)
-	style := styleSignal(pieces)
-	layering, layeringAvailability := layeringSignal(pieces, ctx)
-	preference := preferenceSignal(pieces, ctx)
-	feedback := feedbackSignal(pieces, mainKey, ctx)
+// signalSet is every signal of one composition, as far as it is known.
+type signalSet struct {
+	weather                        weatherScore
+	hasWeather                     bool
+	occasion, occasionAvailability float64
+	hasOccasion                    bool
+	color                          opt
+	profile, profileAvailability   float64
+	hasProfile                     bool
+	style                          opt
+	layering, layeringAvailability float64
+	preference, feedback           opt
+}
 
-	values := map[string]weighted{
-		"weather":    {opt{weather.score, hasWeather}, weather.availability},
-		"occasion":   {opt{occasion, hasOccasion}, occasionAvailability},
-		"color":      {color, 1},
-		"profile":    {opt{profile, hasProfile}, profileAvailability},
-		"style":      {style, 1},
-		"layering":   {some(layering), layeringAvailability},
-		"preference": {preference, 1},
-		"feedback":   {feedback, 1},
+func signalsOf(pieces []Piece, mainKey string, ctx *context) signalSet {
+	var s signalSet
+	s.weather, s.hasWeather = weatherSignal(pieces, ctx)
+	s.occasion, s.occasionAvailability, s.hasOccasion = occasionSignal(pieces, ctx)
+	s.color = colorSignal(pieces, ctx.occasion)
+	s.profile, s.profileAvailability, s.hasProfile = profileSignal(pieces, ctx)
+	s.style = styleSignal(pieces)
+	s.layering, s.layeringAvailability = layeringSignal(pieces, ctx)
+	s.preference = preferenceSignal(pieces, ctx)
+	s.feedback = feedbackSignal(pieces, mainKey, ctx)
+	return s
+}
+
+// values are the signals with their availabilities, in signalOrder.
+func (s signalSet) values() [8]weighted {
+	return [8]weighted{
+		{opt{s.weather.score, s.hasWeather}, s.weather.availability},
+		{opt{s.occasion, s.hasOccasion}, s.occasionAvailability},
+		{s.color, 1},
+		{opt{s.profile, s.hasProfile}, s.profileAvailability},
+		{s.style, 1},
+		{some(s.layering), s.layeringAvailability},
+		{s.preference, 1},
+		{s.feedback, 1},
 	}
-	signals := map[string]float64{}
+}
+
+// rawScore is the unrounded score of the values (50 when none is known); each
+// signal that counts is given to seen, rounded.
+func rawScore(values [8]weighted, seen func(name string, rounded float64)) float64 {
 	num, den := 0.0, 0.0
-	for _, name := range signalOrder {
-		x := values[name]
+	for i, name := range signalOrder {
+		x := values[i]
 		if !x.value.ok || x.weight <= 0 {
 			continue
 		}
-		signals[name] = jsRound(x.value.v)
+		if seen != nil {
+			seen(name, jsRound(x.value.v))
+		}
 		share := float64(tables.Weights[name] * x.weight)
 		num += float64(share * x.value.v)
 		den += share
 	}
-	raw := 50.0
-	if den != 0 {
-		raw = num / den
+	if den == 0 {
+		return 50
 	}
+	return num / den
+}
+
+// scoreOf is a composition's score (0–100, rounded) without its key,
+// reasons or factors, for counting; with feedback it needs the key.
+func scoreOf(pieces []Piece, ctx *context) float64 {
+	mainKey := ""
+	if ctx.feedback != nil {
+		mainKey = keyOf(pieces)
+	}
+	return jsRound(rawScore(signalsOf(pieces, mainKey, ctx).values(), nil))
+}
+
+func scoreComposition(pieces []Piece, ctx *context) Candidate {
+	mainKey := keyOf(pieces)
+	set := signalsOf(pieces, mainKey, ctx)
+	weather, hasWeather := set.weather, set.hasWeather
+	occasion, hasOccasion := set.occasion, set.hasOccasion
+	color, style, layering, preference, feedback := set.color, set.style, set.layering, set.preference, set.feedback
+	signals := map[string]float64{}
+	raw := rawScore(set.values(), func(name string, rounded float64) { signals[name] = rounded })
 	rounded := func(v opt) float64 {
 		if !v.ok {
 			return 50

@@ -110,6 +110,16 @@ type tablesDocument struct {
 	ApprovedCategoryNames map[string]string                     `json:"approvedCategoryNames"`
 	ProblemMessages       map[Problem]string                    `json:"problemMessages"`
 	CompositionMessages   map[CompositionError]string           `json:"compositionMessages"`
+	// Pairing is the buying advisor's numbers (docs/plan/BA2.md): an
+	// outfit with a checked garment is good from Threshold; up to CountCap
+	// good outfits are counted exactly; Shown of them are shown; from
+	// WorthOutfits good outfits a garment is worth buying.
+	Pairing struct {
+		Threshold    float64 `json:"threshold"`
+		CountCap     int     `json:"countCap"`
+		Shown        int     `json:"shown"`
+		WorthOutfits int     `json:"worthOutfits"`
+	} `json:"pairing"`
 }
 
 // tables are the engine's tables (tables.json).
@@ -132,6 +142,9 @@ func init() {
 	}
 	if len(tables.Weights) != len(signalOrder) {
 		panic("engine: tables.json: a weight for a signal the rules do not know")
+	}
+	if p := tables.Pairing; p.Threshold <= 0 || p.Threshold > 100 || p.CountCap < 1 || p.Shown < 1 || p.WorthOutfits < 1 {
+		panic("engine: tables.json: the pairing numbers are missing or out of range")
 	}
 }
 

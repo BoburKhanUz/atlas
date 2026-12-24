@@ -162,7 +162,7 @@ func Compute(items []Item, savedOutfits int, now time.Time) Stats {
 
 func balance(items []Item, base int, season SeasonStats) *Balance {
 	b := &Balance{Tips: []Tip{}}
-	have := kindsOf(items)
+	have := KindsOf(items)
 	var lacking []string
 	for _, kind := range []string{KindTop, KindBottom, KindShoes, KindOuterwear} {
 		if have[kind] > 0 {
@@ -245,8 +245,8 @@ func levelOf(score int) string {
 	}
 }
 
-// kindsOf counts the key kinds; a dress is a top and a bottom.
-func kindsOf(items []Item) map[string]int {
+// KindsOf counts the key kinds of items; a dress is a top and a bottom.
+func KindsOf(items []Item) map[string]int {
 	have := map[string]int{}
 	for _, item := range items {
 		switch item.Category {
@@ -275,7 +275,7 @@ func missingFor(items []Item, season string) []string {
 			fitting = append(fitting, item)
 		}
 	}
-	have := kindsOf(fitting)
+	have := KindsOf(fitting)
 	needed := []string{KindTop, KindBottom, KindShoes}
 	if season == "autumn" || season == "winter" {
 		needed = append(needed, KindOuterwear)

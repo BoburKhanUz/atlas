@@ -201,6 +201,38 @@ outfits there score below 60, the threshold becomes the 25th percentile of those
 top-three scores, and the value is recorded in this file and shown to the owner with the
 verdict rules.
 
+**Checked in BA2.1 (2026-12-24): the threshold stays 60.** Over the engine's golden
+wardrobes (`testdata/golden/engine.json`, 163 cases) the engine's own top-three outfits
+are 364; 5 of them (1.4%) score below 60 (lowest 52), the 25th percentile is 84 and the
+median 87, far from "more than half below 60". The check is a test
+(`TestThePairingThresholdHoldsOverTheGoldenWardrobes`), so a change of the engine that
+moves these numbers is seen. The pairing numbers live in `tables.json` under `pairing`
+(threshold 60, outfits counted exactly up to 20, 3 shown, 3 outfits for "Olsa
+arziydi").
+
+How the pairing mode applies the rules (BA2.1, recorded here so that the owner sees them
+with the verdict rules):
+
+- The garment is held in its slot; the other slots take the engine's finalists (its
+  pre-ranking and its limits per slot: 12 tops, 10 bottoms, 8 dresses, 4 outer layers,
+  6 shoes). The count is exact within those finalists, which is every item for wardrobes
+  up to those sizes; for a larger wardrobe it is the count among the best-ranked items,
+  a lower bound, shown as "20+" long before it matters.
+- No weather, no occasion: the only layering rule left is that an outer layer is never
+  worn over shorts or sandals.
+- The best three are sorted as the engine sorts its outfits; an item of the wardrobe is
+  in at most two of them while other good outfits are left (the garment, in all three,
+  is not counted).
+- Occasions: an occasion is listed when the garment's formality is one it takes (a
+  garment of unknown formality fits all) and its style is not one the occasion
+  discourages (sporty and streetwear for work and weddings).
+- **A bag or an accessory** complements an outfit when the engine's accessory score
+  reaches its minimum (65) without occasion **or for one of the occasions the garment
+  fits**. The engine's accessory score rewards a bag or a watch only for an occasion (a
+  tote for work, a clutch for a wedding); read strictly without occasion, almost no bag
+  reaches 65, so every bag would be "Shart emas". This reading was chosen in BA2.1; it is
+  one line to change if the owner prefers the strict one.
+
 ### The verdict text
 
 - **Fixed text** (always available, in every language the server speaks, B10): one

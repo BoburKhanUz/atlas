@@ -264,6 +264,12 @@
  "maxItemRepeat": 2,
  "maxTopN": 5,
  "accessoryMinScore": 65,
+ "pairing": {
+  "threshold": 60,
+  "countCap": 20,
+  "shown": 3,
+  "worthOutfits": 3
+ },
  "reasonLabels": [
   {
    "code": "weather",
