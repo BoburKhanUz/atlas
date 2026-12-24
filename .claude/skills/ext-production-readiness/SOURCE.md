@@ -32,4 +32,4 @@ Not copied: `.claude-plugin/` (plugin and marketplace manifests), `examples/take
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or
-plugin files (see ADR 0013 and ADR 0019).
+plugin files (see ADR 0013 and ADR 0020).

@@ -29,9 +29,9 @@ Changes made in this project:
   replaced by the installed skills; §9 the GitNexus evidence line removed; §11-12 versioning and
   authoring checklist replaced by one line.
 
-Not copied: the other eight skills of the collection and its orchestrator (see ADR 0019),
+Not copied: the other eight skills of the collection and its orchestrator (see ADR 0020),
 `schemas/`, `scripts/validate_skills.py`, `docs/skill-template.md`, CI files.
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or
-plugin files (see ADR 0013 and ADR 0019).
+plugin files (see ADR 0013 and ADR 0020).

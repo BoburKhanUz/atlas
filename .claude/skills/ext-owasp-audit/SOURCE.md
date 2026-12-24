@@ -38,4 +38,4 @@ Not copied: `references/kubernetes-top10.md` (no Kubernetes in Lookly), `referen
 (overlaps this one and `lookly-security`), `benchmark/`, `install.sh`, `.claude-plugin/`.
 
 To update: copy the files again at a newer commit, make the same changes to `SKILL.md`, keep
-`references/` unmodified, and record the commit here (see ADR 0013 and ADR 0019).
+`references/` unmodified, and record the commit here (see ADR 0013 and ADR 0020).

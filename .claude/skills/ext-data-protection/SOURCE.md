@@ -31,9 +31,9 @@ Changes made in this project:
 - `SKILL.md`: the overlap paragraph names the installed skills; the schema-discovery line names the
   goose migrations and sqlc queries.
 
-Not copied: the other eight skills of the collection and its orchestrator (see ADR 0019),
+Not copied: the other eight skills of the collection and its orchestrator (see ADR 0020),
 `schemas/`, `scripts/validate_skills.py`, `docs/skill-template.md`, CI files.
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or
-plugin files (see ADR 0013 and ADR 0019).
+plugin files (see ADR 0013 and ADR 0020).

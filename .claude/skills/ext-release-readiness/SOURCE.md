@@ -30,9 +30,9 @@ Changes made in this project:
   authoring checklist replaced by one line.
 - `SKILL.md`: the link to `docs/CONVENTIONS.md` points to `references/conventions.md`.
 
-Not copied: the other eight skills of the collection and its orchestrator (see ADR 0019),
+Not copied: the other eight skills of the collection and its orchestrator (see ADR 0020),
 `schemas/`, `scripts/validate_skills.py`, `docs/skill-template.md`, CI files.
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or
-plugin files (see ADR 0013 and ADR 0019).
+plugin files (see ADR 0013 and ADR 0020).

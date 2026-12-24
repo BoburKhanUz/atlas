@@ -40,3 +40,6 @@ __pycache__/
 # the photos may show real clothes
 /deploy/demo/photos/
 /deploy/demo/manifest.json
+
+# Python bytecode (a check script run locally leaves it)
+__pycache__/
