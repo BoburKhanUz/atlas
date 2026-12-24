@@ -1,6 +1,6 @@
 # 0013. Six external skills are kept as edited copies under ext-*
 
-- Status: accepted
+- Status: accepted; amended by 0019 (seven audit skills under `ext-*`)
 - Date: 2026-12-03
 - Decided by: the owner (amends ADR 0006)
 
