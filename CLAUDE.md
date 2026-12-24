@@ -64,9 +64,17 @@ module and binary). The product name users see is **Lookly**.
 | `ext-dart-async` | Futures, Streams, cancellation, isolates |
 | `ext-go-concurrency` | Goroutines, context, errgroup, bounded parallelism, races and leaks |
 | `ext-postgresql` | Query plans, indexes, JSONB, locks, data types |
+| `ext-production-readiness` | A production-readiness audit across the whole project (the hub; start here) |
+| `ext-owasp-audit` | OWASP security audit: Top 10, API Top 10, MASVS (mobile), LLM Top 10, ASVS |
+| `ext-reliability-audit` | Backend architecture review: timeouts, retries, idempotency, transactions, degradation |
+| `ext-scalability-review` | Database and API performance: indexes, N+1, pooling, caching, pagination, load |
+| `ext-release-readiness` | CI/CD, Docker/Compose deploys, rollback and migration safety |
+| `ext-data-protection` | Personal data, retention and deletion, encryption, backups |
+| `ext-seo-audit` | SEO, AI-crawler access and Core Web Vitals of the website |
 
 The `ext-*` skills are third-party references, edited copies kept with their licence and
-`SOURCE.md` (ADR 0013); `CLAUDE.md` and the `lookly-*` skills win on any conflict.
+`SOURCE.md` (ADR 0013, ADR 0019); `CLAUDE.md` and the `lookly-*` skills win on any conflict.
+The seven audit skills (ADR 0019) only report: fixes wait for the owner's approval.
 
 Trail of Bits plugins (enabled in `.claude/settings.json`) are the tools behind the
 security gates: `static-analysis`, `sharp-edges`, `insecure-defaults`,
