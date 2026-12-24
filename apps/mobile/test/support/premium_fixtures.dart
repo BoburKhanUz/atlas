@@ -16,12 +16,14 @@ Map<String, Object?> limitsJson({
   int outfitExplanation = 10,
   int clothingAnalysis = 30,
   int colorAnalysis = 10,
+  int purchaseCheck = 3,
   int? wardrobeItems,
 }) => {
   'stylistChat': stylistChat,
   'outfitExplanation': outfitExplanation,
   'clothingAnalysis': clothingAnalysis,
   'colorAnalysis': colorAnalysis,
+  'purchaseCheck': purchaseCheck,
   'wardrobeItems': wardrobeItems,
 };
 
@@ -54,7 +56,8 @@ Map<String, Object?> entitlementJson({
   'trialDays': 7,
   'limits': limits ?? (payments && tier == 'free' ? limitsJson(wardrobeItems: 10) : limitsJson()),
   'premiumLimits':
-      premiumLimits ?? (payments ? limitsJson(stylistChat: 50, outfitExplanation: 30, clothingAnalysis: 50) : null),
+      premiumLimits ??
+      (payments ? limitsJson(stylistChat: 50, outfitExplanation: 30, clothingAnalysis: 50, purchaseCheck: 20) : null),
   'lockedFeatures': locked ?? (payments && tier == 'free' ? _defaultPremiumOnly : const <String>[]),
   'premiumFeatures': premiumFeatures ?? (payments ? _defaultPremiumOnly : const <String>[]),
   'storeAccountToken': token ?? (payments ? storeToken : null),
