@@ -1,8 +1,8 @@
 # BA2 — Buying advisor: check a garment against the wardrobe before buying it
 
-> **Status (2026-12-24): spec written, waiting for the owner's decisions** (the last
-> section). No code, no prompt text and no paid AI call were made for it. Plan row:
-> `docs/plan/README.md`, BA2.
+> **Status (2026-12-24): the owner accepted every recommendation of "Owner decisions
+> needed" ("Ha", 2026-12-24); started at `ba4be92`.** BA2.5 still waits for the owner's
+> approval of the prompt text (decision 10). Plan row: `docs/plan/README.md`, BA2.
 
 The release path (owner decisions, 2026-11-29, `README.md`): Android first, free → B11
 subscriptions (built) → **the buying advisor** → the rest. BA1 was the advisor's first
@@ -502,7 +502,8 @@ garment being checked: it is not owned):
 
 ## Owner decisions needed
 
-Each with the recommendation first; "Ha" accepts it.
+Each with the recommendation first; "Ha" accepts it. **Answered 2026-12-24: "Ha" —
+every recommendation below is the owner's decision.**
 
 1. **Who gets it.** *Recommended:* Premium-only by default (free users can try it in
    B11's 7-day trial); changeable in the admin panel. — Cost/risk: fewer free users see
