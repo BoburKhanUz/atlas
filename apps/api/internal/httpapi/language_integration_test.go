@@ -356,7 +356,8 @@ func TestTheEmailsAreInTheUsersLanguage(t *testing.T) {
 	}
 	codeOf(t, old, email, "Lookly: tasdiqlash kodi")
 
-	// The reset link: the stored language, not the request's.
+	// The reset link: the stored language, not the request's; the link
+	// opens the website's page in it.
 	links := &outbox{}
 	if err := a.mailer(links).Send(ctx, a.userID(english.email), time.Now()); err != nil {
 		t.Fatal(err)
@@ -365,7 +366,7 @@ func TestTheEmailsAreInTheUsersLanguage(t *testing.T) {
 		t.Fatalf("%d messages", len(links.messages))
 	}
 	link := resetLinkPattern.FindStringSubmatch(links.messages[0].Text)
-	if link == nil || links.messages[0] != accounts.ResetEmail(english.email, link[0], i18n.English) {
+	if link == nil || link[2] != "en" || links.messages[0] != accounts.ResetEmail(english.email, link[0], i18n.English) {
 		t.Errorf("the English reset message: %+v", links.messages[0])
 	}
 

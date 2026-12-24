@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { LOCALE_HEADER, pageLocale } from '@/i18n/config'
 
 /**
  * The pages' Content-Security-Policy, with a fresh nonce for every request:
@@ -24,11 +25,17 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
   ].join('; ')
 }
 
+/**
+ * Every page gets a fresh nonce policy and its locale: the reset page's from
+ * the link's `lang`, every other page Uzbek (src/i18n/config.ts). The locale
+ * header is always set here, so one the client sent is overwritten.
+ */
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID())
   const policy = contentSecurityPolicy(nonce)
   const headers = new Headers(request.headers)
   headers.set('Content-Security-Policy', policy)
+  headers.set(LOCALE_HEADER, pageLocale(request.nextUrl.pathname, request.nextUrl.searchParams.get('lang')))
   const response = NextResponse.next({ request: { headers } })
   response.headers.set('Content-Security-Policy', policy)
   return response

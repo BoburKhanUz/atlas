@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { defaultLocale, isAppLocale, type AppLocale } from '@/i18n/config'
 import { ApiError, postJson } from '@/lib/api-client'
 import { isAcceptableNewPassword, MIN_NEW_PASSWORD } from '@/lib/new-password'
 import { routes } from '@/lib/routes'
@@ -38,11 +38,27 @@ function Notice({ tone, children }: { tone: 'error' | 'success'; children: React
 }
 
 /**
- * /reset-password?token=…: the page an e-mailed link opens; sets a new
- * password. The Go server signs every session of the account out; the user
- * signs in again in the phone app.
+ * The link home: a full page load, not a client-side navigation, because the
+ * home page is Uzbek and the root layout (its `<html lang>` and messages) is
+ * this page's language.
+ */
+function HomeLink({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <a href={routes.home()} className={className}>
+      {children}
+    </a>
+  )
+}
+
+/**
+ * /reset-password?token=…[&lang=en|ru]: the page an e-mailed link opens; sets
+ * a new password. It speaks the link's language (src/i18n/config.ts) and asks
+ * the server for it. The Go server signs every session of the account out;
+ * the user signs in again in the phone app.
  */
 export function ResetPasswordScreen() {
+  const current = useLocale()
+  const locale: AppLocale = isAppLocale(current) ? current : defaultLocale
   const t = useTranslations('passwordReset')
   const tAuth = useTranslations('auth')
   const tErrors = useTranslations('errors')
@@ -65,9 +81,9 @@ export function ResetPasswordScreen() {
     }
     setBusy(true)
     try {
-      await postJson('/api/v1/auth/password/reset', { token, password })
-      // The link is spent: keep it out of the history.
-      window.history.replaceState(null, '', '/reset-password')
+      await postJson('/api/v1/auth/password/reset', { token, password }, locale)
+      // The link is spent: keep it out of the history (its language stays).
+      window.history.replaceState(null, '', locale === defaultLocale ? '/reset-password' : `/reset-password?lang=${locale}`)
       setDone(true)
     } catch (err) {
       if (err instanceof ApiError && err.code === 'RESET_TOKEN_INVALID') setInvalid(true)
@@ -81,12 +97,9 @@ export function ResetPasswordScreen() {
       <Card title={t('savedTitle')}>
         <div className="space-y-4">
           <Notice tone="success">{t('saved')}</Notice>
-          <Link
-            href={routes.home()}
-            className="inline-flex items-center justify-center w-full h-11 rounded-md bg-primary text-primary-foreground text-base font-medium hover:bg-primary/90"
-          >
+          <HomeLink className="inline-flex items-center justify-center w-full h-11 rounded-md bg-primary text-primary-foreground text-base font-medium hover:bg-primary/90">
             {t('toHome')}
-          </Link>
+          </HomeLink>
         </div>
       </Card>
     )
@@ -97,9 +110,7 @@ export function ResetPasswordScreen() {
       <Card title={t('resetTitle')}>
         <div className="space-y-4">
           <Notice tone="error">{t('invalidLink')}</Notice>
-          <Link href={routes.home()} className="block text-center text-sm font-medium text-foreground underline underline-offset-2">
-            {t('toHome')}
-          </Link>
+          <HomeLink className="block text-center text-sm font-medium text-foreground underline underline-offset-2">{t('toHome')}</HomeLink>
         </div>
       </Card>
     )
@@ -107,7 +118,7 @@ export function ResetPasswordScreen() {
 
   return (
     <Card title={t('resetTitle')} description={t('resetDescription')}>
-      {/* noValidate: the checks below say what is wrong in Uzbek; the browser's own would block them. */}
+      {/* noValidate: the checks below say what is wrong in the page's language; the browser's own would block them. */}
       <form onSubmit={submit} noValidate className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="password" className="text-sm font-medium">

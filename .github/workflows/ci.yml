@@ -39,6 +39,10 @@ jobs:
         run: bun run test
       - name: OpenAPI document is valid
         run: bun run openapi:validate
+      # The web palette, the Android colours and the other generated brand
+      # files match the mobile design tokens (scripts/brand.ts).
+      - name: Brand files are current
+        run: bun run brand:check
       - name: Build
         run: bun run build
 
