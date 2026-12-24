@@ -334,21 +334,32 @@ void main() {
   });
 
   group('the paywall says what happened to a purchase', () {
-    testWidgets('payments switched off after the store charged: said honestly', (tester) async {
+    testWidgets('payments switched off after the store charged: said honestly, never "not on sale"; '
+        'Premium on once the store\'s notification applied it', (tester) async {
       final app = await _paywall(tester);
       app.h.backend.script(P.googlePurchase, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
       await _tap(app, _key('paywall.buy'));
+      // The entitlement read again says what is true: payments off, no
+      // Premium yet.
+      app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
       app.h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
       await app.settle();
+      expect(_key('paywall.notOnSale'), findsNothing);
       await _scrollTo(tester, _key('paywall.outcome'));
       expect(
         _outcome(tester),
         'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.',
       );
       expect(_key('paywall.resend'), findsNothing);
-      // Premium is read again a little later (the store's notification).
+      expect(_key('paywall.buy'), findsNothing, reason: 'nothing is sold now');
+
+      // Two minutes later the store's notification has applied it.
+      app.h.backend.script(P.subscription, [JsonReply(200, _paidWhileOff())]);
       await tester.pump(PremiumPurchaseController.pausedRecheck);
       await app.settle();
+      await _scrollTo(tester, _key('paywall.outcome'));
+      expect(_outcome(tester), 'Premium yoqildi. Rahmat!');
+      expect(find.text('Premium 5-noyabrgacha faol'), findsOneWidget);
     });
 
     testWidgets('"Qayta yuborish" is still there when the paywall opens again', (tester) async {

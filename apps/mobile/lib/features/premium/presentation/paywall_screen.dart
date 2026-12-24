@@ -67,6 +67,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(subscriptionProvider);
     final e = s.entitlement;
+    final paused = ref.watch(
+      premiumPurchaseProvider.select((f) => f.outcome?.kind == PurchaseOutcomeKind.paymentsPaused),
+    );
     // A confirmed result: a firm tap under the thumb.
     ref.listen(premiumPurchaseProvider.select((f) => f.outcome), (_, next) {
       if (next != null && next.good) HapticFeedback.mediumImpact();
@@ -82,8 +85,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             );
     } else if (e == null) {
       body = const LoadingView(items: 2);
-    } else if (!e.paymentsEnabled && !e.isPremium) {
-      // The owner switched payments off meanwhile: nothing is sold.
+    } else if (!e.paymentsEnabled && !e.isPremium && !paused) {
+      // The owner switched payments off meanwhile: nothing is sold. (A user
+      // the store just charged keeps reading what happens to the purchase.)
       body = EmptyStateView(
         key: const Key('paywall.notOnSale'),
         glyph: LucideGlyph.gem,

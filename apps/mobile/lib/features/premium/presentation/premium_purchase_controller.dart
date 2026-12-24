@@ -86,11 +86,23 @@ class PremiumPurchaseController extends Notifier<PurchaseFlowState> {
       _stopListening();
     });
     if (user != null) {
-      ref.listen(
-        subscriptionProvider.select((s) => s.onSale),
-        (_, onSale) => onSale ? _listen() : _stopListening(),
-        fireImmediately: true,
-      );
+      ref
+        ..listen(subscriptionProvider.select((s) => s.onSale), (previous, onSale) {
+          if (onSale) {
+            _listen();
+          } else if (previous == null || !state.busy) {
+            // (null: this build's first call, before its state exists.)
+            // Switched off while a sheet is open: its answer is still
+            // awaited; the store is let go when the flow ends ([_end]).
+            _stopListening();
+          }
+        }, fireImmediately: true)
+        // A read showing Premium (the store's notification applied a
+        // purchase, a pending payment completed) replaces a result it makes
+        // untrue.
+        ..listen(subscriptionProvider.select((s) => s.entitlement?.isPremium ?? false), (was, now) {
+          if (now && was == false && _staleOutcome) _end(const PurchaseOutcome(PurchaseOutcomeKind.premiumOn));
+        });
     }
     return const PurchaseFlowState();
   }
@@ -381,6 +393,7 @@ class PremiumPurchaseController extends Notifier<PurchaseFlowState> {
     _waiting?.cancel();
     _waiting = null;
     state = PurchaseFlowState(outcome: outcome, canResend: _unsent != null);
+    if (!ref.read(subscriptionProvider).onSale) _stopListening();
   }
 
   static PurchaseOutcomeKind _storeKind(StoreFailure f) => switch (f.kind) {

@@ -39,8 +39,8 @@ class SubscriptionViewState {
 ///   app's may be stale: a trial ended, payments switched on, Premium bought
 ///   on the website).
 ///
-/// Nothing is read while signed out, and an answer for an earlier user is
-/// dropped. A failed read keeps what was known; with nothing known, payments
+/// Nothing is read while signed out; an answer for an earlier user, or one
+/// that started before a purchase, trial or restore answered, is dropped. A failed read keeps what was known; with nothing known, payments
 /// count as off.
 class SubscriptionController extends Notifier<SubscriptionViewState> {
   /// A read newer than this is not repeated by [refreshIfStale].
@@ -49,6 +49,10 @@ class SubscriptionController extends Notifier<SubscriptionViewState> {
   /// Bumped at every build: a read started under an earlier one (another
   /// user, signed out) is dropped. Riverpod keeps this object across builds.
   int _epoch = 0;
+
+  /// Bumped by [replace]: a read started before it answers what held before
+  /// that purchase, trial or restore, so it is dropped.
+  int _replaced = 0;
   String? _user;
   Entitlement? _known;
   DateTime? _readAt;
@@ -86,6 +90,7 @@ class SubscriptionController extends Notifier<SubscriptionViewState> {
 
   /// The entitlement a purchase, trial or restore answered.
   void replace(Entitlement entitlement) {
+    _replaced++;
     _readAt = ref.read(subscriptionClockProvider)();
     _emit(SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: entitlement));
   }
@@ -97,16 +102,18 @@ class SubscriptionController extends Notifier<SubscriptionViewState> {
 
   Future<void> _load() {
     final epoch = _epoch;
+    final replaced = _replaced;
     bool current() => ref.mounted && epoch == _epoch;
     return _loading ??= () async {
       try {
         final e = await ref.read(subscriptionRepositoryProvider).get();
-        if (!current()) return;
+        // Older than a purchase, trial or restore answered meanwhile.
+        if (!current() || replaced != _replaced) return;
         _readAt = ref.read(subscriptionClockProvider)();
         _emit(SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: e));
       } catch (error, stack) {
         final f = failureOf(error, stack);
-        if (!current()) return;
+        if (!current() || replaced != _replaced) return;
         AppLog.info('subscription not read: ${f.describe()}');
         _emit(SubscriptionViewState(status: SubscriptionStatus.failed, entitlement: state.entitlement, failure: f));
       } finally {

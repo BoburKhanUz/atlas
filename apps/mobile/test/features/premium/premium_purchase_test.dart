@@ -797,6 +797,72 @@ void main() {
     });
   });
 
+  group('the second review', () {
+    test('a read that started before a purchase was applied does not take Premium back', () async {
+      final h = _harness();
+      final c = await _start(h);
+      h.backend.script(P.googlePurchase, [JsonReply(200, premiumJson())]);
+      await _buy(c);
+      // The app comes back from the store's sheet: a read starts.
+      final reading = h.backend.gates[P.subscription] = Gate();
+      _now = _now.add(SubscriptionController.staleAfter);
+      unawaited(c.read(subscriptionProvider.notifier).refreshIfStale());
+      await _settle();
+      h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
+      await _settle();
+      expect(_entitlement(c).isPremium, isTrue);
+      // The read's answer, from before the purchase, lands last.
+      reading.open();
+      await _settle();
+      expect(_entitlement(c).isPremium, isTrue, reason: 'the older answer is dropped');
+      expect(c.read(subscriptionProvider).status, SubscriptionStatus.ready);
+
+      // Nor does it count as a fresh read: the next trigger reads again.
+      h.backend
+        ..gates.remove(P.subscription)
+        ..script(P.subscription, [JsonReply(200, premiumJson())]);
+      final before = h.backend.calls(P.subscription);
+      _now = _now.add(SubscriptionController.staleAfter);
+      await c.read(subscriptionProvider.notifier).refreshIfStale();
+      expect(h.backend.calls(P.subscription), before + 1);
+    });
+
+    test('payments switched off while the store\'s sheet is open: its answer still arrives', () async {
+      final h = _harness();
+      final c = await _start(h);
+      await _buy(c);
+      expect(_flow(c).step, PurchaseStep.buying);
+      h.backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
+      await c.read(subscriptionProvider.notifier).refresh();
+      await _settle();
+      expect(c.read(subscriptionProvider).onSale, isFalse);
+      expect(h.billing.listening, isTrue, reason: 'the sheet\'s answer is awaited');
+
+      h.backend.script(P.googlePurchase, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
+      await _settle();
+      expect(h.backend.calls(P.googlePurchase), 1);
+      expect(_flow(c).outcome?.kind, PurchaseOutcomeKind.paymentsPaused);
+      expect(h.billing.listening, isFalse, reason: 'let go once the flow ended');
+    });
+
+    test('"payments were switched off" gives way to Premium on when a later read shows it', () async {
+      final h = _harness();
+      final c = await _start(h);
+      h.backend
+        ..script(P.googlePurchase, [JsonReply(503, errorBody('FEATURE_DISABLED'))])
+        ..script(P.subscription, [JsonReply(200, subscriptionJson())]);
+      await _buy(c);
+      h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
+      await _settle();
+      expect(_flow(c).outcome?.kind, PurchaseOutcomeKind.paymentsPaused);
+      h.backend.script(P.subscription, [JsonReply(200, _paidWhileOff())]);
+      await c.read(subscriptionProvider.notifier).refresh();
+      await _settle();
+      expect(_flow(c).outcome?.kind, PurchaseOutcomeKind.premiumOn);
+    });
+  });
+
   group('payments switched off while the user holds Premium', () {
     test('Premium stays known with its end date; nothing is sold or offered', () async {
       final h = SessionHarness(stored: livePair(1));
