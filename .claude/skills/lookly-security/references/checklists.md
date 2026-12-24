@@ -60,8 +60,27 @@ Answer each item yes/no for the areas a change touches. A "no" is a finding.
 - [ ] Every admin action written to an audit log (who, what, when, target).
 - [ ] Destructive actions require confirmation and are rate-limited.
 
+## Payments and subscriptions
+
+Code: `apps/api/internal/payments` (website orders, Click, Payme), `internal/stores` (Google
+Play, App Store, their notifications), `internal/subscriptions` (grants, state, trial,
+restore), `internal/config/payments.go`, `internal/httpapi/server_payments.go` and
+`server_subscriptions.go`. Rules: ADR 0018 and 0019, `docs/plan/B11.md`.
+
+- [ ] Every callback and notification is authenticated before any state changes: Click's signature and service id, Payme's `Authorization` key, compared in constant time (`crypto/subtle`); Apple's signed payload verified to Apple Root CA - G3; Google's push token checked for issuer, audience and service account (`stores/pushauth.go`). A provider whose keys are missing refuses every call.
+- [ ] The amount and the order are checked against the stored order (integer tiyin) before a payment is accepted; an order of another provider, a cancelled or expired order, or a wrong amount is refused.
+- [ ] A repeated or concurrent callback for the same payment gives Premium once: the order and the provider's transaction are locked in the callback's transaction, the provider's transaction id is unique, and a test sends the same callback twice at once and counts one grant.
+- [ ] Callbacks out of order end in the right state: a refund before or after the purchase, a replayed older store transaction, a notification after a refund (Premium comes back only with a new period that ends after the refunded one); each order is tested.
+- [ ] The payment record and the Premium change are written in one database transaction (`payments.inTx`, `pay`, `refund`; the stores' grant through `subscriptions`): no path marks an order paid without its grant, or grants without the record.
+- [ ] The payments switch (admin panel) is enforced on the server for every path that starts something new: checkout, Click prepare, Payme check/create, store purchase submit, restore and the trial; never only by hiding buttons in the apps or the website. Where a path deliberately ignores the switch (callbacks of orders made before it was turned off, store notifications of purchases already recorded), that is written in ADR 0018/0019 or `B11.md` and tested.
+- [ ] Test and sandbox purchases are refused in production: Google's licence-tester purchases (`GoogleTestPurchases` is false in production), Apple's `Sandbox` environment (refused by `config/payments.go` in production); tested.
+- [ ] A store purchase linked to another account is refused (`PURCHASE_IN_USE`) on submit and on restore; one with no or an unknown account token gives nothing.
+- [ ] No purchase token, signed transaction, merchant key or authorization header is written to a log, an error message or a crash report.
+- [ ] A refund or revocation (Payme cancel of a performed transaction, a store refund or revoke) takes that payment's Premium time away (tested).
+- [ ] Account deletion: subscriptions and their history go with the account, payment orders stay with an empty user; a later store notification of that purchase gives nothing to anyone; the user is told that a store subscription keeps renewing until cancelled in Google Play or the App Store (check the deletion screen and the legal texts).
+
 ## Secrets and CI
 
 - [ ] No secret in the repository (gitleaks clean), in workflow logs, or in build artifacts.
 - [ ] Workflows have least-privilege `permissions:`, pinned third-party actions, no `pull_request_target` with checkout of untrusted code (zizmor and actionlint clean).
-- [ ] Dependencies scanned (`govulncheck`, `npm audit`, OSV); new dependencies justified.
+- [ ] Dependencies scanned (`govulncheck`, `bun audit` in `apps/web`, OSV); new dependencies justified.

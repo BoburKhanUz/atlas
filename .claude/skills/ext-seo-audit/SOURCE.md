@@ -25,6 +25,14 @@ Changes made in this project:
   probes; the fallback table no longer falls back to DataForSEO without the owner.
 - Reference list: the three references that were not copied replaced by one line.
 - `audits/ai-accessibility.md`: the pointer to the security sub-audit points to `ext-owasp-audit`.
+- Inline "Lookly:" notes (the source text is kept) wherever a playbook tells the reader to use
+  DataForSEO or Screaming Frog: paid, not used without the owner's approval and a cost cap
+  (`audits/performance.md` tool lines, the DataForSEO fallback and Lighthouse sections;
+  `audits/on-page.md` tool lines, titles, descriptions, word count, fallback mode;
+  `audits/ai-accessibility.md` tool line, AI search volume step 2, the LLM-mentions note, the fallback
+  table; `audits/technical-seo.md` tool lines and the noindex check's DataForSEO path; the "DataForSEO
+  supplement" and the Screaming Frog crawl of Phase 2 in `SKILL.md`; the Screaming Frog configuration
+  section of `audits/technical-seo.md`).
 
 Not copied: `audits/security.md`, `references/security-checks.md` and `references/stack-profiles.md`
 (security is covered by `ext-owasp-audit` and `lookly-security`; they include live write probes, a
@@ -32,7 +40,7 @@ Not copied: `audits/security.md`, `references/security-checks.md` and `reference
 `references/sf-power-workflows.md` (Screaming Frog, paid licence), `.claude-plugin/`.
 
 The playbooks still show Screaming Frog, DataForSEO and Chrome DevTools MCP calls; none of those
-tools is installed, and the note at the top governs their use.
+tools is installed; the note at the top and the inline notes govern their use.
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or

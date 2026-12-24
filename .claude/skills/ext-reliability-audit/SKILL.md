@@ -338,7 +338,7 @@ Dependency inventory (external I/O):
 
 Lookly: only after the owner approves the fixes (see the note at the top).
 
-Safe to apply without per-change confirmation:
+Safe to apply without per-change confirmation (Lookly: even after approval, anything that changes storage, deletes data for retention, builds an index on the production database or otherwise touches production data still needs the owner's go-ahead each time, CLAUDE.md rule 8.):
 - Adding missing timeouts to HTTP / DB / queue clients (use safe conservative values).
 - Wrapping log-only error handlers so silent failures become visible.
 - Adding readiness / liveness probe endpoints.

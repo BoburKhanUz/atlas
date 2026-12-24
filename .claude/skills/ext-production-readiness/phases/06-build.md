@@ -4,7 +4,7 @@
 
 Run the build command:
 - `npm run build` or equivalent
-- Python: `python -m py_compile` or `python setup.py build` or `pip install -e .`
+- Python: `python -m py_compile` or `python setup.py build` or `pip install -e .` (Lookly: no Python app; `pip install` is not run — it downloads packages. The builds are `bun run build` in `apps/web`, `go build -tags nodynamic ./...` in `apps/api` and the Flutter builds CI runs.)
 - Go: `go build ./...`
 - Rust: `cargo build --release`
 - Ruby: `bundle exec rake build` or `bundle exec rails assets:precompile`

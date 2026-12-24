@@ -1,8 +1,8 @@
 # Technical SEO Audit Playbook
 
 **Sub-audit 1 of 5** | Pre-Launch Website Audit Skill
-**Primary tools:** SF MCP, Chrome DevTools, DataForSEO `on_page_instant_pages`
-**Fallback:** DataForSEO on-page + bash curl spot-checks
+**Primary tools:** SF MCP, Chrome DevTools, DataForSEO `on_page_instant_pages` (Lookly: DataForSEO and Screaming Frog are paid, not used without the owner's approval and a cost cap; use the bash `curl` and Playwright paths.)
+**Fallback:** DataForSEO on-page + bash curl spot-checks (Lookly: DataForSEO and Screaming Frog are paid, not used without the owner's approval and a cost cap; use the bash `curl` and Playwright paths.)
 
 This playbook covers the 10 technical SEO checks in priority order. Every check explains the business consequence of failure, provides exact tool invocations, and defines what good and bad look like. Stack-specific variations are called out inline.
 
@@ -49,7 +49,7 @@ curl -sI https://example.com/ | grep -i 'x-robots-tag'
 curl -s https://example.com/robots.txt | grep -E '^Disallow:\s*/'
 ```
 
-**DataForSEO (when SF unavailable):**
+**DataForSEO (when SF unavailable):** (Lookly: paid service, not used without the owner's approval and a cost cap.)
 
 Use `on_page_instant_pages` with the target URL. The response includes `meta.robots` and `checks.is_noindex` fields.
 
@@ -716,7 +716,7 @@ curl -s https://example.com/robots.txt | grep -E 'Disallow.*\?|Disallow.*(color|
 
 ## SF Power Workflow: Custom Extractions and Searches
 
-This section consolidates the Screaming Frog custom configurations that make the 10 checks above more efficient when run together as a pre-launch audit. Configure these before starting the crawl so all data is captured in a single pass.
+(Lookly: Screaming Frog is paid, not used without the owner's approval and a cost cap.) This section consolidates the Screaming Frog custom configurations that make the 10 checks above more efficient when run together as a pre-launch audit. Configure these before starting the crawl so all data is captured in a single pass.
 
 ### Custom Extractions
 

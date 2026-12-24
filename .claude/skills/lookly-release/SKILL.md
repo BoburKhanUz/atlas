@@ -12,6 +12,9 @@ consoles) are listed for them in Uzbek, with exact steps.
 Deploying to production, running migrations there, moving or restoring backups and
 changing storage each need the owner's go-ahead for that release (CLAUDE.md rule 8).
 
+When the owner asks whether the app is ready to publish, the `ext-production-readiness`
+audit (report-only) runs first; then this checklist.
+
 ## Before any release
 
 - [ ] CI green on the exact commit being released.

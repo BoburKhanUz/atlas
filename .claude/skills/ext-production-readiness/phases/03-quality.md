@@ -27,9 +27,9 @@ Search for comments containing:
 ### 3.3 Lint
 
 Run the detected lint tool:
-- ESLint: `npx eslint . --format json` or `npm run lint`. Note: ESLint 9+ uses flat config (`eslint.config.js`/`.mjs`/`.ts`); legacy `.eslintrc*` is deprecated. If both exist, or an `.eslintrc*` lingers under ESLint 9, flag it — INFO.
-- Biome: `npx biome check .` (modern all-in-one lint+format; common replacement for ESLint+Prettier)
-- Oxlint: `npx oxlint` if `.oxlintrc.json` present
+- ESLint: `npx eslint . --format json` or `npm run lint` (Lookly: not run — it downloads packages; use the repo's own lint and typecheck from `CLAUDE.md`: `bun run lint && bun run typecheck` in `apps/web`, `flutter analyze`, `go vet -tags nodynamic ./...` and the pinned staticcheck.) Note: ESLint 9+ uses flat config (`eslint.config.js`/`.mjs`/`.ts`); legacy `.eslintrc*` is deprecated. If both exist, or an `.eslintrc*` lingers under ESLint 9, flag it — INFO.
+- Biome: `npx biome check .` (modern all-in-one lint+format; common replacement for ESLint+Prettier) (Lookly: not run — it downloads packages; use the repo's own lint and typecheck from `CLAUDE.md`.)
+- Oxlint: `npx oxlint` if `.oxlintrc.json` present (Lookly: not run — it downloads packages; use the repo's own lint and typecheck from `CLAUDE.md`.)
 - Other: whatever the project uses
 - Python: `ruff check .` (preferred) or `flake8` / `pylint`
 - Go: `golangci-lint run`
@@ -41,19 +41,19 @@ Report: error count, warning count. **Severity**: CRITICAL if lint errors, WARNI
 ### 3.4 Type Checking
 
 If TypeScript project:
-- Run `npx tsc --noEmit` (or `npm run typecheck` if script exists)
+- Run `npx tsc --noEmit` (or `npm run typecheck` if script exists) (Lookly: not run through `npx`; use `bun run typecheck` in `apps/web`, from `CLAUDE.md`.)
 - Report error count
 - **Severity**: CRITICAL if type errors
 
 Language-specific type/static analysis:
 - Python: `mypy .` or `pyright` (if configured)
-- Go: `go vet ./...` (built-in static analysis)
+- Go: `go vet ./...` (built-in static analysis) (Lookly: `go vet -tags nodynamic ./...`, as in `CLAUDE.md`.)
 - Rust: type checking is part of `cargo check`
 
 ### 3.5 Unused Dependencies
 
 Check `package.json` dependencies:
-- Use `npx depcheck` if available, or manually check if key dependencies are imported anywhere
+- Use `npx depcheck` if available, or manually check if key dependencies are imported anywhere (Lookly: `npx depcheck` is not run — it downloads packages; check imports by hand with grep.)
 - Focus on large dependencies that would bloat the bundle
 - **Severity**: INFO for unused dependencies
 

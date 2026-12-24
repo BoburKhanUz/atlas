@@ -129,7 +129,7 @@ curl -sL https://example.com | grep -oE 'src="[^"]*\.js"' | head -20
 
 ### DataForSEO supplement
 
-If DataForSEO is available (via any MCP gateway that exposes it):
+If DataForSEO is available (via any MCP gateway that exposes it) (Lookly: paid service, not used without the owner's approval and a cost cap):
 ```
 call_mcp_tool(mcp_name='dataforseo', tool_name='domain_analytics_technologies_domain_technologies', arguments={"target": "example.com"})
 ```
@@ -187,7 +187,7 @@ Wait for user confirmation before proceeding. All 4 sub-audits run by default. U
 
 ## Phase 2: SF Crawl Decision
 
-If Technical SEO or On-Page sub-audits are selected:
+If Technical SEO or On-Page sub-audits are selected (Lookly: Screaming Frog needs a paid licence and is not set up: not used without the owner's approval and a cost cap; otherwise skip this phase and use the bash `curl` paths.):
 
 1. Check for recent crawls: `mcp__screaming-frog__list_crawls` -- look for domain match < 24h old
 2. If recent crawl exists: offer to reuse or run fresh
@@ -225,7 +225,7 @@ If Technical SEO or On-Page sub-audits are selected:
 | Soft 404 content | `(?i)(page not found\|404\|no results\|doesn't exist)` | On 200-status pages |
 | Facet parameters | `(?i)(\?\|&)(color\|size\|sort\|filter\|page\|p)=` | Uncontrolled facets |
 
-Kick off crawl with `mcp__screaming-frog__crawl_site`. Poll status with `mcp__screaming-frog__crawl_status` -- do not poll in a tight loop. Run non-SF sub-audits while waiting.
+Kick off crawl with `mcp__screaming-frog__crawl_site` (Lookly: only with the owner's approval, see above). Poll status with `mcp__screaming-frog__crawl_status` -- do not poll in a tight loop. Run non-SF sub-audits while waiting.
 
 ---
 

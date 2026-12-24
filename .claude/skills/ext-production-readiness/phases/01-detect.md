@@ -8,7 +8,7 @@ Run these checks in parallel where possible:
 
 1. **Framework**: Read `package.json`, `requirements.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `Gemfile`, etc. Identify: Next.js, React, Vue, Angular, Express, Django, Flask, Rails, Go, Rust, etc.
 
-2. **Package manager**: Check for `package-lock.json` (npm), `yarn.lock` (yarn), `pnpm-lock.yaml` (pnpm), `bun.lockb` (bun).
+2. **Package manager**: Check for `package-lock.json` (npm), `yarn.lock` (yarn), `pnpm-lock.yaml` (pnpm), `bun.lockb` (bun). (Lookly: the website uses bun with the text lockfile `apps/web/bun.lock`; there is no `package-lock.json`, so its audit is `bun audit`.)
 
 3. **Test runner**: Look for vitest/jest/mocha/playwright/cypress/pytest/rspec/go test configs. Check `package.json` scripts for test commands.
 

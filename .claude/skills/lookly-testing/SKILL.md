@@ -60,29 +60,37 @@ LOOKLY_TEST_DATABASE_URL=... go test -race -tags integration,nodynamic ./...   #
 ## Flutter (`apps/mobile`)
 
 ```bash
-dart format --set-exit-if-changed lib test tool integration_test && flutter analyze && flutter test
+dart format --output=none --set-exit-if-changed lib test tool integration_test
+flutter analyze
+TZ=UTC env -u GEMINI_API_KEY -u OPENAI_API_KEY flutter test   # goldens need UTC
 ```
 
 - Override providers with `ProviderScope(overrides: ...)`; the fake backend harness is
   `test/support/fake_session.dart` (`SessionHarness`, `appOverrides`).
 - `pump()` for one frame, `pumpAndSettle()` only when no infinite animation runs
   (skeletons and spinners never settle: pump a fixed duration instead).
-- Golden tests (from stage M4, when the dark theme and the 2.0 text scale exist):
-  main screens in light and dark, 360×800 logical size, text scale 1.0 and 2.0. Until
-  then, widget tests at 320×568 and the current 1.6 cap. Generate goldens with
-  `--update-goldens` only for an intended change, and look at the image before committing.
-- `integration_test/` (from stage M6) covers the main journeys on an emulator or
-  simulator: sign up, add an item, generate an outfit, chat, delete the account.
+- Golden tests (`test/goldens/main_screens_golden_test.dart`): every main screen in
+  light and dark, 360×800 logical size, text scale 1.0 and 2.0 (the app's cap,
+  `kAtlasMaxTextScale` in `lib/core/design/tokens.dart`); they need `TZ=UTC`. Generate
+  goldens with `--update-goldens` only for an intended change, and look at the image
+  before committing.
+- `integration_test/journeys_test.dart` covers the five main journeys on an emulator or
+  simulator against Go (`tool/device_journeys/server.sh`, steps in `docs/plan/M6.md`).
 - `test/integration/` talks to a real backend and skips itself unless
-  `ATLAS_ITEST_BASE_URL` is set. That skip is by design, not a skipped test in the sense
-  of rule 6; run them against staging when the stage touches the API client.
+  `ATLAS_IT_BASE_URL` is set; some tests also need `ATLAS_IT_PSQL` (a `psql` command for
+  the backend's database) or `ATLAS_IT_MAIL_OUTBOX` (the mail outbox directory). That
+  skip is by design, not a skipped test in the sense of rule 7. **Some of these tests
+  write to the database through `psql`** (for example `backend_consent_test.dart`
+  changes consent rows; the helper insists on a database named `itest_*`): run them only
+  against a local throwaway backend and database, never against staging or production.
 - Test the keyboard-real inputs: apostrophes `'` `’` `ʻ` in Uzbek text, pasted text,
   empty and very long input.
 
 ## Web and e2e (`apps/web`)
 
 ```bash
-bun run lint && bun run typecheck && bun run test
+bun run lint && bun run typecheck
+env -u GEMINI_API_KEY -u OPENAI_API_KEY bun run test
 E2E_GO_BINARY=<built lookly> e2e/run-local.sh   # the website's pages against Go, PostgreSQL 16
 E2E_GO_BINARY=<built lookly> E2E_DATABASE_URL=... bun run test:api-e2e   # API journeys
 LOOKLY_BINARY=<built lookly> bun run test:eval-go                         # AI evaluation, offline

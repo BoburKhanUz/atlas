@@ -28,6 +28,9 @@ Changes made in this project:
   added to the confirmation list; §6 GitNexus replaced by local discovery; §7 orchestrator
   replaced by the installed skills; §9 the GitNexus evidence line removed; §11-12 versioning and
   authoring checklist replaced by one line.
+- `SKILL.md` "Edit-mode remediation": an inline note on the "safe" list that storage changes, retention
+  deletes, indexes on the production database and anything touching production data still need the
+  owner's go-ahead each time (CLAUDE.md rule 8).
 
 Not copied: the other eight skills of the collection and its orchestrator (see ADR 0020),
 `schemas/`, `scripts/validate_skills.py`, `docs/skill-template.md`, CI files.

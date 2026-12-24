@@ -26,6 +26,13 @@ Changes made in this project:
   the source wrote `.production-readiness/cache.json` and `last-report.md` into the project root.
 - Removed the `--fix` mode (it applied edits after one confirmation); replaced by "No fix mode in
   Lookly".
+- Added a line to the note at the top: this audit runs before the `lookly-release` checklist.
+- Inline "Lookly:" notes (the source text is kept): `phases/01-detect.md` (the website's lockfile is
+  `bun.lock`, audited with `bun audit`); `phases/02-security.md` (2.3: `bun audit` and `govulncheck`,
+  the npm/yarn/pnpm/pip lines do not apply; 2.12: `npx license-checker` not run);
+  `phases/03-quality.md` (`npx eslint`, `npx biome`, `npx oxlint`, `npx tsc`, `npx depcheck` not run,
+  the repo's own lint and typecheck instead; `go vet` with `-tags nodynamic`); `phases/06-build.md`
+  (`pip install -e .` not run, the repo's builds instead); `phases/07-visual.md` (no `npx playwright`).
 
 Not copied: `.claude-plugin/` (plugin and marketplace manifests), `examples/take-screenshots.qa.ts`,
 `tests/validate-plugin.sh`, CI files, README, PRIVACY, CONTRIBUTING.

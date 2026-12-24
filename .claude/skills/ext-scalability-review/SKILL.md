@@ -403,7 +403,7 @@ Stateful components: <list>
 
 Lookly: only after the owner approves the fixes (see the note at the top).
 
-Safe:
+Safe (Lookly: even after approval, anything that changes storage, deletes data for retention, builds an index on the production database or otherwise touches production data still needs the owner's go-ahead each time, CLAUDE.md rule 8.):
 - Adding missing indexes (use `CREATE INDEX CONCURRENTLY` for Postgres on large tables — flag to user).
 - Adding `LIMIT` / pagination to list endpoints.
 - Adding `prefetch_related` / `joinedload` / DataLoader for N+1.
