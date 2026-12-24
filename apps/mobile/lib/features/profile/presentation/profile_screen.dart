@@ -16,6 +16,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/subscription/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -37,7 +38,7 @@ import 'theme_setting.dart';
 /// what you have in Lookly, how complete the profile is, your colour profile
 /// and preferences, the documents and the account.
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key, required this.counts, required this.refreshCounts, this.reminder});
+  const ProfileScreen({super.key, required this.counts, required this.refreshCounts, this.reminder, this.premium});
 
   /// What the user has in the other tabs (the app reads their lists: Profile
   /// imports no other feature).
@@ -49,6 +50,11 @@ class ProfileScreen extends ConsumerWidget {
   /// The morning reminder's setting (the app layer owns the reminder); it
   /// brings its own gap below it.
   final Widget? reminder;
+
+  /// The user's Premium (B11; the app layer gives the Premium feature's
+  /// entry); it brings its own gap below it, and shows nothing while the
+  /// payments switch is off.
+  final Widget? premium;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,6 +80,8 @@ class ProfileScreen extends ConsumerWidget {
           ref.read(profileProvider.notifier).refresh(),
           ref.read(colorProfileProvider.notifier).refresh(),
           refreshCounts(),
+          // A purchase on another phone, or the owner's switch.
+          ref.read(subscriptionProvider.notifier).refresh(),
         ]);
       },
       slivers: [
@@ -112,6 +120,7 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: AtlasCards.gap),
                 _Stats(counts),
                 const SizedBox(height: AtlasCards.gap),
+                ?premium,
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: LooklySettingsRow(

@@ -9,6 +9,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
+import '../../../core/subscription/premium_offer_button.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -212,9 +213,9 @@ class _BalanceCard extends StatelessWidget {
                 ),
               ),
             )
-          else if (stats.balanceLocked)
-            // No button: the app sells nothing yet, and store rules forbid
-            // pointing to the website's payment.
+          else if (stats.balanceLocked) ...[
+            // The paywall's white pill while payments are on (B11); never the
+            // website's payment (store rules).
             Row(
               key: const Key('stats.premium'),
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,8 +232,9 @@ class _BalanceCard extends StatelessWidget {
                   ),
                 ),
               ],
-            )
-          else ...[
+            ),
+            const PremiumOfferButton(filled: false, topGap: AtlasSpacing.md),
+          ] else ...[
             Text(
               context.l10n.statsNeedItems(stats.balanceMinItems),
               style: text.titleMedium?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700),

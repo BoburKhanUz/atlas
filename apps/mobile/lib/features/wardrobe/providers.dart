@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_failure.dart';
 import '../../core/network/providers.dart';
 import '../../core/session/providers.dart';
+import '../../core/subscription/providers.dart';
 import 'data/background_remover.dart';
 import 'data/pending_upload_store.dart';
 import 'data/wardrobe_repository.dart';
@@ -59,6 +60,8 @@ final wardrobeItemProvider = FutureProvider.autoDispose.family<WardrobeItem, Str
 /// not an [ApiFailure] is logged and reported (failureOf).
 final wardrobeStatsProvider = FutureProvider.autoDispose<WardrobeStatistics>((ref) async {
   final repository = ref.watch(wardrobeRepositoryProvider);
+  // The balance refused as Premium-only is read again once Premium is on (B11).
+  refreshWhenPremiumGained(ref, ref.invalidateSelf);
   try {
     return await repository.stats();
   } catch (error, stack) {

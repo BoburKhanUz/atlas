@@ -41,6 +41,11 @@ abstract final class AtlasRoutes {
   static const profileAbout = '/profile/about';
   static const profileStats = '/profile/stats';
 
+  /// The Premium offer (B11): what Premium gives, the store's prices, the
+  /// trial and the restore. Reached only while the owner's payments switch
+  /// is on.
+  static const premium = '/premium';
+
   /// Changing the password (the present one asked), and from there the
   /// reset by code for a user who forgot it (B9).
   static const profilePassword = '/profile/password';

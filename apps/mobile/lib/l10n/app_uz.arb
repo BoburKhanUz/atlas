@@ -1757,5 +1757,266 @@
         "type": "int"
       }
     }
+  },
+  "premiumSeeOffer": "Premium’ni ko‘rish",
+  "@premiumSeeOffer": {
+    "description": "Opens the paywall from a feature refused to a free user (B11)."
+  },
+  "paywallTitle": "Lookly Premium",
+  "@paywallTitle": {
+    "description": "The paywall's title and the profile's Premium row (a product name)."
+  },
+  "paywallLead": "Ko‘proq AI yordami va faqat Premium’dagi imkoniyatlar.",
+  "@paywallLead": {
+    "description": "The line under the paywall's title."
+  },
+  "paywallStateActive": "Premium {date}gacha faol",
+  "@paywallStateActive": {
+    "description": "The user's Premium on the paywall; date is a day and month (\"5-noyabr\").",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallStateTrial": "Bepul sinov {date}gacha",
+  "@paywallStateTrial": {
+    "description": "The user's running trial on the paywall.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallStateRenews": "Obuna har davr oxirida avtomatik yangilanadi.",
+  "@paywallStateRenews": {
+    "description": "Under the state of a store subscription that will renew."
+  },
+  "paywallBenefitsTitle": "Premium’da nimalar bor",
+  "@paywallBenefitsTitle": {
+    "description": "The heading of the paywall's list of what Premium gives."
+  },
+  "premiumFeatureColorProfile": "Rang profili",
+  "@premiumFeatureColorProfile": {
+    "description": "A Premium-only feature: the colour profile."
+  },
+  "premiumFeatureColorProfileHint": "Sizga mos ranglar selfi asosida",
+  "@premiumFeatureColorProfileHint": {
+    "description": "The line under the colour profile on the paywall."
+  },
+  "premiumFeatureInsights": "Garderob balansi va maslahatlar",
+  "@premiumFeatureInsights": {
+    "description": "A Premium-only feature: the wardrobe balance with its tips."
+  },
+  "premiumFeatureInsightsHint": "Garderobingizda nima yetishmasligi",
+  "@premiumFeatureInsightsHint": {
+    "description": "The line under the wardrobe balance on the paywall."
+  },
+  "premiumFeatureUnlimited": "Cheksiz garderob",
+  "@premiumFeatureUnlimited": {
+    "description": "A Premium-only feature: no free wardrobe limit."
+  },
+  "premiumFeatureUnlimitedHint": "{limit, plural, other{Premium’siz {limit} tagacha kiyim}}",
+  "@premiumFeatureUnlimitedHint": {
+    "description": "The free wardrobe limit under the unlimited wardrobe.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumFeatureCalendar": "Kalendar",
+  "@premiumFeatureCalendar": {
+    "description": "A Premium-only feature: the outfit calendar."
+  },
+  "premiumFeatureCalendarHint": "Kunlar bo‘yicha obrazlarni rejalashtirish",
+  "@premiumFeatureCalendarHint": {
+    "description": "The line under the calendar on the paywall."
+  },
+  "premiumAiStylistChat": "Stilist bilan suhbat",
+  "@premiumAiStylistChat": {
+    "description": "An AI kind with a daily limit: the stylist chat."
+  },
+  "premiumAiOutfitChoice": "Stilist tanlovi",
+  "@premiumAiOutfitChoice": {
+    "description": "An AI kind with a daily limit: the stylist's choice among the outfits."
+  },
+  "premiumAiClothingAnalysis": "Kiyim tahlili",
+  "@premiumAiClothingAnalysis": {
+    "description": "An AI kind with a daily limit: analysing a garment photo."
+  },
+  "premiumAiColorAnalysis": "Rang tahlili",
+  "@premiumAiColorAnalysis": {
+    "description": "An AI kind with a daily limit: the colour analysis of a selfie."
+  },
+  "premiumLimitDaily": "Kuniga {count} ta",
+  "@premiumLimitDaily": {
+    "description": "Premium's daily limit of an AI kind.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitCompared": "Kuniga {premium} ta, Premium’siz {free} ta",
+  "@premiumLimitCompared": {
+    "description": "Premium's daily limit of an AI kind against the user's free one.",
+    "placeholders": {
+      "premium": {
+        "type": "int"
+      },
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallPlansTitle": "Obuna muddatini tanlang",
+  "@paywallPlansTitle": {
+    "description": "The heading over the monthly and yearly subscription periods (GLOSSARY: not plan or tarif)."
+  },
+  "paywallPlanMonthly": "Oylik",
+  "@paywallPlanMonthly": {
+    "description": "The monthly plan."
+  },
+  "paywallPlanYearly": "Yillik",
+  "@paywallPlanYearly": {
+    "description": "The yearly plan."
+  },
+  "paywallPerMonth": "{price} / oy",
+  "@paywallPerMonth": {
+    "description": "A monthly plan's price as the store formats it.",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallPerYear": "{price} / yil",
+  "@paywallPerYear": {
+    "description": "A yearly plan's price as the store formats it.",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallBuy": "Obuna bo‘lish",
+  "@paywallBuy": {
+    "description": "The paywall's main button: buy the chosen plan in the store."
+  },
+  "paywallTrial": "{days} kun bepul sinab ko‘ring",
+  "@paywallTrial": {
+    "description": "Starts the server's free trial (B11).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallTrialNote": "Bepul sinov uchun to‘lov ma’lumotlari kerak emas.",
+  "@paywallTrialNote": {
+    "description": "Under the trial button."
+  },
+  "paywallRestore": "Xaridlarni tiklash",
+  "@paywallRestore": {
+    "description": "Restores the store's purchases on this phone."
+  },
+  "paywallPricesFailed": "Narxlarni do‘kondan olib bo‘lmadi.",
+  "@paywallPricesFailed": {
+    "description": "The store did not answer for the prices."
+  },
+  "paywallStoreUnavailable": "Bu telefonda do‘kon orqali obuna bo‘lib bo‘lmaydi.",
+  "@paywallStoreUnavailable": {
+    "description": "The store cannot sell here, or has no Premium products."
+  },
+  "paywallFinePrintGoogle": "Obuna Google Play hisobingizdan to‘lanadi va bekor qilinmaguncha har davr oxirida avtomatik yangilanadi. Uni Google Play’dagi «To‘lovlar va obunalar» bo‘limida bekor qilishingiz mumkin.",
+  "@paywallFinePrintGoogle": {
+    "description": "The store's subscription terms on Android."
+  },
+  "paywallFinePrintApple": "Obuna Apple ID hisobingizdan to‘lanadi va joriy davr tugashidan kamida 24 soat oldin bekor qilinmasa, avtomatik yangilanadi. Uni iPhone sozlamalarida, Apple ID bo‘limidagi «Obunalar»da bekor qilishingiz mumkin.",
+  "@paywallFinePrintApple": {
+    "description": "The store's subscription terms on the iPhone."
+  },
+  "paywallNotOnSaleTitle": "Premium hozir sotilmaydi",
+  "@paywallNotOnSaleTitle": {
+    "description": "The paywall while the owner's payments switch is off."
+  },
+  "paywallNotOnSaleMessage": "Hozircha barcha imkoniyatlar hamma uchun ochiq.",
+  "@paywallNotOnSaleMessage": {
+    "description": "Under the title while payments are off."
+  },
+  "purchasePremiumOn": "Premium yoqildi. Rahmat!",
+  "@purchasePremiumOn": {
+    "description": "The server verified the store purchase."
+  },
+  "purchaseTrialStarted": "Bepul sinov boshlandi.",
+  "@purchaseTrialStarted": {
+    "description": "The trial started."
+  },
+  "purchaseRestored": "Xaridlar tiklandi: Premium yoqildi.",
+  "@purchaseRestored": {
+    "description": "A restore gave or extended Premium."
+  },
+  "purchaseNothingToRestore": "Tiklanadigan obuna topilmadi.",
+  "@purchaseNothingToRestore": {
+    "description": "The store has no purchase on this phone."
+  },
+  "purchaseNothingRestored": "Do‘kondagi xaridlar Premium bermadi: ularning muddati tugagan yoki ular boshqa hisobga tegishli.",
+  "@purchaseNothingRestored": {
+    "description": "The server skipped every restored purchase."
+  },
+  "purchasePending": "To‘lov kutilmoqda. U tasdiqlangach Premium yoqiladi.",
+  "@purchasePending": {
+    "description": "The store waits for the payment."
+  },
+  "purchaseCancelled": "Xarid bekor qilindi.",
+  "@purchaseCancelled": {
+    "description": "The user closed the store's sheet."
+  },
+  "purchaseStoreFailed": "Do‘kon xaridni amalga oshirmadi. Qayta urinib ko‘ring.",
+  "@purchaseStoreFailed": {
+    "description": "The store refused the purchase."
+  },
+  "purchaseNoAnswer": "Do‘kon javob bermadi. Xarid qilgan bo‘lsangiz, «Xaridlarni tiklash»ni bosing.",
+  "@purchaseNoAnswer": {
+    "description": "The store did not answer in time."
+  },
+  "purchaseNotSent": "Xarid qilindi, lekin uni hali tasdiqlab bo‘lmadi: {reason}",
+  "@purchaseNotSent": {
+    "description": "The store took the purchase; the server did not get it. reason is the network or server message.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "purchaseResend": "Qayta yuborish",
+  "@purchaseResend": {
+    "description": "Sends the purchase to the server again."
+  },
+  "premiumValueFree": "Bepul",
+  "@premiumValueFree": {
+    "description": "The profile's Premium row while the user has the free tier."
+  },
+  "premiumValueUntil": "{date}gacha",
+  "@premiumValueUntil": {
+    "description": "The profile's Premium row while Premium runs.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumFeatureUnlimitedPlain": "Kiyimlar soniga cheklov yo‘q",
+  "@premiumFeatureUnlimitedPlain": {
+    "description": "The line under the unlimited wardrobe when the free limit is not known (the user is Premium)."
+  },
+  "paywallTrialPlain": "Bepul sinab ko‘ring",
+  "@paywallTrialPlain": {
+    "description": "Starts the server's free trial when the app does not know its length in days."
+  },
+  "purchasePaymentsPaused": "Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.",
+  "@purchasePaymentsPaused": {
+    "description": "The store charged, but the server refused the purchase because payments were switched off meanwhile (FEATURE_DISABLED); the store's notification applies it."
   }
 }

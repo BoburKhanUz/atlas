@@ -9,7 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/tokens_test.dart' show contrast;
+import '../features/wardrobe/wardrobe_stats_test.dart' show statsJson;
+import '../support/fake_http.dart';
+import '../support/fake_session.dart';
 import '../support/main_screens.dart';
+import '../support/premium_fixtures.dart';
 import '../support/screens_app.dart';
 
 /// No text is hard to read, in either look (M4): every word on the main
@@ -64,6 +68,23 @@ void main() {
     _screen('edit_item', (a) => a.go(AtlasRoutes.wardrobeItemEdit('top1'))),
     _screen('delete_account', (a) => a.go(AtlasRoutes.profileDelete)),
     _screen('about', (a) => a.go(AtlasRoutes.profileAbout)),
+    // B11: the paywall to a Premium user (the violet state line), Premium
+    // on the profile, and a Premium-only section offering the paywall.
+    _screen('paywall_premium', (a) async {
+      await a.enablePayments(premiumJson());
+      await a.go(AtlasRoutes.premium);
+    }),
+    _screen('profile_premium', (a) async {
+      await a.enablePayments();
+      await a.go(AtlasRoutes.profile);
+    }),
+    _screen('stats_premium_offer', (a) async {
+      final body = statsJson(withBalance: false, itemCount: 40);
+      (body['stats']! as Map<String, Object?>)['balanceLocked'] = true;
+      a.h.backend.handlers[P.wardrobeStats] = (_) => JsonReply(200, body);
+      await a.enablePayments();
+      await a.go(AtlasRoutes.profileStats);
+    }),
     // M3's language screens: the first launch (the phone in Uzbek) and the
     // profile's picker in Russian.
     _screen('language_first_launch', (a) async {}, signedIn: false, language: null),

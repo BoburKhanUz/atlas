@@ -11,6 +11,8 @@ import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
+import '../../../core/subscription/premium_offer_button.dart';
+import '../../../core/subscription/providers.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -44,6 +46,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     final s = ref.watch(selfieAnalysisControllerProvider);
     final c = ref.read(selfieAnalysisControllerProvider.notifier);
     final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
+    final offer = ref.watch(premiumOfferProvider);
     final text = Theme.of(context).textTheme;
     final busy = s.phase == SelfiePhase.picking || s.phase == SelfiePhase.preparing || s.phase == SelfiePhase.analysing;
     final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
@@ -225,16 +228,19 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         padding: padding,
         text: s.failure?.userMessage ?? context.l10n.selfieNotAnalysed,
         actions: [
-          // Premium-only (B11): neither a retry nor another photo can help.
-          if (s.failure?.needsPremium ?? false)
+          // Premium-only (B11): neither a retry nor another photo can help;
+          // the paywall while payments are on.
+          if (s.failure?.needsPremium ?? false) ...[
+            if (offer) const PremiumOfferButton(),
             LooklyPillButton(
               key: const Key('selfie.close'),
               label: context.l10n.commonClose,
               glyph: LucideGlyph.x,
+              filled: !offer,
               expand: true,
               onPressed: leave,
-            )
-          else ...[
+            ),
+          ] else ...[
             if (!on) disabled,
             LooklyPillButton(
               key: const Key('selfie.retry'),

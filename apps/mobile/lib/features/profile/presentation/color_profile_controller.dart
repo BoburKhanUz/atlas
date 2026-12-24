@@ -7,6 +7,7 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/subscription/providers.dart';
 import '../domain/color_profile.dart';
 import '../providers.dart';
 
@@ -46,6 +47,8 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   ColorProfileViewState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
+    // A profile refused as Premium-only is read again once Premium is on (B11).
+    refreshWhenPremiumGained(ref, () => unawaited(refresh()));
     Future.microtask(_load);
     return const ColorProfileViewState();
   }

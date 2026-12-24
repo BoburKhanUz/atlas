@@ -41,6 +41,15 @@ final updateRefusalsProvider = Provider<RefusalSignal>((ref) {
   return refusals;
 });
 
+/// PREMIUM_REQUIRED and WARDROBE_LIMIT_REACHED answers of any request (B11):
+/// the user's Premium is read again (the subscription controller listens), since
+/// the app's may be stale (a trial ended, payments switched on).
+final premiumRefusalsProvider = Provider<RefusalSignal>((ref) {
+  final refusals = RefusalSignal();
+  ref.onDispose(refusals.dispose);
+  return refusals;
+});
+
 /// MAINTENANCE answers of any request (the maintenance gate listens).
 final maintenanceRefusalsProvider = Provider<RefusalSignal>((ref) {
   final refusals = RefusalSignal();
@@ -73,6 +82,7 @@ final atlasApiClientProvider = Provider<AtlasApiClient>(
     consentRefusals: ref.watch(consentRefusalsProvider),
     updateRefusals: ref.watch(updateRefusalsProvider),
     maintenanceRefusals: ref.watch(maintenanceRefusalsProvider),
+    premiumRefusals: ref.watch(premiumRefusalsProvider),
   ),
 );
 

@@ -38,6 +38,8 @@ import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/onboarding/providers.dart';
 import '../features/outfits/presentation/outfit_detail_screen.dart';
 import '../features/outfits/presentation/outfits_screen.dart';
+import '../features/premium/presentation/paywall_screen.dart';
+import '../features/premium/presentation/premium_profile_entry.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
 import '../features/profile/presentation/delete_account_screen.dart';
 import '../features/profile/presentation/password_change_screen.dart';
@@ -59,6 +61,7 @@ import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_stats_screen.dart';
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
+import 'premium_keeper.dart';
 import 'profile_stats.dart';
 import 'reminder/presentation/reminder_widgets.dart';
 import 'shell.dart';
@@ -270,6 +273,9 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
+    // The Premium offer (B11): opened from a Premium-only refusal or the
+    // profile, a modal page over the tab it came from.
+    atlasFullScreenRoute(path: AtlasRoutes.premium, modal: true, builder: (_, _) => const PaywallScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePassword, builder: (_, _) => const PasswordChangeScreen()),
     // "Parolni unutdingizmi?" on the password change: the reset by code with
     // the account's address (B9).
@@ -323,7 +329,7 @@ GoRouter buildRouter({
     ),
     ...fullScreenRoutes,
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => AtlasShell(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) => PremiumKeeper(child: AtlasShell(navigationShell: navigationShell)),
       branches: [
         StatefulShellBranch(
           routes: [GoRoute(path: AtlasRoutes.home, builder: (_, _) => const HomeScreen())],
@@ -352,6 +358,7 @@ GoRouter buildRouter({
                   counts: ref.watch(profileCountsProvider),
                   refreshCounts: ref.read(refreshProfileCountsProvider),
                   reminder: const ReminderSetting(),
+                  premium: const PremiumProfileEntry(),
                 ),
               ),
             ),

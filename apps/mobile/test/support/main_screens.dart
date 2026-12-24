@@ -26,5 +26,14 @@ final mainScreens = <MainScreen>[
   ),
   (name: 'profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profile)),
   (name: 'color_profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profileColor)),
+  // B11: the Premium offer to a free user, the payments switch on.
+  (
+    name: 'paywall',
+    signedIn: true,
+    open: (a) async {
+      await a.enablePayments();
+      await a.go(AtlasRoutes.premium);
+    },
+  ),
   (name: 'sign_in', signedIn: false, open: (a) => a.go(AtlasRoutes.login)),
 ];
