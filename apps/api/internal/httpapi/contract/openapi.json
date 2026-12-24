@@ -11218,7 +11218,7 @@
       "PurchaseCheck": {
         "type": "object",
         "additionalProperties": false,
-        "description": "A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until \"Sotib oldim\" (POST .../wardrobe); kept 7 days otherwise (expiresAt; null once added).",
+        "description": "A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until \"Sotib oldim\" (POST .../wardrobe); kept 7 days (expiresAt), added or not.",
         "required": [
           "id",
           "state",
@@ -11318,15 +11318,9 @@
             "format": "date-time"
           },
           "expiresAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "format": "date-time",
+            "description": "When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it)."
           }
         }
       },
@@ -11425,15 +11419,9 @@
             "format": "date-time"
           },
           "expiresAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "format": "date-time",
+            "description": "When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it)."
           }
         }
       },

@@ -237,6 +237,7 @@ func TestSotibOldimMakesOneItemWithTheChecksPictureAndAttributes(t *testing.T) {
 	}
 	files := w.files()
 	asked, units, items := len(p.asked()), w.checksCharged(), w.itemCount()
+	expires := w.read(id)["expiresAt"]
 
 	got := w.do(checkAction(w.m, id, "wardrobe", nil))
 	w.is(got, http.StatusCreated, "")
@@ -263,9 +264,10 @@ func TestSotibOldimMakesOneItemWithTheChecksPictureAndAttributes(t *testing.T) {
 	if n := len(listed.body["items"].([]any)); n != items+1 {
 		t.Errorf("%d items listed", n)
 	}
-	// The check says where it went and is kept as long as it is wanted.
+	// The check says where it went; it is still removed a week after it
+	// was made, as any check.
 	check := w.read(id)
-	if check["addedItemId"] != itemID || check["expiresAt"] != nil {
+	if check["addedItemId"] != itemID || expires == nil || check["expiresAt"] != expires {
 		t.Errorf("the added check %v", check)
 	}
 
@@ -291,7 +293,7 @@ func TestSotibOldimMakesOneItemWithTheChecksPictureAndAttributes(t *testing.T) {
 	secondItem := second.body["item"].(map[string]any)["id"].(string)
 	w.is(w.do(itemCall(w.m, http.MethodDelete, secondItem, nil)), http.StatusOK, "")
 	gone := w.read(analysing)
-	if gone["addedItemId"] != nil || gone["expiresAt"] != nil {
+	if gone["addedItemId"] != nil || gone["expiresAt"] == nil {
 		t.Errorf("a check whose item was deleted %v", gone)
 	}
 	w.is(w.do(checkAction(w.m, analysing, "wardrobe", nil)), http.StatusConflict, "CONFLICT")
@@ -378,7 +380,7 @@ func TestSotibOldimKeepsTheFreeWardrobeLimitUnderConcurrentCalls(t *testing.T) {
 	if details, _ := full.body["details"].([]any); len(details) != 1 || details[0].(map[string]any)["path"] != "limit" || details[0].(map[string]any)["message"] != "10" {
 		t.Errorf("full %s", full.raw)
 	}
-	if c := w.read(ids[n]); c["addedItemId"] != nil || c["expiresAt"] == nil {
+	if c := w.read(ids[n]); c["addedItemId"] != nil {
 		t.Errorf("a refused check %v", c)
 	}
 }

@@ -6903,11 +6903,13 @@ type ProfileUser struct {
 	Profile     nullable.Nullable[ProfileRow]     `json:"profile"`
 }
 
-// PurchaseCheck A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days otherwise (expiresAt; null once added).
+// PurchaseCheck A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days (expiresAt), added or not.
 type PurchaseCheck struct {
-	AddedItemId nullable.Nullable[string]    `json:"addedItemId"`
-	CreatedAt   time.Time                    `json:"createdAt"`
-	ExpiresAt   nullable.Nullable[time.Time] `json:"expiresAt"`
+	AddedItemId nullable.Nullable[string] `json:"addedItemId"`
+	CreatedAt   time.Time                 `json:"createdAt"`
+
+	// ExpiresAt When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
+	ExpiresAt time.Time `json:"expiresAt"`
 
 	// Garment What was recognised; null until the check is ready.
 	Garment nullable.Nullable[PurchaseCheckGarment] `json:"garment"`
@@ -7103,7 +7105,7 @@ type PurchaseCheckPatchRequestSubcategory string
 
 // PurchaseCheckResponse defines model for PurchaseCheckResponse.
 type PurchaseCheckResponse struct {
-	// Check A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days otherwise (expiresAt; null once added).
+	// Check A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days (expiresAt), added or not.
 	Check PurchaseCheck `json:"check"`
 }
 
@@ -7132,10 +7134,12 @@ type PurchaseCheckStyle struct {
 
 // PurchaseCheckSummary One check in "Oxirgi tekshiruvlar"; level, levelLabel and name are null until it is ready.
 type PurchaseCheckSummary struct {
-	AddedItemId nullable.Nullable[string]    `json:"addedItemId"`
-	CreatedAt   time.Time                    `json:"createdAt"`
-	ExpiresAt   nullable.Nullable[time.Time] `json:"expiresAt"`
-	Id          string                       `json:"id"`
+	AddedItemId nullable.Nullable[string] `json:"addedItemId"`
+	CreatedAt   time.Time                 `json:"createdAt"`
+
+	// ExpiresAt When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
 
 	// Image A stored garment image. The full-resolution master is never exposed.
 	Image ImageObject `json:"image"`

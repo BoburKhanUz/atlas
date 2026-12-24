@@ -175,7 +175,7 @@ class _$PurchaseCheckSummary extends PurchaseCheckSummary {
   @override
   final DateTime createdAt;
   @override
-  final DateTime? expiresAt;
+  final DateTime expiresAt;
 
   factory _$PurchaseCheckSummary([void Function(PurchaseCheckSummaryBuilder)? updates]) =>
       (PurchaseCheckSummaryBuilder()..update(updates))._build();
@@ -189,7 +189,7 @@ class _$PurchaseCheckSummary extends PurchaseCheckSummary {
     required this.image,
     this.addedItemId,
     required this.createdAt,
-    this.expiresAt,
+    required this.expiresAt,
   }) : super._();
   @override
   PurchaseCheckSummary rebuild(void Function(PurchaseCheckSummaryBuilder) updates) =>
@@ -332,7 +332,7 @@ class PurchaseCheckSummaryBuilder implements Builder<PurchaseCheckSummary, Purch
             image: image.build(),
             addedItemId: addedItemId,
             createdAt: BuiltValueNullFieldError.checkNotNull(createdAt, r'PurchaseCheckSummary', 'createdAt'),
-            expiresAt: expiresAt,
+            expiresAt: BuiltValueNullFieldError.checkNotNull(expiresAt, r'PurchaseCheckSummary', 'expiresAt'),
           );
     } catch (_) {
       late String _$failedField;

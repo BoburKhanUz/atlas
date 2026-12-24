@@ -185,7 +185,7 @@ func (s *Server) ListPurchaseChecks(ctx context.Context, _ contract.ListPurchase
 	for i, c := range checks {
 		summary := checkSummaryBody{
 			ID: c.ID, State: c.State, Image: s.imageBody(c.Image, now), AddedItemID: c.AddedItemID,
-			CreatedAt: isoMillis(c.CreatedAt), ExpiresAt: isoMillisOrNil(c.ExpiresAt()),
+			CreatedAt: isoMillis(c.CreatedAt), ExpiresAt: isoMillis(c.ExpiresAt()),
 		}
 		if c.Garment != nil && c.Level != "" {
 			level, label, name := c.Level, advisor.LevelLabel(c.Level).In(lang), garmentName(*c.Garment, lang)
@@ -349,7 +349,7 @@ func (s *Server) checkBody(ctx context.Context, userID string, c wardrobe.Check,
 	now := s.now()
 	body := checkBodyJSON{
 		ID: c.ID, State: c.State, Reason: c.Reason, Image: s.imageBody(c.Image, now), AddedItemID: c.AddedItemID,
-		CreatedAt: isoMillis(c.CreatedAt), UpdatedAt: isoMillis(c.UpdatedAt), ExpiresAt: isoMillisOrNil(c.ExpiresAt()),
+		CreatedAt: isoMillis(c.CreatedAt), UpdatedAt: isoMillis(c.UpdatedAt), ExpiresAt: isoMillis(c.ExpiresAt()),
 	}
 	if c.Reason != nil {
 		text, ok := uploadMessages[*c.Reason]
@@ -446,14 +446,6 @@ func (s *Server) resultBody(a wardrobe.Advice, c wardrobe.Check, lang i18n.Lang,
 		body.Balance = &checkBalanceBody{Before: r.Balance.Before, After: r.Balance.After}
 	}
 	return body
-}
-
-func isoMillisOrNil(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-	s := isoMillis(*t)
-	return &s
 }
 
 type checkGarmentBody struct {
@@ -567,7 +559,7 @@ type checkBodyJSON struct {
 	AddedItemID *string           `json:"addedItemId"`
 	CreatedAt   string            `json:"createdAt"`
 	UpdatedAt   string            `json:"updatedAt"`
-	ExpiresAt   *string           `json:"expiresAt"`
+	ExpiresAt   string            `json:"expiresAt"`
 }
 
 type checkResponse struct {
@@ -583,7 +575,7 @@ type checkSummaryBody struct {
 	Image       imageBody `json:"image"`
 	AddedItemID *string   `json:"addedItemId"`
 	CreatedAt   string    `json:"createdAt"`
-	ExpiresAt   *string   `json:"expiresAt"`
+	ExpiresAt   string    `json:"expiresAt"`
 }
 
 type checkListBody struct {

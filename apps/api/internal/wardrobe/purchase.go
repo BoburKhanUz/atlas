@@ -95,10 +95,8 @@ type Check struct {
 	// Garment is the analysed (and corrected) garment: nil until ready.
 	// Its ID is the check's and it has no images.
 	Garment *Item
-	// AddedItemID is the item "Sotib oldim" made, while it exists; Bought
-	// says the check was added (its picture is the item's).
+	// AddedItemID is the item "Sotib oldim" made, while it exists.
 	AddedItemID          *string
-	Bought               bool
 	CreatedAt, UpdatedAt time.Time
 	// Advice is the result against the wardrobe as it is now, with the
 	// primary images of the items it names (by item id); nil until ready,
@@ -108,14 +106,9 @@ type Check struct {
 	Level string
 }
 
-// ExpiresAt is when the cleanup removes the check; nil once it was added.
-func (c Check) ExpiresAt() *time.Time {
-	if c.Bought {
-		return nil
-	}
-	at := c.CreatedAt.Add(ChecksKept)
-	return &at
-}
+// ExpiresAt is when the cleanup removes the check, added or not (an added
+// check's files are the item's and stay).
+func (c Check) ExpiresAt() time.Time { return c.CreatedAt.Add(ChecksKept) }
 
 // CreatedCheck is the outcome of a check's photo.
 type CreatedCheck struct {
@@ -566,7 +559,7 @@ func (s *Service) RemoveExpiredChecks(ctx context.Context, limit int) (int, erro
 // lists, confidences and log being JSON text written by this server.
 func checkOf(row store.PurchaseCheck) (Check, error) {
 	check := Check{
-		ID: row.ID, State: row.State, Reason: row.Reason, AddedItemID: row.AddedItemId, Bought: row.BoughtAt != nil,
+		ID: row.ID, State: row.State, Reason: row.Reason, AddedItemID: row.AddedItemId,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Image: Image{
 			ID: row.ID, StorageKey: row.StorageKey, DisplayKey: &row.DisplayKey, ThumbnailKey: &row.ThumbnailKey,

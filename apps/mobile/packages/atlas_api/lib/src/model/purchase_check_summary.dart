@@ -21,7 +21,7 @@ part 'purchase_check_summary.g.dart';
 /// * [image]
 /// * [addedItemId]
 /// * [createdAt]
-/// * [expiresAt]
+/// * [expiresAt] - When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
 @BuiltValue()
 abstract class PurchaseCheckSummary implements Built<PurchaseCheckSummary, PurchaseCheckSummaryBuilder> {
   @BuiltValueField(wireName: r'id')
@@ -51,8 +51,9 @@ abstract class PurchaseCheckSummary implements Built<PurchaseCheckSummary, Purch
   @BuiltValueField(wireName: r'createdAt')
   DateTime get createdAt;
 
+  /// When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
   @BuiltValueField(wireName: r'expiresAt')
-  DateTime? get expiresAt;
+  DateTime get expiresAt;
 
   PurchaseCheckSummary._();
 
@@ -102,9 +103,7 @@ class _$PurchaseCheckSummarySerializer implements PrimitiveSerializer<PurchaseCh
     yield r'createdAt';
     yield serializers.serialize(object.createdAt, specifiedType: const FullType(DateTime));
     yield r'expiresAt';
-    yield object.expiresAt == null
-        ? null
-        : serializers.serialize(object.expiresAt, specifiedType: const FullType.nullable(DateTime));
+    yield serializers.serialize(object.expiresAt, specifiedType: const FullType(DateTime));
   }
 
   @override
@@ -171,9 +170,7 @@ class _$PurchaseCheckSummarySerializer implements PrimitiveSerializer<PurchaseCh
           result.createdAt = valueDes;
           break;
         case r'expiresAt':
-          final valueDes =
-              serializers.deserialize(value, specifiedType: const FullType.nullable(DateTime)) as DateTime?;
-          if (valueDes == null) continue;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(DateTime)) as DateTime;
           result.expiresAt = valueDes;
           break;
         default:

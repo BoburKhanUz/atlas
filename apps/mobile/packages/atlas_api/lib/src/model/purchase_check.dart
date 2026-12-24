@@ -12,7 +12,7 @@ import 'package:built_value/serializer.dart';
 
 part 'purchase_check.g.dart';
 
-/// A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until \"Sotib oldim\" (POST .../wardrobe); kept 7 days otherwise (expiresAt; null once added).
+/// A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until \"Sotib oldim\" (POST .../wardrobe); kept 7 days (expiresAt), added or not.
 ///
 /// Properties:
 /// * [id]
@@ -25,7 +25,7 @@ part 'purchase_check.g.dart';
 /// * [addedItemId]
 /// * [createdAt]
 /// * [updatedAt]
-/// * [expiresAt]
+/// * [expiresAt] - When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
 @BuiltValue()
 abstract class PurchaseCheck implements Built<PurchaseCheck, PurchaseCheckBuilder> {
   @BuiltValueField(wireName: r'id')
@@ -61,8 +61,9 @@ abstract class PurchaseCheck implements Built<PurchaseCheck, PurchaseCheckBuilde
   @BuiltValueField(wireName: r'updatedAt')
   DateTime get updatedAt;
 
+  /// When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
   @BuiltValueField(wireName: r'expiresAt')
-  DateTime? get expiresAt;
+  DateTime get expiresAt;
 
   PurchaseCheck._();
 
@@ -118,9 +119,7 @@ class _$PurchaseCheckSerializer implements PrimitiveSerializer<PurchaseCheck> {
     yield r'updatedAt';
     yield serializers.serialize(object.updatedAt, specifiedType: const FullType(DateTime));
     yield r'expiresAt';
-    yield object.expiresAt == null
-        ? null
-        : serializers.serialize(object.expiresAt, specifiedType: const FullType.nullable(DateTime));
+    yield serializers.serialize(object.expiresAt, specifiedType: const FullType(DateTime));
   }
 
   @override
@@ -198,9 +197,7 @@ class _$PurchaseCheckSerializer implements PrimitiveSerializer<PurchaseCheck> {
           result.updatedAt = valueDes;
           break;
         case r'expiresAt':
-          final valueDes =
-              serializers.deserialize(value, specifiedType: const FullType.nullable(DateTime)) as DateTime?;
-          if (valueDes == null) continue;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(DateTime)) as DateTime;
           result.expiresAt = valueDes;
           break;
         default:
