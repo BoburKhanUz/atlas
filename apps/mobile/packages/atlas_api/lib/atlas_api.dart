@@ -134,6 +134,7 @@ export 'package:atlas_api/src/model/purchase_check_list_response.dart';
 export 'package:atlas_api/src/model/purchase_check_occasion.dart';
 export 'package:atlas_api/src/model/purchase_check_outfit.dart';
 export 'package:atlas_api/src/model/purchase_check_outfit_piece.dart';
+export 'package:atlas_api/src/model/purchase_check_patch_request.dart';
 export 'package:atlas_api/src/model/purchase_check_response.dart';
 export 'package:atlas_api/src/model/purchase_check_similar.dart';
 export 'package:atlas_api/src/model/purchase_check_style.dart';

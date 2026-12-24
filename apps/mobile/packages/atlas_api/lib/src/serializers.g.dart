@@ -148,6 +148,11 @@ Serializers _$serializers =
           ..add(PurchaseCheckOutfit.serializer)
           ..add(PurchaseCheckOutfitPiece.serializer)
           ..add(PurchaseCheckOutfitPieceSlotEnum.serializer)
+          ..add(PurchaseCheckPatchRequest.serializer)
+          ..add(PurchaseCheckPatchRequestCategoryEnum.serializer)
+          ..add(PurchaseCheckPatchRequestColorsEnum.serializer)
+          ..add(PurchaseCheckPatchRequestPatternEnum.serializer)
+          ..add(PurchaseCheckPatchRequestSubcategoryEnum.serializer)
           ..add(PurchaseCheckReasonEnum.serializer)
           ..add(PurchaseCheckResponse.serializer)
           ..add(PurchaseCheckSimilar.serializer)
@@ -341,6 +346,10 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(PurchaseCheckOutfitPiece)]),
             () => ListBuilder<PurchaseCheckOutfitPiece>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckPatchRequestColorsEnum)]),
+            () => ListBuilder<PurchaseCheckPatchRequestColorsEnum>(),
           )
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(PurchaseCheckSummary)]),

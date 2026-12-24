@@ -37,6 +37,22 @@ var (
 		"Сегодня %d фото не прошли проверку. Лимит обновится в полночь по ташкентскому времени.").N(wardrobe.DailyCheckAttempts)
 	msgCheckReplayGone = i18n.T("Bu so‘rov bilan yuborilgan tekshiruv o‘chirilgan",
 		"The check sent with this request has been deleted", "Проверка, отправленная этим запросом, удалена")
+	// msgCheckNotReady: a correction or "Sotib oldim" of a check that is
+	// not ready.
+	msgCheckNotReady = i18n.T("Kiyim hali tahlil qilinmagan.", "The garment has not been analysed yet.", "Вещь ещё не проанализирована.")
+	// msgCheckAdded: a correction of a check added to the wardrobe.
+	msgCheckAdded = i18n.T("Bu kiyim garderobingizga qo‘shilgan: uni garderobda tuzating.",
+		"This garment is in your wardrobe now: correct it there.",
+		"Эта вещь уже в вашем гардеробе: исправьте её там.")
+	// msgCheckNotFailed: a retry of a check that is analysing, ready or
+	// rejected.
+	msgCheckNotFailed = i18n.T("Bu tekshiruv hozir tahlil qilinmoqda yoki allaqachon tugagan.",
+		"This check is being analysed right now or is already finished.",
+		"Эта проверка сейчас анализируется или уже завершена.")
+	// msgCheckItemGone: "Sotib oldim" of a check whose item was deleted.
+	msgCheckItemGone = i18n.T("Bu kiyim garderobga qo‘shilgan edi va keyin o‘chirilgan.",
+		"This garment was added to the wardrobe and deleted from it since.",
+		"Эта вещь была добавлена в гардероб и затем удалена.")
 )
 
 // adviceLocks are the Premium-only parts of a check's result the user is
@@ -213,6 +229,109 @@ func (s *Server) DeletePurchaseCheck(ctx context.Context, request contract.Delet
 		return nil, wardrobeError(err)
 	}
 	return contract.DeletePurchaseCheck200JSONResponse{Ok: true}, nil
+}
+
+// CorrectPurchaseCheck: the user corrects the checked garment (its
+// category, subcategory, colours and pattern); the result is worked out
+// again at once, with no AI call. Allowed whatever the switches say: the
+// check is the user's and no AI is used.
+func (s *Server) CorrectPurchaseCheck(ctx context.Context, request contract.CorrectPurchaseCheckRequestObject) (contract.CorrectPurchaseCheckResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	b := request.Body
+	patch := wardrobe.CheckPatch{Subcategory: itemField(b.Subcategory), Pattern: itemField(b.Pattern), Colors: texts(b.Colors)}
+	if b.Category != nil {
+		category := string(*b.Category)
+		patch.Category = &category
+	}
+	locks, err := s.adviceLocks(ctx, id.UserID)
+	if err != nil {
+		return nil, err
+	}
+	check, err := s.s.Checks.Correct(ctx, id.UserID, itemID(request.Id), patch, locks)
+	switch {
+	case errors.Is(err, wardrobe.ErrNotReady):
+		return nil, apierr.With(apierr.Conflict, msgCheckNotReady)
+	case errors.Is(err, wardrobe.ErrCheckAdded):
+		return nil, apierr.With(apierr.Conflict, msgCheckAdded)
+	case err != nil:
+		return nil, wardrobeError(err)
+	}
+	body, err := s.checkBody(ctx, id.UserID, check, locks)
+	if err != nil {
+		return nil, err
+	}
+	return checkCorrectedResponse{checkResponse{Check: body}}, nil
+}
+
+// RetryPurchaseCheck: a failed check is analysed again, for a new unit of
+// the day's checks; refused as a new check is while the feature is off,
+// Premium-only for the user or the vision AI is off.
+func (s *Server) RetryPurchaseCheck(ctx context.Context, request contract.RetryPurchaseCheckRequestObject) (contract.RetryPurchaseCheckResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	features := s.features(ctx)
+	if !features.BuyingAdvisorOn {
+		return nil, apierr.New(apierr.FeatureDisabled)
+	}
+	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumBuyingAdvisor); err != nil {
+		return nil, err
+	}
+	if features.VisionAIOff {
+		return nil, apierr.New(apierr.AiUnavailable)
+	}
+	check, err := s.s.Checks.Retry(ctx, id.UserID, itemID(request.Id))
+	switch {
+	case errors.Is(err, wardrobe.ErrNotFound):
+		return nil, apierr.New(apierr.NotFound)
+	case errors.Is(err, wardrobe.ErrCheckNotFailed):
+		return nil, apierr.With(apierr.Conflict, msgCheckNotFailed)
+	case err != nil:
+		return nil, checkError(err)
+	}
+	locks, err := s.adviceLocks(ctx, id.UserID)
+	if err != nil {
+		return nil, err
+	}
+	body, err := s.checkBody(ctx, id.UserID, check, locks)
+	if err != nil {
+		return nil, err
+	}
+	return checkRetriedResponse{checkResponse{Check: body}}, nil
+}
+
+// AddPurchaseCheckToWardrobe ("Sotib oldim"): the checked garment becomes
+// a wardrobe item with the check's pictures and attributes; no analysis and
+// no unit of any limit. A repeat answers the item it became (200). Allowed
+// whatever the switches say: no AI is used, and the wardrobe's limits hold.
+func (s *Server) AddPurchaseCheckToWardrobe(ctx context.Context, request contract.AddPurchaseCheckToWardrobeRequestObject) (contract.AddPurchaseCheckToWardrobeResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	added, err := s.s.Checks.AddToWardrobe(ctx, id.UserID, itemID(request.Id))
+	var tier *wardrobe.TierLimitError
+	switch {
+	case errors.Is(err, wardrobe.ErrNotFound):
+		return nil, apierr.New(apierr.NotFound)
+	case errors.Is(err, wardrobe.ErrNotReady):
+		return nil, apierr.With(apierr.Conflict, msgCheckNotReady)
+	case errors.Is(err, wardrobe.ErrAddedItemGone):
+		return nil, apierr.With(apierr.Conflict, msgCheckItemGone)
+	case errors.As(err, &tier), errors.Is(err, wardrobe.ErrWardrobeFull):
+		return nil, uploadError(err)
+	case err != nil:
+		return nil, err
+	}
+	item, err := s.s.Wardrobe.Get(ctx, id.UserID, added.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	return checkAddedResponse{body: wardrobeItemOnly{Item: s.itemBody(item)}, again: added.Again}, nil
 }
 
 // checkBody is a check of the user's in the contract's shape, in the
@@ -493,4 +612,28 @@ type checkListResponse struct{ body checkListBody }
 
 func (r checkListResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
 	return writeJSON(w, http.StatusOK, r.body)
+}
+
+type checkCorrectedResponse struct{ body checkResponse }
+
+func (r checkCorrectedResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
+type checkRetriedResponse struct{ body checkResponse }
+
+func (r checkRetriedResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+	return writeJSON(w, http.StatusAccepted, r.body)
+}
+
+type checkAddedResponse struct {
+	body  wardrobeItemOnly
+	again bool
+}
+
+func (r checkAddedResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+	if r.again {
+		return writeJSON(w, http.StatusOK, r.body)
+	}
+	return writeJSON(w, http.StatusCreated, r.body)
 }

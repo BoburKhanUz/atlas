@@ -134,6 +134,7 @@ lib/src/model/purchase_check_list_response.dart
 lib/src/model/purchase_check_occasion.dart
 lib/src/model/purchase_check_outfit.dart
 lib/src/model/purchase_check_outfit_piece.dart
+lib/src/model/purchase_check_patch_request.dart
 lib/src/model/purchase_check_response.dart
 lib/src/model/purchase_check_similar.dart
 lib/src/model/purchase_check_style.dart

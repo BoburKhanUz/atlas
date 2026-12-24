@@ -1,0 +1,384 @@
+//go:build integration
+
+package httpapi_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lookly/internal/subscriptions"
+	"lookly/internal/wardrobe"
+)
+
+// What the user does with a purchase check after its analysis (BA2.3,
+// docs/plan/BA2.md): the correction, the retry of a failed check, and
+// "Sotib oldim", which makes a wardrobe item of the check. Every answer goes
+// through the real router and gate and is checked against the contract.
+
+func checkAction(m mobileSession, id, action string, body any) call {
+	c := call{path: checksPath + "/" + url.PathEscape(id), contract: checksPath + "/{id}", mobile: true, bearer: m.accessToken, body: body}
+	switch action {
+	case "correct":
+		c.method = http.MethodPatch
+	default:
+		c.method = http.MethodPost
+		c.path += "/" + action
+		c.contract += "/" + action
+	}
+	return c
+}
+
+// ready sends a photo and analyses it: the id of a ready check.
+func (w *checkWorld) ready(file []byte) string {
+	w.t.Helper()
+	id := w.accepted(file)
+	if err := w.analyseCheck(id, false); err != nil {
+		w.t.Fatal(err)
+	}
+	if got := w.read(id); got["state"] != "ready" {
+		w.t.Fatalf("not ready: %v", got)
+	}
+	return id
+}
+
+// itemCount is how many items the user's wardrobe holds.
+func (w *checkWorld) itemCount() int {
+	w.t.Helper()
+	return query[int](w.api, `SELECT count(*)::int FROM "WardrobeItem" WHERE "userId" = $1`, w.user)
+}
+
+// The user corrects the garment: each change is logged, the result is
+// worked out again at once, and no AI is asked and no unit taken. A check
+// that is not ready, or was added, is not corrected.
+func TestACheckIsCorrectedAndJudgedAgainAtOnce(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, says(jeans()))
+	id := w.ready(garmentPhoto(t))
+	before := w.read(id)
+	if g := before["garment"].(map[string]any); g["category"] != "pants" || g["wasCorrected"] != false {
+		t.Fatalf("analysed %v", g)
+	}
+	asked, units := len(p.asked()), w.checksCharged()
+
+	// It was a white T-shirt after all: the wardrobe's own white T-shirt is
+	// now the near one.
+	got := w.do(checkAction(w.m, id, "correct", map[string]any{"category": "shirt", "subcategory": "tshirt", "colors": []string{"white"}, "pattern": "solid"}))
+	w.is(got, http.StatusOK, "")
+	check := got.body["check"].(map[string]any)
+	garment := check["garment"].(map[string]any)
+	if garment["category"] != "shirt" || garment["subcategory"] != "tshirt" || !slices.Equal(strs(garment["colors"]), []string{"white"}) ||
+		garment["pattern"] != "solid" || garment["wasCorrected"] != true {
+		t.Errorf("corrected %v", garment)
+	}
+	var fields []string
+	for _, c := range garment["correctionLog"].([]any) {
+		fields = append(fields, c.(map[string]any)["field"].(string))
+	}
+	if !slices.Contains(fields, "category") || !slices.Contains(fields, "subcategory") || !slices.Contains(fields, "colors") {
+		t.Errorf("log %v", garment["correctionLog"])
+	}
+	result := check["result"].(map[string]any)
+	if result["slot"] != "top" {
+		t.Errorf("slot after the correction %v", result["slot"])
+	}
+	var similar []string
+	for _, s := range result["similar"].([]any) {
+		similar = append(similar, s.(map[string]any)["itemId"].(string))
+	}
+	if !slices.Contains(similar, "c-tee") {
+		t.Errorf("similar after the correction %v", similar)
+	}
+	if len(p.asked()) != asked || w.checksCharged() != units || w.analysesToday() != 0 {
+		t.Errorf("the correction asked the AI %d times, took %d units", len(p.asked())-asked, w.checksCharged()-units)
+	}
+
+	// Nothing to change: nothing written.
+	updated := check["updatedAt"]
+	same := w.do(checkAction(w.m, id, "correct", map[string]any{"category": "shirt"}))
+	w.is(same, http.StatusOK, "")
+	if same.body["check"].(map[string]any)["updatedAt"] != updated || len(same.body["check"].(map[string]any)["garment"].(map[string]any)["correctionLog"].([]any)) != len(fields) {
+		t.Errorf("an empty correction wrote %s", same.raw)
+	}
+
+	// The item correction's rules.
+	mismatch := w.do(checkAction(w.m, id, "correct", map[string]any{"subcategory": "jeans"}))
+	w.is(mismatch, http.StatusBadRequest, "VALIDATION_ERROR")
+	if details, _ := mismatch.body["details"].([]any); len(details) == 0 || details[0].(map[string]any)["path"] != "subcategory" {
+		t.Errorf("mismatch %s", mismatch.raw)
+	}
+	w.is(w.do(checkAction(w.m, id, "correct", map[string]any{"colors": []string{"sparkly"}})), http.StatusBadRequest, "VALIDATION_ERROR")
+	w.is(w.do(checkAction(w.m, id, "correct", map[string]any{"category": nil})), http.StatusBadRequest, "VALIDATION_ERROR")
+
+	// Not the user's; not ready; added.
+	other := w.mobileRegister(nil)
+	w.is(w.do(checkAction(other, id, "correct", map[string]any{"category": "pants"})), http.StatusNotFound, "NOT_FOUND")
+	analysing := w.accepted(garmentPhoto(t))
+	w.is(w.do(checkAction(w.m, analysing, "correct", map[string]any{"category": "pants"})), http.StatusConflict, "CONFLICT")
+	w.is(w.do(checkAction(w.m, id, "wardrobe", nil)), http.StatusCreated, "")
+	w.is(w.do(checkAction(w.m, id, "correct", map[string]any{"category": "pants"})), http.StatusConflict, "CONFLICT")
+}
+
+// A failed check is analysed again for a new unit, refused as a new check
+// is (the switches, Premium, the vision AI, the wardrobe's size, three at
+// once, the day's limit), and only while it is failed.
+func TestAFailedCheckIsAnalysedAgainForANewUnit(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, failsWith(http.StatusInternalServerError))
+	failed := w.accepted(garmentPhoto(t))
+	for _, last := range []bool{false, false, true} {
+		_ = w.analyseCheck(failed, last)
+	}
+	if got := w.read(failed); got["state"] != "failed" || w.checksCharged() != 0 {
+		t.Fatalf("failed: %v, %d units", got, w.checksCharged())
+	}
+
+	// Refused while the owner says no, before any unit is taken.
+	switches := featureSwitches(true, true, true, true)
+	switches["buyingAdvisor"] = false
+	w.is(w.putSettings(w.token, "features", switches), http.StatusOK, "")
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	w.advisorOn(false)
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusServiceUnavailable, "AI_UNAVAILABLE")
+	w.advisorOn(true)
+	w.paymentsOn(w.token)
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusForbidden, "PREMIUM_REQUIRED")
+	w.is(w.putPayments(w.token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
+	if w.checksCharged() != 0 {
+		t.Errorf("%d units taken by refused retries", w.checksCharged())
+	}
+
+	// The wardrobe shrank below three: nothing to judge against.
+	elsewhere := w.userID(w.mobileRegister(nil).email)
+	w.exec(`UPDATE "WardrobeItem" SET "userId" = $2 WHERE "userId" = $1 AND "id" NOT IN ('c-tee', 'c-jeans')`, w.user, elsewhere)
+	small := w.do(checkAction(w.m, failed, "retry", nil))
+	w.is(small, http.StatusConflict, "WARDROBE_TOO_SMALL")
+	if details, _ := small.body["details"].([]any); len(details) != 1 || details[0].(map[string]any)["message"] != "3" {
+		t.Errorf("too small %s", small.raw)
+	}
+	w.exec(`UPDATE "WardrobeItem" SET "userId" = $1 WHERE "userId" = $2`, w.user, elsewhere)
+
+	// The day's checks used up.
+	w.exec(`INSERT INTO "AiUsage" ("id", "userId", "feature", "day", "count", "updatedAt") VALUES ('usage-full', $1, 'purchase_check', $2::date, 5, now())
+		ON CONFLICT ("userId", "feature", "day") DO UPDATE SET "count" = 5`, w.user, w.t0.Add(5*time.Hour).Format(time.DateOnly))
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
+	w.exec(`UPDATE "AiUsage" SET "count" = 0 WHERE "userId" = $1 AND "feature" = 'purchase_check'`, w.user)
+
+	// Analysed again: one new unit, the job queued, the check analysing.
+	p.answers = []func(http.ResponseWriter){says(jeans())}
+	retried := w.do(checkAction(w.m, failed, "retry", nil))
+	w.is(retried, http.StatusAccepted, "")
+	if c := retried.body["check"].(map[string]any); c["state"] != "analysing" || c["reason"] != nil || c["id"] != failed {
+		t.Errorf("retried %s", retried.raw)
+	}
+	if w.checksCharged() != 1 {
+		t.Errorf("%d units after the retry", w.checksCharged())
+	}
+	if n := query[int](w.api, `SELECT count(*) FROM river.river_job WHERE "kind" = 'purchase_check_analyse' AND "args"->>'checkId' = $1`, failed); n != 2 {
+		t.Errorf("%d analysis jobs", n)
+	}
+	// Only a failed check is analysed again.
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusConflict, "CONFLICT")
+	if err := w.analyseCheck(failed, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.read(failed); got["state"] != "ready" || w.checksCharged() != 1 {
+		t.Errorf("after the retry: %v, %d units", got, w.checksCharged())
+	}
+	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusConflict, "CONFLICT")
+	w.is(w.do(checkAction(w.m, "no-such-check", "retry", nil)), http.StatusNotFound, "NOT_FOUND")
+
+	// Three analysing: a retry waits like a new check.
+	p.answers = []func(http.ResponseWriter){failsWith(http.StatusInternalServerError)}
+	again := w.accepted(garmentPhoto(t))
+	for _, last := range []bool{false, false, true} {
+		_ = w.analyseCheck(again, last)
+	}
+	for range wardrobe.MaxChecksAnalysing {
+		w.accepted(garmentPhoto(t))
+	}
+	units := w.checksCharged()
+	busy := w.do(checkAction(w.m, again, "retry", nil))
+	w.is(busy, http.StatusTooManyRequests, "RATE_LIMITED")
+	if busy.header.Get("Retry-After") == "" || w.checksCharged() != units {
+		t.Errorf("busy: Retry-After %q, %d units taken", busy.header.Get("Retry-After"), w.checksCharged()-units)
+	}
+}
+
+// "Sotib oldim" makes one item of a ready check: its pictures (the same
+// files), its attributes as corrected, its log and its analysis, with no
+// analysis and no unit; a repeat answers that item. The check's files are
+// the item's from then on: deleting the check, or the week's cleanup,
+// leaves them.
+func TestSotibOldimMakesOneItemWithTheChecksPictureAndAttributes(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, says(jeans()))
+	id := w.ready(garmentPhoto(t))
+	w.is(w.do(checkAction(w.m, id, "correct", map[string]any{"colors": []string{"black"}})), http.StatusOK, "")
+	var master string
+	if err := w.pool.QueryRow(context.Background(), `SELECT "storageKey" FROM "PurchaseCheck" WHERE "id" = $1`, id).Scan(&master); err != nil {
+		t.Fatal(err)
+	}
+
+	// Not ready: not added.
+	analysing := w.accepted(garmentPhoto(t))
+	w.is(w.do(checkAction(w.m, analysing, "wardrobe", nil)), http.StatusConflict, "CONFLICT")
+	if err := w.analyseCheck(analysing, false); err != nil {
+		t.Fatal(err)
+	}
+	files := w.files()
+	asked, units, items := len(p.asked()), w.checksCharged(), w.itemCount()
+
+	got := w.do(checkAction(w.m, id, "wardrobe", nil))
+	w.is(got, http.StatusCreated, "")
+	item := got.body["item"].(map[string]any)
+	itemID := item["id"].(string)
+	if itemID == id || item["category"] != "pants" || !slices.Equal(strs(item["colors"]), []string{"black"}) || item["wasCorrected"] != true ||
+		len(item["correctionLog"].([]any)) != 1 || len(item["images"].([]any)) != 1 || item["primaryImage"] == nil {
+		t.Errorf("item %s", got.raw)
+	}
+	// The same files, now the item's; the analysis is the check's.
+	if key := query[string](w.api, `SELECT "storageKey" FROM "WardrobeImage" WHERE "wardrobeItemId" = $1`, itemID); key != master {
+		t.Errorf("the item's picture %s, the check's %s", key, master)
+	}
+	if provider := query[string](w.api, `SELECT coalesce("analysisProvider", '') FROM "WardrobeItem" WHERE "id" = $1`, itemID); provider != "openai" {
+		t.Errorf("the item's analysis provider %q", provider)
+	}
+	if now := w.files(); !slices.Equal(now, files) {
+		t.Errorf("files %v, before %v", now, files)
+	}
+	if len(p.asked()) != asked || w.checksCharged() != units || w.analysesToday() != 0 || w.itemCount() != items+1 {
+		t.Errorf("asked %d, units %d, analyses %d, items %d", len(p.asked())-asked, w.checksCharged()-units, w.analysesToday(), w.itemCount()-items)
+	}
+	listed := w.do(listCall(w.m, ""))
+	if n := len(listed.body["items"].([]any)); n != items+1 {
+		t.Errorf("%d items listed", n)
+	}
+	// The check says where it went and is kept as long as it is wanted.
+	check := w.read(id)
+	if check["addedItemId"] != itemID || check["expiresAt"] != nil {
+		t.Errorf("the added check %v", check)
+	}
+
+	// A second tap: the same item, nothing written.
+	repeat := w.do(checkAction(w.m, id, "wardrobe", nil))
+	w.is(repeat, http.StatusOK, "")
+	if repeat.body["item"].(map[string]any)["id"] != itemID || w.itemCount() != items+1 {
+		t.Errorf("repeat %s, %d items", repeat.raw, w.itemCount())
+	}
+	other := w.mobileRegister(nil)
+	w.is(w.do(checkAction(other, id, "wardrobe", nil)), http.StatusNotFound, "NOT_FOUND")
+
+	// The check deleted: the item keeps its picture.
+	w.is(w.do(checkOne(w.m, http.MethodDelete, id)), http.StatusOK, "")
+	if now := w.files(); !slices.Equal(now, files) {
+		t.Errorf("files after the check's deletion %v, before %v", now, files)
+	}
+	w.is(w.do(itemCall(w.m, http.MethodGet, itemID, nil)), http.StatusOK, "")
+
+	// The other check added, then its item deleted: not added again.
+	second := w.do(checkAction(w.m, analysing, "wardrobe", nil))
+	w.is(second, http.StatusCreated, "")
+	secondItem := second.body["item"].(map[string]any)["id"].(string)
+	w.is(w.do(itemCall(w.m, http.MethodDelete, secondItem, nil)), http.StatusOK, "")
+	gone := w.read(analysing)
+	if gone["addedItemId"] != nil || gone["expiresAt"] != nil {
+		t.Errorf("a check whose item was deleted %v", gone)
+	}
+	w.is(w.do(checkAction(w.m, analysing, "wardrobe", nil)), http.StatusConflict, "CONFLICT")
+
+	// A week on, the cleanup removes an added check's row, never the item's
+	// files.
+	third := w.ready(garmentPhoto(t))
+	w.is(w.do(checkAction(w.m, third, "wardrobe", nil)), http.StatusCreated, "")
+	kept := w.files()
+	w.clock(w.t0.Add(7*24*time.Hour + time.Minute))
+	tidy := wardrobe.New(w.pool, w.images, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	if n, err := tidy.RemoveExpiredChecks(context.Background(), 10); err != nil || n != 2 {
+		t.Errorf("removed %d, %v", n, err)
+	}
+	if n := w.checks(); n != 0 {
+		t.Errorf("%d checks left", n)
+	}
+	if now := w.files(); !slices.Equal(now, kept) {
+		t.Errorf("files after the cleanup %v, before %v", now, kept)
+	}
+}
+
+// The free wardrobe's limit holds for "Sotib oldim" as for an upload, also
+// when several checks are added at once: the user is locked, the limit read
+// without a second connection.
+func TestSotibOldimKeepsTheFreeWardrobeLimitUnderConcurrentCalls(t *testing.T) {
+	t.Parallel()
+	w := newCheckWorld(t, apiOptions{}, true) // closet(): nine items
+	const n = 5
+	ids := make([]string, n+1)
+	for i := range ids {
+		ids[i] = w.ready(picture(t, whiteShirt))
+	}
+	w.paymentsOn(w.token)
+	w.is(w.putPayments(w.token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 10), "premium": tierLimits(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
+
+	// A pool of exactly as many connections as additions at once.
+	cfg := w.pool.Config().Copy()
+	cfg.MaxConns, cfg.MinConns = n, 0
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	checks := wardrobe.NewChecks(wardrobe.ChecksConfig{
+		Pool: pool, Images: w.images, Log: slog.New(slog.DiscardHandler),
+		Tiers: subscriptions.Tiers{S: subscriptions.New(pool, w.policy, slog.New(slog.DiscardHandler))},
+	})
+	deadline, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	outcomes := make([]string, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := checks.AddToWardrobe(deadline, w.user, ids[i])
+			var limit *wardrobe.TierLimitError
+			switch {
+			case err == nil:
+				outcomes[i] = "added"
+			case errors.As(err, &limit) && limit.Limit == 10:
+				outcomes[i] = "limit"
+			default:
+				outcomes[i] = err.Error()
+			}
+		}()
+	}
+	wg.Wait()
+	slices.Sort(outcomes)
+	if !slices.Equal(outcomes, []string{"added", "limit", "limit", "limit", "limit"}) {
+		t.Errorf("outcomes %v", outcomes)
+	}
+	if w.itemCount() != 10 {
+		t.Errorf("the wardrobe holds %d, want 10", w.itemCount())
+	}
+	if bought := query[int](w.api, `SELECT count(*)::int FROM "PurchaseCheck" WHERE "userId" = $1 AND "boughtAt" IS NOT NULL`, w.user); bought != 1 {
+		t.Errorf("%d checks marked added", bought)
+	}
+
+	// Through the API: the limit, said as an upload says it; the check stays.
+	full := w.do(checkAction(w.m, ids[n], "wardrobe", nil))
+	w.is(full, http.StatusForbidden, "WARDROBE_LIMIT_REACHED")
+	if details, _ := full.body["details"].([]any); len(details) != 1 || details[0].(map[string]any)["path"] != "limit" || details[0].(map[string]any)["message"] != "10" {
+		t.Errorf("full %s", full.raw)
+	}
+	if c := w.read(ids[n]); c["addedItemId"] != nil || c["expiresAt"] == nil {
+		t.Errorf("a refused check %v", c)
+	}
+}

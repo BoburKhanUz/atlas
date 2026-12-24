@@ -2610,6 +2610,258 @@ func (e PurchaseCheckOutfitPieceSlot) Valid() bool {
 	}
 }
 
+// Defines values for PurchaseCheckPatchRequestCategory.
+const (
+	PurchaseCheckPatchRequestCategoryAccessory PurchaseCheckPatchRequestCategory = "accessory"
+	PurchaseCheckPatchRequestCategoryBag       PurchaseCheckPatchRequestCategory = "bag"
+	PurchaseCheckPatchRequestCategoryDress     PurchaseCheckPatchRequestCategory = "dress"
+	PurchaseCheckPatchRequestCategoryOuterwear PurchaseCheckPatchRequestCategory = "outerwear"
+	PurchaseCheckPatchRequestCategoryPants     PurchaseCheckPatchRequestCategory = "pants"
+	PurchaseCheckPatchRequestCategoryShirt     PurchaseCheckPatchRequestCategory = "shirt"
+	PurchaseCheckPatchRequestCategoryShoes     PurchaseCheckPatchRequestCategory = "shoes"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestCategory enum.
+func (e PurchaseCheckPatchRequestCategory) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestCategoryAccessory:
+		return true
+	case PurchaseCheckPatchRequestCategoryBag:
+		return true
+	case PurchaseCheckPatchRequestCategoryDress:
+		return true
+	case PurchaseCheckPatchRequestCategoryOuterwear:
+		return true
+	case PurchaseCheckPatchRequestCategoryPants:
+		return true
+	case PurchaseCheckPatchRequestCategoryShirt:
+		return true
+	case PurchaseCheckPatchRequestCategoryShoes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestColors.
+const (
+	PurchaseCheckPatchRequestColorsBeige     PurchaseCheckPatchRequestColors = "beige"
+	PurchaseCheckPatchRequestColorsBlack     PurchaseCheckPatchRequestColors = "black"
+	PurchaseCheckPatchRequestColorsBlue      PurchaseCheckPatchRequestColors = "blue"
+	PurchaseCheckPatchRequestColorsBrown     PurchaseCheckPatchRequestColors = "brown"
+	PurchaseCheckPatchRequestColorsBurgundy  PurchaseCheckPatchRequestColors = "burgundy"
+	PurchaseCheckPatchRequestColorsCream     PurchaseCheckPatchRequestColors = "cream"
+	PurchaseCheckPatchRequestColorsGray      PurchaseCheckPatchRequestColors = "gray"
+	PurchaseCheckPatchRequestColorsGreen     PurchaseCheckPatchRequestColors = "green"
+	PurchaseCheckPatchRequestColorsIvory     PurchaseCheckPatchRequestColors = "ivory"
+	PurchaseCheckPatchRequestColorsKhaki     PurchaseCheckPatchRequestColors = "khaki"
+	PurchaseCheckPatchRequestColorsLightBlue PurchaseCheckPatchRequestColors = "light_blue"
+	PurchaseCheckPatchRequestColorsMustard   PurchaseCheckPatchRequestColors = "mustard"
+	PurchaseCheckPatchRequestColorsNavy      PurchaseCheckPatchRequestColors = "navy"
+	PurchaseCheckPatchRequestColorsOlive     PurchaseCheckPatchRequestColors = "olive"
+	PurchaseCheckPatchRequestColorsOrange    PurchaseCheckPatchRequestColors = "orange"
+	PurchaseCheckPatchRequestColorsPink      PurchaseCheckPatchRequestColors = "pink"
+	PurchaseCheckPatchRequestColorsPurple    PurchaseCheckPatchRequestColors = "purple"
+	PurchaseCheckPatchRequestColorsRed       PurchaseCheckPatchRequestColors = "red"
+	PurchaseCheckPatchRequestColorsRust      PurchaseCheckPatchRequestColors = "rust"
+	PurchaseCheckPatchRequestColorsTan       PurchaseCheckPatchRequestColors = "tan"
+	PurchaseCheckPatchRequestColorsTeal      PurchaseCheckPatchRequestColors = "teal"
+	PurchaseCheckPatchRequestColorsWhite     PurchaseCheckPatchRequestColors = "white"
+	PurchaseCheckPatchRequestColorsYellow    PurchaseCheckPatchRequestColors = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestColors enum.
+func (e PurchaseCheckPatchRequestColors) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestColorsBeige:
+		return true
+	case PurchaseCheckPatchRequestColorsBlack:
+		return true
+	case PurchaseCheckPatchRequestColorsBlue:
+		return true
+	case PurchaseCheckPatchRequestColorsBrown:
+		return true
+	case PurchaseCheckPatchRequestColorsBurgundy:
+		return true
+	case PurchaseCheckPatchRequestColorsCream:
+		return true
+	case PurchaseCheckPatchRequestColorsGray:
+		return true
+	case PurchaseCheckPatchRequestColorsGreen:
+		return true
+	case PurchaseCheckPatchRequestColorsIvory:
+		return true
+	case PurchaseCheckPatchRequestColorsKhaki:
+		return true
+	case PurchaseCheckPatchRequestColorsLightBlue:
+		return true
+	case PurchaseCheckPatchRequestColorsMustard:
+		return true
+	case PurchaseCheckPatchRequestColorsNavy:
+		return true
+	case PurchaseCheckPatchRequestColorsOlive:
+		return true
+	case PurchaseCheckPatchRequestColorsOrange:
+		return true
+	case PurchaseCheckPatchRequestColorsPink:
+		return true
+	case PurchaseCheckPatchRequestColorsPurple:
+		return true
+	case PurchaseCheckPatchRequestColorsRed:
+		return true
+	case PurchaseCheckPatchRequestColorsRust:
+		return true
+	case PurchaseCheckPatchRequestColorsTan:
+		return true
+	case PurchaseCheckPatchRequestColorsTeal:
+		return true
+	case PurchaseCheckPatchRequestColorsWhite:
+		return true
+	case PurchaseCheckPatchRequestColorsYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestPattern.
+const (
+	PurchaseCheckPatchRequestPatternChecked    PurchaseCheckPatchRequestPattern = "checked"
+	PurchaseCheckPatchRequestPatternColorBlock PurchaseCheckPatchRequestPattern = "color_block"
+	PurchaseCheckPatchRequestPatternDenim      PurchaseCheckPatchRequestPattern = "denim"
+	PurchaseCheckPatchRequestPatternFloral     PurchaseCheckPatchRequestPattern = "floral"
+	PurchaseCheckPatchRequestPatternGraphic    PurchaseCheckPatchRequestPattern = "graphic"
+	PurchaseCheckPatchRequestPatternPlaid      PurchaseCheckPatchRequestPattern = "plaid"
+	PurchaseCheckPatchRequestPatternSolid      PurchaseCheckPatchRequestPattern = "solid"
+	PurchaseCheckPatchRequestPatternStriped    PurchaseCheckPatchRequestPattern = "striped"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestPattern enum.
+func (e PurchaseCheckPatchRequestPattern) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestPatternChecked:
+		return true
+	case PurchaseCheckPatchRequestPatternColorBlock:
+		return true
+	case PurchaseCheckPatchRequestPatternDenim:
+		return true
+	case PurchaseCheckPatchRequestPatternFloral:
+		return true
+	case PurchaseCheckPatchRequestPatternGraphic:
+		return true
+	case PurchaseCheckPatchRequestPatternPlaid:
+		return true
+	case PurchaseCheckPatchRequestPatternSolid:
+		return true
+	case PurchaseCheckPatchRequestPatternStriped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestSubcategory.
+const (
+	PurchaseCheckPatchRequestSubcategoryBackpack     PurchaseCheckPatchRequestSubcategory = "backpack"
+	PurchaseCheckPatchRequestSubcategoryBelt         PurchaseCheckPatchRequestSubcategory = "belt"
+	PurchaseCheckPatchRequestSubcategoryBlazer       PurchaseCheckPatchRequestSubcategory = "blazer"
+	PurchaseCheckPatchRequestSubcategoryBlouse       PurchaseCheckPatchRequestSubcategory = "blouse"
+	PurchaseCheckPatchRequestSubcategoryBoots        PurchaseCheckPatchRequestSubcategory = "boots"
+	PurchaseCheckPatchRequestSubcategoryCasualDress  PurchaseCheckPatchRequestSubcategory = "casual_dress"
+	PurchaseCheckPatchRequestSubcategoryChinos       PurchaseCheckPatchRequestSubcategory = "chinos"
+	PurchaseCheckPatchRequestSubcategoryClutch       PurchaseCheckPatchRequestSubcategory = "clutch"
+	PurchaseCheckPatchRequestSubcategoryCoat         PurchaseCheckPatchRequestSubcategory = "coat"
+	PurchaseCheckPatchRequestSubcategoryCrossbody    PurchaseCheckPatchRequestSubcategory = "crossbody"
+	PurchaseCheckPatchRequestSubcategoryEveningDress PurchaseCheckPatchRequestSubcategory = "evening_dress"
+	PurchaseCheckPatchRequestSubcategoryHat          PurchaseCheckPatchRequestSubcategory = "hat"
+	PurchaseCheckPatchRequestSubcategoryJacket       PurchaseCheckPatchRequestSubcategory = "jacket"
+	PurchaseCheckPatchRequestSubcategoryJeans        PurchaseCheckPatchRequestSubcategory = "jeans"
+	PurchaseCheckPatchRequestSubcategoryKnit         PurchaseCheckPatchRequestSubcategory = "knit"
+	PurchaseCheckPatchRequestSubcategoryLoafers      PurchaseCheckPatchRequestSubcategory = "loafers"
+	PurchaseCheckPatchRequestSubcategoryMidiDress    PurchaseCheckPatchRequestSubcategory = "midi_dress"
+	PurchaseCheckPatchRequestSubcategoryOxfordShirt  PurchaseCheckPatchRequestSubcategory = "oxford_shirt"
+	PurchaseCheckPatchRequestSubcategoryOxfordShoes  PurchaseCheckPatchRequestSubcategory = "oxford_shoes"
+	PurchaseCheckPatchRequestSubcategoryPolo         PurchaseCheckPatchRequestSubcategory = "polo"
+	PurchaseCheckPatchRequestSubcategorySandals      PurchaseCheckPatchRequestSubcategory = "sandals"
+	PurchaseCheckPatchRequestSubcategoryScarf        PurchaseCheckPatchRequestSubcategory = "scarf"
+	PurchaseCheckPatchRequestSubcategoryShorts       PurchaseCheckPatchRequestSubcategory = "shorts"
+	PurchaseCheckPatchRequestSubcategorySneakers     PurchaseCheckPatchRequestSubcategory = "sneakers"
+	PurchaseCheckPatchRequestSubcategorySunglasses   PurchaseCheckPatchRequestSubcategory = "sunglasses"
+	PurchaseCheckPatchRequestSubcategoryTote         PurchaseCheckPatchRequestSubcategory = "tote"
+	PurchaseCheckPatchRequestSubcategoryTrousers     PurchaseCheckPatchRequestSubcategory = "trousers"
+	PurchaseCheckPatchRequestSubcategoryTshirt       PurchaseCheckPatchRequestSubcategory = "tshirt"
+	PurchaseCheckPatchRequestSubcategoryWatch        PurchaseCheckPatchRequestSubcategory = "watch"
+	PurchaseCheckPatchRequestSubcategoryWindbreaker  PurchaseCheckPatchRequestSubcategory = "windbreaker"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestSubcategory enum.
+func (e PurchaseCheckPatchRequestSubcategory) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestSubcategoryBackpack:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBelt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBlazer:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBlouse:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBoots:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCasualDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryChinos:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryClutch:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCoat:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCrossbody:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryEveningDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryHat:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryJacket:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryJeans:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryKnit:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryLoafers:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryMidiDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryOxfordShirt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryOxfordShoes:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryPolo:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySandals:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryScarf:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryShorts:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySneakers:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySunglasses:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTote:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTrousers:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTshirt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryWatch:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryWindbreaker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PurchaseCheckSimilarLevel.
 const (
 	PurchaseCheckSimilarLevelNearDuplicate PurchaseCheckSimilarLevel = "near_duplicate"
@@ -6789,6 +7041,33 @@ type PurchaseCheckOutfitPiece struct {
 // PurchaseCheckOutfitPieceSlot defines model for PurchaseCheckOutfitPiece.Slot.
 type PurchaseCheckOutfitPieceSlot string
 
+// PurchaseCheckPatchRequest A correction of the checked garment (the item correction's rules, for these four attributes only); every member optional, subcategory and pattern may be null (cleared). The result is worked out again at once; no AI is called.
+type PurchaseCheckPatchRequest struct {
+	// Category The checked garment's category.
+	Category *PurchaseCheckPatchRequestCategory `json:"category,omitempty"`
+
+	// Colors The checked garment's colours, the main one first.
+	Colors *[]PurchaseCheckPatchRequestColors `json:"colors,omitempty"`
+
+	// Pattern The checked garment's pattern; null clears it.
+	Pattern nullable.Nullable[PurchaseCheckPatchRequestPattern] `json:"pattern,omitempty"`
+
+	// Subcategory The checked garment's subcategory (of its category); null clears it.
+	Subcategory nullable.Nullable[PurchaseCheckPatchRequestSubcategory] `json:"subcategory,omitempty"`
+}
+
+// PurchaseCheckPatchRequestCategory The checked garment's category.
+type PurchaseCheckPatchRequestCategory string
+
+// PurchaseCheckPatchRequestColors A colour of the checked garment.
+type PurchaseCheckPatchRequestColors string
+
+// PurchaseCheckPatchRequestPattern defines model for PurchaseCheckPatchRequest.Pattern.
+type PurchaseCheckPatchRequestPattern string
+
+// PurchaseCheckPatchRequestSubcategory defines model for PurchaseCheckPatchRequest.Subcategory.
+type PurchaseCheckPatchRequestSubcategory string
+
 // PurchaseCheckResponse defines model for PurchaseCheckResponse.
 type PurchaseCheckResponse struct {
 	// Check A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days otherwise (expiresAt; null once added).
@@ -7745,6 +8024,9 @@ type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
 // CreatePurchaseCheckMultipartRequestBody defines body for CreatePurchaseCheck for multipart/form-data ContentType.
 type CreatePurchaseCheckMultipartRequestBody CreatePurchaseCheckMultipartBody
 
+// CorrectPurchaseCheckJSONRequestBody defines body for CorrectPurchaseCheck for application/json ContentType.
+type CorrectPurchaseCheckJSONRequestBody = PurchaseCheckPatchRequest
+
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
 
@@ -8288,6 +8570,15 @@ type ServerInterface interface {
 	// GetPurchaseCheck One purchase check
 	// (GET /api/v1/purchase-checks/{id})
 	GetPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// CorrectPurchaseCheck Correct the checked garment; the result is worked out again
+	// (PATCH /api/v1/purchase-checks/{id})
+	CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// RetryPurchaseCheck Analyse a failed check again; takes a unit of the day's purchase checks
+	// (POST /api/v1/purchase-checks/{id}/retry)
+	RetryPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// AddPurchaseCheckToWardrobe "Sotib oldim": the checked garment becomes a wardrobe item, with the same pictures and attributes (no second analysis, no unit of any limit)
+	// (POST /api/v1/purchase-checks/{id}/wardrobe)
+	AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request, id string)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
@@ -10515,6 +10806,84 @@ func (siw *ServerInterfaceWrapper) GetPurchaseCheck(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// CorrectPurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CorrectPurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryPurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) RetryPurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryPurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPurchaseCheckToWardrobe operation middleware
+func (siw *ServerInterfaceWrapper) AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPurchaseCheckToWardrobe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StylistChat operation middleware
 func (siw *ServerInterfaceWrapper) StylistChat(w http.ResponseWriter, r *http.Request) {
 
@@ -11230,6 +11599,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks", wrapper.CreatePurchaseCheck)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.DeletePurchaseCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.GetPurchaseCheck)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.CorrectPurchaseCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks/{id}/retry", wrapper.RetryPurchaseCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks/{id}/wardrobe", wrapper.AddPurchaseCheckToWardrobe)
 
 	return m
 }
@@ -21794,6 +22166,491 @@ func (response GetPurchaseCheck503JSONResponse) VisitGetPurchaseCheckResponse(w 
 	return err
 }
 
+type CorrectPurchaseCheckRequestObject struct {
+	Id   string `json:"id"`
+	Body *CorrectPurchaseCheckJSONRequestBody
+}
+
+type CorrectPurchaseCheckResponseObject interface {
+	VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type CorrectPurchaseCheck200JSONResponse PurchaseCheckResponse
+
+func (response CorrectPurchaseCheck200JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck400JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck400JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck401JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck401JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck403JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck403JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck404JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck404JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck409JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck409JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck413JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck413JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck426JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck426JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck500JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck500JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type CorrectPurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers CorrectPurchaseCheck503ResponseHeaders
+}
+
+func (response CorrectPurchaseCheck503JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheckRequestObject struct {
+	Id string `json:"id"`
+}
+
+type RetryPurchaseCheckResponseObject interface {
+	VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type RetryPurchaseCheck202JSONResponse PurchaseCheckResponse
+
+func (response RetryPurchaseCheck202JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck400JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck400JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck401JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck401JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck403JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck403JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck404JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck404JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck409JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck409JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck426JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck426JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryPurchaseCheck429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryPurchaseCheck429ResponseHeaders
+}
+
+func (response RetryPurchaseCheck429JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck500JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck500JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryPurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryPurchaseCheck503ResponseHeaders
+}
+
+func (response RetryPurchaseCheck503JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobeRequestObject struct {
+	Id string `json:"id"`
+}
+
+type AddPurchaseCheckToWardrobeResponseObject interface {
+	VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error
+}
+
+type AddPurchaseCheckToWardrobe200JSONResponse WardrobeItemResponse
+
+func (response AddPurchaseCheckToWardrobe200JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe201JSONResponse WardrobeItemResponse
+
+func (response AddPurchaseCheckToWardrobe201JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe400JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe400JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe401JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe401JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe403JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe403JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe404JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe404JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe409JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe409JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe426JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe426JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe500JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe500JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AddPurchaseCheckToWardrobe503JSONResponse struct {
+	Body    ErrorResponse
+	Headers AddPurchaseCheckToWardrobe503ResponseHeaders
+}
+
+func (response AddPurchaseCheckToWardrobe503JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StylistChatRequestObject struct {
 	Params StylistChatParams
 	Body   *StylistChatJSONRequestBody
@@ -24851,6 +25708,15 @@ type StrictServerInterface interface {
 	// GetPurchaseCheck One purchase check
 	// (GET /api/v1/purchase-checks/{id})
 	GetPurchaseCheck(ctx context.Context, request GetPurchaseCheckRequestObject) (GetPurchaseCheckResponseObject, error)
+	// CorrectPurchaseCheck Correct the checked garment; the result is worked out again
+	// (PATCH /api/v1/purchase-checks/{id})
+	CorrectPurchaseCheck(ctx context.Context, request CorrectPurchaseCheckRequestObject) (CorrectPurchaseCheckResponseObject, error)
+	// RetryPurchaseCheck Analyse a failed check again; takes a unit of the day's purchase checks
+	// (POST /api/v1/purchase-checks/{id}/retry)
+	RetryPurchaseCheck(ctx context.Context, request RetryPurchaseCheckRequestObject) (RetryPurchaseCheckResponseObject, error)
+	// AddPurchaseCheckToWardrobe "Sotib oldim": the checked garment becomes a wardrobe item, with the same pictures and attributes (no second analysis, no unit of any limit)
+	// (POST /api/v1/purchase-checks/{id}/wardrobe)
+	AddPurchaseCheckToWardrobe(ctx context.Context, request AddPurchaseCheckToWardrobeRequestObject) (AddPurchaseCheckToWardrobeResponseObject, error)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
@@ -27637,6 +28503,91 @@ func (sh *strictHandler) GetPurchaseCheck(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPurchaseCheckResponseObject); ok {
 		if err := validResponse.VisitGetPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CorrectPurchaseCheck operation middleware
+func (sh *strictHandler) CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request CorrectPurchaseCheckRequestObject
+
+	request.Id = id
+
+	var body CorrectPurchaseCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CorrectPurchaseCheck(ctx, request.(CorrectPurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CorrectPurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CorrectPurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitCorrectPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryPurchaseCheck operation middleware
+func (sh *strictHandler) RetryPurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request RetryPurchaseCheckRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryPurchaseCheck(ctx, request.(RetryPurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryPurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryPurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitRetryPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddPurchaseCheckToWardrobe operation middleware
+func (sh *strictHandler) AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request, id string) {
+	var request AddPurchaseCheckToWardrobeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddPurchaseCheckToWardrobe(ctx, request.(AddPurchaseCheckToWardrobeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddPurchaseCheckToWardrobe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddPurchaseCheckToWardrobeResponseObject); ok {
+		if err := validResponse.VisitAddPurchaseCheckToWardrobeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

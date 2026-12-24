@@ -125,6 +125,7 @@ import 'package:atlas_api/src/model/purchase_check_list_response.dart';
 import 'package:atlas_api/src/model/purchase_check_occasion.dart';
 import 'package:atlas_api/src/model/purchase_check_outfit.dart';
 import 'package:atlas_api/src/model/purchase_check_outfit_piece.dart';
+import 'package:atlas_api/src/model/purchase_check_patch_request.dart';
 import 'package:atlas_api/src/model/purchase_check_response.dart';
 import 'package:atlas_api/src/model/purchase_check_similar.dart';
 import 'package:atlas_api/src/model/purchase_check_style.dart';
@@ -290,6 +291,7 @@ part 'serializers.g.dart';
   PurchaseCheckOccasion,
   PurchaseCheckOutfit,
   PurchaseCheckOutfitPiece,
+  PurchaseCheckPatchRequest,
   PurchaseCheckResponse,
   PurchaseCheckSimilar,
   PurchaseCheckStyle,

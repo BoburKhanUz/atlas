@@ -51,6 +51,22 @@ func WardrobePatchBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// PurchaseCheckPatchBody is the body of PATCH /api/v1/purchase-checks/{id}:
+// the item correction's rules for the four attributes a check's garment may
+// be corrected in.
+func PurchaseCheckPatchBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	v.choice(out, "category", catalog.Categories, false)
+	v.choice(out, "subcategory", catalog.AllSubcategories, true)
+	v.choices(out, "colors", catalog.Colors, itemColorsMax)
+	v.choice(out, "pattern", catalog.Patterns, true)
+	return v.result(out)
+}
+
 // QueryRule judges a request's query string. It returns the query in
 // canonical form (only the known parameters, normalised, defaults filled
 // in) for the generated decoder to read, or the error to answer with.

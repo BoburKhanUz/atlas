@@ -142,3 +142,6 @@ output-options:
     - listPurchaseChecks
     - getPurchaseCheck
     - deletePurchaseCheck
+    - correctPurchaseCheck
+    - retryPurchaseCheck
+    - addPurchaseCheckToWardrobe
