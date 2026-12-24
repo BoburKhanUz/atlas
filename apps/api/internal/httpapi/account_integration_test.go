@@ -727,7 +727,9 @@ func (o *outbox) Send(_ context.Context, m mail.Message) error {
 
 const linkOrigin = "https://lookly.example.uz"
 
-var resetLinkPattern = regexp.MustCompile(`https://lookly\.example\.uz/reset-password\?token=([A-Za-z0-9_-]{43})\b`)
+// resetLinkPattern: the token, then the page's language for English and
+// Russian (B10); an Uzbek link names none.
+var resetLinkPattern = regexp.MustCompile(`https://lookly\.example\.uz/reset-password\?token=([A-Za-z0-9_-]{43})(?:&lang=(en|ru))?\b`)
 
 // mailer is the worker's side of a reset request, sending into box.
 func (a *api) mailer(box mail.Sender) *accounts.ResetMailer {
@@ -930,6 +932,9 @@ func TestTheWorkerMakesALinkAndMailsIt(t *testing.T) {
 	link := resetLinkPattern.FindStringSubmatch(sent.Text)
 	if sent.To != m.email || link == nil {
 		t.Fatalf("message %+v", sent)
+	}
+	if link[2] != "" {
+		t.Errorf("an Uzbek user's link names a language: %q", link[0])
 	}
 	if sent != accounts.ResetEmail(m.email, link[0], i18n.Uzbek) {
 		t.Errorf("the message is not the reset message for its link: %+v", sent)

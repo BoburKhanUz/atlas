@@ -111,6 +111,5 @@ pinned through `go run`. Say when a gate ran in CI only.
 CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, ios (simulator
 build and native tests, macOS), journeys-android and journeys-ios (the app's five main
 journeys on an emulator and a simulator against Go, `docs/plan/M6.md`), dart-client,
-docker, secret-scan and repo-rules jobs on every push; `brand:check` is local
-until it is added to CI. A red CI on our branch is the next task, before
-anything else.
+docker, secret-scan and repo-rules jobs on every push; the web job also runs
+`brand:check`. A red CI on our branch is the next task, before anything else.

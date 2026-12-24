@@ -1,0 +1,28 @@
+{
+  "common": {
+    "goHome": "Back to the home page"
+  },
+  "auth": {
+    "passwordHint": "At least 8 characters, a letter and a digit",
+    "busy": "Please wait…"
+  },
+  "errors": {
+    "network": "A network error occurred",
+    "request": "Request error ({status})",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "The page you are looking for does not exist or has moved."
+  },
+  "passwordReset": {
+    "resetTitle": "New password",
+    "resetDescription": "Enter a new password. Once it is saved, you will need to sign in again on every device.",
+    "newPasswordLabel": "New password",
+    "confirmPasswordLabel": "Repeat the password",
+    "weakPassword": "The password must be at least 8 characters long and contain a letter and a digit.",
+    "mismatch": "The passwords do not match.",
+    "save": "Save password",
+    "savedTitle": "Password changed",
+    "saved": "Your new password is saved. You have been signed out on every device: sign in again in the Lookly app with the new password.",
+    "invalidLink": "The link is invalid or has expired. Ask for a new link in the Lookly app with “Forgot your password?”.",
+    "toHome": "To the home page"
+  }
+}

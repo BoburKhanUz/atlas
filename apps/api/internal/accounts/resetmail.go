@@ -24,9 +24,17 @@ import (
 // the queue is dropped. The user has asked again by then, or gone.
 const ResetRequestMaxAge = 30 * time.Minute
 
-// ResetLink is the address a reset e-mail points to.
-func ResetLink(origin, token string) string {
-	return origin + "/reset-password?token=" + url.QueryEscape(token)
+// ResetLink is the address a reset e-mail points to: the website's reset
+// page. For English and Russian it names the page's language (`lang`, read
+// by apps/web/src/proxy.ts); an Uzbek link names none, as the page's default
+// is Uzbek, and stays the Next.js server's byte for byte.
+func ResetLink(origin, token string, lang i18n.Lang) string {
+	link := origin + "/reset-password?token=" + url.QueryEscape(token)
+	switch lang {
+	case i18n.English, i18n.Russian:
+		link += "&lang=" + string(lang)
+	}
+	return link
 }
 
 // htmlEscaper writes the five characters as the Next.js server writes them.
@@ -131,7 +139,7 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 	} else if err != nil {
 		return fmt.Errorf("store the reset link of user %s: %w", userID, err)
 	}
-	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token), lang)); err != nil {
+	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token, lang), lang)); err != nil {
 		// The link never left: it must not stay valid. (The job's own
 		// context may be the reason the send failed.)
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
