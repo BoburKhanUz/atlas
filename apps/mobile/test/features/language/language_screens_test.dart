@@ -19,6 +19,7 @@ import '../../core/language/app_language_controller_test.dart' show proposalPath
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
+import '../../support/screens_app.dart';
 
 /// The first-launch language screen (`design/m3-language-screen.jpg`) and
 /// the profile's language picker (`design/m3-language-profile.jpg`) in the
@@ -187,6 +188,25 @@ void main() {
           });
         }
       }
+    }
+
+    // The illustration is painted on near-white. In the dark look it is the
+    // copy with that white removed (tool/design/language_dark.py), on the
+    // page itself: no white rectangle and no card (owner, 2026-12-23).
+    for (final (look, asset) in [
+      (Brightness.light, 'assets/illustrations/language.webp'),
+      (Brightness.dark, 'assets/illustrations/language_dark.webp'),
+    ]) {
+      testWidgets('in the ${look.name} look the picture is $asset, straight on the page', (tester) async {
+        final app = ScreensApp(tester, size: const Size(360, 800), textScale: 1, brightness: look);
+        await app.start(signedIn: false, language: null);
+        expect(find.byType(LanguageScreen), findsOneWidget);
+        final picture = find.byKey(const Key('language.illustration'));
+        final image = tester.widget<Image>(find.descendant(of: picture, matching: find.byType(Image)));
+        expect((image.image as AssetImage).assetName, asset);
+        expect(find.descendant(of: picture, matching: find.byType(ClipRRect)), findsNothing);
+        expect(find.descendant(of: picture, matching: find.byType(DecoratedBox)), findsNothing);
+      });
     }
   });
 

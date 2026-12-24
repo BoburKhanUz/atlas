@@ -18,13 +18,17 @@ import 'language_option.dart';
 /// one chosen, so one tap on "Davom etish" continues. A tap on a language
 /// shows the screen in it at once; it is kept with "Davom etish".
 ///
-/// The illustration's background is near-white, so the page is white. On a
-/// short phone or with large text the illustration shrinks, and is left out
-/// when too little room is left: the choices and the button stay in view.
+/// The illustration's background is near-white, so in the light look the
+/// page is white. In the dark look the picture is the copy with that white
+/// removed (`tool/design/language_dark.py`), straight on the dark page: no
+/// white rectangle and no card (owner, 2026-12-23). On a short phone or with
+/// large text the illustration shrinks, and is left out when too little room
+/// is left: the choices and the button stay in view.
 class LanguageScreen extends ConsumerWidget {
   const LanguageScreen({super.key});
 
   static const illustration = 'assets/illustrations/language.webp';
+  static const illustrationDark = 'assets/illustrations/language_dark.webp';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,14 +85,17 @@ class LanguageScreen extends ConsumerWidget {
                                 height: 1.4,
                               ),
                             ),
-                            const Expanded(
+                            Expanded(
                               child: _ShrinkingPicture(
-                                key: Key('language.illustration'),
+                                key: const Key('language.illustration'),
                                 minHeight: 96,
                                 child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: AtlasSpacing.md),
+                                  padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.md),
                                   child: ExcludeSemantics(
-                                    child: Image(image: AssetImage(illustration), fit: BoxFit.contain),
+                                    child: Image(
+                                      image: AssetImage(context.palette.isDark ? illustrationDark : illustration),
+                                      fit: BoxFit.contain,
+                                    ),
                                   ),
                                 ),
                               ),
