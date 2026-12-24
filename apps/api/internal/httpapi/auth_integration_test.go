@@ -183,6 +183,11 @@ type apiOptions struct {
 	google      *storestest.Google
 	apple       *storestest.AppleChain
 	paymentKeys *payments.Keys
+	// storeSettings are the stores' settings as config.Load made them for
+	// an environment (whether Google's test purchases are taken, the App
+	// Store's environment and app id); nil: Google's test purchases
+	// refused, the App Store's Sandbox.
+	storeSettings *config.Payments
 }
 
 // The website providers' keys of a test server.
@@ -213,16 +218,20 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 		push   *stores.PushVerifier
 		apple  *stores.AppleVerifier
 	)
+	testPurchases, appleEnvironment, appleAppID := false, "Sandbox", int64(0)
+	if p := o.storeSettings; p != nil {
+		testPurchases, appleEnvironment, appleAppID = p.GoogleTestPurchases, p.AppleEnvironment, p.AppleAppID
+	}
 	if g := o.google; g != nil {
 		var err error
-		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), false, time.Now)
+		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), testPurchases, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
 		push = stores.NewPushVerifier(testRTDNAudience, testRTDNPusher, g.CertsURL(), g.Server.Client(), time.Now)
 	}
 	if o.apple != nil {
-		apple = stores.NewAppleVerifier(o.apple.Root, testBundleID, "Sandbox", 0)
+		apple = stores.NewAppleVerifier(o.apple.Root, testBundleID, appleEnvironment, appleAppID)
 	}
 	return stores.NewService(subs, google, push, apple, time.Now, log)
 }
