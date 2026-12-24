@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { CalendarCheck, Footprints, Info, Monitor, Repeat, TrendingUp, UserCheck, Users } from 'lucide-react'
+import { CalendarCheck, Footprints, Info, Monitor, Repeat, ShoppingBag, TrendingUp, UserCheck, Users } from 'lucide-react'
 import { bucketLabel, formatCount, formatPercent, tashkentDate, tashkentDay } from '@/lib/admin/format'
 import type { AdminAnalytics, RetentionDay } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
@@ -15,8 +15,9 @@ import { useAdminData } from './use-admin-data'
 /**
  * Analitika (docs/plan/P1-admin-insights.md, P1.1): the last 30 Tashkent days'
  * active users, how many come back, where they use Lookly from and the new
- * accounts' first steps. Counts and shares only: the API sends no user. One
- * answer (GET /analytics) fills every card.
+ * accounts' first steps, and the buying advisor's checks of the last 7 days
+ * (docs/plan/BA2.md, BA2.4). Counts and shares only: the API sends no user.
+ * One answer (GET /analytics) fills every card.
  */
 
 function PrivacyNote() {
@@ -175,6 +176,57 @@ function Funnel({ a }: { a: AdminAnalytics }) {
   )
 }
 
+/** Xarid maslahati: the checks of the last 7 days and the share of the analysed ones added with "Sotib oldim". */
+function PurchaseChecks({ a }: { a: AdminAnalytics }) {
+  const t = useTranslations('admin.analytics')
+  const pc = a.purchaseChecks
+  const rows = [
+    { key: 'checks', label: t('checks'), count: pc.checks },
+    { key: 'ready', label: t('checksReady'), count: pc.ready },
+    { key: 'added', label: t('checksAdded'), count: pc.added },
+  ]
+  const series = [
+    { key: 'checks', label: t('chartChecks'), color: 'var(--primary)' },
+    { key: 'added', label: t('chartAdded'), color: 'var(--accent-bright)', dashed: true },
+  ]
+  return (
+    <Card title={t('purchaseChecks')} icon={ShoppingBag}>
+      <p className="-mt-2 text-sm text-muted-foreground">{t('purchaseChecksNote')}</p>
+      {pc.checks === 0 ? (
+        <EmptyState />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <dl className="flex flex-col gap-3 text-[15px]">
+            {rows.map((r) => (
+              <div key={r.key} className="flex items-baseline justify-between gap-3 border-b border-border/70 pb-3">
+                <dt>{r.label}</dt>
+                <dd className="font-bold tabular-nums">{formatCount(r.count)}</dd>
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="flex flex-col">
+                {t('checksAddedShare')}
+                <span className="text-sm text-muted-foreground">{t('checksAddedShareNote')}</span>
+              </dt>
+              {/* Nothing analysed yet: no share, not 0%. */}
+              {pc.addedShare === null ? (
+                <dd className="text-sm text-muted-foreground">{t('checksNoShare')}</dd>
+              ) : (
+                <dd className="text-[22px] font-bold tabular-nums">{formatPercent(pc.addedShare)}</dd>
+              )}
+            </div>
+          </dl>
+          <LinesChart
+            title={t('purchaseChecks')}
+            series={series}
+            buckets={pc.days.map((d) => ({ key: d.day, label: bucketLabel(`${d.day}T00:00:00Z`, 'day'), values: [d.checks, d.added] }))}
+          />
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export function AnalyticsPage() {
   const t = useTranslations('admin')
   const { result, retry } = useAdminData<AdminAnalytics>('/analytics')
@@ -203,6 +255,7 @@ export function AnalyticsPage() {
             <Clients a={result.data} />
             <Funnel a={result.data} />
           </div>
+          <PurchaseChecks a={result.data} />
         </>
       )}
     </AdminPage>

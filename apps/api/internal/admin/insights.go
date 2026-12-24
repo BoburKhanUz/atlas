@@ -20,6 +20,11 @@ const (
 	analyticsDays = 30
 	// cohorts is the number of weekly sign-up cohorts.
 	cohorts = 8
+	// purchaseCheckDays are the Tashkent days of the buying advisor's
+	// counts, today included: a purchase check is kept 7 days
+	// (wardrobe.ChecksKept), and the 7 days from the first one's midnight
+	// all lie within the last 7×24 hours.
+	purchaseCheckDays = 7
 )
 
 // retentionDays are the days after the sign-up day the retention counts.
@@ -63,6 +68,23 @@ type FunnelStep struct {
 	Share *float64
 }
 
+// PurchaseCheckDay is a Tashkent day's purchase checks and how many of them
+// were added to the wardrobe since.
+type PurchaseCheckDay struct {
+	Day           time.Time // the day's midnight in Tashkent
+	Checks, Added int
+}
+
+// PurchaseChecks are the buying advisor's checks of the last 7 days (BA2):
+// made, analysed (Ready) and added with "Sotib oldim"; AddedShare is Added
+// over Ready (nil when Ready is 0). A check its user deleted is gone, and
+// not counted.
+type PurchaseChecks struct {
+	Days                 []PurchaseCheckDay
+	Checks, Ready, Added int
+	AddedShare           *float64
+}
+
 // Analytics is the user analytics.
 type Analytics struct {
 	From      time.Time // the first day (Tashkent midnight)
@@ -73,6 +95,8 @@ type Analytics struct {
 	Web       int
 	Mobile    int
 	Funnel    []FunnelStep
+	// PurchaseChecks are of the last 7 days only.
+	PurchaseChecks PurchaseChecks
 }
 
 // InsightsService computes the user analytics and the client error
@@ -164,11 +188,39 @@ func (s *InsightsService) Analytics(ctx context.Context) (Analytics, error) {
 		for i, step := range FunnelSteps {
 			out.Funnel[i] = FunnelStep{Step: step, Users: int(counts[i]), Share: ratio(int(counts[i]), int(f.Registered))}
 		}
-		return nil
+
+		out.PurchaseChecks, err = purchaseChecks(ctx, q, today)
+		return err
 	})
 	if err != nil {
 		return Analytics{}, fmt.Errorf("analytics: %w", err)
 	}
+	return out, nil
+}
+
+// purchaseChecks are the buying advisor's checks of the purchaseCheckDays
+// ending today.
+func purchaseChecks(ctx context.Context, q *store.Queries, today time.Time) (PurchaseChecks, error) {
+	from := today.AddDate(0, 0, 1-purchaseCheckDays)
+	rows, err := q.AdminAnalyticsPurchaseChecks(ctx, store.AdminAnalyticsPurchaseChecksParams{FromDay: date(from), Today: date(today)})
+	if err != nil {
+		return PurchaseChecks{}, fmt.Errorf("read the purchase checks: %w", err)
+	}
+	out := PurchaseChecks{Days: make([]PurchaseCheckDay, purchaseCheckDays)}
+	for i := range out.Days {
+		out.Days[i].Day = from.AddDate(0, 0, i)
+	}
+	for _, r := range rows {
+		i := int(dayOf(r.Day).Sub(from) / (24 * time.Hour))
+		if i < 0 || i >= purchaseCheckDays {
+			continue
+		}
+		out.Days[i].Checks, out.Days[i].Added = int(r.Checks), int(r.Added)
+		out.Checks += int(r.Checks)
+		out.Ready += int(r.Ready)
+		out.Added += int(r.Added)
+	}
+	out.AddedShare = ratio(out.Added, out.Ready)
 	return out, nil
 }
 

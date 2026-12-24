@@ -43,6 +43,13 @@ func (s *Server) GetAdminAnalytics(ctx context.Context, _ contract.GetAdminAnaly
 	for _, f := range a.Funnel {
 		out.Funnel = append(out.Funnel, contract.AdminFunnelStep{Step: contract.AdminFunnelStepStep(f.Step), Users: f.Users, Share: optionalNumber(f.Share)})
 	}
+	pc := a.PurchaseChecks
+	out.PurchaseChecks = contract.AdminPurchaseChecks{
+		Days: []contract.AdminPurchaseCheckDay{}, Checks: pc.Checks, Ready: pc.Ready, Added: pc.Added, AddedShare: optionalNumber(pc.AddedShare),
+	}
+	for _, d := range pc.Days {
+		out.PurchaseChecks.Days = append(out.PurchaseChecks.Days, contract.AdminPurchaseCheckDay{Day: d.Day.Format(dayFormat), Checks: d.Checks, Added: d.Added})
+	}
 	return contract.GetAdminAnalytics200JSONResponse(out), nil
 }
 

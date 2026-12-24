@@ -815,7 +815,17 @@
         "outfit": "Obraz oldi",
         "saved": "Obraz saqladi",
         "stylist": "Stilistga yozdi"
-      }
+      },
+      "purchaseChecks": "Xarid maslahati · 7 kun",
+      "purchaseChecksNote": "Tekshiruvlar 7 kun saqlanadi, shuning uchun faqat so‘nggi 7 kun sanaladi; foydalanuvchi o‘chirgan tekshiruv sanalmaydi.",
+      "checks": "Tekshiruvlar",
+      "checksReady": "Tahlil qilingan",
+      "checksAdded": "«Sotib oldim» bilan qo‘shilgan",
+      "checksAddedShare": "Qo‘shilganlar ulushi",
+      "checksAddedShareNote": "Tahlil qilingan tekshiruvlardan",
+      "checksNoShare": "tahlil qilingani yo‘q",
+      "chartChecks": "Tekshiruvlar",
+      "chartAdded": "Qo‘shilgan"
     },
     "clientErrors": {
       "title": "Xatoliklar",

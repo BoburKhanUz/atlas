@@ -4661,6 +4661,9 @@ type AdminAnalytics struct {
 	// Funnel The accounts created in the 30 days and their first steps, each counted by itself, in this order.
 	Funnel []AdminFunnelStep `json:"funnel"`
 
+	// PurchaseChecks The buying advisor's purchase checks (BA2, "Xarid maslahati") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.
+	PurchaseChecks AdminPurchaseChecks `json:"purchaseChecks"`
+
 	// Retention Eight weekly cohorts, newest first; the newest is the 7 days ending yesterday.
 	Retention []AdminRetentionCohort `json:"retention"`
 
@@ -5340,6 +5343,36 @@ type AdminProfile struct {
 
 	// TwoFactor The authenticator is set (always true for a signed-in admin)
 	TwoFactor bool `json:"twoFactor"`
+}
+
+// AdminPurchaseCheckDay defines model for AdminPurchaseCheckDay.
+type AdminPurchaseCheckDay struct {
+	// Added Of them, added to the wardrobe with "Sotib oldim" since.
+	Added int `json:"added"`
+
+	// Checks Purchase checks made that day.
+	Checks int `json:"checks"`
+
+	// Day The Tashkent day.
+	Day string `json:"day"`
+}
+
+// AdminPurchaseChecks The buying advisor's purchase checks (BA2, "Xarid maslahati") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.
+type AdminPurchaseChecks struct {
+	// Added Of them, added to the wardrobe with "Sotib oldim".
+	Added int `json:"added"`
+
+	// AddedShare added over ready; null when ready is 0.
+	AddedShare nullable.Nullable[float64] `json:"addedShare"`
+
+	// Checks Checks made in the 7 days.
+	Checks int `json:"checks"`
+
+	// Days The 7 days, oldest first.
+	Days []AdminPurchaseCheckDay `json:"days"`
+
+	// Ready Of them, analysed: a verdict was shown.
+	Ready int `json:"ready"`
 }
 
 // AdminRetentionCohort A weekly sign-up cohort and how many came back.

@@ -243,6 +243,15 @@ export type AdminAnalytics = {
   retention: { from: string; to: string; size: number; day1: RetentionDay; day7: RetentionDay; day30: RetentionDay }[]
   clients: { web: number; mobile: number }
   funnel: { step: FunnelStepId; users: number; share: number | null }[]
+  /** Xarid maslahati (docs/plan/BA2.md): the checks of the last 7 days only, as a check is kept 7 days. */
+  purchaseChecks: {
+    days: { day: string; checks: number; added: number }[]
+    checks: number
+    ready: number
+    added: number
+    /** added over ready; null when nothing was analysed. */
+    addedShare: number | null
+  }
 }
 
 export type ClientPlatform = 'android' | 'ios' | 'web'
