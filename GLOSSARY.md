@@ -47,6 +47,10 @@ is the word users see in the app; code and API use the English term.
 | **Order** | Buyurtma | What a user chose to pay on the website: the plan, the amount in tiyin and the provider. Paid only when the provider confirms it to the server (never from the return page); expires unpaid after 24 hours (Click) or 12 (Payme). | invoice, cart |
 | **Store account token** (`storeAccountToken`) | — | A random id per user the app gives the store with each purchase (Google's `obfuscatedAccountId`, Apple's `appAccountToken`), so the server knows which account a store purchase was made for. | user id (it is not one) |
 | **Tiyin** | tiyin | A hundredth of a so‘m; all money is stored and sent as whole tiyin, never as a fraction. | cents, kopeks |
+| **Purchase check** | Xarid tekshiruvi ("Do‘kondagi kiyimni tekshirish") | One photo of a garment the user thinks of buying, its analysis and its result (BA2, "Xarid maslahati"); never a wardrobe item until added with "Sotib oldim", and kept 7 days either way (an added check's photo is the item's and stays with it). The result is worked out from the wardrobe as it is on every read. | scan, product check |
+| **Checked garment** | Do‘kondagi kiyim | The garment in a purchase check: not owned, so not an item, until "Sotib oldim" makes one of it. | product, candidate, item |
+| **Verdict** | Xulosa ("Olsa arziydi", "O‘ylab ko‘ring", "Shart emas") | The level fixed rules give a purchase check (`worth_it`, `think`, `skip`), with its reasons and its text. | score, rating, recommendation |
+| **Near-duplicate** | Deyarli bir xil | A wardrobe item of the same kind as the checked garment, with a close main colour and the same pattern. | clone, copy |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
 
 ## Admin panel (B8, W2)
