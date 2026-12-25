@@ -19,8 +19,9 @@ StateDirectory=lookly-monitor
 StateDirectoryMode=0700
 UMask=0077
 # Hardening that leaves the Docker client working: the whole file system is
-# read-only (the settings, deploy/backups and an existing deployment lock
-# are only read; flock opens an existing file read-only), home directories
+# read-only (the settings, deploy/backups and the existing deployment and
+# backup locks are only read; flock opens an existing file read-only; a lock
+# file that does not exist cannot be made and counts as not held), home directories
 # too; no devices, no kernel or control-group changes. AF_NETLINK is kept for
 # the C library's address lookups (curl); AF_UNIX reaches Docker and systemd.
 ProtectSystem=strict

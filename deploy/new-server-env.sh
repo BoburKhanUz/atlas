@@ -49,7 +49,7 @@ clean() { printf '%s' "$1" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*
 valid() { printf '%s\n' "$1" | grep -Eqx 'sk-[A-Za-z0-9_-]{20,}'; }
 refused="that does not look like an OpenAI API key (sk- followed by letters, digits, - and _)"
 if [ -t 0 ]; then
-  trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT TERM
+  trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT; trap 'stty echo; exit 143' TERM
   tries=0
   while :; do
     # Keys pressed while the earlier steps ran (an arrow key, Enter) wait in the
@@ -120,7 +120,7 @@ ask_backup() { # ask_backup <variable> <prompt> <extended regex> [hidden]
   done
 }
 if [ -t 0 ] || [ "$env" = production ]; then
-  if [ -t 0 ]; then trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT TERM; fi
+  if [ -t 0 ]; then trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT; trap 'stty echo; exit 143' TERM; fi
   if [ "$env" = production ]; then
     echo "Backups (docs/deploy/backups.md): production needs every one of these." >&2
   else
@@ -220,7 +220,7 @@ ask_optional() { # ask_optional <prompt> <what> <pattern> <hidden: y|n> [require
   done
 }
 if [ -t 0 ]; then
-  trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT TERM
+  trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT; trap 'stty echo; exit 143' TERM
   echo "Alerts: a Telegram bot and/or an e-mail address (docs/deploy/monitoring.md shows how to make the bot)." >&2
 fi
 required=''

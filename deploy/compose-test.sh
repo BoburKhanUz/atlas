@@ -210,8 +210,8 @@ interrupted() { # interrupted <env>: the OpenAI key typed, then Ctrl+C at the ne
   code=0
   printf '%s\n' "$fake_key" "$(printf '\003')" |
     in_terminal deploy/new-server-env.sh --env "$1" lookly.example.com >/dev/null 2>&1 || code=$?
-  # stopped by itself (not 0, and not 124: still waiting for an answer), writing nothing
-  [ "$code" -ne 0 ] && [ "$code" -ne 124 ] && [ ! -e deploy/server.env ]
+  # stopped by Ctrl+C itself (130; 124 would mean still waiting for an answer), writing nothing
+  [ "$code" -eq 130 ] && [ ! -e deploy/server.env ]
 }
 check "staging on a terminal: Ctrl+C at a backup question stops, writing nothing" interrupted staging
 check "production on a terminal: Ctrl+C at a backup question stops, writing nothing" interrupted production

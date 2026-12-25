@@ -79,8 +79,10 @@ else
     for command in serve worker; do
       code=0
       # A refusal comes within seconds; a command that starts instead (final
-      # legal texts) is stopped after 120 s and counted as a failure.
-      out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" 2>&1) || code=$?
+      # legal texts) is stopped after 120 s and counted as a failure. No
+      # standard input: under timeout the command runs in the background and
+      # would stop at a read from a terminal.
+      out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" </dev/null 2>&1) || code=$?
       if [ "$want" = "$legal" ]; then other='^invalid configuration:'; else other="^$legal"; fi
       if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && ! printf '%s\n' "$out" | grep -Eq -- "$other"; then
         ok "production, $what: $command exits 2 with its message"
