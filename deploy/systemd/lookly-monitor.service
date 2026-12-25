@@ -1,0 +1,25 @@
+# Lookly's monitor (docs/deploy/monitoring.md): deploy/monitor/monitor.sh,
+# started every 5 minutes by lookly-monitor.timer. Installed by
+# deploy/setup-server.sh into /etc/systemd/system. Last runs:
+# journalctl -u lookly-monitor.service -n 50
+[Unit]
+Description=Lookly monitor: health checks and alerts
+# Ordered after Docker but not bound to it: when Docker is down, the monitor
+# still runs and reports it.
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lookly
+ExecStart=/opt/lookly/deploy/monitor/monitor.sh
+# /var/lib/lookly-monitor: what was alerted (root only); the script reads it
+# from STATE_DIRECTORY.
+StateDirectory=lookly-monitor
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+# A run takes seconds; one that hangs ends before the next one is due.
+TimeoutStartSec=4min
+Nice=5

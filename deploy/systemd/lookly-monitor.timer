@@ -1,0 +1,11 @@
+# Starts lookly-monitor.service every 5 minutes. Next run:
+# systemctl list-timers lookly-monitor.timer
+[Unit]
+Description=Lookly monitor every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target
