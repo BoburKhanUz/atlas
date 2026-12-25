@@ -32,7 +32,10 @@ script's output of `documents.ts`, and a Go test fails when `legal.Version` is n
    sent. Every `[...]` placeholder of the draft must be gone, replaced by the lawyer's
    words (company name, contact address, hosting provider and location, retention
    periods, liability). Square brackets are reserved for placeholders: the final texts
-   use parentheses, and a link is written as a Markdown link `[text](https://...)`.
+   use parentheses. There is no link syntax: neither the website nor the app renders
+   links (each paragraph is shown as plain text), so a URL or an e-mail address is
+   written out as plain text, such as `https://lookly.uz/privacy` or
+   `support@lookly.uz`, and a Markdown link `[text](url)` counts as a placeholder.
    Remove the `DRAFT` paragraph of the file's header comment.
 3. **Bump the version** in `version.ts`:
    - `LEGAL_VERSION`: the approval date and a number, without `-draft`, for example
@@ -72,9 +75,11 @@ At start-up, with `LOOKLY_ENV=production`:
   `apps/api/internal/legal/final.go`);
 - the website checks its own texts when the Node.js server starts
   (`apps/web/src/instrumentation.ts`, rules in `apps/web/src/lib/legal/final.ts`). The
-  website learns its environment from `LOOKLY_ENV`, which `docker-compose.yml` gives it
-  from the same setting as the API (`deploy/server.env` on a server). `next build` does
-  not run the check, so one image serves staging and production.
+  website learns its environment from `LOOKLY_ENV`, which `docker-compose.yml` and the
+  server overlay `deploy/compose.server.yml` give it from the same setting as the API
+  (`deploy/server.env` on a server; `deploy/compose-test.sh` checks it). `next build`
+  does not run the check, so one image serves staging and production; CI's docker job
+  runs the built image with `LOOKLY_ENV=production` and expects the refusal.
 
 Either refuses to start, with exit code 2 (Go) or 1 (website) and one message naming
 every reason, when:
@@ -82,8 +87,8 @@ every reason, when:
 - the version contains `draft` (any letter case);
 - the texts are marked as a draft (`draft: true`, `LEGAL_DRAFT = true`);
 - any text (a title, a heading, a paragraph, the effective date, any other field) holds a
-  placeholder: with every Markdown link `[text](target)` set aside, an ASCII square
-  bracket `[` or `]` is left. An unclosed bracket counts. The cases are in
+  placeholder: an ASCII square bracket, `[` or `]`, anywhere. An unclosed bracket counts,
+  and so does a Markdown link `[text](url)`. The cases are in
   `apps/api/testdata/golden/legal-placeholders.json`, shared by both apps;
 - (Go) the texts are of another version than `legal.Version`, or cannot be read (not one
   JSON object, no version, no draft flag, no documents): a server that cannot tell never
@@ -98,5 +103,12 @@ The message looks like this, in the API's or the website's log
 ```
 LOOKLY_ENV=production refuses to start: the legal texts are not final: the version "2026-12-13.1-draft" is a draft; the texts are marked as a draft (draft: true); a placeholder in 11 texts, the first "[Kompaniya nomi]" at documents[0].sections[0].paragraphs[0] (put in the lawyer's final texts: docs/release/legal-update.md)
 ```
+
+What a refused production server looks like: `migrate` still runs first (it reads only
+the database settings and does not check the texts), so the schema is brought up to date.
+Then the API, the worker and the website stop at once. On a server they have `restart:
+unless-stopped` (`deploy/compose.server.yml`), so Docker starts them again and again, in a
+loop, each time with the same message, until the final texts are deployed; Caddy waits for
+the API and the website to be healthy, so the site does not answer.
 
 There is no switch to turn the guard off: production starts once the final texts are in.

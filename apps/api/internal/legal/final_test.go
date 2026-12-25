@@ -41,7 +41,7 @@ func clean() finalBundle {
 				{Heading: "Second", Paragraphs: []string{"More plain text."}},
 			}},
 			{ID: "terms", Title: "Fixture terms", Sections: []section{
-				{Heading: "Only", Paragraphs: []string{"See [the website](https://example.com/terms) for details."}},
+				{Heading: "Only", Paragraphs: []string{"See https://example.com/terms or write to support@example.com."}},
 			}},
 		},
 	}
@@ -114,6 +114,12 @@ func TestAPlaceholderAnywhereIsFound(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "placeholder") || !strings.Contains(err.Error(), c.path) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	// Neither client renders Markdown links: link syntax is refused too.
+	b0 := clean()
+	b0.Documents[1].Sections[0].Paragraphs = []string{"See [Kompaniya nomi](tbd)."}
+	if err := b0.texts(t).CheckFinal(); err == nil || !strings.Contains(err.Error(), `"[Kompaniya nomi]" at documents[1].sections[0].paragraphs[0]`) {
+		t.Errorf("a Markdown link: %v", err)
 	}
 	// The texts with a placeholder are counted; the first is named.
 	b := clean()
@@ -193,9 +199,6 @@ func TestUnreadableTextsAreNotFinal(t *testing.T) {
 // (docs/release/legal-update.md), this test is changed with them.
 func TestTheCurrentTextsAreDrafts(t *testing.T) {
 	t.Parallel()
-	if !legal.IsDraft() {
-		t.Fatal("IsDraft() = false for the current texts")
-	}
 	err := legal.Current().CheckFinal()
 	if err == nil {
 		t.Fatal("the current texts are final")
@@ -205,22 +208,6 @@ func TestTheCurrentTextsAreDrafts(t *testing.T) {
 			t.Errorf("the reason does not name %q: %v", want, err)
 		}
 	}
-}
-
-func FuzzHasPlaceholder(f *testing.F) {
-	for _, s := range []string{"[x]", "[x](y)", "a [b](c) d", "[", "]", "[[x](y)]", "x"} {
-		f.Add(s)
-	}
-	f.Fuzz(func(t *testing.T, s string) {
-		got := legal.HasPlaceholder(s)
-		if !strings.ContainsAny(s, "[]") && got {
-			t.Fatalf("HasPlaceholder(%q) without a bracket", s)
-		}
-		// A placeholder stays one wherever it is put.
-		if got && !legal.HasPlaceholder("text "+s+" text") {
-			t.Fatalf("HasPlaceholder(%q) but not inside other text", s)
-		}
-	})
 }
 
 func must(b []byte, err error) []byte {

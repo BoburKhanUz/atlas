@@ -129,11 +129,11 @@ func listens(t *testing.T, vars map[string]string, run func(ctx context.Context,
 	return stdout.String()
 }
 
-// Final texts, a Markdown link among them, start production.
+// Final texts, a URL among them, start production.
 func TestProductionStartsWithFinalLegalTexts(t *testing.T) {
 	t.Parallel()
 	vars := productionVars(t)
-	texts := finalLegalTexts(t, "See [the website](https://example.com/privacy).")
+	texts := finalLegalTexts(t, "See https://example.com/privacy.")
 	log := listens(t, vars, func(ctx context.Context, stdout, stderr *syncBuffer) int {
 		return app.RunWithLegalTexts(ctx, []string{"serve"}, env(vars), texts, stdout, stderr)
 	})

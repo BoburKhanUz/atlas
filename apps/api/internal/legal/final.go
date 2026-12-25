@@ -23,28 +23,14 @@ type Texts struct {
 // Current is the texts this server is built with.
 func Current() Texts { return Texts{Version: Version, Documents: Documents()} }
 
-// IsDraft reports whether the texts this server is built with are not yet
-// the lawyer's final texts (CheckFinal says why). A production server
-// refuses to start while it is true (docs/release/legal-update.md).
-func IsDraft() bool { return Current().CheckFinal() != nil }
-
-// markdownLink is a Markdown link: a text of one or more characters without
-// square brackets, then at once a target of one or more characters without
-// parentheses or ASCII white space (as the website's check, which spells the
-// white space out: JavaScript's \s is wider).
-var markdownLink = regexp.MustCompile(`\[[^\[\]]+\]\([^()\t\n\f\r ]+\)`)
-
 // HasPlaceholder reports whether text holds a placeholder for counsel to
-// fill in, such as "[Kompaniya nomi]": with every Markdown link set aside, a
-// square bracket ("[" or "]") is left. An unclosed bracket counts too, so a
-// half-edited placeholder is never taken for final text. Final legal texts
-// use parentheses, never square brackets, outside links.
-func HasPlaceholder(text string) bool {
-	if !strings.ContainsAny(text, "[]") {
-		return false
-	}
-	return strings.ContainsAny(markdownLink.ReplaceAllString(text, ""), "[]")
-}
+// fill in, such as "[Kompaniya nomi]": any ASCII square bracket, "[" or "]".
+// An unclosed bracket counts, so a half-edited placeholder is never taken for
+// final text, and so does Markdown link syntax ("[text](url)"): neither the
+// website nor the app renders links, and "[Kompaniya nomi](tbd)" must not
+// pass. Final legal texts use parentheses and write URLs and e-mail
+// addresses as plain text.
+func HasPlaceholder(text string) bool { return strings.ContainsAny(text, "[]") }
 
 // bracketed and aroundBracket show a placeholder in a reason: the bracketed
 // text, or for a bracket that is not closed, the text around it.
@@ -54,7 +40,6 @@ var (
 )
 
 func placeholderIn(text string) string {
-	text = markdownLink.ReplaceAllString(text, "")
 	if m := bracketed.FindString(text); m != "" {
 		return m
 	}

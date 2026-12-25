@@ -14,27 +14,22 @@ export interface LegalTexts {
   documents: readonly LegalDocument[]
 }
 
-// A Markdown link: a text of one or more characters without square brackets,
-// then at once a target of one or more characters without parentheses or
-// ASCII white space (spelled out: JavaScript's \s also takes Unicode spaces,
-// Go's does not).
-const MARKDOWN_LINK = /\[[^[\]]+\]\([^()\t\n\f\r ]+\)/g
 const BRACKETED = /\[[^[\]]*\]/
 const AROUND_BRACKET = /.{0,20}[[\]].{0,20}/
 
 /**
  * Whether text holds a placeholder for counsel to fill in, such as
- * "[Kompaniya nomi]": with every Markdown link set aside, a square bracket is
- * left. An unclosed bracket counts too. Final texts use parentheses, never
- * square brackets, outside links.
+ * "[Kompaniya nomi]": any ASCII square bracket. An unclosed bracket counts,
+ * and so does Markdown link syntax ("[text](url)"): neither the website nor the
+ * app renders links, and "[Kompaniya nomi](tbd)" must not pass. Final texts use
+ * parentheses and write URLs and e-mail addresses as plain text.
  */
 export function hasPlaceholder(text: string): boolean {
-  return /[[\]]/.test(text.replace(MARKDOWN_LINK, ''))
+  return /[[\]]/.test(text)
 }
 
 function placeholderIn(text: string): string {
-  const rest = text.replace(MARKDOWN_LINK, '')
-  return BRACKETED.exec(rest)?.[0] ?? AROUND_BRACKET.exec(rest)?.[0] ?? ''
+  return BRACKETED.exec(text)?.[0] ?? AROUND_BRACKET.exec(text)?.[0] ?? ''
 }
 
 // Every string in a JSON value with its path (documents[0].sections[1].heading),

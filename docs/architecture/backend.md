@@ -277,7 +277,7 @@ recorded answer those rules change, and adds vectors for the new rules.
   `apps/web/scripts/legal-bundle.ts`). A test in each app fails when the copy is stale
   or is not the version consent is taken for. With `LOOKLY_ENV=production`, `lookly
   serve`, `lookly worker` and `lookly demo-seed` refuse to start while the texts are not
-  final (`legal.Current().CheckFinal()`: a draft version or flag, a `[...]` placeholder
+  final (`legal.Current().CheckFinal()`: a draft version or flag, a square bracket
   anywhere, another version, unreadable texts), and so does the website
   (`apps/web/src/instrumentation.ts`); steps in `docs/release/legal-update.md`.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one

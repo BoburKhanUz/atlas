@@ -29,7 +29,7 @@ function clean(): LegalTexts {
       {
         id: 'terms',
         title: 'Fixture terms',
-        sections: [{ heading: 'Only', paragraphs: ['See [the website](https://example.com/terms) for details.'] }],
+        sections: [{ heading: 'Only', paragraphs: ['See https://example.com/terms or write to support@example.com.'] }],
       },
     ],
   }
@@ -54,9 +54,12 @@ describe('placeholders', () => {
     for (const c of golden.cases) expect([c.text, hasPlaceholder(c.text)]).toEqual([c.text, c.placeholder])
   })
 
-  it('are not Markdown links', () => {
-    expect(hasPlaceholder('[the website](https://example.com/terms)')).toBe(false)
-    expect(hasPlaceholder('[Kompaniya nomi] (keyingi)')).toBe(true)
+  it('include Markdown links, which neither client renders', () => {
+    expect(hasPlaceholder('[Kompaniya nomi](tbd)')).toBe(true)
+    expect(hasPlaceholder('See https://example.com/terms or write to support@example.com.')).toBe(false)
+    expect(legalTextsProblem(edited((t) => (t.documents[1].sections[0].paragraphs = ['See [Kompaniya nomi](tbd).'])))).toContain(
+      '"[Kompaniya nomi]" at documents[1].sections[0].paragraphs[0]',
+    )
   })
 })
 
