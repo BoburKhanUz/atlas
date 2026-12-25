@@ -292,6 +292,13 @@ if grep -q '^LOOKLY_BACKUP_AGE_RECIPIENTS=.' deploy/server.env && grep -q '^LOOK
 else
   echo "WARNING: daily backup timer installed, but the backup settings in deploy/server.env are empty; fill them in (docs/deploy/backups.md), then run: sudo deploy/backup.sh" >&2
 fi
+# The monitor (docs/deploy/monitoring.md): checks every 5 minutes, alerts to
+# the LOOKLY_ALERT_* channels in deploy/server.env.
+install -o root -g root -m 644 deploy/systemd/lookly-monitor.service deploy/systemd/lookly-monitor.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lookly-monitor.timer >/dev/null
+grep -Eq '^LOOKLY_ALERT_(TELEGRAM_TOKEN|EMAIL_TO)=.' deploy/server.env ||
+  echo "WARNING: no alert channel in deploy/server.env: the monitor runs but can tell nobody (docs/deploy/monitoring.md)" >&2
 
 if [ -n "$rerun" ]; then
   printf '\nCreate a Super Admin now (the first one was probably made in the first run)? [y/N] ' >&2

@@ -419,6 +419,26 @@ jobs:
       - name: Project skills are well-formed
         run: python3 -I .github/scripts/check_skills.py
 
+  monitor:
+    # The server monitor (deploy/monitor, docs/deploy/monitoring.md): shellcheck
+    # (pinned image) and its tests, which put fakes for curl, docker, df,
+    # openssl, flock and the clock first on PATH. No network, no secret.
+    name: monitor (shellcheck, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/monitor/monitor.sh deploy/monitor/test.sh deploy/new-server-env.sh
+      - name: Monitor tests
+        run: deploy/monitor/test.sh
+
   mobile:
     # Flutter app (apps/mobile). Pinned toolchain; no secrets: the debug APK
     # uses the committed development config, release signing is only probed
