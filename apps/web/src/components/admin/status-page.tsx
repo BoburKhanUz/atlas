@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Bot, CalendarClock, Database, HardDrive, ListOrdered, RotateCw, Server, ServerCog, Smartphone, Tag, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatCount, formatInterval, formatPercent, tashkentDateTime } from '@/lib/admin/format'
+import { beatAge, formatCount, formatInterval, formatPercent, tashkentDateTime } from '@/lib/admin/format'
 import { settingLabel } from '@/lib/admin/audit'
 import { JOB_LABELS, POLICY_STATE_LABELS, type StatusState } from '@/lib/admin/labels'
 import type { AdminSystemStatus } from '@/lib/admin/types'
@@ -59,6 +59,7 @@ function States({ s }: { s: AdminSystemStatus }) {
               ? t('leaderEnded', { time: tashkentDateTime(worker.leaderUntil) })
               : t('leaderUntil', { time: tashkentDateTime(worker.leaderUntil) })}
         </p>
+        <p>{worker.beatAt === null ? t('noBeat') : t('beat', { age: beatAge(worker.beatAt, s.checkedAt) })}</p>
       </StateCard>
       <StateCard title={t('storage')} icon={HardDrive} state={storage.state}>
         {/* No time: a storage with no check (unknown) has no data; any other state did not answer. */}

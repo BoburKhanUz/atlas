@@ -24,7 +24,7 @@ func (s *Server) GetAdminStatus(ctx context.Context, _ contract.GetAdminStatusRe
 	out.CheckedAt = st.CheckedAt
 	out.Api.State, out.Api.Version, out.Api.StartedAt = contract.AdminStatusState(st.API.State), st.API.Version, st.API.StartedAt
 	out.Database.State, out.Database.PingMs = contract.AdminStatusState(st.Database.State), optionalMs(st.Database.PingMs)
-	out.Worker.State, out.Worker.LeaderUntil = contract.AdminStatusState(st.Worker.State), optionalTime(st.Worker.LeaderUntil)
+	out.Worker.State, out.Worker.LeaderUntil, out.Worker.BeatAt = contract.AdminStatusState(st.Worker.State), optionalTime(st.Worker.LeaderUntil), optionalTime(st.Worker.BeatAt)
 	out.Storage.State, out.Storage.CheckMs, out.Storage.CheckedAt = contract.AdminStatusState(st.Storage.State), optionalMs(st.Storage.CheckMs), st.Storage.CheckedAt
 	out.Openai.State, out.Openai.Calls, out.Openai.Failed, out.Openai.MedianMs = contract.AdminStatusState(st.OpenAI.State), st.OpenAI.Calls, st.OpenAI.Failed, optionalMs(st.OpenAI.MedianMs)
 	out.Jobs = make([]contract.AdminStatusJob, 0, len(st.Jobs))
