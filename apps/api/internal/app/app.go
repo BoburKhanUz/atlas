@@ -517,7 +517,8 @@ func probeWorker(ctx context.Context, getenv func(string) (string, bool), stdout
 
 // worker runs the background jobs until ctx ends, then stops River within
 // the grace period (running jobs are cancelled after it). Its heartbeat
-// runs beside River, apart from it, from start to the stop signal.
+// runs beside River, apart from it, from the jobs' start to the stop
+// signal.
 func worker(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
 	cfg, log, pool, code := open(ctx, getenv, texts, stdout, stderr)
 	if pool == nil {
@@ -605,21 +606,33 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		return exitFailure
 	}
 	log.Info("worker starting", "version", version, "config", cfg)
-	// The heartbeat stops at the stop signal, or when the worker fails to
-	// start; it is waited for before the pool closes.
-	beatCtx, stopBeats := context.WithCancel(ctx)
-	beats := heartbeat.Start(beatCtx, heartbeat.Config{DB: pool, Version: version, Log: log})
-	defer func() {
-		stopBeats()
-		<-beats
-	}()
+	return runJobs(ctx, client, heartbeat.Config{DB: pool, Version: version, Log: log}, cfg.ShutdownGrace, log)
+}
+
+// jobsClient is River's client as the worker runs it.
+type jobsClient interface {
+	Start(ctx context.Context) error
+	Stop(ctx context.Context) error
+	StopAndCancel(ctx context.Context) error
+}
+
+// runJobs starts the jobs, and the heartbeat once they started, runs them
+// until ctx ends, then stops them within grace (running jobs are cancelled
+// after it). It returns once the heartbeat has stopped, so the caller may
+// close the database.
+func runJobs(ctx context.Context, client jobsClient, beat heartbeat.Config, grace time.Duration, log *slog.Logger) int {
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		log.Error("worker start", "err", database.Describe(err))
 		return exitFailure
 	}
+	// Only a worker whose jobs started beats: one that fails to start and
+	// is restarted in a loop never looks healthy. The beat stops at the
+	// stop signal, before the jobs do, and is waited for before returning.
+	beats := heartbeat.Start(ctx, beat)
+	defer func() { <-beats }()
 	<-ctx.Done()
-	log.Info("worker stopping", "grace", cfg.ShutdownGrace.String())
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownGrace)
+	log.Info("worker stopping", "grace", grace.String())
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
 	if err := client.Stop(stopCtx); err != nil {
 		log.Error("jobs still running when the grace period ended: cancelling them", "err", err.Error())

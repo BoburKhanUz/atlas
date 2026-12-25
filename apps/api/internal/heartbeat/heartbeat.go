@@ -97,8 +97,8 @@ type Beat struct {
 	Age     time.Duration
 }
 
-// Read returns the last beat; ErrMissing when there is none.
-func Read(ctx context.Context, db store.DBTX) (Beat, error) {
+// read returns the last beat; ErrMissing when there is none.
+func read(ctx context.Context, db store.DBTX) (Beat, error) {
 	rows, err := store.New(db).ReadWorkerHeartbeat(ctx)
 	if err != nil {
 		return Beat{}, fmt.Errorf("read the worker's heartbeat: %s", database.Describe(err))
@@ -113,7 +113,7 @@ func Read(ctx context.Context, db store.DBTX) (Beat, error) {
 // Check returns the last beat, and ErrStale with it when it is older than
 // MaxAge (ErrMissing with none).
 func Check(ctx context.Context, db store.DBTX) (Beat, error) {
-	b, err := Read(ctx, db)
+	b, err := read(ctx, db)
 	if err != nil {
 		return Beat{}, err
 	}

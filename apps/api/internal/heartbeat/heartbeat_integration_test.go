@@ -89,18 +89,30 @@ func TestTheWorkerBeatsAtOnceAndThenEveryInterval(t *testing.T) {
 	stopped(t, done)
 }
 
+// The column counts characters (char_length): a version is cut to 100 of
+// them, whatever their size in bytes.
 func TestAVersionLongerThanTheColumnStillBeats(t *testing.T) {
 	t.Parallel()
-	pool := migrated(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := heartbeat.Start(ctx, heartbeat.Config{DB: pool, Version: strings.Repeat("v", 150), Every: time.Hour, Log: slog.New(slog.DiscardHandler)})
-	waitFor(t, "the beat", func() bool {
-		_, version, ok := stored(t, pool)
-		return ok && version == strings.Repeat("v", 100)
-	})
-	cancel()
-	stopped(t, done)
+	for name, c := range map[string]struct{ version, stored string }{
+		"ASCII":       {strings.Repeat("v", 150), strings.Repeat("v", 100)},
+		"two bytes":   {strings.Repeat("ö", 150), strings.Repeat("ö", 100)},
+		"four bytes":  {strings.Repeat("😀", 101), strings.Repeat("😀", 100)},
+		"exactly 100": {strings.Repeat("ў", 100), strings.Repeat("ў", 100)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pool := migrated(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := heartbeat.Start(ctx, heartbeat.Config{DB: pool, Version: c.version, Every: time.Hour, Log: slog.New(slog.DiscardHandler)})
+			waitFor(t, "the beat", func() bool {
+				_, version, ok := stored(t, pool)
+				return ok && version == c.stored
+			})
+			cancel()
+			stopped(t, done)
+		})
+	}
 }
 
 func TestCheckTellsAFreshBeatFromAStaleOrMissingOne(t *testing.T) {
