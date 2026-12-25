@@ -154,6 +154,13 @@ manifest_of() {
   done
 }
 seal() { sha256sum "$1/manifest.txt" | cut -d ' ' -f 1 >"$1/complete.txt"; } # seal <folder>: its end marker
+# stamp <'YYYY-MM-DD HH:MM:SS'> <file>...: when the bucket stored them, in UTC (a
+# form that BusyBox's touch takes too, as in the backup image).
+stamp() {
+  local when=$1
+  shift
+  TZ=UTC touch -d "$when" "$@"
+}
 # mk <remote> <id> [unfinished]: a small backup folder, stored 40 minutes after its id's time.
 mk() {
   local t=$2
@@ -162,7 +169,9 @@ mk() {
   echo images >"$1/$2/uploads.tar.gz.age"
   manifest_of "$1/$2" "$2" >"$1/$2/manifest.txt"
   [[ ${3:-} == unfinished ]] || seal "$1/$2"
-  [[ $t == 9999* ]] || touch -d "${t:0:4}-${t:4:2}-${t:6:2} ${t:9:2}:${t:11:2}:${t:13:2}Z + 40 minutes" "$1/$2"/*
+  [[ $t != 9999* ]] || return 0
+  t=$(date -u -d "${t:0:4}-${t:4:2}-${t:6:2} ${t:9:2}:${t:11:2}:${t:13:2}" +%s)
+  touch -d "@$((t + 2400))" "$1/$2"/*
 }
 completes() { find "$1" -name complete.txt | wc -l; }
 
@@ -594,7 +603,7 @@ mk "$ps" 99999999T999999Z-daily unfinished
 suspect "a folder whose date does not exist" 99999999T999999Z-daily no-such-date
 ps=$tmp/suspect-early/test
 mk "$ps" 20261224T235959Z-daily # its date has come, but it was stored days before
-touch -d '2026-12-20 10:00:00Z' "$ps/20261224T235959Z-daily"/*
+stamp '2026-12-20 10:00:00' "$ps/20261224T235959Z-daily"/*
 suspect "a folder stored before its own date (planted ahead)" 20261224T235959Z-daily stored-before-its-date
 # A folder that has a complete.txt but does not prove itself (a damaged or
 # half-emptied backup, a copy under another name) takes no real backup's place.
@@ -624,6 +633,20 @@ po=$tmp/prune-only-damaged/test
 mk "$po" 20261201T221500Z-daily && echo 0000 >"$po/20261201T221500Z-daily/complete.txt"
 LOOKLY_BACKUP_REMOTE=$po prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/only.log" && rc=0 || rc=$?
 check "the last folder of a bucket is not deleted for a bad end marker" sh -c "[ $rc != 0 ] && [ -s '$po/20261201T221500Z-daily/db.dump.age' ]"
+# A file added to a locked backup, under a name that ends in a separator, must
+# not pass for one of its own.
+pn=$tmp/prune-names/test
+mk "$pn" 20261224T221500Z-daily
+for sep in '|' ';' ' ' $'\t' $'\x1f' $'\n'; do echo planted >"$pn/20261224T221500Z-daily/db.dump.age$sep"; done
+LOOKLY_BACKUP_REMOTE=$pn prune --now '2026-12-25 12:00:00' >"$tmp/names.out" 2>"$tmp/names.log" && rc=0 || rc=$?
+check "a planted file named like a backup's own does not make the backup count as damaged" sh -c "[ $rc = 0 ] && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/names.out'"
+# A tool that breaks in the middle of the checks: said so, nothing deleted.
+mkdir -p "$tmp/no-awk"
+printf '#!/bin/sh\nexit 3\n' >"$tmp/no-awk/awk"
+chmod 755 "$tmp/no-awk/awk"
+mk "$pn" 20260901T100000Z-pre-deploy
+PATH="$tmp/no-awk:$PATH" LOOKLY_BACKUP_REMOTE=$pn prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/noawk.log" && rc=0 || rc=$?
+check "a check that cannot be made: prune says so and deletes nothing" sh -c "[ $rc != 0 ] && grep -qF 'cannot check 20261224T221500Z-daily' '$tmp/noawk.log' && [ -d '$pn/20260901T100000Z-pre-deploy' ]"
 # The bucket stops answering between the list and the manifests.
 mk "$po" 20260901T100000Z-pre-deploy
 mk "$po" 20261224T221500Z-daily
@@ -702,12 +725,12 @@ mk "$px" 20261224T221500Z-daily
 mk "$px" 20261125T221500Z-daily
 mk "$px" 20261125T100000Z-daily       # to be deleted, but still locked
 mk "$px" 20260901T100000Z-pre-deploy # expired, past any lock
-touch -d '2026-12-24 22:55:00Z' "$px"/20261224T221500Z-daily/*
-touch -d '2026-11-25 22:55:00Z' "$px"/20261125T221500Z-daily/*
+stamp '2026-12-24 22:55:00' "$px"/20261224T221500Z-daily/*
+stamp '2026-11-25 22:55:00' "$px"/20261125T221500Z-daily/*
 # Its data went up just before the lock's edge, its end marker just after.
-touch -d '2026-11-25 11:59:00Z' "$px"/20261125T100000Z-daily/{db.dump,uploads.tar.gz}.age "$px"/20261125T100000Z-daily/manifest.txt
-touch -d '2026-11-25 12:01:00Z' "$px"/20261125T100000Z-daily/complete.txt
-touch -d '2026-09-01 10:40:00Z' "$px"/20260901T100000Z-pre-deploy/*
+stamp '2026-11-25 11:59:00' "$px"/20261125T100000Z-daily/{db.dump,uploads.tar.gz}.age "$px"/20261125T100000Z-daily/manifest.txt
+stamp '2026-11-25 12:01:00' "$px"/20261125T100000Z-daily/complete.txt
+stamp '2026-09-01 10:40:00' "$px"/20260901T100000Z-pre-deploy/*
 PATH="$tmp/locked:$PATH" LOCK_DAYS=30 LOCK_NOW=$(date -u -d '2026-12-25 12:00:00' +%s) LOOKLY_BACKUP_REMOTE=$px \
   prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/prune8.log" && rc=0 || rc=$?
 check "a bucket locked for longer than the setting says: prune fails and names the setting" refused "$rc" "$tmp/prune8.log" "LOOKLY_BACKUP_LOCK_DAYS"

@@ -185,13 +185,19 @@ else
     # The newest whole backup; the same checks as prune.sh.
     now=$(date -u +%s)
     mkdir "$work/marks"
-    mapfile -t candidates < <(printf '%s\n' "${!STORED_SIZE[@]}" | awk -F / -v f="$COMPLETE" 'NF == 2 && $2 == f { print $1 }' | sort -r)
+    marked=()
+    for path in "${!STORED_SIZE[@]}"; do
+      name=${path%/"$COMPLETE"}
+      if [[ $name != "$path" && $name =~ $BACKUP_ID_RE ]]; then marked+=("$name"); fi
+    done
+    sorted=$(printf '%s\n' "${marked[@]}" | newest_first) || die "cannot sort the folders on $REMOTE"
+    candidates=()
+    [[ -z $sorted ]] || mapfile -t candidates <<<"$sorted"
     for candidate in "${candidates[@]}"; do
-      [[ $candidate =~ $BACKUP_ID_RE ]] || continue
-      problem=$(date_problem "$candidate" "$now")
+      problem=$(date_problem "$candidate" "$now") || die "cannot check $candidate"
       if [[ -z $problem ]]; then
         fetch_marks "$work/marks" "$candidate" || die "cannot read $candidate on $REMOTE (rclone's error is above)"
-        problem=$(damage "$candidate" "$work/marks")
+        problem=$(damage "$candidate" "$work/marks") || die "cannot check $candidate"
       fi
       if [[ -n $problem ]]; then
         log "skipping $candidate: $problem (damaged or planted: docs/deploy/backups.md)"

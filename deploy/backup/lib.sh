@@ -143,16 +143,22 @@ remote_sha256() {
 # ── Which folders on the remote are whole backups (prune.sh, restore.sh) ────
 # list_stored: every file on the remote into STORED_SIZE (bytes) and STORED_AT
 # (when the bucket stored it: its own clock, not a time the uploader chose).
+# The separator is a control character, which rclone never prints in a name: a
+# file named "db.dump.age|" could otherwise pass for db.dump.age.
 declare -A STORED_SIZE=() STORED_AT=()
 list_stored() {
-  local listing at size path
-  listing=$(TZ=UTC rcl lsf -R --files-only --use-server-modtime --format tsp --separator '|' "$REMOTE") || return 1
-  while IFS='|' read -r at size path; do
+  local listing at size path sep=$'\x1f'
+  listing=$(TZ=UTC rcl lsf -R --files-only --use-server-modtime --format tsp --separator "$sep" "$REMOTE") || return 1
+  while IFS=$sep read -r at size path; do
     [[ -n $path ]] || continue
     STORED_AT[$path]=$at
     STORED_SIZE[$path]=$size
   done <<<"$listing"
 }
+
+# newest_first: ids from standard input, the newest first (an id starts with its
+# UTC time).
+newest_first() { sed '/^$/d' | sort -r; }
 
 # date_problem <id> <now>: why no backup of ours can have this name, or nothing.
 # A folder stored before its own date was planted ahead of time (an hour is

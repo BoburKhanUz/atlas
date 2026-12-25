@@ -307,8 +307,8 @@ What the lock does **not** protect:
 
 ### A folder prune calls suspect or damaged
 
-Either makes the nightly run fail (healthchecks.io's `/fail`) until the folder is gone; new
-backups are stored meanwhile. The journal names it:
+Either makes the nightly run fail (healthchecks.io's `/fail`), normally until the folder is
+gone; new backups are stored meanwhile. The journal names it:
 `journalctl -u lookly-backup.service | grep -E ' ?(suspect|damaged) '`. While it lasts, that
 failure can hide another one, and the success of a `pre-deploy` or `pre-restore` backup turns
 the check green until the next night, so do not leave it.
@@ -318,15 +318,23 @@ the check green until the next night, so do not leave it.
   more than an hour before the time in its name). Prune deletes nothing at all. The server's
   clock was wrong once, or someone who had the bucket's token put the folder there, so that it
   later takes a real backup's place. Check the clock (`timedatectl`); if it was right, treat
-  it as a stolen token (below).
+  it as a stolen token (below). If it had been ahead, the folder may be a good backup under a
+  wrong date: delete it only once a newer backup has passed a drill. (A folder dated ahead
+  that has no `complete.txt` stops being reported when its date comes: it is then an
+  unfinished one, counts for nothing and is deleted after the lock.)
 - `damaged <folder> <reason>`: the folder has a `complete.txt`, but a file is missing or of
   another size, or the manifest was changed or belongs to another backup. Prune keeps it and
   prunes the rest. If that night's run had failed at its last upload, this is that failure
   and nothing more. Otherwise someone changed or copied the folder: treat it as a stolen
-  token. Its data may still be good: ask the engineer before deleting the last backup of a
-  period.
+  token, and look at the whole folder first: a file that is not one of the four was added.
+  Its data may still be good, so do not delete it before the engineer has looked. (A prune
+  started by hand while the nightly one runs can also show a folder that is just being
+  deleted: run it again.)
+- "cannot read the manifests" with rclone's error above it: one file of the bucket could not
+  be read; the error names it. Nothing was deleted.
 
-Then delete the folder in the Cloudflare dashboard, once its lock is over.
+Once it is clear that the folder is no good backup, delete it in the Cloudflare dashboard,
+when its lock is over.
 
 ### If the token or the server may have been in someone else's hands
 

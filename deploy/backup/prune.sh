@@ -84,19 +84,20 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/lookly-prune.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 fetch_marks "$work" "${!complete[@]}" || die "cannot read the manifests on $REMOTE; nothing was deleted"
 
-# Newest first (an id starts with its UTC time).
-mapfile -t all < <(printf '%s\n' "${!seen[@]}" | sed '/^$/d' | sort -r)
+sorted=$(printf '%s\n' "${!seen[@]}" | newest_first) || die "cannot sort the folders on $REMOTE; nothing was deleted"
+all=()
+[[ -z $sorted ]] || mapfile -t all <<<"$sorted"
 ids=() # the folders the rules below are for
 suspects=0 damaged=0
 for id in "${all[@]}"; do
-  problem=$(date_problem "$id" "$now")
+  problem=$(date_problem "$id" "$now") || die "cannot check $id; nothing was deleted"
   if [[ -n $problem ]]; then
     printf 'suspect %s %s\n' "$id" "$problem"
     suspects=$((suspects + 1))
     continue
   fi
   if [[ -n ${complete[$id]:-} ]]; then
-    problem=$(damage "$id" "$work")
+    problem=$(damage "$id" "$work") || die "cannot check $id; nothing was deleted"
     if [[ -n $problem ]]; then
       printf 'damaged %s %s\n' "$id" "$problem"
       damaged=$((damaged + 1))
