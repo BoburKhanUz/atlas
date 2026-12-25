@@ -9,7 +9,16 @@
 # Requests, as the SSH command:
 #   check                 the key and the settings work; nothing changes
 #   deploy <commit id>    deploys that commit if it is still the latest commit
-#                         of BRANCH on GitHub (no older commit: no downgrade)
+#                         of BRANCH on GitHub (no older commit: no downgrade);
+#                         a staging server's request
+#   deploy <commit id> production
+#                         the same, on a production server
+# The server compares the request's target with LOOKLY_ENV in DIR's
+# deploy/server.env and refuses a request meant for the other server, so a
+# GitHub environment holding the other server's key and address cannot deploy
+# there (deploy/stack.sh, docs/deploy/production.md). Staging's request keeps
+# the form it had before production existed, which the staging server's script
+# takes whether or not it was installed before targets.
 # The deployment runs in its own session with its output in
 # /var/lib/lookly/deploy.log, so a dropped connection or a cancelled run does not
 # stop it half-way; the SSH connection follows that log.
@@ -37,10 +46,19 @@ if [ "$(id -u)" -ne 0 ]; then
     check) exec sudo -n "$self" check ;;
     "deploy "*)
       commit=${request#deploy }
+      case "$commit" in
+        *" "*)
+          target=${commit#* }
+          commit=${commit%% *}
+          [ "$target" = production ] || fail "the only target named in a request is production"
+          ;;
+        *) target='' ;;
+      esac
       is_commit "$commit" || fail "not a full commit id"
+      if [ -n "$target" ]; then exec sudo -n "$self" deploy "$commit" "$target"; fi
       exec sudo -n "$self" deploy "$commit"
       ;;
-    *) fail "the requests are: check | deploy <full commit id>" ;;
+    *) fail "the requests are: check | deploy <full commit id> [production]" ;;
   esac
 fi
 
@@ -58,16 +76,28 @@ printf '%s\n' "$repo" | grep -Eqx 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-
 foreign=$(find "$dir" -xdev \( ! -user root -o \( -perm -0002 ! -type l \) \) -print -quit)
 [ -z "$foreign" ] || fail "$foreign is not root's alone; $dir must be root's own clone (deploy/setup-server.sh)"
 
+# The server's own environment, as deploy/compose.sh reads it.
+# shellcheck source=deploy/stack.sh
+. "$dir/deploy/stack.sh"
+[ -r "$dir/deploy/server.env" ] || fail "$dir/deploy/server.env is missing"
+server_env=$(stack_env "$dir/deploy/server.env") || fail "$dir/deploy/server.env is refused (above)"
+stack_project "$server_env" >/dev/null || fail "LOOKLY_ENV in $dir/deploy/server.env is not staging or production"
+
 action=${1:-}
 commit=${2:-}
+target=${3:-}
+[ "$#" -le 3 ] || fail "usage: $self check | deploy <full commit id> [production]"
 case "$action" in
   check)
-    echo "lookly-deploy: ready to deploy $branch of $repo in $dir"
+    echo "lookly-deploy: ready to deploy $branch of $repo in $dir, a $server_env server"
     exit 0
     ;;
   deploy | run) is_commit "$commit" || fail "not a full commit id" ;;
-  *) fail "usage: $self check | deploy <full commit id>" ;;
+  *) fail "usage: $self check | deploy <full commit id> [production]" ;;
 esac
+if ! stack_target_matches "$server_env" "$target"; then
+  fail "this is the ${server_env} server, and the request was for ${target:-staging}: nothing was deployed. The GitHub environment of that target holds this server's key and address; put the right server's in it (docs/deploy/production.md)"
+fi
 
 if [ "$action" = deploy ]; then
   # One deployment at a time; the background run inherits the lock.
@@ -77,7 +107,7 @@ if [ "$action" = deploy ]; then
   install -d -o root -g root -m 750 "$log_dir"
   rm -f "$log"
   (umask 077 && : >"$log")
-  setsid -w nohup "$self" run "$commit" >"$log" 2>&1 </dev/null &
+  setsid -w nohup "$self" run "$commit" ${target:+"$target"} >"$log" 2>&1 </dev/null &
   pid=$!
   tail -n +1 -f --pid="$pid" "$log"
   status=0

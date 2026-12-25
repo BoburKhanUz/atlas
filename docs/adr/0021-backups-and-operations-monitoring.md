@@ -99,8 +99,9 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
   restored copy and the encrypted files; the server's free disk must allow for that.
 - The deploy pipeline (P0-E) calls `backup.sh --reason pre-deploy` before a migration, and
   monitoring (P0-D) alerts on the age of the last good backup.
-- The stack's volume name `atlas_uploads` is written into the live restore, like the
-  former runbook; the parameterised stack name (MR3, P0-E) must update it.
+- The live restore takes the uploads volume from the environment's Compose project
+  (`deploy/stack.sh`, P0-E): `atlas_uploads` on staging, `lookly-production_uploads` on
+  production.
 
 ## Alternatives considered
 

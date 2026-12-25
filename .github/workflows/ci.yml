@@ -239,15 +239,34 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" down -v
-      # deploy/compose.sh: a server runs as staging or production only, and
-      # nothing from the calling shell reaches the containers.
+      # deploy/compose.sh: a server runs as staging or production only, each in
+      # its own Compose project, and nothing from the calling shell reaches the
+      # containers; new-server-env.sh and server-env-check.sh: production needs
+      # its backups and alerts (docs/deploy/production.md).
       - name: The server script's guards
         run: deploy/compose-test.sh
+      - name: shellcheck (the server setup and stack scripts)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/compose.sh deploy/stack.sh deploy/server-env-check.sh deploy/stack-test.sh
+          deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh
+      # The API image built above, run as deploy/compose.sh runs it on a server,
+      # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
+      # the stack starts and turns healthy, as before.
+      - name: A staging stack starts (project atlas)
+        run: deploy/stack-test.sh staging
+      # Production: PostgreSQL and lookly migrate run; the API and the worker
+      # stop at start-up only for the draft legal texts (D7: no production start
+      # before the lawyer's texts), so every other check of the clean settings
+      # passed; each staging-only setting, one at a time, stops them with exit 2
+      # and its own message instead.
+      - name: A production stack refuses each staging-only setting (project lookly-production)
+        run: deploy/stack-test.sh production
       - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance
         run: |
           # Same throwaway values plus a server's settings; nothing is stored.
           { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > "$RUNNER_TEMP/server.env"
-          docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
+          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
           # Lookly's Caddy as on a server (behind the entrance, believing its X-Forwarded-For).
           docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -306,7 +325,7 @@ jobs:
           # Throwaway values; nothing is stored.
           printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\nATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' > "$RUNNER_TEMP/ops.env"
           docker compose --env-file "$RUNNER_TEMP/ops.env" --profile ops config --quiet
-          docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/ops.env" --profile ops config --format json > "$RUNNER_TEMP/ops.json"
+          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/ops.env" --profile ops config --format json > "$RUNNER_TEMP/ops.json"
           jq -e '.services.backup.environment.LOOKLY_ENV == "staging"' "$RUNNER_TEMP/ops.json"
       - name: Build the backup image
         run: docker build -t lookly-backup:ci deploy/backup

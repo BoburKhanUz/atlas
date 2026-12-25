@@ -95,6 +95,14 @@ if [[ -z $local_run ]]; then
   [[ -z $source_dir && -z $uploads_target ]] || die "--source and --uploads-dir go with --local"
   repo=$(cd "$here/../.." && pwd)
   compose=${LOOKLY_COMPOSE:-$repo/deploy/compose.sh}
+  # The stack's Compose project, for its uploads volume: the environment's in
+  # deploy/server.env (LOOKLY_SERVER_ENV names another file in the tests).
+  # shellcheck source=deploy/stack.sh
+  . "$repo/deploy/stack.sh"
+  server_env=${LOOKLY_SERVER_ENV:-$repo/deploy/server.env}
+  [[ -r $server_env ]] || die "$server_env is missing or not readable (run this with sudo)"
+  project=$(stack_project "$(stack_env "$server_env")") ||
+    die "LOOKLY_ENV in $server_env is not staging or production"
   pass=(--identity -)
   [[ -z $id ]] || pass+=(--id "$id")
   if [[ $mode == drill ]]; then
@@ -120,8 +128,9 @@ if [[ -z $local_run ]]; then
     "$compose" up -d api worker || true
     die "the fresh backup failed, so nothing was restored; the api and the worker are started again"
   fi
-  # The uploads volume of the stack (project atlas), writable for this run only.
-  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build -v atlas_uploads:/restore-uploads backup \
+  # The uploads volume of this environment's stack (deploy/stack.sh names its
+  # project), writable for this run only.
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build -v "${project}_uploads:/restore-uploads" backup \
     restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads "${pass[@]}"; then
     log "ERROR: THE RESTORE FAILED (the reason is above). The app is STOPPED: the api and the worker are not running."
     log "If the lines above end before 'Database restored', the database is unchanged (the restore is one transaction); after it, the database is the backup's and the images may be incomplete."

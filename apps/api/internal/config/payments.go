@@ -149,8 +149,11 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		}
 	}
 	if v, ok := value("LOOKLY_CLICK_CHECKOUT_URL"); ok {
+		// Production takes Click's live checkout only, like Payme's below (P0-E).
 		if origin, err := parseServiceOrigin(strings.TrimSuffix(v, "/services/pay"), env, "https://my.click.uz"); err != nil {
 			fail("LOOKLY_CLICK_CHECKOUT_URL", "%v", err)
+		} else if env == Production && origin+"/services/pay" != defaultClickCheckoutURL {
+			fail("LOOKLY_CLICK_CHECKOUT_URL", "must be %s (Click's live checkout) in production; another page takes no real money or is not Click's (leave it empty for the live one)", defaultClickCheckoutURL)
 		} else {
 			p.ClickCheckoutURL = origin + "/services/pay"
 		}
@@ -171,8 +174,14 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		}
 	}
 	if v, ok := value("LOOKLY_PAYME_CHECKOUT_URL"); ok {
+		// Production takes Payme's live checkout only: a test checkout
+		// (checkout.test.paycom.uz, test.paycom.uz) takes no real money,
+		// and its payments, sent with the test cabinet's key, would grant
+		// real Premium (P0-E). Staging keeps the test checkout.
 		if origin, err := parseServiceOrigin(v, env, defaultPaymeCheckoutURL); err != nil {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "%v", err)
+		} else if env == Production && origin != defaultPaymeCheckoutURL {
+			fail("LOOKLY_PAYME_CHECKOUT_URL", "must be %s (Payme's live checkout) in production; a test checkout takes no real money (leave it empty for the live one)", defaultPaymeCheckoutURL)
 		} else {
 			p.PaymeCheckoutURL = origin
 		}
