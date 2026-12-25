@@ -14,7 +14,8 @@ export const LEGAL_EFFECTIVE_DATE = '2026-12-13'
 
 /**
  * True until counsel approves the texts. Clients show a draft notice while it
- * is set, and the texts may still hold [bracketed] placeholders; a test
- * refuses placeholders once it is false.
+ * is set, and the texts may still hold [bracketed] placeholders. A production
+ * website and API refuse to start while it is set or a placeholder is left
+ * (src/lib/legal/final.ts; docs/release/legal-update.md).
  */
 export const LEGAL_DRAFT = true

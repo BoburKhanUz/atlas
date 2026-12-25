@@ -313,9 +313,9 @@ func TestHealthCommand(t *testing.T) {
 	}
 }
 
-// production runs serve with a production configuration (the database is
-// down: nothing here needs it), calls during once it listens, stops it and
-// returns its log.
+// production runs serve with a production configuration and final legal
+// texts (the database is down: nothing here needs it), calls during once it
+// listens, stops it and returns its log.
 func production(t *testing.T, extra map[string]string, during func(addr string)) string {
 	t.Helper()
 	addr := freeAddr(t)
@@ -332,7 +332,10 @@ func production(t *testing.T, extra map[string]string, during func(addr string))
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	stdout, done := &syncBuffer{}, make(chan int, 1)
-	go func() { done <- app.Run(ctx, []string{"serve"}, configtest.Getenv(vars), stdout, &syncBuffer{}) }()
+	texts := finalLegalTexts(t, "Fixture text.")
+	go func() {
+		done <- app.RunWithLegalTexts(ctx, []string{"serve"}, configtest.Getenv(vars), texts, stdout, &syncBuffer{})
+	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if c, err := net.DialTimeout("tcp", addr, 100*time.Millisecond); err == nil {

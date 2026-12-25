@@ -5,6 +5,8 @@
 //
 // The rule is this server's alone since B7.6. The website shows the texts
 // under Version (apps/web/src/lib/legal/version.ts); a test keeps the two equal.
+// A production server refuses to start while the texts are not final
+// (final.go; docs/release/legal-update.md).
 package legal
 
 import (

@@ -1,0 +1,113 @@
+{
+  "note": "Placeholders in the legal texts (Go: legal.HasPlaceholder; web: hasPlaceholder in apps/web/src/lib/legal/final.ts). Written by hand: with every Markdown link [text](target) set aside (text: one or more characters, no square brackets; target: one or more characters, no parentheses, no ASCII white space: tab, newline, form feed, carriage return, space), a text holds a placeholder when an ASCII square bracket is left.",
+  "cases": [
+    {
+      "text": "",
+      "placeholder": false
+    },
+    {
+      "text": "Plain text.",
+      "placeholder": false
+    },
+    {
+      "text": "Text (in parentheses).",
+      "placeholder": false
+    },
+    {
+      "text": "[Kompaniya nomi]",
+      "placeholder": true
+    },
+    {
+      "text": "Lookly ilovasi [Kompaniya nomi] (keyin)",
+      "placeholder": true
+    },
+    {
+      "text": "[aloqa email manzili].",
+      "placeholder": true
+    },
+    {
+      "text": "[Javobgarlik chegaralari yurist tomonidan aniqlanadi.]",
+      "placeholder": true
+    },
+    {
+      "text": "[]",
+      "placeholder": true
+    },
+    {
+      "text": "[ ]",
+      "placeholder": true
+    },
+    {
+      "text": "[Kompaniya nomi",
+      "placeholder": true
+    },
+    {
+      "text": "Kompaniya nomi]",
+      "placeholder": true
+    },
+    {
+      "text": "[[nested]]",
+      "placeholder": true
+    },
+    {
+      "text": "[text]\n(https://example.com)",
+      "placeholder": true
+    },
+    {
+      "text": "[text] (https://example.com)",
+      "placeholder": true
+    },
+    {
+      "text": "[text]()",
+      "placeholder": true
+    },
+    {
+      "text": "[](https://example.com)",
+      "placeholder": true
+    },
+    {
+      "text": "[text](has space)",
+      "placeholder": true
+    },
+    {
+      "text": "[text](https://example.com/a b)",
+      "placeholder": false
+    },
+    {
+      "text": "[text](https://example.com/a\tb)",
+      "placeholder": true
+    },
+    {
+      "text": "[a](https://example.com) and [c]",
+      "placeholder": true
+    },
+    {
+      "text": "[[a](https://example.com)]",
+      "placeholder": true
+    },
+    {
+      "text": "［full width］",
+      "placeholder": false
+    },
+    {
+      "text": "[the website](https://example.com/terms)",
+      "placeholder": false
+    },
+    {
+      "text": "Write to [support](mailto:support@example.com).",
+      "placeholder": false
+    },
+    {
+      "text": "[one](https://a.example) and [two](https://b.example/x?y=1)",
+      "placeholder": false
+    },
+    {
+      "text": "[Lookly’ning saytida](https://lookly.uz/privacy)",
+      "placeholder": false
+    },
+    {
+      "text": "[a\nb](https://example.com)",
+      "placeholder": false
+    }
+  ]
+}
