@@ -125,6 +125,9 @@ rcl() {
       export RCLONE_CONFIG_OFFSITE_REGION=${LOOKLY_BACKUP_S3_REGION:-auto}
       export RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=$LOOKLY_BACKUP_S3_ACCESS_KEY_ID
       export RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=$LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY
+      # rclone's default for S3 also decodes "‛64" in a name into "d", so a planted
+      # "‛64b.dump.age" would be listed as db.dump.age.
+      export RCLONE_CONFIG_OFFSITE_ENCODING=Slash,Dot
       # A token limited to one bucket may not list or create buckets.
       export RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true
     fi

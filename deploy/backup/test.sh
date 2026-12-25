@@ -640,6 +640,28 @@ mk "$pn" 20261224T221500Z-daily
 for sep in '|' ';' ' ' $'\t' $'\x1f' $'\n'; do echo planted >"$pn/20261224T221500Z-daily/db.dump.age$sep"; done
 LOOKLY_BACKUP_REMOTE=$pn prune --now '2026-12-25 12:00:00' >"$tmp/names.out" 2>"$tmp/names.log" && rc=0 || rc=$?
 check "a planted file named like a backup's own does not make the backup count as damaged" sh -c "[ $rc = 0 ] && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/names.out'"
+# The same through the bucket's own name decoding: unless told otherwise, rclone
+# reads "‛64b.dump.age" in an S3 bucket as "db.dump.age". The stand-in is a
+# local directory read with the encoding rcl sets for the bucket, or S3's default.
+mkdir -p "$tmp/s3names"
+printf '#!/usr/bin/env bash\nreal=%s\nroot=%s\n' "$real_rclone" "$tmp/prune-aliases" >"$tmp/s3names/rclone"
+cat >>"$tmp/s3names/rclone" <<'EOF'
+export RCLONE_LOCAL_ENCODING=${RCLONE_CONFIG_OFFSITE_ENCODING:-Slash,InvalidUtf8,Dot}
+exec "$real" "${@/#offsite:/$root/}"
+EOF
+chmod 755 "$tmp/s3names/rclone"
+pa=$tmp/prune-aliases/bucket/test
+mk "$pa" 20261224T221500Z-daily
+mk "$pa" 20261220T221500Z-daily
+for name in db.dump.age uploads.tar.gz.age manifest.txt complete.txt; do
+  for ((i = 0; i < ${#name}; i++)); do
+    echo planted >"$pa/20261224T221500Z-daily/${name:0:i}‛$(printf '%02x' "'${name:i:1}")${name:i+1}"
+  done
+done
+PATH="$tmp/s3names:$PATH" LOOKLY_BACKUP_REMOTE=offsite:bucket/test LOOKLY_BACKUP_S3_ENDPOINT=https://127.0.0.1:9 \
+  LOOKLY_BACKUP_S3_ACCESS_KEY_ID=test-id LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=test-secret-value \
+  prune --now '2026-12-25 12:00:00' >"$tmp/aliases.out" 2>"$tmp/aliases.log" && rc=0 || rc=$?
+check "... nor does one whose name the bucket's decoding turns into it" sh -c "cat '$tmp/aliases.out' '$tmp/aliases.log'; [ $rc = 0 ] && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/aliases.out'"
 # A tool that breaks in the middle of the checks: said so, nothing deleted.
 mkdir -p "$tmp/no-awk"
 printf '#!/bin/sh\nexit 3\n' >"$tmp/no-awk/awk"
@@ -766,7 +788,8 @@ host_restore() { # host_restore <log> [VAR=value...] -- <restore.sh arguments>
   shift
   rm -f "$tmp/compose.log"*
   env LOOKLY_COMPOSE="$tmp/fake/compose" COMPOSE_LOG="$tmp/compose.log" COMPOSE_FAIL_CHECK= COMPOSE_FAIL_BACKUP= \
-    COMPOSE_FAIL_RESTORE= LOOKLY_SERVER_ENV="$tmp/server-staging.env" "${vars[@]}" "$here/restore.sh" "$@" 2>"$log" </dev/null
+    COMPOSE_FAIL_RESTORE= LOOKLY_SERVER_ENV="$tmp/server-staging.env" LOOKLY_DEPLOY_LOCK="$tmp/run.lock" \
+    "${vars[@]}" "$here/restore.sh" "$@" 2>"$log" </dev/null
 }
 # The server's settings name the environment, whose Compose project names the
 # uploads volume (deploy/stack.sh): atlas on staging, lookly-production in production.
