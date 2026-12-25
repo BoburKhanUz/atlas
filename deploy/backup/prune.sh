@@ -10,8 +10,15 @@
 #    days, of each of the last LOOKLY_BACKUP_KEEP_WEEKLY (4) ISO weeks and of each
 #    of the last LOOKLY_BACKUP_KEEP_MONTHLY (6) months that have a backup (UTC);
 #  - pre-deploy and pre-restore backups for LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS (30) days;
-#  - an unfinished folder (no manifest: an upload that failed or still runs)
-#    for 2 days.
+#  - every folder, an unfinished one (no complete.txt: an upload that failed or
+#    still runs) included, while the bucket's lock rule covers it: for
+#    LOOKLY_BACKUP_LOCK_DAYS (7, never fewer) days and one more. The bucket
+#    refuses to delete a file younger than its rule says, counted from the
+#    file's upload; the folder's name holds the backup's start, and the extra
+#    day covers the time between the two.
+# LOOKLY_BACKUP_LOCK_DAYS must be the number of days of the bucket's rule. When
+# the bucket refuses a deletion all the same (its rule is longer), that backup
+# is left whole, the other expired ones are deleted, and prune.sh fails.
 # Folders whose names are not backup ids are never touched, nor are folders
 # dated in the future (a wrong clock, or a folder planted to look newest): they
 # are listed as "ignore" and count for nothing. LOOKLY_BACKUP_REMOTE must end in
@@ -51,6 +58,9 @@ keep_daily=$(count_setting LOOKLY_BACKUP_KEEP_DAILY 7)
 keep_weekly=$(count_setting LOOKLY_BACKUP_KEEP_WEEKLY 4)
 keep_monthly=$(count_setting LOOKLY_BACKUP_KEEP_MONTHLY 6)
 keep_pre_days=$(count_setting LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS 30)
+lock_days=${LOOKLY_BACKUP_LOCK_DAYS:-7}
+[[ $lock_days =~ ^([7-9]|[1-9][0-9]{1,2})$ ]] ||
+  die "LOOKLY_BACKUP_LOCK_DAYS must be a whole number of days from 7 to 999, the bucket's lock rule, not '$lock_days' (docs/deploy/backups.md)"
 require_remote
 
 listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE"
@@ -60,7 +70,7 @@ while IFS= read -r path; do
   name=${path%%/*}
   [[ $name =~ $BACKUP_ID_RE ]] || continue
   seen[$name]=1
-  [[ $path != "$name/$MANIFEST" ]] || complete[$name]=1
+  [[ $path != "$name/$COMPLETE" ]] || complete[$name]=1
 done <<<"$listing"
 
 # Newest first (an id starts with its UTC time).
@@ -82,8 +92,10 @@ days=0 weeks=0 months=0
 for id in "${ids[@]}"; do
   epoch=$(id_epoch "$id")
   age=$((now - epoch))
+  locked=''
+  ((age >= (lock_days + 1) * 86400)) || locked=1
   if [[ -z ${complete[$id]:-} ]]; then
-    ((age > 2 * 86400)) || keep "$id" unfinished-recent
+    [[ -z $locked ]] || keep "$id" unfinished
     continue
   fi
   if [[ -z $newest ]]; then
@@ -115,9 +127,18 @@ for id in "${ids[@]}"; do
       ((age > keep_pre_days * 86400)) || keep "$id" "${id##*Z-}-${keep_pre_days}d"
       ;;
   esac
+  [[ -z $locked || -n ${why[$id]:-} ]] || keep "$id" locked
 done
 
-deleted=0
+# delete_backup <id>: the end marker first. It was stored last, so it is the
+# last file the bucket's lock lets go: once it is deleted the others can be too,
+# and if anything stops the deletion half-way, what is left counts as
+# unfinished, never as a backup.
+delete_backup() {
+  [[ -z ${complete[$1]:-} ]] || rcl deletefile "$REMOTE/$1/$COMPLETE" || return 1
+  rcl purge "$REMOTE/$1"
+}
+deleted=0 refused=0
 for id in "${ids[@]}"; do
   if [[ -n ${why[$id]:-} ]]; then
     printf 'keep %s %s\n' "$id" "${why[$id]}"
@@ -127,7 +148,12 @@ for id in "${ids[@]}"; do
   [[ -n $dry_run ]] && continue
   # The newest complete backup is kept above; this guards it once more.
   [[ $id != "$newest" ]] || die "refusing to delete the newest complete backup $id"
-  rcl purge "$REMOTE/$id" || die "could not delete $REMOTE/$id"
-  deleted=$((deleted + 1))
+  if delete_backup "$id"; then
+    deleted=$((deleted + 1))
+  else
+    log "could not delete $REMOTE/$id (rclone's error is above)"
+    refused=$((refused + 1))
+  fi
 done
 log "prune: ${#ids[@]} backups on $REMOTE, $deleted deleted${dry_run:+ (dry run: none deleted)}"
+((refused == 0)) || die "$refused expired backups could not be deleted; if the bucket answered ObjectLockedByBucketPolicy, its lock rule is longer than LOOKLY_BACKUP_LOCK_DAYS ($lock_days): make the two the same (docs/deploy/backups.md)"

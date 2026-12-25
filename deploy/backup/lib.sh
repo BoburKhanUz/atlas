@@ -9,6 +9,12 @@ BACKUP_ID_RE='^[0-9]{8}T[0-9]{6}Z-(daily|pre-deploy|pre-restore)$'
 MANIFEST=manifest.txt
 DB_FILE=db.dump.age
 UPLOADS_FILE=uploads.tar.gz.age
+# The end marker: a folder is a complete backup only with it. It is stored
+# last, once every other file's stored copy is checked, and holds the
+# manifest's sha256. Nothing in a folder is ever renamed, overwritten or
+# deleted before prune.sh: the bucket's lock rule refuses all three
+# (docs/deploy/backups.md, "The bucket lock").
+COMPLETE=complete.txt
 # age public keys: the post-quantum hybrid (ML-KEM-768 + X25519) kind that
 # age-keygen 1.4 makes by default ("age1pq1", 1959 characters), and the classic
 # X25519 kind (age-keygen -pq=false, "age1", 62 characters). age refuses to mix

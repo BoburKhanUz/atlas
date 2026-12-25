@@ -187,9 +187,11 @@ else
       fi
       id=$candidate
       break
-    done < <(sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort -r)
+    done < <(sed -n "s|^\([^/]*\)/$COMPLETE\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort -r)
     [[ -n $id ]] || die "no complete backup on $REMOTE"
   fi
+  rcl copyto "$REMOTE/$id/$COMPLETE" "$work/$COMPLETE" ||
+    die "cannot fetch $COMPLETE of $id from $REMOTE (rclone's error is above): an unfinished backup has none"
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
     rcl copyto "$REMOTE/$id/$f" "$work/$f" || die "cannot fetch $f of $id from $REMOTE"
   done
@@ -199,6 +201,9 @@ manifest=$work/$MANIFEST
 [[ $(field format) == lookly-backup-1 ]] || die "$where: the manifest is not a Lookly backup manifest"
 [[ $(field id) == "$id" ]] || die "$where: the manifest belongs to another backup"
 manifest_sum=$(sha256sum "$manifest")
+# A folder given with --source may hold the three files alone.
+[[ ! -f $work/$COMPLETE || $(cat "$work/$COMPLETE") == "${manifest_sum%% *}" ]] ||
+  die "$where: the manifest is not the one the backup ended with ($COMPLETE names another sha256): damaged or changed, do not use it"
 log "Backup $id from $where (made $(field created), env $(field env)); manifest sha256 ${manifest_sum%% *} (compare it with the one in the backup's success ping or journal)"
 backup_env=$(field env)
 if [[ $mode == live ]]; then
