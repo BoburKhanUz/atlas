@@ -3,7 +3,8 @@
 # the domain, LOOKLY_ENV=staging, freshly generated secrets (never printed) and the
 # OpenAI key, read from the terminal without echo (or from standard input when it
 # is not a terminal), then the monitor's alert channels and healthchecks.io
-# address (docs/deploy/monitoring.md), each of which may be skipped: the bot
+# address (docs/deploy/monitoring.md), each of which may be skipped (the
+# e-mail address is asked only when the template names an SMTP server): the bot
 # token and the ping address without echo too (without a terminal: the next
 # lines of standard input). It refuses to overwrite an existing deploy/server.env.
 # Usage: deploy/new-server-env.sh <domain>      (deploy/setup-server.sh calls it)
@@ -103,7 +104,14 @@ if [ -n "$tg_token" ]; then
     exit 1
   fi
 fi
-mail_to=$(ask_optional "E-mail address for alerts (sent through the SMTP_* settings)" "an e-mail address" '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' n) || exit 1
+# E-mail alerts go through the app's SMTP server: without one, an address
+# would only make every monitor run report a settings fault.
+mail_to=''
+if [ -n "$(sed -n 's/^SMTP_HOST=//p' deploy/server.env.example | tail -n 1)" ]; then
+  mail_to=$(ask_optional "E-mail address for alerts (sent through the SMTP_* settings)" "an e-mail address" '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' n) || exit 1
+else
+  echo "E-mail alerts need the SMTP settings: add LOOKLY_ALERT_EMAIL_TO with them later (docs/deploy/monitoring.md)." >&2
+fi
 ping_url=$(ask_optional "healthchecks.io ping address, https://hc-ping.com/... (typing is hidden)" "an https:// address" 'https://[A-Za-z0-9._~:/?=&%-]+' y) || exit 1
 if [ -t 0 ]; then trap - EXIT INT TERM; fi
 

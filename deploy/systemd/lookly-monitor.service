@@ -14,12 +14,25 @@ Type=oneshot
 WorkingDirectory=/opt/lookly
 ExecStart=/opt/lookly/deploy/monitor/monitor.sh
 # /var/lib/lookly-monitor: what was alerted (root only); the script reads it
-# from STATE_DIRECTORY.
+# from STATE_DIRECTORY. It is the only place the monitor writes.
 StateDirectory=lookly-monitor
 StateDirectoryMode=0700
 UMask=0077
-NoNewPrivileges=yes
+# Hardening that leaves the Docker client working: the whole file system is
+# read-only (the settings, deploy/backups and an existing deployment lock
+# are only read; flock opens an existing file read-only), home directories
+# too; no devices, no kernel or control-group changes. AF_NETLINK is kept for
+# the C library's address lookups (curl); AF_UNIX reaches Docker and systemd.
+ProtectSystem=strict
+ProtectHome=read-only
 PrivateTmp=yes
-# A run takes seconds; one that hangs ends before the next one is due.
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# A run takes seconds; its checks stop after LOOKLY_MONITOR_TIME_BUDGET
+# (150 s), and one that still hangs ends before the next one is due.
 TimeoutStartSec=4min
 Nice=5
