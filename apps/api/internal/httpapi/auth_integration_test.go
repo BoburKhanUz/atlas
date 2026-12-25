@@ -187,6 +187,13 @@ type apiOptions struct {
 	google      *storestest.Google
 	apple       *storestest.AppleChain
 	paymentKeys *payments.Keys
+	// storeConfig is the stores' configuration as config.Load reads it for
+	// a server environment (storeConfigFor): what the environment decides
+	// (Google's test purchases, the App Store's environment, app id and
+	// root, the push's audience and sender) is taken from it, as
+	// app.newStores takes it; the addresses stay the fakes'. nil: Google's
+	// test purchases refused and the App Store's Sandbox.
+	storeConfig *config.Payments
 }
 
 // The website providers' keys of a test server.
@@ -217,16 +224,29 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 		push   *stores.PushVerifier
 		apple  *stores.AppleVerifier
 	)
+	p := config.Payments{GooglePlayPackage: testBundleID, GoogleRTDNAudience: testRTDNAudience, GoogleRTDNServiceAccount: testRTDNPusher,
+		AppleBundleID: testBundleID, AppleEnvironment: config.AppleSandbox}
+	if o.storeConfig != nil {
+		p = *o.storeConfig
+	}
 	if g := o.google; g != nil {
+		email, key := g.ClientEmail, g.ServiceAccountKey
+		if account := p.GooglePlayServiceAccount; account != nil {
+			email, key = account.ClientEmail, account.PrivateKey
+		}
 		var err error
-		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), false, time.Now)
+		google, err = stores.NewGooglePlay(email, key, g.TokenURL(), p.GooglePlayPackage, g.APIURL(), g.Server.Client(), p.GoogleTestPurchases, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		push = stores.NewPushVerifier(testRTDNAudience, testRTDNPusher, g.CertsURL(), g.Server.Client(), time.Now)
+		push = stores.NewPushVerifier(p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount, g.CertsURL(), g.Server.Client(), time.Now)
 	}
 	if o.apple != nil {
-		apple = stores.NewAppleVerifier(o.apple.Root, testBundleID, "Sandbox", 0)
+		root := o.apple.Root
+		if p.AppleRootCA != nil {
+			root = p.AppleRootCA
+		}
+		apple = stores.NewAppleVerifier(root, p.AppleBundleID, p.AppleEnvironment, p.AppleAppID)
 	}
 	return stores.NewService(subs, google, push, apple, time.Now, log)
 }
