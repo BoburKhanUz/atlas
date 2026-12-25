@@ -49,8 +49,9 @@ const testAppleAppID = 6_700_000_001
 // storeConfigFor is the stores' configuration config.Load reads for a
 // server in env, with the fakes' service account and Apple root in files as
 // the operator gives them: Production for the App Store in production,
-// Sandbox on staging. Google's test purchases and the App Store's
-// environment are what config.Load decides from LOOKLY_ENV.
+// Sandbox on staging. Google's test purchases follow LOOKLY_ENV in
+// config.Load; the App Store environment is set here per column, and
+// config.Load only refuses Sandbox in production.
 func storeConfigFor(t *testing.T, env config.Env, google *storestest.Google, apple *storestest.AppleChain) *config.Payments {
 	t.Helper()
 	dir := t.TempDir()
@@ -203,11 +204,33 @@ func restoreStatus(got answer) string {
 
 func clickStatus(got answer) string { return fmt.Sprintf("click %v", got.body["error"]) }
 
+// as is v as a T, or the test stops: a wrong shape fails one cell instead of
+// panicking the whole binary.
+func as[T any](t *testing.T, v any, what string) T {
+	t.Helper()
+	out, ok := v.(T)
+	if !ok {
+		t.Fatalf("%s: got %T (%v), want %T", what, v, v, out)
+	}
+	return out
+}
+
+// paymeStatus is a JSON-RPC answer in short: the error code, or what the
+// result says (allow for the checks, the transaction state for the rest).
 func paymeStatus(got answer) string {
 	if e, _ := got.body["error"].(map[string]any); e != nil {
 		return fmt.Sprintf("payme %v", e["code"])
 	}
-	return "payme ok"
+	result, _ := got.body["result"].(map[string]any)
+	switch {
+	case result == nil:
+		return "payme no result"
+	case result["allow"] != nil:
+		return fmt.Sprintf("payme allow=%v", result["allow"])
+	case result["state"] != nil:
+		return fmt.Sprintf("payme state=%v", result["state"])
+	}
+	return "payme result without allow or state"
 }
 
 func (c *gateCase) clickID() string { return strconv.Itoa(7000 + c.n) }
@@ -218,7 +241,7 @@ func (c *gateCase) webOrder(provider string) {
 	c.web, c.otherWeb = c.a.webOf(c.owner), c.a.webOf(c.other)
 	got := c.a.checkout(c.web, "monthly", provider)
 	c.a.is(got, http.StatusCreated, "")
-	c.order = got.body["order"].(map[string]any)["id"].(string)
+	c.order = as[string](c.a.t, as[map[string]any](c.a.t, got.body["order"], "order")["id"], "order id")
 }
 
 // otherReadsTheOrder is the other account asking for the owner's order.
@@ -344,7 +367,7 @@ var gateRows = []gateRow{
 			got := c.a.checkout(c.web, "monthly", "click")
 			c.ownerGot = shortAnswer(got)
 			if order, ok := got.body["order"].(map[string]any); ok {
-				c.order = order["id"].(string)
+				c.order = as[string](c.a.t, order["id"], "order id")
 				c.otherReadsTheOrder()
 			}
 		},
@@ -375,7 +398,7 @@ var gateRows = []gateRow{
 			c.webOrder("click")
 			prepared := c.clickPrepare()
 			clickError(c.a.t, prepared, 0)
-			c.prepareID = strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64)
+			c.prepareID = strconv.FormatFloat(as[float64](c.a.t, prepared.body["merchant_prepare_id"], "merchant_prepare_id"), 'f', 0, 64)
 		},
 		act: func(c *gateCase) {
 			c.ownerGot = clickStatus(c.a.click(clickDone, clickForm("1", c.clickID(), c.order, c.prepareID, "49000.00", "0", testClickSecret)))
@@ -397,7 +420,7 @@ var gateRows = []gateRow{
 			if !col.on {
 				return gateWant{owner: "payme -31052", ownerLedger: "grants=- events=- orders=payme:pending tx=-", other: "404 NOT_FOUND", otherLedger: nothing}
 			}
-			return gateWant{owner: "payme ok", ownerLedger: "grants=- events=- orders=payme:pending tx=-", other: "404 NOT_FOUND", otherLedger: nothing}
+			return gateWant{owner: "payme allow=true", ownerLedger: "grants=- events=- orders=payme:pending tx=-", other: "404 NOT_FOUND", otherLedger: nothing}
 		},
 	},
 	{
@@ -411,7 +434,7 @@ var gateRows = []gateRow{
 			if !col.on {
 				return gateWant{owner: "payme -31052", ownerLedger: "grants=- events=- orders=payme:pending tx=-", other: "404 NOT_FOUND", otherLedger: nothing}
 			}
-			return gateWant{owner: "payme ok", ownerLedger: "grants=- events=- orders=payme:pending tx=payme:1", other: "404 NOT_FOUND", otherLedger: nothing}
+			return gateWant{owner: "payme state=1", ownerLedger: "grants=- events=- orders=payme:pending tx=payme:1", other: "404 NOT_FOUND", otherLedger: nothing}
 		},
 	},
 	{
@@ -426,7 +449,7 @@ var gateRows = []gateRow{
 		},
 		// A transaction created while on is performed (B11).
 		want: func(gateColumn) gateWant {
-			return gateWant{owner: "payme ok", ownerLedger: "grants=payme:active:true events=purchased orders=payme:paid tx=payme:2", other: "404 NOT_FOUND", otherLedger: nothing}
+			return gateWant{owner: "payme state=2", ownerLedger: "grants=payme:active:true events=purchased orders=payme:paid tx=payme:2", other: "404 NOT_FOUND", otherLedger: nothing}
 		},
 	},
 	{
@@ -442,7 +465,7 @@ var gateRows = []gateRow{
 		},
 		// A refund is applied whatever the switch (B11).
 		want: func(gateColumn) gateWant {
-			return gateWant{owner: "payme ok", ownerLedger: "grants=payme:revoked:false events=purchased,refunded orders=payme:cancelled tx=payme:-2", other: "404 NOT_FOUND", otherLedger: nothing}
+			return gateWant{owner: "payme state=-2", ownerLedger: "grants=payme:revoked:false events=purchased,refunded orders=payme:cancelled tx=payme:-2", other: "404 NOT_FOUND", otherLedger: nothing}
 		},
 	},
 	{
@@ -663,7 +686,7 @@ func TestEveryPaymentPathIsGatedOnTheServer(t *testing.T) {
 						start: start, end: start.AddDate(0, 1, 0),
 					}
 					// Both store account tokens are made while payments are on.
-					c.ownerToken = a.entitlement(owner)["storeAccountToken"].(string)
+					c.ownerToken = as[string](t, a.entitlement(owner)["storeAccountToken"], "owner store account token")
 					if a.entitlement(other)["storeAccountToken"] == nil {
 						t.Fatal("no store account token for the other account")
 					}
@@ -732,7 +755,7 @@ func TestATestPurchaseIsDecidedByTheServerNotTheApp(t *testing.T) {
 			a.paymentsOn(a.premiumAdmin())
 			m := a.mobileRegister(nil)
 			user := a.userID(m.email)
-			token := a.entitlement(m)["storeAccountToken"].(string)
+			token := as[string](t, a.entitlement(m)["storeAccountToken"], "store account token")
 			start := time.Now().Add(-time.Minute)
 			tester := storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", token, start, start.AddDate(0, 1, 0), true)
 			tester["testPurchase"] = map[string]any{}
@@ -784,7 +807,7 @@ func TestATestPurchaseIsDecidedByTheServerNotTheApp(t *testing.T) {
 			// The App Store: the environment is the signed transaction's.
 			other := a.mobileRegister(nil)
 			otherID := a.userID(other.email)
-			otherToken := a.entitlement(other)["storeAccountToken"].(string)
+			otherToken := as[string](t, a.entitlement(other)["storeAccountToken"], "other store account token")
 			sandbox := storestest.Transaction(testBundleID, config.AppleSandbox, "uz.lookly.premium.monthly", "4000000001", otherToken, start, start.AddDate(0, 1, 0))
 			appleCall := func(body map[string]any) string {
 				t.Helper()
