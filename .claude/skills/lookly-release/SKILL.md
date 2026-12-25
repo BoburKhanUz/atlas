@@ -32,7 +32,7 @@ audit (report-only) runs first; then this checklist.
    on: owner approval) and the AI smoke (`docs/ai/staging.md`); open the app on a phone
    against staging.
 3. With the owner's go-ahead: back up production (`deploy/backup.sh` covers the database
-   and local uploads; R2 objects need their own versioning or copy) and move the backup,
+   and local uploads; R2 objects need their own copy) and move the backup,
    encrypted, to the off-server destination the owner approved. Backups contain personal
    photos and password hashes: never to a personal device, chat or public bucket.
 4. With the owner's go-ahead: deploy to production; run the smoke checks; watch errors

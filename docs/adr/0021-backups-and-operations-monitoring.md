@@ -18,7 +18,8 @@ cannot start that way (H1 P0-1). The owner decided:
 
 - **D1** off-site storage: a separate Cloudflare R2 bucket for backups, reached through
   its S3 API, with a token limited to that bucket (the plan also asked for object
-  versioning, which R2 does not offer: see Consequences);
+  versioning, which R2 does not offer; since 2026-12-25 a bucket lock rule of at least 7
+  days instead: item 13);
 - **D2** retention: 7 daily, 4 weekly, 6 monthly; pre-deploy backups 30 days;
 - **D3** encryption with age to two public keys, the owner's (offline) and an escrow key;
   no private key on the server;
@@ -48,17 +49,19 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
    X25519) that `age-keygen` 1.4 makes by default are recommended: the backups are kept
    for months.
 5. **A plain manifest** per backup (sha256 and size of each encrypted file, row counts,
-   environment, photos count), uploaded after the data files under a temporary name and
-   renamed only once its stored copy is checked, so a folder without `manifest.txt` is an
-   unfinished backup; the drill compares against it, and the manifest's own sha256 is
-   recorded in the journal and the success ping and shown at restore.
+   environment, photos count); the drill compares against it, and the manifest's own
+   sha256 is recorded in the journal and the success ping and shown at restore. The end of
+   a backup is a file of its own, `complete.txt` (the manifest's sha256), stored once the
+   other stored copies are checked: a folder without it is an unfinished backup. (At first
+   the manifest was the marker, uploaded under a temporary name and renamed; a rename on S3
+   is a copy and a deletion, which a locked bucket refuses.)
 6. **Upload with rclone, checked by download**: the S3 remote is defined in rclone's
    environment (no configuration file, no secret on a command line), and each stored file
    is downloaded and its sha256 compared, because S3 checksums (ETags) are not a sha256
    and not even an MD5 for multipart uploads.
 7. **Retention by `prune.sh`** with restic-style buckets (the newest backup per day, ISO
-   week and month), pre-deploy and pre-restore by age, unfinished folders after 2 days,
-   and never the newest complete backup; names that are not backup ids, and folders dated
+   week and month), pre-deploy and pre-restore by age, every folder for the lock's days and
+   one more (item 13), and never the newest complete backup; names that are not backup ids, and folders dated
    in the future, are never touched.
 8. **Restore by `restore.sh`**: `--drill` restores into the same kind of private server and
    records the result and the opening key's public key in `drills.log`; a live restore
@@ -82,6 +85,14 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
 12. **One bucket, token and path per environment**: `LOOKLY_BACKUP_REMOTE` must end in
     `/$LOOKLY_ENV`, and each environment has its own bucket and token, because an R2
     token cannot be limited to a path.
+13. **A bucket lock rule of at least 7 days** (owner decision, 2026-12-25) on each backup
+    bucket: R2 then refuses to delete or overwrite an object younger than that, whatever
+    token asks; the server's "Object Read & Write" token cannot change the rule.
+    `LOOKLY_BACKUP_LOCK_DAYS` tells `prune.sh` the rule's length. An object's age counts
+    from its upload, a folder's from the start in its id, so prune waits one day more than
+    the rule. It deletes `complete.txt` first: the youngest object, so a refusal comes
+    before anything is lost and a half-deleted folder never counts as a backup. A refusal
+    fails the run without stopping the other deletions.
 
 ## Consequences
 
@@ -91,9 +102,11 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
   owner. Losing both keys makes every backup unreadable: [`backup-keys.md`](../deploy/backup-keys.md)
   is binding, and the drill with each key is part of go-live (step V of the plan).
 - The bucket token can delete backups (pruning needs it), and R2 has no object
-  versioning; protection against deletion by a compromised server (an R2 bucket lock
-  rule, which also refuses prune's deletion of young folders) is an owner decision
-  recorded in [`backups.md`](../deploy/backups.md).
+  versioning. The lock keeps a compromised server from deleting or replacing backups
+  younger than its days; older ones it can still delete. The lock costs a few more stored
+  folders (seconds of a day, unfinished uploads) for 8 days. The rule is set by the owner
+  in Cloudflare ([`backups.md`](../deploy/backups.md), "The bucket lock") and was not
+  tried on a real bucket when this was written.
 - With `STORAGE_DRIVER=r2` the photos live in the photos bucket, not in this backup.
 - While it runs, a backup needs temporary space in the container for the plain dump, its
   restored copy and the encrypted files; the server's free disk must allow for that.
