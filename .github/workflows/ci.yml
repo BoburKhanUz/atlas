@@ -359,7 +359,8 @@ jobs:
     # pinned in go.mod (checksum-verified); tool versions are pinned here.
     name: "api (Go: generate, vet, staticcheck, test, integration, vulncheck)"
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 15 to 17 minutes on a usual runner; a slow one took over 20 (2026-12-25).
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: apps/api
@@ -409,10 +410,12 @@ jobs:
         # core busy for minutes; on their own they leave more room to the
         # tests that are held to real time limits. Every package is in one
         # run or the other: the first takes all but the two named.
+        # -timeout is per package (10m by default): httpapi takes 6 to 7
+        # minutes on a usual runner and took 9m50s on a slow one.
         run: |
           go list ./... | grep -v -x -e lookly/internal/imaging -e lookly/internal/vision \
-            | xargs go test -race -tags integration,nodynamic
-          go test -race -tags integration,nodynamic ./internal/imaging/ ./internal/vision/
+            | xargs go test -race -timeout 20m -tags integration,nodynamic
+          go test -race -timeout 20m -tags integration,nodynamic ./internal/imaging/ ./internal/vision/
       - name: The performance measurement's plan checker
         # Plans written by hand, no seed: seconds. The measurement itself
         # (TestPerformance) is run by hand before a release.
