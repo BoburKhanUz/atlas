@@ -282,6 +282,16 @@ if [ -z "$health" ]; then
   fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo docker compose -f /opt/edge/compose.yml logs caddy"
 fi
 echo "https://$domain/api/health: $health"
+# The daily backup at 03:15 Tashkent time (docs/deploy/backups.md). Until the
+# LOOKLY_BACKUP_* settings are filled in, each run fails and says what is missing.
+install -o root -g root -m 644 deploy/systemd/lookly-backup.service deploy/systemd/lookly-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lookly-backup.timer >/dev/null
+if grep -q '^LOOKLY_BACKUP_AGE_RECIPIENTS=.' deploy/server.env && grep -q '^LOOKLY_BACKUP_REMOTE=.' deploy/server.env; then
+  echo "Daily backup timer installed (03:15 Tashkent). Check it now: sudo deploy/backup.sh"
+else
+  echo "WARNING: daily backup timer installed, but the backup settings in deploy/server.env are empty; fill them in (docs/deploy/backups.md), then run: sudo deploy/backup.sh" >&2
+fi
 
 if [ -n "$rerun" ]; then
   printf '\nCreate a Super Admin now (the first one was probably made in the first run)? [y/N] ' >&2

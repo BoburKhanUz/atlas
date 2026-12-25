@@ -17,7 +17,8 @@ Files:
 | `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production` and stamps the images with the checked-out commit (shown by `/api/health`) |
 | `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload, its signed image and its analysis by the worker, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
 | `deploy/check-web-api.js` | Run inside the website's container (CI's docker job): checks that the website reaches the API at `LOOKLY_API_INTERNAL_URL`, where the landing page reads its store links |
-| `deploy/backup.sh` | Database dump and images archive into `deploy/backups/<UTC time>/` (git-ignored, readable by the owner of the files only) |
+| `deploy/backup.sh` | One backup now: database and images, checked by a full restore, encrypted to two age keys, copied to the off-site bucket (`deploy/backup/`, the Compose service `backup`; [`backups.md`](backups.md)) |
+| `deploy/systemd/lookly-backup.{service,timer}` | The daily backup at 03:15 Tashkent, installed by `deploy/setup-server.sh` |
 
 ## What the owner provides
 
@@ -52,7 +53,7 @@ The clone needs no key while the repository is public (a private repository need
 
 Run again from `/opt/lookly` (`cd /opt/lookly && sudo deploy/setup-server.sh <domain>`), it keeps `deploy/server.env`, Docker and the entrance and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` that is not `LOOKLY_ENV=staging`, and does not run while a deployment runs. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`.
 
-After a quick setup every command below runs in `/opt/lookly` with `sudo` (`compose.sh` says so when it cannot read the settings): `deploy/compose.sh`, `deploy/backup.sh` (its cron entry goes in root's crontab, `sudo crontab -e`) and `git`. The log stream in step 4 runs as `ssh -t <server> 'cd /opt/lookly && sudo deploy/compose.sh logs ...'`. CI's docker job tests `deploy/new-server-env.sh`, `deploy/compose.sh`, the server overlay, the entrance's files and the deploy command's request check (`deploy/compose-test.sh`); the script as a whole ran on the staging server on 2026-12-07 (Ubuntu 24.04).
+After a quick setup every command below runs in `/opt/lookly` with `sudo` (`compose.sh` says so when it cannot read the settings): `deploy/compose.sh`, `deploy/backup.sh` (the daily systemd timer runs it; [`backups.md`](backups.md)) and `git`. The log stream in step 4 runs as `ssh -t <server> 'cd /opt/lookly && sudo deploy/compose.sh logs ...'`. CI's docker job tests `deploy/new-server-env.sh`, `deploy/compose.sh`, the server overlay, the entrance's files and the deploy command's request check (`deploy/compose-test.sh`); the script as a whole ran on the staging server on 2026-12-07 (Ubuntu 24.04).
 
 ## 1. Prepare the server (once)
 
@@ -242,25 +243,17 @@ Since P0 (docs/plan/P0-app-policy.md) a Super Admin sets the minimum per platfor
 
 ## 7. Backups and restore
 
-```bash
-deploy/backup.sh    # writes deploy/backups/<UTC time>/atlas.dump and uploads.tgz
-```
-
-Copy each backup off the server (for example with `scp`). A daily cron entry (root's crontab after the quick setup): `0 3 * * * /opt/lookly/deploy/backup.sh >> /var/log/lookly-backup.log 2>&1`. On production the backups hold personal data and need the same protection as the database. With `STORAGE_DRIVER=r2` the images are in the bucket, not in `uploads.tgz`.
-
-Restore (replaces the current data):
-
-```bash
-deploy/compose.sh stop api worker caddy
-deploy/compose.sh exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < deploy/backups/<time>/atlas.dump
-deploy/compose.sh run --rm --no-deps -T --entrypoint tar -v atlas_uploads:/uploads postgres -xzf - -C /uploads < deploy/backups/<time>/uploads.tgz
-deploy/compose.sh up -d
-deploy/compose.sh up -d --wait api web caddy
-```
+Backups, the daily timer, the restore drill and a restore of the live server:
+[`backups.md`](backups.md); the two encryption keys: [`backup-keys.md`](backup-keys.md).
+In short: `sudo deploy/backup.sh` makes one backup now (the timer does it every day at
+03:15 Tashkent once the `LOOKLY_BACKUP_*` settings are filled in, with this environment's
+own bucket and token), and the owner's restore drill, on the owner's own computer, checks
+that a backup opens and restores. A restore into the live server runs only with the
+owner's go-ahead.
 
 ## Before production (not covered here)
 
 - **Hosting location.** Uzbekistan's Law on Personal Data, Article 27-1 (added by law ZRU-666 of 14 January 2021, in force since 15 April 2021), requires personal data of Uzbek citizens to be stored on technical means physically located in Uzbekistan and registered in the State Register of personal databases ([Mondaq summary](https://mondaq.com/data-protection/1197754/the-law-on-personal-data-has-been-amended)). The production host, and the clothing photos and texts sent to the AI providers abroad, need legal review.
 - **Legal texts.** The privacy policy and terms of use are in the app as drafts (`apps/web/src/lib/legal/documents.ts`, `LEGAL_DRAFT`): public at `/privacy` and `/terms`, in the mobile app, and registration records the accepted version and the consent box (the terms, the privacy policy and, for a user under 18, a parent's or guardian's consent; older apps still send the former 18+ confirmation). Since 2026-12-03 (`2026-12-03.1-draft`) the texts allow minors with that consent, name the optional birth date and name OpenAI as the only AI provider, matching the production configuration (Gemini's terms forbid apps likely to be used by people under 18). Counsel fills the `[placeholders]` and approves them; then `LEGAL_DRAFT` becomes false, `LEGAL_VERSION` (and Go's `legal.Version`) changes and Go's `legal.MinConsentVersion` is raised to it (a Go test requires that once the texts are final), so every existing account accepts the approved texts once: the mobile app shows them for acceptance, and the API answers `CONSENT_REQUIRED` until then. Until then a production server refuses to start (D7): the API, the worker and the website stop with one message naming the reason; staging serves the drafts. The steps: [`docs/release/legal-update.md`](../release/legal-update.md).
-- The release signing key, off-server backups and log monitoring ([`docs/ai/monitoring.md`](../ai/monitoring.md)).
+- The release signing key and log monitoring ([`docs/ai/monitoring.md`](../ai/monitoring.md)).
 - **Web dependencies.** Done on 2026-12-06 (owner decision of the same day): the 28 advisories `bun audit` reported on 2026-12-05 in the website's development and build tools are fixed (eslint's cross-spawn, minimatch and Babel; vitest, now 4, with vite and tinypool; postcss's source-map-js; the OpenAPI parser's undici; ajv's fast-uri; zod), and `bun audit` reports none. Nothing visitors load changed. Before the release, run `bun audit` again; resolve dependency updates with `bun install --minimum-release-age=604800` (7 days), so a release published days ago, where hijacked npm accounts strike, is not taken in.

@@ -52,6 +52,12 @@ services:
       # the legal texts are drafts (docs/release/legal-update.md).
       LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
 
+  # One run at a time (deploy/backup.sh, docs/deploy/backups.md): no restart.
+  backup:
+    logging: *logging
+    environment:
+      LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
+
   caddy:
     restart: unless-stopped
     logging: *logging
