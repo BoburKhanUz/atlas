@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  beatAge,
   formatChange,
   formatCount,
   formatDecimal,
@@ -141,5 +142,23 @@ describe('phone numbers in the admin panel (B9: +998 numbers only)', () => {
     expect(accountName({ id: 'u1', email: 'a@example.test', phone: '+998901234567' })).toBe('a@example.test')
     expect(accountName({ id: 'u1', email: null, phone: '+998901234567' })).toBe('+998 90 123 45 67')
     expect(accountName({ id: 'u1', email: null, phone: null })).toBe('u1')
+  })
+
+  // The worker's heartbeat (P0-A): its age at the status's checkedAt, whole units, rounded down.
+  it('a heartbeat’s age reads in seconds, minutes, hours, then days', () => {
+    const checked = '2026-12-05T10:30:00Z'
+    expect(beatAge('2026-12-05T10:30:00Z', checked)).toBe('0 soniya')
+    expect(beatAge('2026-12-05T10:29:35Z', checked)).toBe('25 soniya')
+    expect(beatAge('2026-12-05T10:29:00.001Z', checked)).toBe('59 soniya')
+    expect(beatAge('2026-12-05T10:29:00Z', checked)).toBe('1 daqiqa')
+    expect(beatAge('2026-12-05T10:27:59Z', checked)).toBe('2 daqiqa')
+    expect(beatAge('2026-12-05T09:30:01Z', checked)).toBe('59 daqiqa')
+    expect(beatAge('2026-12-05T09:30:00Z', checked)).toBe('1 soat')
+    expect(beatAge('2026-12-03T10:30:01Z', checked)).toBe('47 soat')
+    expect(beatAge('2026-12-03T10:30:00Z', checked)).toBe('2 kun')
+    expect(beatAge('2025-12-05T10:30:00Z', checked)).toBe(`365 kun`)
+    expect(beatAge('2022-12-05T10:30:00Z', checked)).toBe(`1${nb}461 kun`)
+    // a beat stamped after checkedAt (clocks a little apart) reads as just now
+    expect(beatAge('2026-12-05T10:30:02Z', checked)).toBe('0 soniya')
   })
 })

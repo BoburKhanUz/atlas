@@ -557,3 +557,9 @@ type WeatherCache struct {
 	FetchedAt time.Time
 	ExpiresAt time.Time
 }
+
+type WorkerHeartbeat struct {
+	ID      int16
+	BeatAt  time.Time
+	Version string
+}

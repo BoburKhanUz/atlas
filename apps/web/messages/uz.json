@@ -488,6 +488,8 @@
       "noAnswer": "Javob yo‘q",
       "leaderUntil": "Yetakchi: {time} gacha",
       "noLeader": "Yetakchi yo‘q",
+      "beat": "Oxirgi signal: {age} oldin",
+      "noBeat": "Signal yo‘q",
       "storageCheck": "Tekshiruv: {value} ms",
       "storageCheckedAt": "Tekshirilgan: {time}",
       "openaiCalls": "So‘nggi 15 daqiqa: {calls} so‘rov, {failed} xato ({share})",

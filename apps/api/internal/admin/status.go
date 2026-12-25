@@ -129,10 +129,12 @@ type DatabaseStatus struct {
 }
 
 // WorkerStatus is the worker's card; LeaderUntil is when River's leader's
-// lease ends, nil with no leader.
+// lease ends, nil with no leader; BeatAt is the worker's last heartbeat
+// (P0-A), nil before any. The heartbeat does not change the state.
 type WorkerStatus struct {
 	State       string
 	LeaderUntil *time.Time
+	BeatAt      *time.Time
 }
 
 // StorageStatus is the image storage's card; CheckMs is nil when the check
@@ -216,6 +218,14 @@ func (s *SystemStatus) Read(ctx context.Context) (Status, error) {
 		}
 		out.Jobs = jobStates(s.cfg.Jobs, successes, leader, now)
 		out.Worker = workerState(leader, out.Jobs, now)
+		beats, err := q.ReadWorkerHeartbeat(ctx)
+		if err != nil {
+			return fmt.Errorf("read the worker's heartbeat: %w", err)
+		}
+		if len(beats) > 0 {
+			at := beats[0].BeatAt.UTC()
+			out.Worker.BeatAt = &at
+		}
 		out.Queue = QueueStatus{Waiting: int(queue.Waiting), Retrying: int(queue.Retrying), Failed: int(queue.Failed)}
 		out.OpenAI = openAIState(int(calls.Calls), int(calls.Failed), int64(calls.MedianMs))
 		return nil
