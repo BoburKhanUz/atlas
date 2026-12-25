@@ -218,6 +218,59 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
+  ops:
+    # Backups (deploy/backup, ADR 0021): the backup image is built and
+    # deploy/backup/test.sh runs inside it, against PostgreSQL 16 and a local
+    # directory as the off-site remote: a backup checked by a full restore,
+    # encrypted to two keys and decrypted with each, a wrong key, a changed
+    # file, a failed upload and its failure ping, refused settings, prune with
+    # fixed dates, the live restore's refusal and order of steps. No network
+    # service and no real key: the test makes its own keys and deletes them.
+    name: ops (backup image, backup, restore, prune)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lookly_ops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d lookly_ops"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: shellcheck (the backup scripts and the settings prompt)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/backup.sh deploy/new-server-env.sh deploy/backup/lib.sh deploy/backup/backup.sh
+          deploy/backup/prune.sh deploy/backup/restore.sh deploy/backup/test.sh
+      - name: The timer's schedule is valid (03:15 Tashkent)
+        run: systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' deploy/systemd/lookly-backup.timer)"
+      - name: The backup service in Compose (profile ops)
+        run: |
+          # Throwaway values; nothing is stored.
+          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\n' > "$RUNNER_TEMP/ops.env"
+          docker compose --env-file "$RUNNER_TEMP/ops.env" --profile ops config --quiet
+      - name: Build the backup image
+        run: docker build -t lookly-backup:ci deploy/backup
+      - name: The image's tools
+        run: docker run --rm lookly-backup:ci sh -c 'age --version && rclone version | head -n 1 && curl --version | head -n 1 && pg_dump --version'
+      - name: Backup, restore and prune tests, inside the image
+        run: >-
+          docker run --rm --network host -v "$PWD:/repo:ro"
+          -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER=ci -e PGPASSWORD=ci
+          lookly-backup:ci /repo/deploy/backup/test.sh
+
   secret-scan:
     name: secret-scan (gitleaks)
     runs-on: ubuntu-latest

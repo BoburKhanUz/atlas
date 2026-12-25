@@ -1,18 +1,15 @@
 #!/bin/sh
-# Backs up the database and the uploaded images into deploy/backups/<UTC time>/
-# while the stack runs. Copy the folder off the server afterwards: a backup that
-# stays on the same disk does not survive the loss of the server.
-#
-# The images are read from the uploads volume (STORAGE_DRIVER=local) through the
-# PostgreSQL image, which has tar; the Go image has no shell. With
-# STORAGE_DRIVER=r2 the volume is empty and the images live in the bucket.
+# One backup now, as the daily timer makes it (deploy/systemd/lookly-backup.timer):
+# the database and the uploaded images, checked by a full restore, encrypted to
+# the two age public keys and copied to the off-site bucket, then old backups
+# pruned. The work runs in the backup image (deploy/backup/backup.sh), so the
+# server needs no tools. Settings: the LOOKLY_BACKUP_* values in deploy/server.env.
+# Runbook: docs/deploy/backups.md.
+#   sudo deploy/backup.sh [--reason daily|pre-deploy]
 set -eu
-# The dump holds every account (password hashes included): readable by this user only.
-umask 077
 cd "$(dirname "$0")/.."
-dir="deploy/backups/$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$dir"
-deploy/compose.sh exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$dir/atlas.dump"
-deploy/compose.sh run --rm --no-deps -T --entrypoint tar \
-  -v atlas_uploads:/uploads:ro postgres -czf - -C /uploads . > "$dir/uploads.tgz"
-echo "Backup written to $dir"
+# The local copies (encrypted, kept 2 days) are readable by root only.
+mkdir -p deploy/backups
+chmod 700 deploy/backups
+# --build: the image follows the checked-out scripts after every deployment.
+exec deploy/compose.sh run --rm -T --build backup backup.sh "$@"

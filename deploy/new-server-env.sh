@@ -2,7 +2,10 @@
 # Writes deploy/server.env for a new staging server from deploy/server.env.example:
 # the domain, LOOKLY_ENV=staging, freshly generated secrets (never printed) and the
 # OpenAI key, read from the terminal without echo (or from standard input when it
-# is not a terminal). It refuses to overwrite an existing deploy/server.env.
+# is not a terminal). In a terminal it then asks for the backup settings
+# (docs/deploy/backups.md), each of which may be left empty and filled in later;
+# the bucket's secret and the ping address are read without echo. It refuses to
+# overwrite an existing deploy/server.env.
 # Usage: deploy/new-server-env.sh <domain>      (deploy/setup-server.sh calls it)
 set -eu
 cd "$(dirname "$0")/.."
@@ -57,6 +60,66 @@ if [ -t 0 ]; then
   echo "Key received: ${#key} characters, ending in ...$(printf '%s' "$key" | tail -c 4). Compare it with the key in your OpenAI account." >&2
 fi
 
+# Backups (docs/deploy/backups.md): asked only in a terminal; Enter leaves a
+# value empty (deploy/backup.sh then refuses to run until it is filled in).
+backup_settings="LOOKLY_BACKUP_AGE_RECIPIENTS LOOKLY_BACKUP_REMOTE LOOKLY_BACKUP_S3_ENDPOINT LOOKLY_BACKUP_S3_ACCESS_KEY_ID LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY LOOKLY_BACKUP_PING_URL"
+for name in $backup_settings; do eval "$name="; done # nothing from the calling shell
+key_1='' key_2=''
+ask_backup() { # ask_backup <variable> <prompt> <extended regex> [hidden]
+  tries=0
+  while :; do
+    printf '%s' "$2" >&2
+    if [ -n "${4:-}" ]; then stty -echo; fi
+    IFS= read -r value || value=
+    if [ -n "${4:-}" ]; then stty echo; printf '\n' >&2; fi
+    value=$(clean "$value")
+    if [ -z "$value" ]; then
+      echo "  left empty; it can be set in deploy/server.env later" >&2
+      return 0
+    fi
+    if printf '%s\n' "$value" | grep -Eqx "$3"; then
+      eval "$1=\$value"
+      return 0
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -ge 3 ]; then
+      echo "  not valid three times; left empty, it can be set in deploy/server.env later" >&2
+      return 0
+    fi
+    echo "  that is not valid (${#value} characters arrived); try again ($((tries + 1)) of 3)" >&2
+  done
+}
+if [ -t 0 ]; then
+  trap 'stty echo' EXIT INT TERM
+  echo "Backups (docs/deploy/backups.md). Press Enter to leave a value empty and fill it in deploy/server.env later." >&2
+  # One public key per question: a post-quantum key is 1959 characters, and
+  # two on one line could pass the terminal's line limit.
+  age_key='age1pq1[02-9ac-hj-np-z]{1952}|age1[02-9ac-hj-np-z]{58}'
+  ask_backup key_1 "The owner's age PUBLIC key (age1...): " "$age_key"
+  ask_backup key_2 "The escrow age PUBLIC key (age1...): " "$age_key"
+  if [ -n "$key_1" ] && [ -n "$key_2" ]; then
+    # shellcheck disable=SC2034 # exported and written below, by name
+    LOOKLY_BACKUP_AGE_RECIPIENTS="$key_1,$key_2"
+  elif [ -n "$key_1$key_2" ]; then
+    echo "  backups need both keys: LOOKLY_BACKUP_AGE_RECIPIENTS left empty" >&2
+  fi
+  ask_backup LOOKLY_BACKUP_REMOTE "Backup destination (offsite:<bucket>/staging): " 'offsite:[a-z0-9][a-z0-9.-]{1,62}/[A-Za-z0-9._/-]+'
+  ask_backup LOOKLY_BACKUP_S3_ENDPOINT "The bucket's S3 address (https://<account id>.r2.cloudflarestorage.com): " 'https://[A-Za-z0-9.-]+(:[0-9]+)?/?'
+  ask_backup LOOKLY_BACKUP_S3_ACCESS_KEY_ID "The bucket token's Access Key ID: " '[A-Za-z0-9]{16,128}'
+  ask_backup LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY "The bucket token's Secret Access Key (typing is hidden): " '[A-Za-z0-9+/=_-]{16,256}' hidden
+  ask_backup LOOKLY_BACKUP_PING_URL "The backup check's ping address (https://hc-ping.com/..., typing is hidden): " 'https://[A-Za-z0-9._~:/?=&%-]+' hidden
+  trap - EXIT INT TERM
+fi
+# The answered ones are written into the file (awk reads them from the environment).
+backup_names=''
+for name in $backup_settings; do
+  eval "value=\${$name}"
+  if [ -n "$value" ]; then
+    export "${name?}"
+    backup_names="$backup_names $name"
+  fi
+done
+
 # Each secret on its own line, so a failing openssl stops the script.
 postgres_password=$(openssl rand -hex 24)
 jwt_secret=$(openssl rand -base64 48)
@@ -77,8 +140,9 @@ JWT_SECRET=$jwt_secret \
 MEDIA_SIGNING_SECRET=$media_signing_secret \
 SESSION_ENC_KEY=$session_enc_key \
 OPENAI_API_KEY=$key \
+NAMES="LOOKLY_ENV ATLAS_DOMAIN POSTGRES_PASSWORD JWT_SECRET MEDIA_SIGNING_SECRET SESSION_ENC_KEY OPENAI_API_KEY $backup_names" \
 awk '
-  BEGIN { split("LOOKLY_ENV ATLAS_DOMAIN POSTGRES_PASSWORD JWT_SECRET MEDIA_SIGNING_SECRET SESSION_ENC_KEY OPENAI_API_KEY", names, " ")
+  BEGIN { split(ENVIRON["NAMES"], names, " ")
           for (i in names) {
             set[names[i]] = 1
             if (ENVIRON[names[i]] == "") { print "empty " names[i] > "/dev/stderr"; failed = 1; exit 1 }

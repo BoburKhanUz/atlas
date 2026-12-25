@@ -1,0 +1,105 @@
+# 0021. Backups are restored before encryption, encrypted to two age keys and kept off the server
+
+- Status: accepted
+- Date: 2026-12-25
+- Decided by: the engineer, within the owner-approved plan H1 (decisions D1, D2, D3; MR1, MR2)
+
+Scope: this record covers the backups (task P0-B of [`docs/plan/H1-P0.md`](../plan/H1-P0.md)).
+The plan gives ADR 0021 to backups and operations monitoring together; the monitoring
+decisions (task P0-D) are recorded in their own section of this file by that task.
+
+## Context
+
+Until now `deploy/backup.sh` wrote a plain `pg_dump` and a tar of the uploads into
+`deploy/backups/` on the same disk, by hand or from root's crontab, and left copying them
+away to the operator ([`staging.md`](../deploy/staging.md), before this change). Nothing
+checked that a dump could be restored, nothing encrypted it (it holds every account,
+password hashes included), and nothing noticed a backup that did not happen. Production
+cannot start that way (H1 P0-1). The owner decided:
+
+- **D1** off-site storage: a separate Cloudflare R2 bucket for backups, reached through
+  its S3 API, with a token limited to that bucket;
+- **D2** retention: 7 daily, 4 weekly, 6 monthly; pre-deploy backups 30 days;
+- **D3** encryption with age to two public keys, the owner's (offline) and an escrow key;
+  no private key on the server;
+- **MR1** every backup is restored into a throwaway database before encryption, the
+  uploaded copy's checksum is compared, and the owner runs a decrypt-and-restore drill;
+- **MR2** the keys' making, keeping, use, rotation and loss are documented and the escrow
+  key is tested.
+
+The server is one Ubuntu VPS running Docker Compose; the host has no PostgreSQL tools, and
+the stack's data is small (tens of MB) with a 24-hour recovery point accepted for now.
+
+## Decision
+
+1. **A backup image** (`deploy/backup/Dockerfile`): `postgres:16-alpine` pinned by digest,
+   plus age, rclone and curl from Alpine, pinned to their upstream versions. It is the
+   Compose service `backup` in profile `ops`, never started by `up`; `deploy/backup.sh`
+   runs it with `run --rm --build`, so it always matches the checked-out scripts.
+2. **One snapshot for the dump and the counts**: a read-only repeatable-read transaction
+   exports its snapshot; `pg_dump --snapshot` dumps it and the exact row count of every
+   table is taken in the same transaction.
+3. **Restore before encryption, in a private server**: the image's own PostgreSQL server
+   is started in the container on a Unix socket in a fresh directory; the dump is restored
+   there in full and every table's count compared with the source's. The live server is
+   never the target of a check.
+4. **age to at least two recipients**, refusing fewer, a private key in the setting, or
+   post-quantum and classic keys together. The post-quantum hybrid keys (ML-KEM-768 +
+   X25519) that `age-keygen` 1.4 makes by default are recommended: the backups are kept
+   for months.
+5. **A plain manifest** per backup (sha256 and size of each encrypted file, row counts,
+   environment, photos count), uploaded after the data files, so a folder without one is
+   an unfinished backup; the drill compares against it.
+6. **Upload with rclone, checked by download**: the S3 remote is defined in rclone's
+   environment (no configuration file, no secret on a command line), and each stored file
+   is downloaded and its sha256 compared, because S3 checksums (ETags) are not a sha256
+   and not even an MD5 for multipart uploads.
+7. **Retention by `prune.sh`** with restic-style buckets (the newest backup per day, ISO
+   week and month), pre-deploy and pre-restore by age, unfinished folders after 2 days,
+   and never the newest complete backup; names that are not backup ids are never touched.
+8. **Restore by `restore.sh`**: `--drill` restores into the same kind of private server and
+   records the result and the opening key's public key in `drills.log`; a live restore
+   refuses without `--i-have-owner-approval` and an explicit `--id`, stops the api and the
+   worker, takes a `pre-restore` backup first, refuses another environment's backup, and
+   restores the database in one transaction. The private key is read at a hidden prompt
+   (or from a file the operator gives) and passed to age on standard input only.
+9. **A systemd timer** at 03:15 Asia/Tashkent (`Persistent=true`), its run waiting on the
+   deployment lock (`/run/lookly-deploy.lock`); `setup-server.sh` installs it.
+10. **A dead-man ping** to healthchecks.io after each good backup, and to `/fail` with the
+    end of the log after a failure; the address reaches curl on standard input.
+11. **CI job `ops`** builds the image and runs `deploy/backup/test.sh` inside it against
+    PostgreSQL 16 and a local directory as the remote, with keys it makes itself.
+
+## Consequences
+
+- A backup that cannot be restored, cannot be uploaded or is changed in the bucket is
+  reported (exit code, systemd, the failure ping), not kept silently.
+- The server cannot read its own backups; restoring needs a private key brought by the
+  owner. Losing both keys makes every backup unreadable: [`backup-keys.md`](../deploy/backup-keys.md)
+  is binding, and the drill with each key is part of go-live (step V of the plan).
+- The bucket token can delete backups (pruning needs it); protection against deletion by
+  a compromised server (an R2 bucket lock rule) is an open decision for the security
+  review and the owner, because a lock also refuses prune's deletion of young folders.
+- With `STORAGE_DRIVER=r2` the photos live in the photos bucket, not in this backup.
+- While it runs, a backup needs temporary space in the container for the plain dump, its
+  restored copy and the encrypted files; the server's free disk must allow for that.
+- The deploy pipeline (P0-E) calls `backup.sh --reason pre-deploy` before a migration, and
+  monitoring (P0-D) alerts on the age of the last good backup.
+- The stack's volume name `atlas_uploads` is written into the live restore, like the
+  former runbook; the parameterised stack name (MR3, P0-E) must update it.
+
+## Alternatives considered
+
+- **pgBackRest or WAL-G with point-in-time recovery**: a smaller recovery point, but WAL
+  archiving, more moving parts and its own encryption key on the server; a daily logical
+  dump meets the current need and is simpler to restore and to test.
+- **restic or borg**: deduplicated repositories, but their encryption is a password the
+  server must hold to write, so the server could read every backup; age encrypts to
+  public keys.
+- **GnuPG**: public-key encryption too, but key handling, trust settings and file formats
+  are much harder for the owner to keep right; age keys are one line.
+- **Checking the restore in a scratch database on the live server**: simpler, but it loads
+  the live server and puts a restore target next to live data.
+- **Trusting the S3 ETag**: not a sha256, and not the file's MD5 for multipart uploads.
+- **cron**: no catch-up after the server was off and no journal of each run; the systemd
+  timer has both.
