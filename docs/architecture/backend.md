@@ -119,9 +119,9 @@ before listening. Values that hold credentials are never printed.
 | `LOOKLY_SMS_ONLINEGROUP_API_KEY` | none (required for `onlinegroup`) | the secret key (`sk_...`, scope `sms:send`) of the app made in the gateway's cabinet, sent as `X-API-Key`; used as given, visible ASCII only (no white space), never printed or logged |
 | `LOOKLY_SMS_ONLINEGROUP_BASE_URL` | `https://sms.onlinegroup.uz` | for `onlinegroup`: the gateway's origin; https only (plain http only for a test server on this machine, never in production or staging) |
 | `LOOKLY_CLICK_SERVICE_ID`, `LOOKLY_CLICK_MERCHANT_ID`, `LOOKLY_CLICK_SECRET_KEY` | none | Click, the website's payment way (B11, `docs/plan/B11.md`): the service id and merchant id (digits) and the secret key of the Click cabinet, all three or none (a part stops the server). The key signs and checks `sign_string`; used as given, never printed or logged. Unset, Click is not offered and its callbacks are refused |
-| `LOOKLY_CLICK_CHECKOUT_URL` | `https://my.click.uz/services/pay` | Click's payment page the buyer is sent to: an origin (the path `/services/pay` is added); https only (plain http only for a test server on this machine) |
+| `LOOKLY_CLICK_CHECKOUT_URL` | `https://my.click.uz/services/pay` | Click's payment page the buyer is sent to: an origin (the path `/services/pay` is added); https only (plain http only for a test server on this machine). Production refuses any other value than `https://my.click.uz/services/pay` (P0-E, `docs/deploy/production.md`) |
 | `LOOKLY_PAYME_MERCHANT_ID`, `LOOKLY_PAYME_KEY` | none | Payme (B11): the merchant id (24 hexadecimal characters) and the cabinet's key, both or none. The key checks the Merchant API's Basic authorization; never printed or logged. Unset, Payme is not offered and its calls are refused |
-| `LOOKLY_PAYME_CHECKOUT_URL` | `https://checkout.paycom.uz` | Payme's checkout origin (`https://test.paycom.uz` for Payme's test cabinet); https only |
+| `LOOKLY_PAYME_CHECKOUT_URL` | `https://checkout.paycom.uz` | Payme's checkout origin (`https://test.paycom.uz` for Payme's test cabinet, outside production); https only. Production refuses any other origin than `https://checkout.paycom.uz` (a test checkout takes no real money; P0-E, `docs/deploy/production.md`) |
 | `LOOKLY_GOOGLE_PLAY_PACKAGE` | `uz.lookly.app` | the app's id on Google Play, which purchases must name |
 | `LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`, `LOOKLY_GOOGLE_RTDN_AUDIENCE`, `LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT` | none | Google Play (B11), all three or none: the path of the service account's JSON key file that may call the Play Developer API (read at start; its contents never printed), the audience the Pub/Sub push subscription puts in its OIDC token (the push address), and the e-mail of the service account the push signs as. Unset, Google Play purchases answer `PAYMENT_UNAVAILABLE` and the notifications are refused. A licence tester's test purchase is refused in production and accepted in every other environment |
 | `LOOKLY_APPLE_BUNDLE_ID` | `uz.lookly.app` | the app's bundle id, which signed transactions must name |
@@ -275,7 +275,11 @@ recorded answer those rules change, and adds vectors for the new rules.
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
   owns (`apps/web/src/lib/legal`; the copy is `internal/legal/documents.json`, written by
   `apps/web/scripts/legal-bundle.ts`). A test in each app fails when the copy is stale
-  or is not the version consent is taken for.
+  or is not the version consent is taken for. With `LOOKLY_ENV=production`, `lookly
+  serve`, `lookly worker` and `lookly demo-seed` refuse to start while the texts are not
+  final (`legal.Current().CheckFinal()`: a draft version or flag, a square bracket
+  anywhere, another version, unreadable texts), and so does the website
+  (`apps/web/src/instrumentation.ts`); steps in `docs/release/legal-update.md`.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
   row per user and version; the user's row is locked while the check and the insert run.
   The same box as at registration: `guardianConsent: true` or `ageConfirmed: true`,
@@ -982,10 +986,15 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
 - goose keeps its version table (`goose_db_version`) in `public`, beside Prisma's
   `_prisma_migrations` on a database Prisma made (B7.3: kept, so the database still
   shows where it came from; no table of the application is changed by the recording).
-- `lookly worker` has no health check of its own: if River loses the database, it logs
-  errors but keeps running. Compose restarts it when it exits; watch its log
-  (`deploy/compose.sh logs worker`) (`lookly ai-monitor`, B7.8, reads the AI events
-  only; a probe for the worker is not planned yet).
+- `lookly worker` writes a heartbeat (the one `WorkerHeartbeat` row) every 30 s once its
+  River client has started, from a goroutine apart from River (P0-A). Its container's
+  health check, `lookly health --worker`, fails when that row is missing or older than
+  120 s. Healthy proves only that the worker process is alive and writes to the
+  database, not that River fetches and runs jobs: if River loses the database it logs
+  errors but keeps running, and the admin panel's system status (the leader's lease and
+  the scheduled jobs' last runs) shows that. Compose restarts the worker when it exits,
+  not when it is unhealthy; watch its log (`deploy/compose.sh logs worker`)
+  (`lookly ai-monitor`, B7.8, reads the AI events only).
 - Deploy order: `lookly migrate` before `serve` and `worker`. The worker needs the
   storage volume mounted at `STORAGE_LOCAL_DIR` (read-write), the mail settings and
   `PUBLIC_BASE_URL`; the server needs the same mail settings (it answers 503 on a reset

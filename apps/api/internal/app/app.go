@@ -3,6 +3,8 @@
 //   - worker: the background jobs (River);
 //   - health: probes a running server (the container's health check: the
 //     image has no shell or curl);
+//   - health --worker: checks the worker's heartbeat in the database (the
+//     worker container's health check);
 //   - migrate: makes or continues the schema, then River's tables (ADR 0007);
 //   - migrate river: creates River's tables in their own schema;
 //   - eval: the AI evaluation's cases through this server's pipeline;
@@ -46,6 +48,7 @@ import (
 	"lookly/internal/engine"
 	"lookly/internal/geoip"
 	"lookly/internal/health"
+	"lookly/internal/heartbeat"
 	"lookly/internal/httpapi"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
@@ -75,7 +78,7 @@ import (
 var version = "dev"
 
 const (
-	usage = "usage: lookly serve | worker | health | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset] | admin create|reset (see lookly admin)"
+	usage = "usage: lookly serve | worker | health [--worker] | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset] | admin create|reset (see lookly admin)"
 
 	// Exit codes: 1 a runtime failure, 2 a usage or configuration error.
 	exitFailure = 1
@@ -101,6 +104,11 @@ const (
 // Run executes one command and returns the process exit code. ctx ends the
 // command (main cancels it on SIGINT/SIGTERM).
 func Run(ctx context.Context, args []string, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
+	return run(ctx, args, getenv, legal.Current(), stdout, stderr)
+}
+
+// run is Run with the legal texts that production start-up checks (open).
+func run(ctx context.Context, args []string, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "eval" {
 		return RunEval(ctx, args[1:], getenv, osStdin, stdout, stderr)
 	}
@@ -114,15 +122,17 @@ func Run(ctx context.Context, args []string, getenv func(string) (string, bool),
 		return adminCommand(ctx, args[1:], getenv, stdout, stderr)
 	}
 	if len(args) > 0 && args[0] == "demo-seed" {
-		return demoSeed(ctx, args[1:], getenv, stdout, stderr)
+		return demoSeed(ctx, args[1:], getenv, texts, stdout, stderr)
 	}
 	switch strings.Join(args, " ") {
 	case "serve":
-		return serve(ctx, getenv, stdout, stderr)
+		return serve(ctx, getenv, texts, stdout, stderr)
 	case "worker":
-		return worker(ctx, getenv, stdout, stderr)
+		return worker(ctx, getenv, texts, stdout, stderr)
 	case "health":
 		return probe(ctx, getenv, stderr)
+	case "health --worker":
+		return probeWorker(ctx, getenv, stdout, stderr)
 	case "migrate":
 		return migrate(ctx, getenv, stdout, stderr)
 	case "migrate river":
@@ -360,8 +370,8 @@ func openGeoIP(cfg config.Config, log *slog.Logger, stderr io.Writer) (*geoip.Lo
 	return geo, 0
 }
 
-func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
-	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
+func serve(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
+	cfg, log, pool, code := open(ctx, getenv, texts, stdout, stderr)
 	if pool == nil {
 		return code
 	}
@@ -484,10 +494,33 @@ func probe(ctx context.Context, getenv func(string) (string, bool), stderr io.Wr
 	return 0
 }
 
+// probeWorker checks the worker's heartbeat: exit 0 when the last beat is
+// at most heartbeat.MaxAge old, 1 when it is older, missing, or the
+// database cannot be read within healthProbeWait. It reads only the
+// database's settings.
+func probeWorker(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
+	_, pool, code := openDatabase(ctx, getenv, io.Discard, stderr)
+	if pool == nil {
+		return code
+	}
+	defer pool.Close()
+	ctx, cancel := context.WithTimeout(ctx, healthProbeWait)
+	defer cancel()
+	beat, err := heartbeat.Check(ctx, pool)
+	if err != nil {
+		fmt.Fprintln(stderr, "unhealthy:", err)
+		return exitFailure
+	}
+	fmt.Fprintf(stdout, "healthy: the worker's last heartbeat was %s ago (version %s)\n", beat.Age.Round(time.Second), beat.Version)
+	return 0
+}
+
 // worker runs the background jobs until ctx ends, then stops River within
-// the grace period (running jobs are cancelled after it).
-func worker(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
-	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
+// the grace period (running jobs are cancelled after it). Its heartbeat
+// runs beside River, apart from it, from the jobs' start to the stop
+// signal.
+func worker(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
+	cfg, log, pool, code := open(ctx, getenv, texts, stdout, stderr)
 	if pool == nil {
 		return code
 	}
@@ -573,13 +606,33 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		return exitFailure
 	}
 	log.Info("worker starting", "version", version, "config", cfg)
+	return runJobs(ctx, client, heartbeat.Config{DB: pool, Version: version, Log: log}, cfg.ShutdownGrace, log)
+}
+
+// jobsClient is River's client as the worker runs it.
+type jobsClient interface {
+	Start(ctx context.Context) error
+	Stop(ctx context.Context) error
+	StopAndCancel(ctx context.Context) error
+}
+
+// runJobs starts the jobs, and the heartbeat once they started, runs them
+// until ctx ends, then stops them within grace (running jobs are cancelled
+// after it). It returns once the heartbeat has stopped, so the caller may
+// close the database.
+func runJobs(ctx context.Context, client jobsClient, beat heartbeat.Config, grace time.Duration, log *slog.Logger) int {
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		log.Error("worker start", "err", database.Describe(err))
 		return exitFailure
 	}
+	// Only a worker whose jobs started beats: one that fails to start and
+	// is restarted in a loop never looks healthy. The beat stops at the
+	// stop signal, before the jobs do, and is waited for before returning.
+	beats := heartbeat.Start(ctx, beat)
+	defer func() { <-beats }()
 	<-ctx.Done()
-	log.Info("worker stopping", "grace", cfg.ShutdownGrace.String())
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownGrace)
+	log.Info("worker stopping", "grace", grace.String())
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
 	if err := client.Stop(stopCtx); err != nil {
 		log.Error("jobs still running when the grace period ended: cancelling them", "err", err.Error())
@@ -657,12 +710,20 @@ func migrateRiver(ctx context.Context, getenv func(string) (string, bool), stdou
 }
 
 // open loads the configuration and opens the pool. On failure it prints the
-// reason and returns a nil pool with the exit code.
-func open(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) (config.Config, *slog.Logger, *pgxpool.Pool, int) {
+// reason and returns a nil pool with the exit code. Production refuses legal
+// texts that are not the lawyer's final ones (D7): users would be asked to
+// accept drafts. Staging, development and test serve the drafts.
+func open(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) (config.Config, *slog.Logger, *pgxpool.Pool, int) {
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return config.Config{}, nil, nil, exitUsage
+	}
+	if cfg.Env == config.Production {
+		if err := texts.CheckFinal(); err != nil {
+			fmt.Fprintf(stderr, "LOOKLY_ENV=production refuses to start: %v (put in the lawyer's final texts: docs/release/legal-update.md)\n", err)
+			return config.Config{}, nil, nil, exitUsage
+		}
 	}
 	// The WebP encoder must be the one this project ships (ADR 0009).
 	if err := imaging.CheckEncoder(); err != nil {

@@ -1053,7 +1053,7 @@ func TestProofProductionRefusesTestPurchases(t *testing.T) {
 	if settings.GoogleTestPurchases || settings.AppleEnvironment != "Production" {
 		t.Fatalf("production's settings take test purchases: %+v", settings)
 	}
-	a := newAPI(t, apiOptions{google: google, apple: chain, storeSettings: &settings})
+	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
 	a.paymentsOn(a.premiumAdmin())
 	first, firstID, firstAccount := a.storeUser()
 	second, secondID, secondAccount := a.storeUser()
@@ -1130,7 +1130,7 @@ func TestProofStagingTakesTestPurchases(t *testing.T) {
 	if !settings.GoogleTestPurchases || settings.AppleEnvironment != "Sandbox" {
 		t.Fatalf("staging's settings: %+v", settings)
 	}
-	a := newAPI(t, apiOptions{google: google, apple: chain, storeSettings: &settings})
+	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
 	a.paymentsOn(a.premiumAdmin())
 	first, _, firstAccount := a.storeUser()
 	second, _, secondAccount := a.storeUser()

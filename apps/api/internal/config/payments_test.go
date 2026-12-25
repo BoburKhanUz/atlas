@@ -236,3 +236,105 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 		}
 	}
 }
+
+// Production takes Payme's live checkout only (P0-E): a test checkout
+// (checkout.test.paycom.uz, test.paycom.uz) takes no real money, and with
+// the test cabinet's key its payments would grant real Premium. Staging keeps
+// the test checkout.
+func TestProductionRefusesAPaymeCheckoutOtherThanTheLiveOne(t *testing.T) {
+	t.Parallel()
+	for _, checkout := range []string{"https://checkout.test.paycom.uz", "https://test.paycom.uz", "https://pay.example.com", "https://checkout.paycom.uz:8443"} {
+		_, err := config.Load(env(with(map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": checkout})))
+		if err == nil || !strings.Contains(err.Error(), "LOOKLY_PAYME_CHECKOUT_URL: must be https://checkout.paycom.uz (Payme's live checkout) in production") {
+			t.Errorf("%s in production: got %v, want the refusal", checkout, err)
+		}
+	}
+	for _, checkout := range []string{"https://checkout.paycom.uz", "https://checkout.paycom.uz/", "HTTPS://Checkout.Paycom.UZ"} {
+		c, err := config.Load(env(with(map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": checkout})))
+		if err != nil || c.Payments.PaymeCheckoutURL != "https://checkout.paycom.uz" {
+			t.Errorf("%s in production: %v, %q", checkout, err, c.Payments.PaymeCheckoutURL)
+		}
+	}
+	c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", "LOOKLY_PAYME_CHECKOUT_URL": "https://test.paycom.uz"})))
+	if err != nil || c.Payments.PaymeCheckoutURL != "https://test.paycom.uz" {
+		t.Errorf("Payme's test checkout on staging: %v, %q", err, c.Payments.PaymeCheckoutURL)
+	}
+}
+
+// Google Play's test purchases follow the environment alone (P0-E): no
+// variable the configuration reads can turn them on in production, so there
+// is no setting for production to refuse.
+func TestNoSettingTurnsOnGoogleTestPurchasesInProduction(t *testing.T) {
+	t.Parallel()
+	vars := with(map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"})
+	read := map[string]bool{}
+	c, err := config.Load(func(name string) (string, bool) {
+		read[name] = true
+		v, ok := vars[name]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Payments.GooglePlayConfigured() || c.Payments.GoogleTestPurchases {
+		t.Fatalf("Google Play in production: configured %v, test purchases %v", c.Payments.GooglePlayConfigured(), c.Payments.GoogleTestPurchases)
+	}
+	for name := range read {
+		if strings.Contains(name, "TEST") || strings.Contains(name, "SANDBOX") || strings.Contains(name, "LICENSE") {
+			t.Errorf("the configuration reads %s, which looks like a test purchase switch", name)
+		}
+	}
+}
+
+// Each checkout takes its provider's live origin only in production (P0-E):
+// a lookalike host, plain http, a user part, another path or port is refused;
+// a trailing slash and the case of the scheme and host change nothing.
+func TestProductionPinsEachCheckoutToTheLiveOrigin(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, live string
+		refused    []string
+		accepted   []string
+		staging    string
+		read       func(config.Payments) string
+	}{
+		{
+			name: "LOOKLY_PAYME_CHECKOUT_URL", live: "https://checkout.paycom.uz",
+			refused: []string{"https://checkout.paycom.uz.example.com", "https://checkout-paycom.uz", "https://checkout.test.paycom.uz",
+				"http://checkout.paycom.uz", "https://user@checkout.paycom.uz", "https://checkout.paycom.uz/pay", "https://checkout.paycom.uz:8443"},
+			accepted: []string{"https://checkout.paycom.uz", "https://checkout.paycom.uz/", "HTTPS://CHECKOUT.Paycom.UZ"},
+			staging:  "https://test.paycom.uz",
+			read:     func(p config.Payments) string { return p.PaymeCheckoutURL },
+		},
+		{
+			name: "LOOKLY_CLICK_CHECKOUT_URL", live: "https://my.click.uz/services/pay",
+			refused: []string{"https://my.click.uz.example.com", "https://my-click.uz", "https://test.click.uz", "https://pay.example.com/services/pay",
+				"http://my.click.uz", "https://user@my.click.uz/services/pay", "https://my.click.uz/other", "https://my.click.uz/Services/Pay",
+				"https://my.click.uz:8443/services/pay"},
+			accepted: []string{"https://my.click.uz", "https://my.click.uz/", "https://my.click.uz/services/pay", "HTTPS://MY.Click.UZ/services/pay"},
+			staging:  "https://test.click.uz/services/pay",
+			read:     func(p config.Payments) string { return p.ClickCheckoutURL },
+		},
+	} {
+		for _, v := range tc.refused {
+			c, err := config.Load(env(with(map[string]string{tc.name: v})))
+			if err == nil || !strings.Contains(err.Error(), tc.name+": ") {
+				t.Errorf("%s=%s in production: got %v (%q), want a refusal", tc.name, v, err, tc.read(c.Payments))
+			}
+		}
+		for _, v := range tc.accepted {
+			c, err := config.Load(env(with(map[string]string{tc.name: v})))
+			if err != nil || tc.read(c.Payments) != tc.live {
+				t.Errorf("%s=%s in production: %v, %q; want %s", tc.name, v, err, tc.read(c.Payments), tc.live)
+			}
+		}
+		_, err := config.Load(env(with(map[string]string{tc.name: tc.staging})))
+		if want := tc.name + ": must be " + tc.live; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s=%s in production: got %v, want %q", tc.name, tc.staging, err, want)
+		}
+		c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", tc.name: tc.staging})))
+		if err != nil || tc.read(c.Payments) != tc.staging {
+			t.Errorf("%s=%s on staging: %v, %q", tc.name, tc.staging, err, tc.read(c.Payments))
+		}
+	}
+}

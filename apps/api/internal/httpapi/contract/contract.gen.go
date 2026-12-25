@@ -5618,6 +5618,8 @@ type AdminSystemStatus struct {
 
 	// Worker The worker: down when no River leader holds a lease that ended less than 2 minutes ago, or a scheduled job is down.
 	Worker struct {
+		// BeatAt The worker's last heartbeat (written every 30 seconds, apart from River; `lookly health --worker` fails when it is older than 120 seconds); null before any. Its age is checkedAt minus beatAt. It does not change the state.
+		BeatAt      nullable.Nullable[time.Time] `json:"beatAt"`
 		LeaderUntil nullable.Nullable[time.Time] `json:"leaderUntil"`
 
 		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).

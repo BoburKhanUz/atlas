@@ -1,7 +1,12 @@
 #!/bin/sh
-# First-time setup of a Lookly staging server on Ubuntu 24.04, as root, from any
-# checkout of this repository:
-#   sudo deploy/setup-server.sh <domain>
+# First-time setup of a Lookly server (staging, the default, or production) on
+# Ubuntu 24.04, as root, from any checkout of this repository:
+#   sudo deploy/setup-server.sh [--env staging|production] <domain>
+# Each environment has its own server (owner decision D5), its own settings,
+# secrets, database, backup bucket and alert pings, and its own Compose project
+# (deploy/stack.sh). A production setup refuses to start Lookly until the backup
+# and alert settings are complete (deploy/server-env-check.sh;
+# docs/deploy/production.md).
 # Layout (docs/deploy/server-layout.md): /opt/edge is the server's shared entrance
 # (Caddy on ports 80 and 443, HTTPS for every project on the server); /opt/lookly
 # is root's own clone of this repository's branch, which runs Lookly with no port
@@ -17,8 +22,13 @@
 # On a NAT network: sudo LOOKLY_PUBLIC_IP=<public IPv4> deploy/setup-server.sh <domain>.
 # SSH reachable from outside on another port than sshd's first: LOOKLY_SSH_PORT=<port>.
 # Run again, it keeps deploy/server.env, Docker and the entrance and repeats the
-# other steps, which are safe to repeat. It refuses a server.env that is not staging.
-# Runbook: docs/deploy/staging.md.
+# other steps, which are safe to repeat. It refuses a server.env of another
+# environment than --env; on production a run again rebuilds and restarts the
+# live stack, so it asks for the domain to be typed first (CLAUDE.md rule 8).
+# A new GitHub deployment key alone, with nothing rebuilt or restarted (staging
+# and production), from /opt/lookly:
+#   sudo deploy/setup-server.sh --env <staging|production> --rotate-deploy-key <domain>
+# Runbooks: docs/deploy/staging.md, docs/deploy/production.md.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -48,15 +58,37 @@ is_branch() { printf '%s\n' "$1" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._/-]*'; }
 is_github() { printf '%s\n' "$1" | grep -Eqx 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git'; }
 apt_get() { apt-get -y -q -o DPkg::Lock::Timeout=600 "$@"; } # waits for cloud-init's apt
 
+usage="usage: sudo deploy/setup-server.sh [--env staging|production] [--rotate-deploy-key] <domain>   (host name only, lower case, e.g. lookly.uz)"
+env=staging
+rotate=''
+while [ "$#" -gt 1 ]; do
+  case "$1" in
+    --env)
+      env=$2
+      shift 2
+      ;;
+    --rotate-deploy-key)
+      rotate=y
+      shift
+      ;;
+    *) fail "$usage" ;;
+  esac
+done
+case "$env" in staging | production) ;; *) fail "$usage" ;; esac
 domain=${1:-}
 case "$domain" in *"
 "*) domain= ;; esac
-printf '%s\n' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}' ||
-  fail "usage: sudo deploy/setup-server.sh <domain>   (host name only, lower case, e.g. lookly.uz)"
-[ "$(id -u)" -eq 0 ] || fail "run it with sudo: sudo deploy/setup-server.sh $domain"
+printf '%s\n' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}' || fail "$usage"
+options="--env $env"
+[ -z "$rotate" ] || options="$options --rotate-deploy-key"
+[ "$(id -u)" -eq 0 ] || fail "run it with sudo: sudo deploy/setup-server.sh $options $domain"
 # Both ends must be the terminal: it asks for secrets, and at the end it shows
 # the deployment key, which must not land in a pipe or a log file.
-[ -t 0 ] && [ -t 1 ] || fail "run it in a terminal, without a pipe or a redirection: it asks for secrets and shows a key once"
+{ [ -t 0 ] && [ -t 1 ]; } || fail "run it in a terminal, without a pipe or a redirection: it asks for secrets and shows a key once"
+# The GitHub environment whose two secrets reach this server: each server its
+# own, so a production key never replaces staging's (.github/workflows/deploy.yml).
+gh_environment=server
+[ "$env" = staging ] || gh_environment=production
 # shellcheck disable=SC1091
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || fail "this script is for Ubuntu (found ${PRETTY_NAME:-an unknown system})"
@@ -78,6 +110,10 @@ here=$(pwd -P)
 # $target as the kernel sees it (the same path when /opt is a link).
 target_real=$target
 if [ -d "$target" ]; then target_real=$(cd "$target" && pwd -P); fi
+# A new deployment key changes nothing else: not even the code in $target.
+if [ -n "$rotate" ] && [ "$here" != "$target_real" ]; then
+  fail "a new deployment key is made from $target: cd $target && sudo deploy/setup-server.sh $options $domain"
+fi
 if [ "$here" != "$target_real" ]; then
   command -v git >/dev/null 2>&1 || { apt_get update && apt_get install git; }
   in_here() { git -c safe.directory="$here" -C "$here" "$@"; }
@@ -85,7 +121,7 @@ if [ "$here" != "$target_real" ]; then
   case "$url" in *.git) ;; *) url=$url.git ;; esac
   is_github "$url" || fail "the origin of this checkout ($url) is not a GitHub https address"
   branch=$(in_here rev-parse --abbrev-ref HEAD)
-  is_branch "$branch" && [ "$branch" != HEAD ] ||
+  { is_branch "$branch" && [ "$branch" != HEAD ]; } ||
     fail "this checkout is not on a branch ('$branch'); check out the branch to deploy and run again"
   commit=$(in_here rev-parse HEAD)
   if [ -e "$target" ]; then
@@ -109,10 +145,11 @@ if [ "$here" != "$target_real" ]; then
     echo "$target already has a newer version ($(git -C "$target" rev-parse --short HEAD)) than this checkout; it is kept."
   fi
   echo "Continuing from $target (this checkout, $here, is not used any more; next time: cd $target)."
-  LOOKLY_SETUP_LOCKED=1 exec "$target/deploy/setup-server.sh" "$domain"
+  # shellcheck disable=SC2086 # options are words without spaces
+  LOOKLY_SETUP_LOCKED=1 exec "$target/deploy/setup-server.sh" $options "$domain"
 fi
 branch=$(git rev-parse --abbrev-ref HEAD)
-is_branch "$branch" && [ "$branch" != HEAD ] ||
+{ is_branch "$branch" && [ "$branch" != HEAD ]; } ||
   fail "$target is not on a branch ('$branch'): sudo git -C $target checkout <branch>, then run again"
 url=$(git remote get-url origin)
 is_github "$url" || fail "the origin of $target ($url) is not a GitHub https address"
@@ -120,13 +157,32 @@ is_github "$url" || fail "the origin of $target ($url) is not a GitHub https add
 rerun=''
 if [ -e deploy/server.env ]; then
   rerun=y
-  # A server that already runs is changed only as staging: a production server
-  # is deployed with the owner's go-ahead, by hand (CLAUDE.md rule 8).
+  # A server stays the environment it was set up as: one server per
+  # environment (D5), never staging's settings under production or the reverse.
   env_now=$(sed -n 's/^LOOKLY_ENV=//p' deploy/server.env | tail -n 1)
-  [ "$env_now" = staging ] || fail "deploy/server.env is LOOKLY_ENV='$env_now'; this script sets up staging servers only"
+  [ "$env_now" = "$env" ] ||
+    fail "deploy/server.env is LOOKLY_ENV='$env_now', not $env; this server is set up as '$env_now' (production needs a server of its own: docs/deploy/production.md)"
   configured=$(sed -n 's/^ATLAS_DOMAIN=//p' deploy/server.env | tail -n 1)
   [ "$configured" = "$domain" ] ||
     fail "deploy/server.env is for '$configured', not '$domain'; fix ATLAS_DOMAIN there or pass that domain"
+  # Production's backups and alerts are complete before anything changes.
+  deploy/server-env-check.sh deploy/server.env || fail "fill in deploy/server.env (above), then run this again"
+elif [ -n "$rotate" ]; then
+  fail "deploy/server.env is missing: a new deployment key is for a server set up already"
+fi
+if [ -n "$rotate" ]; then
+  # A new key deploys the branch the server deploys now, whatever $target has
+  # checked out.
+  branch=$(sed -n 's/^BRANCH=//p' /etc/lookly-deploy.conf 2>/dev/null | tail -n 1)
+  is_branch "$branch" ||
+    fail "/etc/lookly-deploy.conf names no branch: this server has no GitHub deployment set up yet; run sudo deploy/setup-server.sh --env $env $domain"
+fi
+if [ "$env" = production ] && [ -n "$rerun" ] && [ -z "$rotate" ]; then
+  # Run again, this rebuilds and restarts the live stack: a deployment, which
+  # needs the owner's go-ahead (CLAUDE.md rule 8).
+  printf 'This rebuilds and restarts production at %s (the owner'"'"'s go-ahead first: CLAUDE.md rule 8).\nType the domain to go on: ' "$domain" >&2
+  IFS= read -r confirm || confirm=
+  [ "$confirm" = "$domain" ] || fail "not confirmed; nothing was changed"
 fi
 # GitHub's key logs in as lookly-deploy: refuse now rather than after the build.
 sshd_settings=$(sshd -T 2>/dev/null || true)
@@ -151,6 +207,54 @@ mem_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
 disk_gb=$(df -Pk . | awk 'NR == 2 { print int($4 / 1048576) }')
 [ "$mem_mb" -ge 3500 ] || echo "WARNING: ${mem_mb} MB of memory; building the images needs about 4 GB" >&2
 [ "$disk_gb" -ge 20 ] || echo "WARNING: ${disk_gb} GB of free disk; the images and photos need 20 GB or more" >&2
+
+# find_public_ip: sets public_ip, this server's public IPv4 (asked behind NAT).
+find_public_ip() {
+  public_ip=${LOOKLY_PUBLIC_IP:-}
+  if [ -z "$public_ip" ]; then
+    public_ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+    case "$public_ip" in
+      10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
+        echo "This server's own address $public_ip is private (the provider uses NAT)."
+        ask "Type the server's public IPv4 address from the provider's panel: " public_ip
+        ;;
+    esac
+  fi
+  is_ipv4 "$public_ip" || fail "could not tell this server's public IPv4 ('$public_ip'); run again as: sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh $options $domain"
+  echo "This server's public address: $public_ip"
+}
+
+# ask_settings: writes deploy/server.env (asking for each value) unless it exists,
+# then checks it; Lookly starts only with complete settings (production:
+# backups and alerts).
+ask_settings() {
+  if [ -e deploy/server.env ]; then
+    echo "deploy/server.env exists for $domain; kept"
+  else
+    echo "Set a monthly spending limit in your OpenAI account first: everyone who signs up here uses its AI."
+    if [ "$env" = production ]; then
+      echo "Production needs its own backup bucket and token, both age public keys, the alert bot and both ping addresses now (docs/deploy/production.md)."
+    fi
+    deploy/new-server-env.sh --env "$env" "$domain"
+  fi
+  chmod 600 deploy/server.env
+  deploy/server-env-check.sh deploy/server.env || fail "fill in deploy/server.env (above), then run this again"
+}
+
+if [ "$env" = production ] && [ -z "$rerun" ]; then
+  # Production's settings come first, so a missing backup or alert value stops
+  # the setup before the system update, Docker, the firewall and the entrance
+  # change anything (staging asks for its settings at step 5).
+  step "Production settings first (deploy/server.env)"
+  command -v openssl >/dev/null 2>&1 || { apt_get update && apt_get install openssl; }
+  ask_settings
+fi
+
+if [ -n "$rotate" ]; then
+  # Only step 8: no update, no build, no restart, no admin question.
+  step "A new GitHub deployment key for $env ($domain)"
+  find_public_ip
+else
 
 step "1/8 System updates"
 export DEBIAN_FRONTEND=noninteractive
@@ -214,27 +318,10 @@ install -o root -g root -m 755 deploy/edge/reload.sh /opt/edge/reload.sh
 /opt/edge/reload.sh
 
 step "5/8 Settings (deploy/server.env)"
-if [ -e deploy/server.env ]; then
-  echo "deploy/server.env exists for $domain; kept"
-else
-  echo "Set a monthly spending limit in your OpenAI account first: everyone who signs up here uses its AI."
-  deploy/new-server-env.sh "$domain"
-fi
-chmod 600 deploy/server.env
+ask_settings
 
 step "6/8 The domain must point to this server"
-public_ip=${LOOKLY_PUBLIC_IP:-}
-if [ -z "$public_ip" ]; then
-  public_ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-  case "$public_ip" in
-    10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
-      echo "This server's own address $public_ip is private (the provider uses NAT)."
-      ask "Type the server's public IPv4 address from the provider's panel: " public_ip
-      ;;
-  esac
-fi
-is_ipv4 "$public_ip" || fail "could not tell this server's public IPv4 ('$public_ip'); run again as: sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh $domain"
-echo "This server's public address: $public_ip"
+find_public_ip
 tries=0
 while :; do
   resolvectl flush-caches 2>/dev/null || true
@@ -282,6 +369,23 @@ if [ -z "$health" ]; then
   fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo docker compose -f /opt/edge/compose.yml logs caddy"
 fi
 echo "https://$domain/api/health: $health"
+# The daily backup at 03:15 Tashkent time (docs/deploy/backups.md). Until the
+# LOOKLY_BACKUP_* settings are filled in, each run fails and says what is missing.
+install -o root -g root -m 644 deploy/systemd/lookly-backup.service deploy/systemd/lookly-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lookly-backup.timer >/dev/null
+if grep -q '^LOOKLY_BACKUP_AGE_RECIPIENTS=.' deploy/server.env && grep -q '^LOOKLY_BACKUP_REMOTE=.' deploy/server.env; then
+  echo "Daily backup timer installed (03:15 Tashkent). Check it now: sudo deploy/backup.sh"
+else
+  echo "WARNING: daily backup timer installed, but the backup settings in deploy/server.env are empty; fill them in (docs/deploy/backups.md), then run: sudo deploy/backup.sh" >&2
+fi
+# The monitor (docs/deploy/monitoring.md): checks every 5 minutes, alerts to
+# the LOOKLY_ALERT_* channels in deploy/server.env.
+install -o root -g root -m 644 deploy/systemd/lookly-monitor.service deploy/systemd/lookly-monitor.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lookly-monitor.timer >/dev/null
+grep -Eq '^LOOKLY_ALERT_(TELEGRAM_TOKEN|EMAIL_TO)=.' deploy/server.env ||
+  echo "WARNING: no alert channel in deploy/server.env: the monitor runs but can tell nobody (docs/deploy/monitoring.md)" >&2
 
 if [ -n "$rerun" ]; then
   printf '\nCreate a Super Admin now (the first one was probably made in the first run)? [y/N] ' >&2
@@ -323,6 +427,8 @@ case "$answer" in
     ;;
 esac
 
+fi # the steps a new deployment key skips
+
 step "8/8 GitHub deployment access"
 # The Deploy workflow (.github/workflows/deploy.yml) logs in as lookly-deploy,
 # a user with no password and no other use, whose one key can only run
@@ -349,7 +455,7 @@ rm -f "$rule"
 keys=$deployer_home/.ssh/authorized_keys
 host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
 make_key=y
-if [ -s "$keys" ]; then
+if [ -s "$keys" ] && [ -z "$rotate" ]; then
   printf 'GitHub already has a deployment key for this server. Make a new one (the old one stops working)? [y/N] ' >&2
   IFS= read -r make_key || make_key=n
 fi
@@ -374,7 +480,7 @@ case "$make_key" in
     done
     if [ -z "$checked" ]; then
       rm -f "$keys"
-      fail "SSH refused the new deployment key (above). sshd's settings: $(printf '%s\n' "$sshd_settings" | grep -E '^(pubkeyauthentication|authorizedkeysfile|strictmodes|usepam) ' | tr '\n' ' ')"
+      fail "SSH refused the new deployment key (above), so it was removed; the earlier key had already been replaced, and GitHub cannot deploy here until a new key works. Fix SSH, then run again: sudo deploy/setup-server.sh $options $domain (it only makes a new key: --rotate-deploy-key). sshd's settings: $(printf '%s\n' "$sshd_settings" | grep -E '^(pubkeyauthentication|authorizedkeysfile|strictmodes|usepam) ' | tr '\n' ' ')"
     fi
     owner_repo=${url#https://github.com/}
     owner_repo=${owner_repo%.git}
@@ -384,9 +490,15 @@ case "$make_key" in
     [ "$ssh_port" = 22 ] || server=$server:$ssh_port
     {
       printf '\nIn GitHub, open https://github.com/%s/settings/environments\n' "$owner_repo"
-      printf '1) New environment, name: server\n'
-      printf '2) Required reviewers: tick it, add yourself (%s), leave "Prevent self-review" off,\n   then Save protection rules: each deployment waits for your approval.\n' "${owner_repo%%/*}"
+      printf '1) The environment for %s (new, or open it if it exists), name: %s\n' "$env" "$gh_environment"
+      if [ "$env" = production ]; then
+        printf '   Make it now, before Deploy first runs with target production: a run for an\n   environment that does not exist makes one with no protection.\n'
+      fi
+      printf '2) Required reviewers: tick it, add yourself (%s), leave "Prevent self-review" off\n   (you start and approve each deployment yourself; turn it on only once a second\n   reviewer is added), then Save protection rules: each deployment waits for approval.\n' "${owner_repo%%/*}"
       printf '3) Deployment branches and tags: Selected branches and tags > Add rule: %s\n' "$branch"
+      if [ "$env" = production ]; then
+        printf '   Production: the protected main branch only, never claude/* or another working branch.\n'
+      fi
       printf '4) Environment secrets > Add environment secret, twice. Copy each value exactly.\n'
       printf '   Do not send them to anyone and do not paste them into a chat.\n\n'
       printf '   Name: DEPLOY_SSH_KEY\n   Value: all the lines between the two dashed lines, BEGIN and END included:\n'
@@ -394,6 +506,7 @@ case "$make_key" in
       cat "$work/key"
       printf -- '--------------------------------------------------------------------------\n\n'
       printf '   Name: DEPLOY_SERVER\n   Value (one line):\n%s %s %s\n\n' "$server" "$domain" "$host_key"
+      printf '5) Settings > Secrets and variables > Actions > Repository secrets: no DEPLOY_SSH_KEY\n   or DEPLOY_SERVER there (a repository secret stands in for a missing environment one).\n\n'
     } >/dev/tty
     rm -rf "$work"
     work=''
@@ -413,7 +526,7 @@ Done. Lookly runs at:
   Website:      https://$domain
   Admin panel:  https://$domain/admin/login
   Health:       https://$domain/api/health
-New version: GitHub > Actions > Deploy > Run workflow (then approve it)
+New version: GitHub > Actions > Deploy > Run workflow with target $env (then approve it)
 Commands here: cd $target, then sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
 EOF
 if [ -e /var/run/reboot-required ]; then

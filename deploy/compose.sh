@@ -1,6 +1,7 @@
 #!/bin/sh
 # docker compose with the base file, the server overlay and deploy/server.env.
 # Usage (from any directory): deploy/compose.sh up -d --build | up -d --wait api web caddy | ps | logs -f api
+# The Compose project is the environment's (deploy/stack.sh).
 set -eu
 cd "$(dirname "$0")/.."
 if [ ! -f deploy/server.env ]; then
@@ -13,14 +14,13 @@ if [ ! -r deploy/server.env ]; then
 fi
 # A server runs as staging or production only: development would allow the mock
 # AI, mail written to files and cookies without Secure on a public address.
-env=$(sed -n 's/^LOOKLY_ENV=//p' deploy/server.env | tail -n 1)
-case "$env" in
-  staging | production) ;;
-  *)
-    echo "deploy/server.env: LOOKLY_ENV must be staging or production, not '$env'" >&2
-    exit 1
-    ;;
-esac
+# shellcheck source=deploy/stack.sh
+. deploy/stack.sh
+env=$(stack_env deploy/server.env) || exit 1
+project=$(stack_project "$env") || {
+  echo "deploy/server.env: LOOKLY_ENV must be staging or production, not '$env'" >&2
+  exit 1
+}
 # The build's version, shown by GET /api/health: the checked-out commit.
 LOOKLY_VERSION="${LOOKLY_VERSION:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 export LOOKLY_VERSION
@@ -50,4 +50,11 @@ for name in $(awk 'BEGIN { for (k in ENVIRON) print k }'); do
   esac
 done
 set +f
-exec docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
+# Each environment's own Compose project (deploy/stack.sh): staging "atlas",
+# production "lookly-production". It is given with -p, which stands above
+# COMPOSE_PROJECT_NAME and the overlay's name: (stack_env refuses a COMPOSE_*
+# line in deploy/server.env as well); the overlay's name: takes it from
+# LOOKLY_COMPOSE_PROJECT, so the overlay used without this script is refused.
+LOOKLY_COMPOSE_PROJECT=$project
+export LOOKLY_COMPOSE_PROJECT
+exec docker compose -p "$project" -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"

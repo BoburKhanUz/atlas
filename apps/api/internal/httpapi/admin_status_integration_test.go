@@ -146,8 +146,10 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 	noon := a.databaseAtNoon()
 	token := a.signedInAdmin()
 
-	// The worker: elected 10 minutes ago, its lease running.
+	// The worker: elected 10 minutes ago, its lease running, its last
+	// heartbeat 25 seconds ago.
 	a.riverLeader(noon.Add(-10*time.Minute), noon.Add(10*time.Second))
+	a.exec(`INSERT INTO "WorkerHeartbeat" ("beatAt", version) VALUES ($1, 'test')`, noon.Add(-25*time.Second).UTC())
 	// The cleanup succeeded 30 minutes ago (and before); the sweep has no
 	// success yet, the worker having started 10 minutes ago; the budget
 	// check succeeded 30 minutes ago, twice its interval; the end of
@@ -182,7 +184,7 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 		"checkedAt": `"` + noon.UTC().Format(time.RFC3339) + `"`,
 		"api":       `{"startedAt":"2026-12-01T07:30:00Z","state":"ok","version":"test"}`,
 		"database":  `{"pingMs":150,"state":"ok"}`,
-		"worker":    `{"leaderUntil":"` + noon.Add(10*time.Second).UTC().Format(time.RFC3339) + `","state":"ok"}`,
+		"worker":    `{"beatAt":"` + noon.Add(-25*time.Second).UTC().Format(time.RFC3339) + `","leaderUntil":"` + noon.Add(10*time.Second).UTC().Format(time.RFC3339) + `","state":"ok"}`,
 		"storage":   `{"checkMs":300,"checkedAt":"` + checked.Format(time.RFC3339Nano) + `","state":"ok"}`,
 		"openai":    `{"calls":5,"failed":1,"medianMs":2000,"state":"ok"}`,
 		"jobs": `[{"intervalMinutes":60,"kind":"maintenance_cleanup","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
@@ -298,12 +300,18 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	if got := worker(); got != "down" {
 		t.Errorf("no leader: the worker is %s, want down", got)
 	}
-	if got := card("worker"); got != `{"leaderUntil":null,"state":"down"}` {
-		t.Errorf("no leader: %s", got)
+	if got := card("worker"); got != `{"beatAt":null,"leaderUntil":null,"state":"down"}` {
+		t.Errorf("no leader, no heartbeat: %s", got)
 	}
 	a.riverLeader(noon.Add(-time.Hour), noon.Add(-2*time.Minute+time.Second))
 	if got := worker(); got != "ok" {
 		t.Errorf("a lease that ended 1:59 ago: the worker is %s, want ok", got)
+	}
+	// The heartbeat is shown, and does not change the state: an old one
+	// leaves an ok worker ok.
+	a.exec(`INSERT INTO "WorkerHeartbeat" ("beatAt", version) VALUES ($1, 'test')`, noon.Add(-time.Hour).UTC())
+	if got, w := card("worker"), `{"beatAt":"`+noon.Add(-time.Hour).UTC().Format(time.RFC3339)+`","leaderUntil":"`+noon.Add(-2*time.Minute+time.Second).UTC().Format(time.RFC3339)+`","state":"ok"}`; got != w {
+		t.Errorf("an hour-old heartbeat: %s, want %s", got, w)
 	}
 	a.riverLeader(noon.Add(-time.Hour), noon.Add(-2*time.Minute))
 	if got := worker(); got != "down" {

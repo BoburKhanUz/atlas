@@ -173,15 +173,26 @@ jobs:
           } > "$RUNNER_TEMP/ci.env"
       - name: Build the images (API and website)
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" build
+      # The built website image stops at start-up in production while the legal
+      # texts are drafts (D7, docs/release/legal-update.md). No network.
+      - name: The website image refuses draft legal texts in production
+        run: |
+          set +e
+          out=$(timeout 120 docker run --rm --network none -e LOOKLY_ENV=production ci-web 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$out"
+          test "$code" -eq 1
+          printf '%s\n' "$out" | grep -q '^LOOKLY_ENV=production refuses to start: the legal texts are not final: '
       # The whole stack of docker-compose.yml (PostgreSQL, lookly migrate, the
       # API, the worker, the website, Caddy), checked through Caddy: routing,
       # security headers, sign-up, an upload, its signed image, its analysis, the reset mail.
       - name: Start the stack and check it through Caddy
         run: |
-          # Wait only on the services with a health check: Compose before v5
-          # refuses --wait for the worker, which has none.
+          # Wait only on the long-running services (they all have a health
+          # check; the worker's is its heartbeat, lookly health --worker).
           docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" up -d --no-build
-          docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" up -d --no-build --wait api web caddy
+          docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" up -d --no-build --wait --wait-timeout 180 api web caddy worker
           python3 -I -B deploy/check-stack.py http://127.0.0.1:3000 --outbox-volume ci_mail-outbox
       # The landing page reads the store links from the API inside the Compose
       # network (LOOKLY_API_INTERNAL_URL); a wrong address would only show
@@ -189,21 +200,74 @@ jobs:
       - name: The website reaches the API inside the stack
         run: |
           docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" exec -T web node -e "$(cat deploy/check-web-api.js)"
+      # The worker's health check (P0-A): healthy while it beats; a frozen
+      # worker whose last beat is 10 minutes old turns unhealthy; healthy again
+      # once it runs. Healthy proves the process is alive and writes to the
+      # database, not that River fetches jobs.
+      - name: The worker's health follows its heartbeat
+        run: |
+          compose() { docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" "$@"; }
+          worker=$(compose ps -q worker)
+          test -n "$worker"
+          health() { docker inspect -f '{{.State.Health.Status}}' "$worker"; }
+          # wait_for <status> <seconds>: polls every 3 s until the worker has it.
+          wait_for() {
+            local limit=$((SECONDS + $2))
+            until [ "$(health)" = "$1" ]; do
+              if [ "$SECONDS" -ge "$limit" ]; then
+                echo "the worker is $(health), not $1, after $2 s"
+                docker inspect -f '{{json .State.Health}}' "$worker"
+                return 1
+              fi
+              sleep 3
+            done
+            echo "the worker is $1"
+          }
+          wait_for healthy 120
+          compose kill -s SIGSTOP worker
+          # The database's user and name are expanded inside the postgres container.
+          # shellcheck disable=SC2016
+          printf '%s\n' "SET lock_timeout = '10s';" "UPDATE \"WorkerHeartbeat\" SET \"beatAt\" = atlas_now() - interval '10 minutes';" \
+            | compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | tee "$RUNNER_TEMP/backdate.txt"
+          grep -qx 'UPDATE 1' "$RUNNER_TEMP/backdate.txt"
+          wait_for unhealthy 150
+          compose kill -s SIGCONT worker
+          wait_for healthy 120
       - name: Logs of the stack
         if: failure()
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" logs --no-color --tail 200
       - name: Stop the stack
         if: always()
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" down -v
-      # deploy/compose.sh: a server runs as staging or production only, and
-      # nothing from the calling shell reaches the containers.
+      # deploy/compose.sh: a server runs as staging or production only, each in
+      # its own Compose project, and nothing from the calling shell reaches the
+      # containers; new-server-env.sh and server-env-check.sh: production needs
+      # its backups and alerts (docs/deploy/production.md).
       - name: The server script's guards
         run: deploy/compose-test.sh
+      - name: shellcheck (the server setup and stack scripts)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/compose.sh deploy/stack.sh deploy/server-env-check.sh deploy/stack-test.sh
+          deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh
+      # The API image built above, run as deploy/compose.sh runs it on a server,
+      # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
+      # PostgreSQL, lookly migrate, the API and the worker start and turn healthy
+      # (the website and Caddy run in the stack check above, as development).
+      - name: A staging stack starts (project atlas)
+        run: deploy/stack-test.sh staging
+      # Production: PostgreSQL and lookly migrate run; the API and the worker
+      # stop at start-up only for the draft legal texts (D7: no production start
+      # before the lawyer's texts), so the settings' own checks passed (the later
+      # start-up steps are not reached); each staging-only setting, one at a
+      # time, stops them with exit 2 and its own message instead.
+      - name: A production stack refuses each staging-only setting (project lookly-production)
+        run: deploy/stack-test.sh production
       - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance
         run: |
           # Same throwaway values plus a server's settings; nothing is stored.
           { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > "$RUNNER_TEMP/server.env"
-          docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
+          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
           # Lookly's Caddy as on a server (behind the entrance, believing its X-Forwarded-For).
           docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -217,6 +281,62 @@ jobs:
           printf 'staging.example.com {\n\treverse_proxy lookly-caddy:80\n}\n' > "$RUNNER_TEMP/edge/sites/lookly.caddy"
           docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  ops:
+    # Backups (deploy/backup, ADR 0021): the backup image is built and
+    # deploy/backup/test.sh runs inside it, against PostgreSQL 16 and a local
+    # directory as the off-site remote: a backup checked by a full restore,
+    # encrypted to two keys and decrypted with each, a wrong key, a changed
+    # file, a failed upload and its failure ping (no personal data in it),
+    # refused settings, prune with fixed dates, the live restore's refusals,
+    # order of steps and a restore over tables newer than the backup. No network
+    # service and no real key: the test makes its own keys and deletes them.
+    name: ops (backup image, backup, restore, prune)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lookly_ops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d lookly_ops"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: shellcheck (the backup scripts and the settings prompt)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/backup.sh deploy/new-server-env.sh deploy/backup/lib.sh deploy/backup/backup.sh
+          deploy/backup/prune.sh deploy/backup/restore.sh deploy/backup/test.sh deploy/stack.sh
+      - name: The timer's schedule is valid (03:15 Tashkent)
+        run: systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' deploy/systemd/lookly-backup.timer)"
+      - name: The backup service in Compose (profile ops), alone and with the server overlay
+        run: |
+          # Throwaway values; nothing is stored.
+          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\nATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' > "$RUNNER_TEMP/ops.env"
+          docker compose --env-file "$RUNNER_TEMP/ops.env" --profile ops config --quiet
+          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/ops.env" --profile ops config --format json > "$RUNNER_TEMP/ops.json"
+          jq -e '.services.backup.environment.LOOKLY_ENV == "staging"' "$RUNNER_TEMP/ops.json"
+      - name: Build the backup image
+        run: docker build -t lookly-backup:ci deploy/backup
+      - name: The image's tools
+        run: docker run --rm lookly-backup:ci sh -c 'age --version && rclone version | head -n 1 && curl --version | head -n 1 && pg_dump --version'
+      - name: Backup, restore and prune tests, inside the image
+        run: >-
+          docker run --rm --network host -v "$PWD:/repo:ro"
+          -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER=ci -e PGPASSWORD=ci
+          lookly-backup:ci /repo/deploy/backup/test.sh
 
   secret-scan:
     name: secret-scan (gitleaks)
@@ -318,6 +438,26 @@ jobs:
         run: pipx run zizmor==1.14.2 --offline .github/workflows
       - name: Project skills are well-formed
         run: python3 -I .github/scripts/check_skills.py
+
+  monitor:
+    # The server monitor (deploy/monitor, docs/deploy/monitoring.md): shellcheck
+    # (pinned image) and its tests, which put fakes for curl, docker, df,
+    # openssl, flock and the clock first on PATH. No network, no secret.
+    name: monitor (shellcheck, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
+          deploy/monitor/monitor.sh deploy/monitor/test.sh deploy/new-server-env.sh deploy/stack.sh
+      - name: Monitor tests
+        run: deploy/monitor/test.sh
 
   mobile:
     # Flutter app (apps/mobile). Pinned toolchain; no secrets: the debug APK

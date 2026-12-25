@@ -150,8 +150,10 @@ services:
     volumes:
       - uploads:/data/uploads
       - mail-outbox:/data/mail-outbox
+    # Its heartbeat in the database, at most 120 s old (P0-A); the timings
+    # are the image's.
     healthcheck:
-      disable: true
+      test: ["CMD", "/lookly", "health", "--worker"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -165,6 +167,9 @@ services:
       context: ./apps/web
     environment:
       LOOKLY_API_INTERNAL_URL: http://api:8080
+      # The API's environment: a production website refuses to start while
+      # the legal texts are drafts (D7; docs/release/legal-update.md).
+      LOOKLY_ENV: ${LOOKLY_ENV:-development}
 
   caddy:
     image: caddy:2.11-alpine
@@ -184,6 +189,43 @@ services:
       api:
         condition: service_healthy
       web:
+        condition: service_healthy
+
+  # Backups (docs/deploy/backups.md, ADR 0021): never started by `up`; run as
+  # `deploy/compose.sh run --rm -T --build backup backup.sh` by deploy/backup.sh
+  # and the daily systemd timer, and for prune.sh and restore.sh. It reads the
+  # database over the network and the images read-only; the encrypted copies
+  # are kept 2 days in deploy/backups and sent to LOOKLY_BACKUP_REMOTE.
+  backup:
+    build:
+      context: ./deploy/backup
+    image: lookly-backup
+    profiles: ["ops"]
+    environment:
+      LOOKLY_ENV: ${LOOKLY_ENV:-development}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-atlas}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGDATABASE: ${POSTGRES_DB:-atlas}
+      LOOKLY_BACKUP_AGE_RECIPIENTS: ${LOOKLY_BACKUP_AGE_RECIPIENTS:-}
+      LOOKLY_BACKUP_REMOTE: ${LOOKLY_BACKUP_REMOTE:-}
+      LOOKLY_BACKUP_S3_ENDPOINT: ${LOOKLY_BACKUP_S3_ENDPOINT:-}
+      LOOKLY_BACKUP_S3_REGION: ${LOOKLY_BACKUP_S3_REGION:-}
+      LOOKLY_BACKUP_S3_ACCESS_KEY_ID: ${LOOKLY_BACKUP_S3_ACCESS_KEY_ID:-}
+      LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY: ${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      LOOKLY_BACKUP_PING_URL: ${LOOKLY_BACKUP_PING_URL:-}
+      LOOKLY_BACKUP_KEEP_DAILY: ${LOOKLY_BACKUP_KEEP_DAILY:-}
+      LOOKLY_BACKUP_KEEP_WEEKLY: ${LOOKLY_BACKUP_KEEP_WEEKLY:-}
+      LOOKLY_BACKUP_KEEP_MONTHLY: ${LOOKLY_BACKUP_KEEP_MONTHLY:-}
+      LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS: ${LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS:-}
+      LOOKLY_BACKUP_DIR: /backups
+      LOOKLY_BACKUP_UPLOADS_DIR: /uploads
+    volumes:
+      - uploads:/uploads:ro
+      - ./deploy/backups:/backups
+    depends_on:
+      postgres:
         condition: service_healthy
 
 volumes:

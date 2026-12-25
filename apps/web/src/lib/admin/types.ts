@@ -67,7 +67,7 @@ export type AdminSystemStatus = {
   checkedAt: string
   api: { state: StatusState; version: string; startedAt: string }
   database: { state: StatusState; pingMs: number | null }
-  worker: { state: StatusState; leaderUntil: string | null }
+  worker: { state: StatusState; leaderUntil: string | null; beatAt: string | null }
   storage: { state: StatusState; checkMs: number | null; checkedAt: string }
   openai: { state: StatusState; calls: number; failed: number; medianMs: number | null }
   jobs: { kind: JobKind; intervalMinutes: number; lastSuccessAt: string | null; state: StatusState }[]

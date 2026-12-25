@@ -9,7 +9,7 @@ type Status = {
   checkedAt: string
   api: { state: State; version: string; startedAt: string }
   database: { state: State; pingMs: number | null }
-  worker: { state: State; leaderUntil: string | null }
+  worker: { state: State; leaderUntil: string | null; beatAt: string | null }
   storage: { state: State; checkMs: number | null; checkedAt: string }
   openai: { state: State; calls: number; failed: number; medianMs: number | null }
   jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads' | 'stylist_end_abandoned_answers'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
@@ -35,7 +35,7 @@ function sample(real: Status): Status {
     checkedAt: '2026-12-05T10:30:00Z',
     api: { state: 'ok', version: '1.4.0', startedAt: '2026-12-01T03:00:00Z' },
     database: { state: 'slow', pingMs: 340 },
-    worker: { state: 'down', leaderUntil: null },
+    worker: { state: 'down', leaderUntil: null, beatAt: '2026-12-05T10:27:59Z' },
     storage: { state: 'ok', checkMs: 12, checkedAt: '2026-12-05T10:29:40Z' },
     openai: { state: 'unknown', calls: 0, failed: 0, medianMs: null },
     jobs: [
@@ -86,6 +86,9 @@ test.describe('admin system status', () => {
       await expect(card(page, name), name).toContainText(STATE[s[key].state])
     }
     await expect(card(page, 'API')).toContainText(s.api.version)
+    // The suite's worker beats from its start (P0-A).
+    expect(s.worker.beatAt).not.toBeNull()
+    await expect(card(page, 'Fon ishlari')).toContainText('Oxirgi signal:')
     const rows = card(page, 'Rejali ishlar').locator('tbody tr')
     await expect(rows).toHaveCount(s.jobs.length)
     for (const [i, j] of s.jobs.entries()) await expect(rows.nth(i)).toContainText(JOB[j.kind])
@@ -113,6 +116,7 @@ test.describe('admin system status', () => {
     await expect(card(page, 'Ma’lumotlar bazasi')).toContainText('Javob vaqti: 340 ms')
     await expect(card(page, 'Fon ishlari')).toContainText('Ishlamayapti')
     await expect(card(page, 'Fon ishlari')).toContainText('Yetakchi yo‘q')
+    await expect(card(page, 'Fon ishlari')).toContainText('Oxirgi signal: 2 daqiqa oldin') // 10:27:59 to 10:30:00, rounded down
     await expect(card(page, 'Fayl ombori')).toContainText('Ishlayapti')
     await expect(card(page, 'Fayl ombori')).toContainText('Tekshiruv: 12 ms')
     await expect(card(page, 'Fayl ombori')).toContainText('Tekshirilgan: 05.12.2026 15:29')
@@ -167,7 +171,7 @@ test.describe('admin system status', () => {
       await route.fulfill({
         json: {
           ...s,
-          worker: { state: 'ok', leaderUntil: '2026-12-05T10:31:00Z' },
+          worker: { state: 'ok', leaderUntil: '2026-12-05T10:31:00Z', beatAt: '2026-12-05T10:29:35Z' },
           openai: { state: 'slow', calls: 1204, failed: 300, medianMs: 16250 },
           versions: { ...s.versions, minAppVersion: '1.2.0' },
         },
@@ -176,6 +180,7 @@ test.describe('admin system status', () => {
     })
     await openStatus(page)
     await expect(card(page, 'Fon ishlari')).toContainText('Yetakchi: 05.12.2026 15:31 gacha')
+    await expect(card(page, 'Fon ishlari')).toContainText('Oxirgi signal: 25 soniya oldin')
     await expect(card(page, 'OpenAI')).toContainText('Sekin')
     await expect(card(page, 'OpenAI')).toContainText('So‘nggi 15 daqiqa: 1 204 so‘rov, 300 xato (24,9%)') // 300 of 1 204
     await expect(card(page, 'OpenAI')).toContainText('Mediana: 16 250 ms')
@@ -189,7 +194,7 @@ test.describe('admin system status', () => {
         json: {
           ...s,
           database: { state: 'down', pingMs: null },
-          worker: { state: 'down', leaderUntil: '2026-12-05T10:20:00Z' }, // ended before checkedAt 10:30
+          worker: { state: 'down', leaderUntil: '2026-12-05T10:20:00Z', beatAt: null }, // ended before checkedAt 10:30; no heartbeat yet
           storage: { state: 'unknown', checkMs: null, checkedAt: '2026-12-05T10:30:00Z' },
           openai: { state: 'down', calls: 3, failed: 3, medianMs: null },
           jobs: [],
@@ -200,6 +205,7 @@ test.describe('admin system status', () => {
     await openStatus(page)
     await expect(card(page, 'Ma’lumotlar bazasi')).toContainText('Javob yo‘q')
     await expect(card(page, 'Fon ishlari')).toContainText('Yetakchi yo‘q (muddati 05.12.2026 15:20 da tugagan)')
+    await expect(card(page, 'Fon ishlari')).toContainText('Signal yo‘q')
     await expect(card(page, 'Fayl ombori')).toContainText('Hozircha ma’lumot yo‘q')
     await expect(card(page, 'Fayl ombori')).not.toContainText('Javob yo‘q')
     await expect(card(page, 'OpenAI')).toContainText('So‘nggi 15 daqiqa: 3 so‘rov, 3 xato (100%)')

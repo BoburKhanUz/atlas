@@ -6853,7 +6853,8 @@
             "additionalProperties": false,
             "required": [
               "state",
-              "leaderUntil"
+              "leaderUntil",
+              "beatAt"
             ],
             "properties": {
               "state": {
@@ -6865,6 +6866,14 @@
                   "null"
                 ],
                 "format": "date-time"
+              },
+              "beatAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "The worker's last heartbeat (written every 30 seconds, apart from River; `lookly health --worker` fails when it is older than 120 seconds); null before any. Its age is checkedAt minus beatAt. It does not change the state."
               }
             },
             "description": "The worker: down when no River leader holds a lease that ended less than 2 minutes ago, or a scheduled job is down."

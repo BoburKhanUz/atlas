@@ -5,7 +5,10 @@
 # deploy/compose.sh, which adds the base file, this file and deploy/server.env:
 #   deploy/compose.sh up -d --build
 
-name: atlas
+# The environment's own project (deploy/stack.sh: staging "atlas", production
+# "lookly-production"), set by deploy/compose.sh: the overlay used without it
+# stops here rather than run a stack under a wrong name.
+name: ${LOOKLY_COMPOSE_PROJECT:?Run the server stack through deploy/compose.sh, which names the Compose project for LOOKLY_ENV}
 
 x-logging: &logging
   driver: json-file
@@ -47,6 +50,16 @@ services:
   web:
     restart: unless-stopped
     logging: *logging
+    environment:
+      # The API's environment: a production website refuses to start while
+      # the legal texts are drafts (docs/release/legal-update.md).
+      LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
+
+  # One run at a time (deploy/backup.sh, docs/deploy/backups.md): no restart.
+  backup:
+    logging: *logging
+    environment:
+      LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
 
   caddy:
     restart: unless-stopped

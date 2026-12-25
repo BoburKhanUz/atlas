@@ -59,6 +59,18 @@ export function formatInterval(minutes: number): string {
   return minutes >= 60 && minutes % 60 === 0 ? `Har ${minutes / 60} soatda` : `Har ${minutes} daqiqada`
 }
 
+/**
+ * How long before checkedAt the worker's last heartbeat was (P0-A), in the largest whole unit up to days, rounded
+ * down: "25 soniya", "2 daqiqa", "47 soat", "2 kun". A beat stamped after checkedAt reads "0 soniya".
+ */
+export function beatAge(beatAt: string, checkedAt: string): string {
+  const seconds = Math.max(0, Math.floor((Date.parse(checkedAt) - Date.parse(beatAt)) / 1000))
+  if (seconds < 60) return `${seconds} soniya`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} daqiqa`
+  if (seconds < 48 * 3600) return `${Math.floor(seconds / 3600)} soat`
+  return `${formatCount(Math.floor(seconds / 86400))} kun`
+}
+
 /** Milliseconds as seconds with one decimal: "1,2 s". */
 export function formatSeconds(ms: number): string {
   return `${decimal(ms / 1000, 1)} s`
