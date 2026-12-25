@@ -178,7 +178,10 @@ cd /opt/lookly
 sudo deploy/backup/restore.sh --live --i-have-owner-approval --identity - --id 20261224T221500Z-daily
 ```
 
-In order, it:
+It does not run while a deployment or a backup runs: it takes the same lock
+(`/run/lookly-deploy.lock`) and, if that is held, stops at once with "a deployment or a
+backup is running" and changes nothing; run it again later. It holds the lock until it
+ends, so no deployment or timer backup starts in the middle. In order, it:
 
 1. **checks, with nothing stopped**: the chosen backup is fetched, its checksums
    compared, it is decrypted with your key, its environment must be this server's
@@ -187,10 +190,13 @@ In order, it:
 2. stops the api and the worker (the website shows the API as down);
 3. takes a fresh backup of the current data (`pre-restore`; if that fails, nothing is
    restored and the api and worker start again);
-4. restores the database in **one transaction** (all or nothing): every schema is
-   dropped first, so tables added after the backup (by a newer migration) do not
-   survive, then the backup is restored, then its tables and row counts must be exactly
-   the manifest's, or the whole transaction is rolled back;
+4. restores the database in **one transaction** (all or nothing): the backup is first
+   written out as SQL, and if that fails nothing is touched; then every schema is
+   dropped, so tables added after the backup (by a newer migration) do not survive,
+   the backup is restored, and its tables and row counts must be exactly the
+   manifest's, or the whole transaction is rolled back. If another session holds a
+   table (for example one left open in a transaction), the restore gives up after 60
+   seconds ("lock timeout") instead of waiting for ever, and nothing is changed;
 5. replaces the photos;
 6. starts the api and the worker.
 

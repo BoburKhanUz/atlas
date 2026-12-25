@@ -16,10 +16,13 @@
 #       runs every check that can refuse (the backup's environment against
 #       LOOKLY_ENV, the checksums, the key, the database connection) with
 #       nothing stopped; then stops the api and the worker, takes a fresh backup
-#       (reason pre-restore) and only then restores. The database is emptied
-#       (every schema dropped) and restored in one transaction, which ends with
-#       a check that its tables and row counts are exactly the backup's: all or
-#       nothing, and no table newer than the backup survives it.
+#       (reason pre-restore) and only then restores. The whole run holds the
+#       deployment lock (/run/lookly-deploy.lock; refused at once when a
+#       deployment or a backup holds it). The database is emptied (every schema
+#       dropped) and restored in one transaction with a lock timeout
+#       (LOOKLY_RESTORE_LOCK_TIMEOUT, 60s), which ends with a check that its
+#       tables and row counts are exactly the backup's: all or nothing, and no
+#       table newer than the backup survives it.
 #
 # --identity - reads the key from the terminal without echo (or from standard
 # input); a file is read and left alone. The key stays in memory: never on a
@@ -97,6 +100,13 @@ if [[ -z $local_run ]]; then
     printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup restore.sh --local --drill "${pass[@]}"
     exit
   fi
+  # Not while a deployment or a backup runs, and none starts during the
+  # restore: the same lock as deploy/remote-deploy.sh and the backup timer,
+  # held (descriptor 9) until this script ends. It does not wait: a backup
+  # may hold it for hours.
+  lock=${LOOKLY_DEPLOY_LOCK:-/run/lookly-deploy.lock}
+  exec 9>"$lock" || die "cannot open the lock $lock (run this with sudo)"
+  flock -n 9 || die "a deployment or a backup is running (it holds $lock); nothing was stopped or changed. Run this again when it has finished"
   log "Live restore of $id: the checks first, with nothing stopped"
   if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup \
     restore.sh --local --live --i-have-owner-approval --check "${pass[@]}"; then
@@ -157,7 +167,17 @@ else
   require_remote
   if [[ -z $id ]]; then
     listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE (rclone's error is above); no backup was read"
-    id=$(sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort | tail -n 1)
+    # The newest complete backup, not dated in the future (as prune.sh).
+    now=$(date -u +%s)
+    while IFS= read -r candidate; do
+      [[ -n $candidate ]] || continue
+      if (($(id_epoch "$candidate") > now)); then
+        log "skipping $candidate: dated in the future"
+        continue
+      fi
+      id=$candidate
+      break
+    done < <(sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort -r)
     [[ -n $id ]] || die "no complete backup on $REMOTE"
   fi
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
@@ -220,6 +240,8 @@ fi
 
 # ── Live restore (approved; on a server the api and the worker are stopped) ─
 [[ -n ${PGDATABASE:-} ]] || die "PGDATABASE is not set: which database to restore into?"
+lock_timeout=${LOOKLY_RESTORE_LOCK_TIMEOUT:-60s}
+[[ $lock_timeout =~ ^[1-9][0-9]{0,5}(ms|s|min)$ ]] || die "LOOKLY_RESTORE_LOCK_TIMEOUT must be such as 60s, not '$lock_timeout'"
 if [[ -z $check_only ]]; then
   uploads_target=${uploads_target:-${LOOKLY_BACKUP_UPLOADS_DIR:-}}
   [[ -n $uploads_target && -d $uploads_target && -w $uploads_target ]] ||
@@ -232,12 +254,18 @@ if [[ -n $check_only ]]; then
 fi
 
 log "Restoring the database $PGDATABASE: every schema dropped, the backup restored, its tables and row counts checked, in one transaction (all or nothing)"
-# The SQL that runs inside psql's single transaction: empty the database, the
-# backup as pg_restore writes it out, then the check that makes any difference
-# from the manifest (a table newer than the backup, a missing row) roll the
-# whole restore back. pg_restore failing midway also rolls it back.
-{
-  cat <<'SQL'
+# pg_restore writes the backup out as SQL first; only when that succeeded does
+# psql start. psql then runs three files in one transaction, each read on its
+# own, so the final check runs as SQL whatever state the backup's file ends in
+# (even inside a COPY block): empty the database, the backup, then the check
+# that rolls everything back on any difference from the manifest (a table
+# newer than the backup, a missing row).
+pg_restore --no-owner --exit-on-error -f "$work/restore.sql" "$work/db.dump" ||
+  die "pg_restore could not write out the backup (its error is above); the database was not touched"
+cat >"$work/prelude.sql" <<'SQL'
+-- Another session holding a table (one left idle in a transaction, say) makes
+-- the restore fail after this long instead of waiting for ever.
+SET lock_timeout = :'lock_timeout';
 DO $empty$
 DECLARE s name;
 BEGIN
@@ -250,10 +278,7 @@ GRANT USAGE ON SCHEMA public TO PUBLIC;
 COMMENT ON SCHEMA public IS 'standard public schema';
 SELECT set_config('lookly.restore_expected', :'expected', true);
 SQL
-  if ! pg_restore --no-owner --exit-on-error -f - "$work/db.dump"; then
-    printf '%s\n' "DO \$\$BEGIN RAISE EXCEPTION 'pg_restore failed: the restore is rolled back'; END\$\$;"
-  fi
-  cat <<SQL
+cat >"$work/check.sql" <<SQL
 DO \$check\$
 DECLARE
   want text := current_setting('lookly.restore_expected');
@@ -269,8 +294,10 @@ BEGIN
   END IF;
 END \$check\$;
 SQL
-} | with_db psql -X -q -v ON_ERROR_STOP=1 --single-transaction -v expected="$(cat "$work/rows.manifest")" -f - ||
-  die "the database restore failed and was rolled back: the database is as it was before (the error is above)"
+with_db psql -X -q -v ON_ERROR_STOP=1 --single-transaction -v expected="$(cat "$work/rows.manifest")" \
+  -v lock_timeout="$lock_timeout" -f "$work/prelude.sql" -f "$work/restore.sql" -f "$work/check.sql" </dev/null ||
+  die "the database restore failed and was rolled back: the database is as it was before (the error is above; 'lock timeout' means another session holds a table: end it and try again)"
+rm -f "$work/restore.sql"
 log "Database restored; its tables are exactly the backup's $tables, with the same row counts"
 find "$uploads_target" -mindepth 1 -delete
 tar -xzf "$work/uploads.tar.gz" -C "$uploads_target"

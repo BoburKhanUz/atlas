@@ -65,9 +65,11 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
    records the result and the opening key's public key in `drills.log`; a live restore
    refuses without `--i-have-owner-approval` and an explicit `--id`, runs every check that
    can refuse (environment, checksums, key, database connection) before stopping
-   anything, then stops the api and the worker, takes a `pre-restore` backup, and in one
-   transaction drops every schema, restores the backup and checks that the tables and row
-   counts are exactly the manifest's (so tables newer than the backup do not survive and
+   anything, holding the deployment lock for the whole run (refusing at once when a
+   deployment or backup holds it), then stops the api and the worker, takes a `pre-restore` backup, and in one
+   transaction (with a lock timeout) drops every schema, restores the backup from the SQL
+   pg_restore wrote out completely beforehand, and checks, from its own file, that the
+   tables and row counts are exactly the manifest's (so tables newer than the backup do not survive and
    goose's version table matches the restored schema). The private key is read at a
    hidden prompt (or from a file the operator gives) and passed to age on standard input
    only; the owner's drill runs on the owner's own computer.

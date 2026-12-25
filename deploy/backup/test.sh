@@ -80,6 +80,8 @@ CREATE UNLOGGED TABLE cache (k text PRIMARY KEY, v text);
 INSERT INTO cache SELECT 'k' || g, 'v' FROM generate_series(1, 5) g;
 CREATE TABLE "Weird name ""quoted""" (id int);
 INSERT INTO "Weird name ""quoted""" VALUES (1), (2);
+CREATE TABLE notes (line text);
+INSERT INTO notes SELECT 'note ' || g FROM generate_series(1, 10) g;
 -- goose's version table, as lookly migrate keeps it: migrations 1 to 21.
 CREATE TABLE goose_db_version (id serial PRIMARY KEY, version_id bigint NOT NULL,
   is_applied boolean NOT NULL, tstamp timestamp DEFAULT now());
@@ -87,7 +89,7 @@ INSERT INTO goose_db_version (version_id, is_applied) SELECT g, true FROM genera
 SQL
 # The row counts the manifest must carry, by name in byte order.
 printf '%s\t%s\n' 'public."User"' 57 'public."WardrobeItem"' 311 'public."Weird name ""quoted"""' 2 \
-  public.cache 5 public.empty_table 0 public.goose_db_version 21 river.river_job 23 >"$tmp/rows.expected"
+  public.cache 5 public.empty_table 0 public.goose_db_version 21 public.notes 10 river.river_job 23 >"$tmp/rows.expected"
 cut -f 1 "$tmp/rows.expected" >"$tmp/tables.expected"
 
 head -c 3000 /dev/urandom >"$tmp/uploads/a/1.webp"
@@ -156,10 +158,10 @@ for f in db.dump.age uploads.tar.gz.age manifest.txt; do
   check "the remote holds $f" test -s "$R/$id/$f"
   check "the local copy holds $f" test -s "$tmp/local/$id/$f"
 done
-check "restore before encryption ran: a full restore into a throwaway server" has "$tmp/b1.log" "a full restore into a throwaway server, row counts of all 7 tables match"
+check "restore before encryption ran: a full restore into a throwaway server" has "$tmp/b1.log" "a full restore into a throwaway server, row counts of all 8 tables match"
 check "pg_restore --list read the dump first" has "$tmp/b1.log" "dump entries"
 awk -F '\t' '$1 == "rows" { print $2 "\t" $3 }' "$R/$id/manifest.txt" >"$tmp/rows.manifest" || true
-check "the manifest's row counts are the source's (57, 311, 2, 5, 0, 21, 23)" same "$tmp/rows.expected" "$tmp/rows.manifest"
+check "the manifest's row counts are the source's (57, 311, 2, 5, 0, 21, 10, 23)" same "$tmp/rows.expected" "$tmp/rows.manifest"
 check "the manifest counts 4 images and 2 recipients" sh -c "grep -qx 'uploads_files	4' '$R/$id/manifest.txt' && grep -qx 'recipients	2' '$R/$id/manifest.txt'"
 check "both files are age-encrypted" sh -c "for f in '$R/$id/db.dump.age' '$R/$id/uploads.tar.gz.age'; do [ \"\$(head -c 21 \"\$f\")\" = age-encryption.org/v1 ] || exit 1; done"
 check "no plain dump or archive is left anywhere" test -z "$(find "$tmp/remote" "$tmp/local" -type f \( -name '*.dump' -o -name '*.tar.gz' \))"
@@ -235,6 +237,19 @@ run_backup "$tmp/b13.log" PATH="$tmp/fault-rclone:$tmp/fake:$PATH" CORRUPT='*/ma
 check "a manifest that reads back changed fails the backup" refused "$rc" "$tmp/b13.log" "differs from the local file"
 check "... and leaves no manifest.txt: prune sees an unfinished folder" test "$(manifests "$tmp/remote-readback")" = 0
 
+# The bucket's secret reaches rclone only: pg_dump (here a fake that records
+# its environment, then stops the run) never sees it.
+mkdir -p "$tmp/fault-env"
+cat >"$tmp/fault-env/pg_dump" <<'EOF'
+#!/bin/sh
+if [ -n "${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY+set}" ]; then echo present; else echo absent; fi >"$ENV_LOG"
+exit 1
+EOF
+chmod 755 "$tmp/fault-env/pg_dump"
+run_backup "$tmp/b16.log" PATH="$tmp/fault-env:$tmp/fake:$PATH" ENV_LOG="$tmp/env.log" LOOKLY_BACKUP_REMOTE=offsite:bucket-test/test \
+  LOOKLY_BACKUP_S3_ENDPOINT=https://127.0.0.1:9 LOOKLY_BACKUP_S3_ACCESS_KEY_ID=test-id LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=test-secret-value -- >/dev/null && rc=0 || rc=$?
+check "the bucket's secret is not in the PostgreSQL programs' environment" sh -c "[ $rc != 0 ] && [ \"\$(cat '$tmp/env.log')\" = absent ]"
+
 echo "== decrypt and restore with either key"
 restore_local "$tmp/d1.log" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
 check "drill with key 1 (owner) passes: rows and images match" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d1.log'"
@@ -285,6 +300,11 @@ restore_local "$tmp/d6.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-manifest/test" -- 
 check "the drill compares row counts: a manifest saying 6 rows for 5 fails it" refused "$rc" "$tmp/d6.log" "DRILL FAILED: the restored row counts differ"
 restore_local "$tmp/d5.log" -- --drill --identity "$tmp/keys/k1" --source "$tmp/local/$id" && rc=0 || rc=$?
 check "a drill from a folder (--source) passes" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED' '$tmp/d5.log'"
+cp -R "$tmp/remote" "$tmp/remote-future"
+mkdir -p "$tmp/remote-future/test/20270301T221500Z-daily"
+echo junk >"$tmp/remote-future/test/20270301T221500Z-daily/manifest.txt"
+restore_local "$tmp/d11.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-future/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
+check "the drill's 'newest' skips a folder dated in the future" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d11.log' && grep -qF 'skipping 20270301T221500Z-daily' '$tmp/d11.log'"
 restore_local "$tmp/d9.log" LOOKLY_BACKUP_REMOTE="$tmp/nowhere/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
 check "a remote that cannot be listed is an error, not 'no backup'" refused "$rc" "$tmp/d9.log" "cannot list $tmp/nowhere/test"
 
@@ -320,6 +340,8 @@ run_backup "$tmp/b7.log" LOOKLY_BACKUP_REMOTE=offsite:bucket/test -- >/dev/null 
 check "the bucket without its S3 settings: refused" refused "$rc" "$tmp/b7.log" "LOOKLY_BACKUP_S3_ENDPOINT is empty"
 run_backup "$tmp/b14.log" LOOKLY_BACKUP_REMOTE="$tmp/remote/production" -- >/dev/null && rc=0 || rc=$?
 check "a remote path of another environment: refused (backup)" refused "$rc" "$tmp/b14.log" "must end in /test"
+run_backup "$tmp/b17.log" LOOKLY_BACKUP_REMOTE="$tmp/remote/xtest" -- >/dev/null && rc=0 || rc=$?
+check "a remote path that only ends in the environment's letters (/xtest): refused" refused "$rc" "$tmp/b17.log" "must end in /test"
 run_backup "$tmp/b15.log" LOOKLY_ENV= -- >/dev/null && rc=0 || rc=$?
 check "no LOOKLY_ENV: refused (backup)" refused "$rc" "$tmp/b15.log" "LOOKLY_ENV"
 run_backup "$tmp/b8.log" -- --reason weekly >/dev/null && rc=0 || rc=$?
@@ -452,6 +474,16 @@ host_restore "$tmp/l9.log" COMPOSE_FAIL_RESTORE=1 -- --live --i-have-owner-appro
 check "a failed restore says the app is down and how to start it" sh -c \
   "[ $rc != 0 ] && grep -qF 'STOPPED' '$tmp/l9.log' && grep -qF 'sudo deploy/compose.sh up -d api worker' '$tmp/l9.log' && ! grep -qx 'up -d api worker' '$tmp/compose.log'"
 
+# One thing at a time: a deployment or a backup holds the deploy lock.
+exec 8>"$tmp/deploy.lock"
+flock -n 8
+host_restore "$tmp/l15.log" LOOKLY_DEPLOY_LOCK="$tmp/deploy.lock" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+check "the deploy lock held by a deployment or a backup: refused, nothing stopped" sh -c \
+  "[ $rc != 0 ] && grep -qF 'a deployment or a backup is running' '$tmp/l15.log' && [ ! -e '$tmp/compose.log' ]"
+exec 8>&-
+host_restore "$tmp/l16.log" LOOKLY_DEPLOY_LOCK="$tmp/deploy.lock" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+check "the lock free again: the restore runs" sh -c "[ $rc = 0 ] && [ \"\$(wc -l <'$tmp/compose.log')\" = 5 ]"
+
 echo "== live restore: the database"
 createdb "$live"
 psql -X -q -v ON_ERROR_STOP=1 -d "$live" <<'SQL'
@@ -492,18 +524,62 @@ check "a backup whose environment is unknown is refused" refused "$rc" "$tmp/l11
 live_restore "$tmp/l12.log" -- --check && rc=0 || rc=$?
 check "--check passes the checks and changes nothing" sh -c "[ $rc = 0 ] && grep -qF 'checks passed' '$tmp/l12.log'"
 check "... nothing changed" unchanged
-# The check inside the restore's transaction has teeth: one extra table rolls
-# the whole restore back.
-mkdir -p "$tmp/fault-extra"
-cat >"$tmp/fault-extra/pg_restore" <<EOF
+# pg_restore fakes for the live restore: the real one writes the backup's SQL
+# to the file after -f, then the fake changes that file.
+fake_pg_restore() { # fake_pg_restore <dir> <shell lines run on "$out" after the real pg_restore>
+  mkdir -p "$1"
+  cat >"$1/pg_restore" <<EOF
 #!/bin/sh
+out=; prev=
+for a in "\$@"; do [ "\$prev" = -f ] && out=\$a; prev=\$a; done
 $real_pg_restore "\$@" || exit \$?
-case " \$* " in *" -f - "*) echo 'CREATE TABLE public.sneaky_extra (id int);' ;; esac
+[ -n "\$out" ] || exit 0
+$2
 EOF
-chmod 755 "$tmp/fault-extra/pg_restore"
+  chmod 755 "$1/pg_restore"
+}
+# cut_after <COPY line start> <exit code>: the file ends 3 rows into that
+# table's COPY block, as when pg_restore dies there.
+cut_after() { printf '%s\n' "awk -v pat='^COPY $1 ' '{ print } \$0 ~ pat { n = 1 } n && ++m > 3 { exit }' \"\$out\" >\"\$out.cut\" && mv \"\$out.cut\" \"\$out\"" "exit $2"; }
+fake_pg_restore "$tmp/fault-extra" "echo 'CREATE TABLE public.sneaky_extra (id int);' >>\"\$out\""
 live_restore "$tmp/l13.log" PATH="$tmp/fault-extra:$PATH" -- && rc=0 || rc=$?
 check "an extra table after the restore fails it" refused "$rc" "$tmp/l13.log" "sneaky_extra"
 check "... and rolls it all back: the data from before is still there" unchanged
+fake_pg_restore "$tmp/fault-cut1" "$(cut_after public.notes 1)"
+live_restore "$tmp/l17.log" PATH="$tmp/fault-cut1:$PATH" -- && rc=0 || rc=$?
+check "pg_restore dying inside the COPY of a one-column table: refused" refused "$rc" "$tmp/l17.log" "pg_restore could not write out the backup"
+check "... the data from before is intact" unchanged
+fake_pg_restore "$tmp/fault-cut2" "$(cut_after 'public."User"' 1)"
+live_restore "$tmp/l18.log" PATH="$tmp/fault-cut2:$PATH" -- && rc=0 || rc=$?
+check "pg_restore dying inside the COPY of a multi-column table: refused" refused "$rc" "$tmp/l18.log" "pg_restore could not write out the backup"
+check "... the data from before is intact" unchanged
+# Should pg_restore end inside a COPY block yet report success, the check
+# still runs as SQL (its own file) and rolls the restore back.
+fake_pg_restore "$tmp/fault-cut0" "$(cut_after public.notes 0)"
+live_restore "$tmp/l19.log" PATH="$tmp/fault-cut0:$PATH" -- && rc=0 || rc=$?
+check "a backup's SQL that ends inside a COPY block, reported as fine: rolled back by the check" sh -c \
+  "[ $rc != 0 ] && grep -qF 'the restored database differs from the backup' '$tmp/l19.log' && grep -qF 'rolled back' '$tmp/l19.log'"
+check "... the data from before is intact, no SQL lines stored as rows" unchanged
+# A session left idle in a transaction, holding a table: the restore gives up
+# after its lock timeout instead of hanging, and changes nothing.
+mkfifo "$tmp/holder.sql"
+psql -X -q -d "$live" -f "$tmp/holder.sql" >"$tmp/holder.log" 2>&1 &
+holder=$!
+exec 7>"$tmp/holder.sql"
+printf '%s\n' 'BEGIN;' 'LOCK TABLE "User" IN ACCESS SHARE MODE;' >&7
+for _ in $(seq 1 50); do
+  [[ $(sql "$live" "SELECT count(*) FROM pg_stat_activity WHERE datname = '$live' AND state = 'idle in transaction'") == 1 ]] && break
+  sleep 0.2
+done
+start=$(date +%s)
+live_restore "$tmp/l20.log" LOOKLY_RESTORE_LOCK_TIMEOUT=1s -- && rc=0 || rc=$?
+took=$(($(date +%s) - start))
+check "a table held by an idle transaction: the restore stops at its lock timeout" sh -c \
+  "[ $rc != 0 ] && grep -qF 'lock timeout' '$tmp/l20.log' && [ $took -lt 30 ]"
+check "... the data from before is intact" unchanged
+printf '%s\n' 'COMMIT;' >&7
+exec 7>&-
+wait "$holder" || true
 live_restore "$tmp/l7.log" -- && rc=0 || rc=$?
 check "approved live restore over newer tables (one with a foreign key) succeeds" sh -c "[ $rc = 0 ] && grep -qF 'Live restore of $id done' '$tmp/l7.log'"
 check "the newer tables and schema are gone" test "$(sql "$live" "SELECT to_regclass('newer_with_fk') IS NULL AND to_regclass('newer_plain') IS NULL AND to_regnamespace('newer_schema') IS NULL")" = t
