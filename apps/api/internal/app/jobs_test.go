@@ -14,11 +14,27 @@ import (
 	"lookly/internal/heartbeat"
 )
 
-// beatsDB counts the heartbeat's writes and answers them at once.
-type beatsDB struct{ writes atomic.Int32 }
+// beatsDB counts the heartbeat's writes. With slow set, a write takes a
+// few milliseconds and, once its context ends, 20 ms more before it
+// returns, so a caller that does not wait for the heartbeat returns while
+// a write is still in flight; finished counts the writes that returned.
+type beatsDB struct {
+	writes   atomic.Int32
+	finished atomic.Int32
+	slow     bool
+}
 
-func (d *beatsDB) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+func (d *beatsDB) Exec(ctx context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
 	d.writes.Add(1)
+	defer d.finished.Add(1)
+	if d.slow {
+		select {
+		case <-time.After(3 * time.Millisecond):
+		case <-ctx.Done():
+			time.Sleep(20 * time.Millisecond)
+			return pgconn.CommandTag{}, ctx.Err()
+		}
+	}
 	return pgconn.CommandTag{}, nil
 }
 
@@ -77,7 +93,7 @@ func TestAWorkerWhoseJobsDoNotStartWritesNoHeartbeat(t *testing.T) {
 // returns (the worker closes the database after it).
 func TestTheHeartbeatStartsAfterTheJobsAndStopsBeforeRunJobsReturns(t *testing.T) {
 	t.Parallel()
-	db := &beatsDB{}
+	db := &beatsDB{slow: true}
 	jobs := &fakeJobs{db: db}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
@@ -101,6 +117,9 @@ func TestTheHeartbeatStartsAfterTheJobsAndStopsBeforeRunJobsReturns(t *testing.T
 	}
 	if jobs.beatsAtStart != 0 {
 		t.Errorf("%d beats before the jobs started", jobs.beatsAtStart)
+	}
+	if started, finished := db.writes.Load(), db.finished.Load(); started != finished {
+		t.Errorf("runJobs returned with %d beat(s) still writing", started-finished)
 	}
 	n := db.writes.Load()
 	time.Sleep(20 * time.Millisecond)
