@@ -67,6 +67,9 @@ func stagingOnlySettings() []stagingOnly {
 		{"Payme's test checkout", func(*testing.T) map[string]string {
 			return map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": "https://checkout.test.paycom.uz"}
 		}, final, []string{"invalid configuration:", "LOOKLY_PAYME_CHECKOUT_URL: must be https://checkout.paycom.uz (Payme's live checkout) in production"}},
+		{"a checkout other than Click's live one", func(*testing.T) map[string]string {
+			return map[string]string{"LOOKLY_CLICK_CHECKOUT_URL": "https://test.click.uz/services/pay"}
+		}, final, []string{"invalid configuration:", "LOOKLY_CLICK_CHECKOUT_URL: must be https://my.click.uz/services/pay (Click's live checkout) in production"}},
 		{"draft legal texts", none, func(*testing.T) legal.Texts { return legal.Current() },
 			[]string{`LOOKLY_ENV=production refuses to start: the legal texts are not final: the version "` + legal.Version + `" is a draft`}},
 	}
@@ -122,11 +125,12 @@ func TestStagingStartsWithEachStagingOnlySetting(t *testing.T) {
 	}
 }
 
-// Production with none of them, Payme's live checkout named, starts.
+// Production with none of them, Payme's and Click's live checkouts named, starts.
 func TestProductionStartsWithoutStagingOnlySettings(t *testing.T) {
 	t.Parallel()
 	vars := productionVars(t)
 	vars["LOOKLY_PAYME_CHECKOUT_URL"] = "https://checkout.paycom.uz"
+	vars["LOOKLY_CLICK_CHECKOUT_URL"] = "https://my.click.uz/services/pay"
 	texts := finalLegalTexts(t, "Fixture text.")
 	listens(t, vars, func(ctx context.Context, stdout, stderr *syncBuffer) int {
 		return app.RunWithLegalTexts(ctx, []string{"serve"}, env(vars), texts, stdout, stderr)

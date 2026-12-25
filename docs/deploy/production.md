@@ -18,8 +18,15 @@ go-ahead. Production is set up like staging ([`staging.md`](staging.md)) with
 | Alert pings (healthchecks.io) | staging's own two checks | production's own two checks (the Telegram chat may be shared: each alert names its environment) |
 | GitHub environment of the Deploy workflow | `server` | `production` |
 
-The Compose project is chosen by `deploy/compose.sh` from `LOOKLY_ENV`; the server
-overlay refuses to run without it, and a value in `deploy/server.env` cannot change it.
+The Compose project is chosen by `deploy/compose.sh` from `LOOKLY_ENV` and given to
+Compose with `-p`, which stands above anything Compose reads from `deploy/server.env`; the
+server overlay refuses to run without `compose.sh`. Compose would also read a
+`COMPOSE_PROJECT_NAME` (or any `COMPOSE_*`) line from that file, and it takes the last of
+several `LOOKLY_ENV` lines and forms the scripts do not read (`export LOOKLY_ENV=...`,
+` LOOKLY_ENV=...`, `LOOKLY_ENV =...`, `LOOKLY_ENV: ...`). So `deploy/compose.sh`,
+`deploy/server-env-check.sh` and the deploy command refuse a `deploy/server.env` with a
+`COMPOSE_*` setting, a second `LOOKLY_ENV` line, or any line that is not a plain
+`NAME=value` (`stack_env` in `deploy/stack.sh`; the message names the line, never a value).
 Staging keeps the name `atlas` because its server's volumes were made under it: another
 name would start staging on new, empty volumes. The backup restore
 (`deploy/backup/restore.sh`) and the monitor (`deploy/monitor/monitor.sh`) take the same
@@ -43,7 +50,12 @@ job, which runs the built API image as the server does.
 | Apple's Sandbox (`LOOKLY_APPLE_ENVIRONMENT=Sandbox`) | `LOOKLY_APPLE_ENVIRONMENT: Sandbox takes test purchases: not in production` |
 | The fake SMS sender (`LOOKLY_SMS_PROVIDER=fake`) | `LOOKLY_SMS_PROVIDER: fake only writes files: ...` |
 | A Payme checkout other than the live one (`LOOKLY_PAYME_CHECKOUT_URL`, such as `https://checkout.test.paycom.uz`) | `LOOKLY_PAYME_CHECKOUT_URL: must be https://checkout.paycom.uz (Payme's live checkout) in production; ...` |
+| A Click checkout other than the live one (`LOOKLY_CLICK_CHECKOUT_URL`, such as `https://test.click.uz`) | `LOOKLY_CLICK_CHECKOUT_URL: must be https://my.click.uz/services/pay (Click's live checkout) in production; ...` |
 | Draft legal texts (D7) | `LOOKLY_ENV=production refuses to start: the legal texts are not final: ...` |
+
+For both checkouts the scheme and host may differ in case and a trailing `/` is dropped;
+any other host (a lookalike such as `checkout.paycom.uz.example.com`), plain `http`, a
+user part, another path or a port is refused (`TestProductionPinsEachCheckoutToTheLiveOrigin`).
 
 Google Play's test purchases are no setting: the server takes them only outside
 production, whatever the settings say (`TestNoSettingTurnsOnGoogleTestPurchasesInProduction`).
@@ -52,11 +64,19 @@ production alike.
 
 **Until the lawyer's texts are in, production does not start** (D7,
 [`docs/release/legal-update.md`](../release/legal-update.md)): the API, the worker and the
-website stop with the legal message, so a production setup stops at its step 7. CI's
-production stack therefore runs PostgreSQL and `lookly migrate` and checks that the API
-and the worker stop for the legal texts alone; a production server that answers requests
-is proven by the Go tests with final test texts, and on the server only after the
-lawyer's texts exist.
+website stop with the legal message, so a production setup stops at its step 7.
+
+What CI's production stack (`deploy/stack-test.sh production`, docker job) boots, and no
+more: PostgreSQL, then `lookly migrate` on it; then it runs `lookly serve` and
+`lookly worker` once each from the built API image and checks that each stops with exit 2
+and its one message: for the legal texts alone with clean settings, and for the fake SMS
+sender, Apple's Sandbox and Payme's test checkout one at a time. The API never answers a
+request there, and the worker, the website and Caddy never run: **a full production boot
+is blocked by D7**. A production server that answers requests is proven only by the Go
+tests with final test texts, and on a server only after the lawyer's texts exist.
+`deploy/check-stack.py` (the check through Caddy) runs in CI on a development stack only:
+it takes the outbox volume by name (`--outbox-volume`), not a Compose project, and is not
+run against a production stack.
 
 ## Setting it up
 
@@ -72,11 +92,16 @@ sudo deploy/setup-server.sh --env production lookly.uz
 
 Differences from staging:
 
+- On a first run the production settings are asked first, before the system update,
+  Docker, the firewall and the entrance change anything, so a missing backup or alert
+  value stops the setup with the server untouched (staging asks at step 5).
+
 - `deploy/new-server-env.sh --env production` requires every backup setting (both age
   keys, different and of one kind; a destination ending in `/production`; the bucket's
   address and token; the backup's ping address), the Telegram bot and chat and the
-  monitor's ping address. A missing or malformed answer is asked again (three tries), or
-  nothing is written.
+  monitor's ping address. A missing or malformed answer, or a pair of keys that are equal
+  or of two kinds, is asked again on a terminal (three tries); without a terminal it is
+  refused at once. Either way nothing is written until every answer is right.
 - Before it starts Lookly, the setup runs `deploy/server-env-check.sh deploy/server.env`,
   which names what is missing (never a value) and stops the setup. A staging file whose
   backup destination ends in `/production` is refused the same way.
@@ -87,8 +112,41 @@ Differences from staging:
   is turned on, with the owner's approval.
 - Run again on production, the setup rebuilds and restarts the live stack, which is a
   deployment (CLAUDE.md rule 8): it asks for the domain to be typed first.
-- The Deploy workflow's secrets go into the GitHub environment `production` (Required
-  reviewers: the owner), and a deployment is started with the target `production`.
+- Payme's cabinet has a test key and a live key, and nothing in the key tells them apart:
+  once payments are turned on, production's `LOOKLY_PAYME_KEY` is the **live** cabinet key
+  only, never the test one (the test key on production would make every payment fail).
+
+## GitHub's `production` environment (before the first Deploy to production)
+
+Set it up in GitHub (Settings > Environments) **before** Deploy is first run with the
+target `production`: a run for an environment that does not exist makes one with no
+protection, and the run would get no approval step.
+
+- **Required reviewers**: the owner. Each production deployment waits for the owner's
+  approval. "Prevent self-review" stays off while the owner is the only reviewer and
+  starts each run (on, nobody could approve); turn it on once a second reviewer exists, so
+  whoever starts a run (a bot, a session acting for the owner) cannot approve it too.
+- **Deployment branches and tags**: Selected, with the protected `main` branch only (Settings
+  > Branches: no force-push, no deletion), never `claude/*` or another working branch.
+- **Environment secrets** `DEPLOY_SSH_KEY` and `DEPLOY_SERVER`, the ones the production
+  setup showed.
+- **No repository secrets of the same names**: under Settings > Secrets and variables >
+  Actions > Repository secrets there must be no `DEPLOY_SSH_KEY` or `DEPLOY_SERVER`; a
+  repository secret stands in for a missing environment secret and would bypass the
+  environment's protection.
+
+A deployment is started with the target `production`. The workflow then asks the server
+`deploy <commit> production`; staging's request stays `deploy <commit>`. Each server
+compares the request with its own `LOOKLY_ENV` (`deploy/remote-deploy.sh`,
+`stack_target_matches` in `deploy/stack.sh`) and refuses one meant for the other server,
+naming both, with nothing deployed: staging's key and address filed by mistake under
+`production` (or the reverse) cannot deploy to the wrong server. Staging's request keeps
+its old form, so the staging server deploys as before with the script it has; a staging
+server whose script predates targets refuses `deploy <commit> production` too, only with a
+less clear message ("not a full commit id"). To get the clear message there, install the
+current script once: `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key
+<domain>` (a new key; replace both secrets of the environment `server`) or the full setup
+re-run (staging.md, "Deploy from GitHub").
 
 ## Rotating keys and secrets
 
@@ -98,8 +156,13 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
 - **GitHub's deployment key** (staging and production alike): `sudo deploy/setup-server.sh
   --env production --rotate-deploy-key <domain>` makes a new key, tests it, shows
   `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing is updated, rebuilt or
-  restarted. Replace both secrets in the GitHub environment `production`; the old key no
-  longer works.
+  restarted. It also installs the current `deploy/remote-deploy.sh` and the sudo rule from
+  `/opt/lookly`, and rewrites `/etc/lookly-deploy.conf` with the same branch as before
+  (it refuses a server whose file names no branch: set that server up first). Replace both
+  secrets in the GitHub environment `production`; the old key no longer works. The old key
+  is replaced before the new one is tested: if SSH refuses the new one, the setup removes
+  it and stops, and GitHub cannot deploy until a key works; fix what it names, then run the
+  same command again.
 - **`SESSION_ENC_KEY`**: the staged rotation of
   [`docs/architecture/sessions.md`](../architecture/sessions.md), "Keys"; after each edit of
   `deploy/server.env`, `sudo deploy/compose.sh up -d api worker`.
@@ -116,3 +179,9 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
   `deploy/server.env`; the next backup and the next monitor run read them (check with
   `sudo deploy/backup.sh` and `sudo deploy/monitor/monitor.sh --test`).
 - **The age keys**: [`backup-keys.md`](backup-keys.md), "Rotating a key".
+
+## Open decisions (owner)
+
+- Staging can take real money: it accepts Apple's Production environment and its Payme
+  checkout defaults to the live one; whether staging should refuse them is the owner's
+  decision (behaviour unchanged).

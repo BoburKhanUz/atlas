@@ -285,3 +285,56 @@ func TestNoSettingTurnsOnGoogleTestPurchasesInProduction(t *testing.T) {
 		}
 	}
 }
+
+// Each checkout takes its provider's live origin only in production (P0-E):
+// a lookalike host, plain http, a user part, another path or port is refused;
+// a trailing slash and the case of the scheme and host change nothing.
+func TestProductionPinsEachCheckoutToTheLiveOrigin(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, live string
+		refused    []string
+		accepted   []string
+		staging    string
+		read       func(config.Payments) string
+	}{
+		{
+			name: "LOOKLY_PAYME_CHECKOUT_URL", live: "https://checkout.paycom.uz",
+			refused: []string{"https://checkout.paycom.uz.example.com", "https://checkout-paycom.uz", "https://checkout.test.paycom.uz",
+				"http://checkout.paycom.uz", "https://user@checkout.paycom.uz", "https://checkout.paycom.uz/pay", "https://checkout.paycom.uz:8443"},
+			accepted: []string{"https://checkout.paycom.uz", "https://checkout.paycom.uz/", "HTTPS://CHECKOUT.Paycom.UZ"},
+			staging:  "https://test.paycom.uz",
+			read:     func(p config.Payments) string { return p.PaymeCheckoutURL },
+		},
+		{
+			name: "LOOKLY_CLICK_CHECKOUT_URL", live: "https://my.click.uz/services/pay",
+			refused: []string{"https://my.click.uz.example.com", "https://my-click.uz", "https://test.click.uz", "https://pay.example.com/services/pay",
+				"http://my.click.uz", "https://user@my.click.uz/services/pay", "https://my.click.uz/other", "https://my.click.uz/Services/Pay",
+				"https://my.click.uz:8443/services/pay"},
+			accepted: []string{"https://my.click.uz", "https://my.click.uz/", "https://my.click.uz/services/pay", "HTTPS://MY.Click.UZ/services/pay"},
+			staging:  "https://test.click.uz/services/pay",
+			read:     func(p config.Payments) string { return p.ClickCheckoutURL },
+		},
+	} {
+		for _, v := range tc.refused {
+			c, err := config.Load(env(with(map[string]string{tc.name: v})))
+			if err == nil || !strings.Contains(err.Error(), tc.name+": ") {
+				t.Errorf("%s=%s in production: got %v (%q), want a refusal", tc.name, v, err, tc.read(c.Payments))
+			}
+		}
+		for _, v := range tc.accepted {
+			c, err := config.Load(env(with(map[string]string{tc.name: v})))
+			if err != nil || tc.read(c.Payments) != tc.live {
+				t.Errorf("%s=%s in production: %v, %q; want %s", tc.name, v, err, tc.read(c.Payments), tc.live)
+			}
+		}
+		_, err := config.Load(env(with(map[string]string{tc.name: tc.staging})))
+		if want := tc.name + ": must be " + tc.live; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s=%s in production: got %v, want %q", tc.name, tc.staging, err, want)
+		}
+		c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", tc.name: tc.staging})))
+		if err != nil || tc.read(c.Payments) != tc.staging {
+			t.Errorf("%s=%s on staging: %v, %q", tc.name, tc.staging, err, tc.read(c.Payments))
+		}
+	}
+}

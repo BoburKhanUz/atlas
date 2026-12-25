@@ -12,7 +12,15 @@ name: Deploy
 # the server's identity is checked, not trusted; the domain is for the health
 # check). The environment admits only the deployed branch and
 # waits for the owner's approval, so no other workflow or branch can read the
-# key (docs/deploy/staging.md, "Deploy from GitHub").
+# key (docs/deploy/staging.md, "Deploy from GitHub"). Production's environment
+# (docs/deploy/production.md, "GitHub's production environment") must exist
+# before the first run with target production (a run makes a missing one with
+# no protection), with Required reviewers and Deployment branches: Selected,
+# the protected main branch only (never claude/*); the repository must hold no
+# DEPLOY_SSH_KEY or DEPLOY_SERVER repository secret, which would stand in for a
+# missing environment secret. The server refuses a request for the other
+# target (deploy/remote-deploy.sh), so a key filed under the wrong environment
+# cannot deploy to the wrong server.
 on:
   workflow_dispatch:
     inputs:
@@ -59,10 +67,12 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
           DEPLOY_ENVIRONMENT: ${{ inputs.target == 'production' && 'production' || 'server' }}
+          DEPLOY_TARGET: ${{ inputs.target }}
+          DEPLOY_DOC: ${{ inputs.target == 'production' && 'production.md, GitHub''s production environment' || 'staging.md, Deploy from GitHub' }}
         run: |
           set -eu
           if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_SERVER" ]; then
-            echo "::error::The secrets DEPLOY_SSH_KEY and DEPLOY_SERVER of the environment '$DEPLOY_ENVIRONMENT' are not set (docs/deploy/staging.md, Deploy from GitHub)."
+            echo "::error::The secrets DEPLOY_SSH_KEY and DEPLOY_SERVER of the environment '$DEPLOY_ENVIRONMENT' are not set (docs/deploy/$DEPLOY_DOC)."
             exit 1
           fi
           umask 077
@@ -113,10 +123,19 @@ jobs:
           if [ "$port" = 22 ]; then known=$host; else known="[$host]:$port"; fi
           printf '%s %s %s\n' "$known" "$key_type" "$key_body" > "$RUNNER_TEMP/ssh/known_hosts"
           echo "site=$site" >> "$GITHUB_ENV"
+          # The server refuses a request for the other target (deploy/remote-deploy.sh):
+          # production's names production; staging's keeps the form without a
+          # target, which the staging server takes even from a script installed
+          # before targets existed.
+          case "$DEPLOY_TARGET" in
+            production) request="deploy $GITHUB_SHA production" ;;
+            staging) request="deploy $GITHUB_SHA" ;;
+            *) echo "::error::Unknown target '$DEPLOY_TARGET'."; exit 1 ;;
+          esac
           ssh -i "$RUNNER_TEMP/ssh/key" -p "$port" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=30 \
-            -- "$user@$host" "deploy $GITHUB_SHA"
+            -- "$user@$host" "$request"
 
       - name: The server answers with this version
         run: |

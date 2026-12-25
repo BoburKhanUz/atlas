@@ -103,6 +103,28 @@ check "production has its own project and volumes" test "$(project_of production
 settings staging
 echo "LOOKLY_COMPOSE_PROJECT=lookly-production" >>deploy/server.env
 check "server.env cannot choose another environment's project" sh -c 'deploy/compose.sh config | head -n 1 | grep -qx "name: atlas"'
+# Compose reads COMPOSE_* (COMPOSE_PROJECT_NAME above the file's name:,
+# COMPOSE_PROFILES) and every form of a LOOKLY_ENV line from server.env; the
+# environment compose.sh reads must be the one Compose uses, so any second
+# LOOKLY_ENV line, in any form, and any COMPOSE_* setting are refused.
+for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops "export COMPOSE_PROJECT_NAME=atlas" LOOKLY_ENV=staging \
+  "export LOOKLY_ENV=staging" " LOOKLY_ENV=staging" "LOOKLY_ENV =staging" "LOOKLY_ENV: staging"; do
+  settings production
+  printf '%s\n' "$extra" >>deploy/server.env
+  check "production settings with '$extra' added: refused by compose.sh" refused
+done
+settings production
+sed -i 's/^LOOKLY_ENV=production$/export LOOKLY_ENV=production/' deploy/server.env
+check "an exported LOOKLY_ENV alone: refused" refused
+# The project is given to Compose on its command line, above anything Compose
+# reads from files or the environment.
+shim=$(mktemp -d)
+printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' >"$shim/docker"
+chmod +x "$shim/docker"
+settings production
+args=$(PATH="$shim:$PATH" deploy/compose.sh config)
+rm -rf "$shim"
+check "compose.sh names the project on Compose's command line" sh -c 'printf "%s\n" "$1" | grep -A1 -qx -- "-p" && [ "$(printf "%s\n" "$1" | grep -A1 -x -- "-p" | tail -n 1)" = lookly-production ]' sh "$args"
 settings production
 check "the overlay without deploy/compose.sh names no project: refused" sh -c '! LOOKLY_COMPOSE_PROJECT= docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env config --quiet 2>/dev/null'
 check "production: every service of the overlay gets LOOKLY_ENV=production" sh -c 'deploy/compose.sh --profile ops config --format json | python3 -I -c "
@@ -134,6 +156,43 @@ check "production refuses an empty owner key" refuses_production 2 ""
 check "production refuses two equal keys" refuses_production 3 "$age_a"
 check "production refuses keys of two kinds" refuses_production 3 "age1pq1$(printf 'q%.0s' $(seq 1952))"
 check "production refuses staging's backup destination" refuses_production 4 offsite:lookly-backups-staging/staging
+# On a terminal, two equal keys or keys of two kinds are asked again (both),
+# like any other value, up to three times.
+in_terminal() { # in_terminal <command...>: runs it on a terminal, typing a line of standard input at each prompt
+  # (new-server-env drops what was typed before its first question)
+  python3 -I -c '
+import os, pty, sys
+lines = sys.stdin.buffer.read().splitlines(keepends=True)
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+seen = b""
+while True:
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    seen += chunk
+    if seen.endswith(b": ") and lines:
+        os.write(fd, lines.pop(0))
+        seen = b""
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' "$@"
+}
+age_pq=age1pq1$(printf 'q%.0s' $(seq 1952))
+keys_again() { # keys_again <escrow key of a wrong pair>... : those pairs, then the right one, typed on a terminal
+  rm -f deploy/server.env
+  { echo "$fake_key"; for wrong in "$@"; do printf '%s\n' "$age_a" "$wrong"; done; production_answers | tail -n +2; } |
+    in_terminal deploy/new-server-env.sh --env production lookly.example.com >/dev/null 2>&1
+}
+keys_asked_again() { keys_again "$@" && grep -qx "LOOKLY_BACKUP_AGE_RECIPIENTS=$age_a,$age_b" deploy/server.env; }
+check "production on a terminal writes the settings" keys_asked_again
+check "production on a terminal asks for both keys again after two equal ones" keys_asked_again "$age_a"
+check "production on a terminal asks for both keys again after keys of two kinds" keys_asked_again "$age_pq"
+three_wrong_pairs() { ! keys_again "$age_a" "$age_a" "$age_a" && [ ! -e deploy/server.env ]; }
+check "production on a terminal stops after three wrong pairs, writing nothing" three_wrong_pairs
+rm -f deploy/server.env
 check "production refuses an empty bucket secret" refuses_production 7 ""
 check "production refuses an empty backup ping address" refuses_production 8 ""
 check "production refuses no Telegram bot" refuses_production 9 ""
@@ -152,6 +211,10 @@ for name in LOOKLY_BACKUP_AGE_RECIPIENTS LOOKLY_BACKUP_REMOTE LOOKLY_BACKUP_S3_E
   sed "s/^$name=.*/$name=/" "$shim_dir/production.env" >deploy/server.env
   check "server-env-check refuses production without $name, by name, showing no value" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
     printf "%s" "$out" | grep -qF "$1" && ! printf "%s" "$out" | grep -qF -e prod-secret -e prod-bot-token -e hc-ping.example' sh "$name"
+done
+for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging "export LOOKLY_ENV=staging" "LOOKLY_ENV: staging"; do
+  { cat "$shim_dir/production.env"; printf '%s\n' "$extra"; } >deploy/server.env
+  check "server-env-check refuses complete production settings with '$extra' added" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
 done
 sed 's/^LOOKLY_ENV=production$/LOOKLY_ENV=staging/' "$shim_dir/production.env" >deploy/server.env
 check "server-env-check refuses staging settings with production's backup destination" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
@@ -195,14 +258,25 @@ forwards() { [ "$(request "$1")" = "sudo -n /usr/local/sbin/lookly-deploy $2" ];
 refuses() { ! out=$(request "$1") && [ -z "$out" ]; }
 sha=0123456789abcdef0123456789abcdef01234567
 check "remote-deploy: deploy <commit> goes to sudo" forwards "deploy $sha" "deploy $sha"
+check "remote-deploy: deploy <commit> production goes to sudo" forwards "deploy $sha production" "deploy $sha production"
 check "remote-deploy: check goes to sudo" forwards check check
 for bad in "" "deploy" "deploy " "deploy ${sha%?}" "deploy ${sha}0" "deploy $(printf '%s' "$sha" | tr a-f A-F)" \
   "deploy $sha
 --all" "deploy --all
-$sha" "deploy $sha;id" "deploy  $sha" "check now" "sh" "scp -t /tmp"; do
+$sha" "deploy $sha;id" "deploy  $sha" "check now" "sh" "scp -t /tmp" "deploy $sha staging" "deploy $sha development" "deploy $sha Production" \
+  "deploy $sha production staging" "deploy $sha  production" "deploy $sha production;id" "deploy production $sha"; do
   check "remote-deploy refuses: $(printf '%s' "$bad" | tr '\n' '|')" refuses "$bad"
 done
 rm -rf "$shim"
+# The server deploys only the target it is (deploy/stack.sh, called by the
+# root part of remote-deploy.sh): the request without a target, the form the
+# staging server's script took before targets, is staging's only.
+target_ok() { sh -c '. deploy/stack.sh && stack_target_matches "$1" "$2"' sh "$1" "$2"; }
+check "a staging server deploys the request without a target" target_ok staging ""
+check "a production server deploys target production" target_ok production production
+for pair in "production staging" "production " "staging production" "staging staging" "production Production"; do
+  check "the server '${pair% *}' refuses the target '${pair#* }'" sh -c '! sh -c ". deploy/stack.sh && stack_target_matches \"\$1\" \"\$2\"" sh "$1" "$2"' sh "${pair% *}" "${pair#* }"
+done
 
 if [ "$failures" -gt 0 ]; then
   echo "compose-test: $failures failed" >&2

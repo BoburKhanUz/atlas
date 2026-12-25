@@ -2,7 +2,8 @@
 # Checks a server's settings file before deploy/setup-server.sh starts the stack
 # (P0-E, docs/deploy/production.md). It reads the file, never sources it, and
 # prints the names of what is missing or malformed, never a value.
-#   Every server: LOOKLY_ENV is staging or production, and a backup destination
+#   Every server: every setting is a plain NAME=value line, with one LOOKLY_ENV
+#   line and no COMPOSE_* setting (deploy/stack.sh); LOOKLY_ENV is staging or production, and a backup destination
 #   that is set ends in /<LOOKLY_ENV> (each environment its own bucket and path).
 #   Production also needs its backups and alerts: the two age public keys, the
 #   backup bucket's address and token, the backup's ping address, the Telegram
@@ -31,7 +32,11 @@ problems=''
 problem() { problems="$problems
   $1"; }
 
-env=$(setting LOOKLY_ENV)
+# Every line as Compose reads it: plain NAME=value lines, one LOOKLY_ENV line,
+# no COMPOSE_* setting (deploy/stack.sh).
+# shellcheck source=deploy/stack.sh
+. "$(dirname "$0")/stack.sh"
+env=$(stack_env "$file") || exit 1
 case "$env" in
   staging | production) ;;
   *)

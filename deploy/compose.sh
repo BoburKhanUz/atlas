@@ -16,7 +16,7 @@ fi
 # AI, mail written to files and cookies without Secure on a public address.
 # shellcheck source=deploy/stack.sh
 . deploy/stack.sh
-env=$(stack_env deploy/server.env)
+env=$(stack_env deploy/server.env) || exit 1
 project=$(stack_project "$env") || {
   echo "deploy/server.env: LOOKLY_ENV must be staging or production, not '$env'" >&2
   exit 1
@@ -51,8 +51,10 @@ for name in $(awk 'BEGIN { for (k in ENVIRON) print k }'); do
 done
 set +f
 # Each environment's own Compose project (deploy/stack.sh): staging "atlas",
-# production "lookly-production". deploy/compose.server.yml takes its name from
-# here, and this shell's value wins over any in deploy/server.env.
+# production "lookly-production". It is given with -p, which stands above
+# COMPOSE_PROJECT_NAME and the overlay's name: (stack_env refuses a COMPOSE_*
+# line in deploy/server.env as well); the overlay's name: takes it from
+# LOOKLY_COMPOSE_PROJECT, so the overlay used without this script is refused.
 LOOKLY_COMPOSE_PROJECT=$project
 export LOOKLY_COMPOSE_PROJECT
-exec docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
+exec docker compose -p "$project" -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"

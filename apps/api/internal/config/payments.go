@@ -149,8 +149,11 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		}
 	}
 	if v, ok := value("LOOKLY_CLICK_CHECKOUT_URL"); ok {
+		// Production takes Click's live checkout only, like Payme's below (P0-E).
 		if origin, err := parseServiceOrigin(strings.TrimSuffix(v, "/services/pay"), env, "https://my.click.uz"); err != nil {
 			fail("LOOKLY_CLICK_CHECKOUT_URL", "%v", err)
+		} else if env == Production && origin+"/services/pay" != defaultClickCheckoutURL {
+			fail("LOOKLY_CLICK_CHECKOUT_URL", "must be %s (Click's live checkout) in production; another page takes no real money or is not Click's (leave it empty for the live one)", defaultClickCheckoutURL)
 		} else {
 			p.ClickCheckoutURL = origin + "/services/pay"
 		}

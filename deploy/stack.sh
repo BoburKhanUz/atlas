@@ -18,7 +18,47 @@ stack_project() {
   esac
 }
 
-# stack_env <server.env>: the file's last LOOKLY_ENV value, read, never sourced.
+# stack_env_problems <server.env>: one line per line of the file that Compose
+# would read differently from these scripts, which read NAME=value lines only
+# (deploy/server-env-check.sh, deploy/monitor/monitor.sh). Compose's env file
+# also takes `export NAME=`, ` NAME=`, `NAME =` and `NAME: value`, the last line
+# of a name wins, and COMPOSE_PROJECT_NAME there stands above the overlay's
+# name. So every setting is a plain NAME=value line, LOOKLY_ENV has one line,
+# and no COMPOSE_* setting is allowed. Line numbers only, never a value.
+stack_env_problems() {
+  awk '
+    /^[[:space:]]*(#|$)/ { next }
+    /^[A-Za-z_][A-Za-z0-9_]*=/ {
+      n = substr($0, 1, index($0, "=") - 1)
+      if (n ~ /^COMPOSE_/) print FILENAME ": line " NR ": " n " is a Compose setting; deploy/compose.sh names the project and its options, not this file"
+      if (n == "LOOKLY_ENV" && seen++) print FILENAME ": line " NR ": a second LOOKLY_ENV line; keep one"
+      next
+    }
+    { print FILENAME ": line " NR ": not a NAME=value line (no export, no space before the name or around =); Compose would read it differently from the server scripts" }
+  ' "$1"
+}
+
+# stack_env <server.env>: the file's LOOKLY_ENV value, read, never sourced; fails,
+# naming the lines, when stack_env_problems finds any.
 stack_env() {
-  sed -n 's/^LOOKLY_ENV=//p' "$1" | tail -n 1
+  stack_env_found=$(stack_env_problems "$1") || return 1
+  if [ -n "$stack_env_found" ]; then
+    printf '%s\n' "$stack_env_found" >&2
+    return 1
+  fi
+  sed -n 's/^LOOKLY_ENV=//p' "$1"
+}
+
+# stack_target_matches <server's LOOKLY_ENV> <request's target>: whether a deploy
+# request may run on this server (deploy/remote-deploy.sh). The request without
+# a target, the one the deploy workflow sent before production existed and the
+# one an older remote-deploy.sh on the staging server takes, is staging's;
+# production's request names production. So neither server deploys a request
+# meant for the other: a production server refuses an untargeted request, and a
+# staging server refuses one for production.
+stack_target_matches() {
+  case "$1:$2" in
+    staging: | production:production) return 0 ;;
+    *) return 1 ;;
+  esac
 }

@@ -170,6 +170,13 @@ if [ -e deploy/server.env ]; then
 elif [ -n "$rotate" ]; then
   fail "deploy/server.env is missing: a new deployment key is for a server set up already"
 fi
+if [ -n "$rotate" ]; then
+  # A new key deploys the branch the server deploys now, whatever $target has
+  # checked out.
+  branch=$(sed -n 's/^BRANCH=//p' /etc/lookly-deploy.conf 2>/dev/null | tail -n 1)
+  is_branch "$branch" ||
+    fail "/etc/lookly-deploy.conf names no branch: this server has no GitHub deployment set up yet; run sudo deploy/setup-server.sh --env $env $domain"
+fi
 if [ "$env" = production ] && [ -n "$rerun" ] && [ -z "$rotate" ]; then
   # Run again, this rebuilds and restarts the live stack: a deployment, which
   # needs the owner's go-ahead (CLAUDE.md rule 8).
@@ -216,6 +223,32 @@ find_public_ip() {
   is_ipv4 "$public_ip" || fail "could not tell this server's public IPv4 ('$public_ip'); run again as: sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh $options $domain"
   echo "This server's public address: $public_ip"
 }
+
+# ask_settings: writes deploy/server.env (asking for each value) unless it exists,
+# then checks it; Lookly starts only with complete settings (production:
+# backups and alerts).
+ask_settings() {
+  if [ -e deploy/server.env ]; then
+    echo "deploy/server.env exists for $domain; kept"
+  else
+    echo "Set a monthly spending limit in your OpenAI account first: everyone who signs up here uses its AI."
+    if [ "$env" = production ]; then
+      echo "Production needs its own backup bucket and token, both age public keys, the alert bot and both ping addresses now (docs/deploy/production.md)."
+    fi
+    deploy/new-server-env.sh --env "$env" "$domain"
+  fi
+  chmod 600 deploy/server.env
+  deploy/server-env-check.sh deploy/server.env || fail "fill in deploy/server.env (above), then run this again"
+}
+
+if [ "$env" = production ] && [ -z "$rerun" ]; then
+  # Production's settings come first, so a missing backup or alert value stops
+  # the setup before the system update, Docker, the firewall and the entrance
+  # change anything (staging asks for its settings at step 5).
+  step "Production settings first (deploy/server.env)"
+  command -v openssl >/dev/null 2>&1 || { apt_get update && apt_get install openssl; }
+  ask_settings
+fi
 
 if [ -n "$rotate" ]; then
   # Only step 8: no update, no build, no restart, no admin question.
@@ -285,18 +318,7 @@ install -o root -g root -m 755 deploy/edge/reload.sh /opt/edge/reload.sh
 /opt/edge/reload.sh
 
 step "5/8 Settings (deploy/server.env)"
-if [ -e deploy/server.env ]; then
-  echo "deploy/server.env exists for $domain; kept"
-else
-  echo "Set a monthly spending limit in your OpenAI account first: everyone who signs up here uses its AI."
-  if [ "$env" = production ]; then
-    echo "Production needs its own backup bucket and token, both age public keys, the alert bot and both ping addresses now (docs/deploy/production.md)."
-  fi
-  deploy/new-server-env.sh --env "$env" "$domain"
-fi
-chmod 600 deploy/server.env
-# Lookly starts only with complete settings (production: backups and alerts).
-deploy/server-env-check.sh deploy/server.env || fail "fill in deploy/server.env (above), then run this again"
+ask_settings
 
 step "6/8 The domain must point to this server"
 find_public_ip
@@ -458,7 +480,7 @@ case "$make_key" in
     done
     if [ -z "$checked" ]; then
       rm -f "$keys"
-      fail "SSH refused the new deployment key (above). sshd's settings: $(printf '%s\n' "$sshd_settings" | grep -E '^(pubkeyauthentication|authorizedkeysfile|strictmodes|usepam) ' | tr '\n' ' ')"
+      fail "SSH refused the new deployment key (above), so it was removed; the earlier key had already been replaced, and GitHub cannot deploy here until a new key works. Fix SSH, then run again: sudo deploy/setup-server.sh $options $domain (it only makes a new key: --rotate-deploy-key). sshd's settings: $(printf '%s\n' "$sshd_settings" | grep -E '^(pubkeyauthentication|authorizedkeysfile|strictmodes|usepam) ' | tr '\n' ' ')"
     fi
     owner_repo=${url#https://github.com/}
     owner_repo=${owner_repo%.git}
@@ -469,8 +491,14 @@ case "$make_key" in
     {
       printf '\nIn GitHub, open https://github.com/%s/settings/environments\n' "$owner_repo"
       printf '1) The environment for %s (new, or open it if it exists), name: %s\n' "$env" "$gh_environment"
-      printf '2) Required reviewers: tick it, add yourself (%s), leave "Prevent self-review" off,\n   then Save protection rules: each deployment waits for your approval.\n' "${owner_repo%%/*}"
+      if [ "$env" = production ]; then
+        printf '   Make it now, before Deploy first runs with target production: a run for an\n   environment that does not exist makes one with no protection.\n'
+      fi
+      printf '2) Required reviewers: tick it, add yourself (%s), leave "Prevent self-review" off\n   (you start and approve each deployment yourself; turn it on only once a second\n   reviewer is added), then Save protection rules: each deployment waits for approval.\n' "${owner_repo%%/*}"
       printf '3) Deployment branches and tags: Selected branches and tags > Add rule: %s\n' "$branch"
+      if [ "$env" = production ]; then
+        printf '   Production: the protected main branch only, never claude/* or another working branch.\n'
+      fi
       printf '4) Environment secrets > Add environment secret, twice. Copy each value exactly.\n'
       printf '   Do not send them to anyone and do not paste them into a chat.\n\n'
       printf '   Name: DEPLOY_SSH_KEY\n   Value: all the lines between the two dashed lines, BEGIN and END included:\n'
@@ -478,6 +506,7 @@ case "$make_key" in
       cat "$work/key"
       printf -- '--------------------------------------------------------------------------\n\n'
       printf '   Name: DEPLOY_SERVER\n   Value (one line):\n%s %s %s\n\n' "$server" "$domain" "$host_key"
+      printf '5) Settings > Secrets and variables > Actions > Repository secrets: no DEPLOY_SSH_KEY\n   or DEPLOY_SERVER there (a repository secret stands in for a missing environment one).\n\n'
     } >/dev/tty
     rm -rf "$work"
     work=''

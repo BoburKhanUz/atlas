@@ -129,15 +129,28 @@ if [ -t 0 ] || [ "$env" = production ]; then
   # One public key per question: a post-quantum key is 1959 characters, and
   # two on one line could pass the terminal's line limit.
   age_key='age1pq1[02-9ac-hj-np-z]{1952}|age1[02-9ac-hj-np-z]{58}'
-  ask_backup key_1 "The owner's age PUBLIC key (age1...): " "$age_key"
-  ask_backup key_2 "The escrow age PUBLIC key (age1...): " "$age_key"
-  if [ "$env" = production ]; then
+  pairs=0
+  while :; do
+    ask_backup key_1 "The owner's age PUBLIC key (age1...): " "$age_key"
+    ask_backup key_2 "The escrow age PUBLIC key (age1...): " "$age_key"
+    [ "$env" = production ] || break
     # What deploy/backup.sh would refuse at its first run (docs/deploy/backup-keys.md).
-    [ "$key_1" != "$key_2" ] || { echo "  the owner's and the escrow key must be two different keys; nothing was written" >&2; exit 1; }
     # Each is a post-quantum key (1959 characters) or a classic one (62).
-    [ "${#key_1}" -eq "${#key_2}" ] ||
-      { echo "  both keys must be of one kind (both age1pq1... or both age1...); nothing was written" >&2; exit 1; }
-  fi
+    if [ "$key_1" = "$key_2" ]; then
+      wrong="the owner's and the escrow key must be two different keys"
+    elif [ "${#key_1}" -ne "${#key_2}" ]; then
+      wrong="both keys must be of one kind (both age1pq1... or both age1...)"
+    else
+      break
+    fi
+    # Asked again on a terminal, like any other value; refused at once without one.
+    pairs=$((pairs + 1))
+    if [ ! -t 0 ] || [ "$pairs" -ge 3 ]; then
+      echo "  $wrong; nothing was written" >&2
+      exit 1
+    fi
+    echo "  $wrong; type both again ($((pairs + 1)) of 3)" >&2
+  done
   if [ -n "$key_1" ] && [ -n "$key_2" ]; then
     # shellcheck disable=SC2034 # exported and written below, by name
     LOOKLY_BACKUP_AGE_RECIPIENTS="$key_1,$key_2"
