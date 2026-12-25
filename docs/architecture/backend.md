@@ -986,10 +986,15 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
 - goose keeps its version table (`goose_db_version`) in `public`, beside Prisma's
   `_prisma_migrations` on a database Prisma made (B7.3: kept, so the database still
   shows where it came from; no table of the application is changed by the recording).
-- `lookly worker` has no health check of its own: if River loses the database, it logs
-  errors but keeps running. Compose restarts it when it exits; watch its log
-  (`deploy/compose.sh logs worker`) (`lookly ai-monitor`, B7.8, reads the AI events
-  only; a probe for the worker is not planned yet).
+- `lookly worker` writes a heartbeat (the one `WorkerHeartbeat` row) every 30 s once its
+  River client has started, from a goroutine apart from River (P0-A). Its container's
+  health check, `lookly health --worker`, fails when that row is missing or older than
+  120 s. Healthy proves only that the worker process is alive and writes to the
+  database, not that River fetches and runs jobs: if River loses the database it logs
+  errors but keeps running, and the admin panel's system status (the leader's lease and
+  the scheduled jobs' last runs) shows that. Compose restarts the worker when it exits,
+  not when it is unhealthy; watch its log (`deploy/compose.sh logs worker`)
+  (`lookly ai-monitor`, B7.8, reads the AI events only).
 - Deploy order: `lookly migrate` before `serve` and `worker`. The worker needs the
   storage volume mounted at `STORAGE_LOCAL_DIR` (read-write), the mail settings and
   `PUBLIC_BASE_URL`; the server needs the same mail settings (it answers 503 on a reset

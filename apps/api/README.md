@@ -183,6 +183,8 @@ docker build --build-arg VERSION=<version> apps/api
 
 A static binary on `gcr.io/distroless/static-debian12:nonroot` (pinned by digest). `lookly health` is the
 Docker health check. The worker container's is `lookly health --worker` (`docker-compose.yml`): it reads
-only `LOOKLY_ENV` and `DATABASE_URL`, and fails when the worker's heartbeat (the `WorkerHeartbeat` row the
-worker writes every 30 s, apart from River) is missing or older than 120 s, or the database does not
-answer within 3 s.
+only the database settings (`LOOKLY_ENV`, `DATABASE_URL`, `LOOKLY_DB_MAX_CONNS`, `LOOKLY_LOG_LEVEL`), and
+fails when the worker's heartbeat (the `WorkerHeartbeat` row the worker writes every 30 s once River has
+started, from a goroutine apart from River) is missing or older than 120 s, or the database does not answer
+within 3 s. Healthy proves the worker process is alive and writes to the database, not that River fetches
+jobs (the admin panel's system status shows the leader and the scheduled jobs).
