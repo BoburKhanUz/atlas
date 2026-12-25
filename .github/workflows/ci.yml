@@ -318,7 +318,7 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
           deploy/backup.sh deploy/new-server-env.sh deploy/backup/lib.sh deploy/backup/backup.sh
-          deploy/backup/prune.sh deploy/backup/restore.sh deploy/backup/test.sh
+          deploy/backup/prune.sh deploy/backup/restore.sh deploy/backup/test.sh deploy/stack.sh
       - name: The timer's schedule is valid (03:15 Tashkent)
         run: systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' deploy/systemd/lookly-backup.timer)"
       - name: The backup service in Compose (profile ops), alone and with the server overlay
@@ -455,7 +455,7 @@ jobs:
       - name: shellcheck
         run: >-
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
-          deploy/monitor/monitor.sh deploy/monitor/test.sh deploy/new-server-env.sh
+          deploy/monitor/monitor.sh deploy/monitor/test.sh deploy/new-server-env.sh deploy/stack.sh
       - name: Monitor tests
         run: deploy/monitor/test.sh
 
