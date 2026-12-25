@@ -12,8 +12,11 @@ Requires=docker.service
 Type=oneshot
 WorkingDirectory=/opt/lookly
 # Waits (up to an hour) while a deployment holds the deployment lock, so a
-# backup never runs against a stack that is being replaced.
-ExecStart=/usr/bin/flock -w 3600 /run/lookly-deploy.lock /opt/lookly/deploy/backup.sh --reason daily
+# backup never runs against a stack that is being replaced. Once it holds it,
+# it also takes /run/lookly-backup.lock: the monitor sees both held and knows
+# the backup, not a deployment, holds the deployment lock (it then checks as
+# usual; deploy/monitor/monitor.sh).
+ExecStart=/usr/bin/flock -w 3600 /run/lookly-deploy.lock /usr/bin/flock /run/lookly-backup.lock /opt/lookly/deploy/backup.sh --reason daily
 TimeoutStartSec=3h
 Nice=10
 IOSchedulingClass=best-effort

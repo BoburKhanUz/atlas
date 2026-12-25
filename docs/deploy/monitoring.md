@@ -5,9 +5,9 @@ P0-D of `docs/plan/H1-P0.md`). **Not yet checked on a real server:** a message
 arriving in your Telegram, an e-mail arriving, healthchecks.io and UptimeRobot. Those
 need your accounts and are done together in step V of the plan.
 
-The backup check reads the backups made by `deploy/backup.sh` as built in task P0-B
-([backups](backups.md)): it needs that work merged before it can pass on a server.
-Until then the `backup` alert reports that no complete backup exists.
+The backup check reads the backups made by `deploy/backup.sh` ([backups](backups.md)):
+until the first backup on a server has finished, the `backup` alert reports that no
+complete backup exists.
 
 ## What watches the server
 
@@ -39,7 +39,10 @@ confused even in one chat.
 - Times in messages are Tashkent time.
 - During a deployment from GitHub the monitor skips its checks (containers are being
   replaced on purpose). The nightly backup holds the same lock for its whole run, but
-  replaces nothing, so during a backup the checks run as usual.
+  replaces nothing, so during a backup the checks run as usual: the backup also holds
+  `/run/lookly-backup.lock` while it holds the deployment lock, which tells the monitor
+  it is the backup (systemd alone cannot: the backup unit reads "activating" both while
+  it runs and while it waits behind a deployment).
 - Each run has a time limit for asking Docker (150 s, setting
   `LOOKLY_MONITOR_TIME_BUDGET`). The server's own checks (the website, disk, backup,
   certificate) run first, so a Docker that hangs cannot hide them.
@@ -94,8 +97,9 @@ including a chat with Claude. You type them only on the server.
    say `Test message sent`, and the message must arrive.
 
 `deploy/setup-server.sh` (through `deploy/new-server-env.sh`) also asks for these when
-it writes a new `server.env`; the token is typed hidden. Press Enter to skip any of them
-and add it later as above.
+it writes a new `server.env`; the token is typed hidden. On staging, press Enter to skip
+any of them and add it later as above; production requires the bot token, the chat and
+the healthchecks.io address (`--env production`, [production](production.md)).
 
 ### 2. E-mail (optional, in addition to Telegram)
 

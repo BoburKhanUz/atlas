@@ -67,6 +67,7 @@ backup_id_re='^[0-9]{8}T[0-9]{6}Z-(daily|pre-deploy|pre-restore)$'
 # systemd sets STATE_DIRECTORY (StateDirectory= in lookly-monitor.service).
 state=${STATE_DIRECTORY:-/var/lib/lookly-monitor}
 deploy_lock=/run/lookly-deploy.lock
+backup_lock=/run/lookly-backup.lock # held by the nightly backup once it holds deploy_lock (lookly-backup.service)
 services=(postgres api worker web caddy)
 worker_restart_gap=$((6 * 3600)) # at most one automatic worker restart per 6 h
 job_wait_minutes=15              # the same 15 as in jobs.sql
@@ -215,15 +216,20 @@ tashkent() { date -u -d "@$(($1 + 5 * 3600))" '+%Y-%m-%d %H:%M'; } # UTC+5, no d
 # lock while it replaces containers: the run is skipped rather than reporting
 # the planned restarts. The nightly backup (lookly-backup.service) holds it
 # too, for its whole run, but replaces no container: then the checks run. The
-# lock is taken and released at once, so the monitor never makes a deployment
-# wait. No ping when skipped: a deployment that never ends is then noticed by
-# healthchecks.io.
+# backup takes its own lock (backup_lock) only once it holds the deployment
+# lock, so both held means the backup, not a deployment, holds it. systemd
+# cannot tell this: a Type=oneshot unit is "activating" both while it runs and
+# while it waits behind a deployment. Each lock is taken and released at once,
+# so the monitor never makes a deployment or a backup wait. No ping when
+# skipped: a deployment that never ends is then noticed by healthchecks.io.
 lock_status=0
 ((test_only)) || flock -n -E 75 "$deploy_lock" true 2>/dev/null || lock_status=$?
 case $lock_status in
   0) ;;
   75)
-    if systemctl is-active --quiet lookly-backup.service; then
+    backup_status=0
+    flock -n -E 75 "$backup_lock" true 2>/dev/null || backup_status=$?
+    if ((backup_status == 75)); then
       log "The nightly backup holds the deployment lock; checking anyway (a backup replaces no container)"
     else
       log "A deployment is running; this run is skipped"

@@ -252,14 +252,15 @@ jobs:
           deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh
       # The API image built above, run as deploy/compose.sh runs it on a server,
       # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
-      # the stack starts and turns healthy, as before.
+      # PostgreSQL, lookly migrate, the API and the worker start and turn healthy
+      # (the website and Caddy run in the stack check above, as development).
       - name: A staging stack starts (project atlas)
         run: deploy/stack-test.sh staging
       # Production: PostgreSQL and lookly migrate run; the API and the worker
       # stop at start-up only for the draft legal texts (D7: no production start
-      # before the lawyer's texts), so every other check of the clean settings
-      # passed; each staging-only setting, one at a time, stops them with exit 2
-      # and its own message instead.
+      # before the lawyer's texts), so the settings' own checks passed (the later
+      # start-up steps are not reached); each staging-only setting, one at a
+      # time, stops them with exit 2 and its own message instead.
       - name: A production stack refuses each staging-only setting (project lookly-production)
         run: deploy/stack-test.sh production
       - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance

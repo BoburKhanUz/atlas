@@ -60,6 +60,11 @@ script's output of `documents.ts`, and a Go test fails when `legal.Version` is n
    change them to expect final texts:
    - `apps/api/internal/legal/final_test.go`, `TestTheCurrentTextsAreDrafts`;
    - `apps/web/tests/unit/legal-final.test.ts`, "finds the current texts to be drafts".
+
+   Two CI checks expect the same: `deploy/stack-test.sh production` (the API and the
+   worker stop for the draft texts; with final texts it must instead boot the production
+   stack and check it healthy) and the docker job's step "The website image refuses draft
+   legal texts in production" in `.github/workflows/ci.yml`. Change both in the same commit.
 7. **Run the checks**: in `apps/web` `bun run test`, `bun run lint`, `bun run typecheck`;
    in `apps/api` the Go tests (`go test -race -tags nodynamic ./...`). Then the usual
    stage gate, staging, and only then production (`docs/deploy/staging.md`).

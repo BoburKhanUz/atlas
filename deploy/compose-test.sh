@@ -162,13 +162,20 @@ check "production refuses staging's backup destination" refuses_production 4 off
 # On a terminal, two equal keys or keys of two kinds are asked again (both),
 # like any other value, up to three times.
 in_terminal() { # in_terminal <command...>: runs it on a terminal, typing a line of standard input at each prompt
-  # (new-server-env drops what was typed before its first question)
+  # (new-server-env drops what was typed before its first question); one still
+  # waiting after 60 s is killed and fails (exit 124)
   python3 -I -c '
-import os, pty, sys
+import os, pty, signal, sys
 lines = sys.stdin.buffer.read().splitlines(keepends=True)
 pid, fd = pty.fork()
 if pid == 0:
     os.execvp(sys.argv[1], sys.argv[1:])
+def give_up(*_):
+    os.killpg(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+    sys.exit(124)
+signal.signal(signal.SIGALRM, give_up)
+signal.alarm(60)
 seen = b""
 while True:
     try:
@@ -195,6 +202,19 @@ check "production on a terminal asks for both keys again after two equal ones" k
 check "production on a terminal asks for both keys again after keys of two kinds" keys_asked_again "$age_pq"
 three_wrong_pairs() { ! keys_again "$age_a" "$age_a" "$age_a" && [ ! -e deploy/server.env ]; }
 check "production on a terminal stops after three wrong pairs, writing nothing" three_wrong_pairs
+rm -f deploy/server.env
+# Ctrl+C at a question stops the whole run and writes nothing (it does not go
+# on with that value empty).
+interrupted() { # interrupted <env>: the OpenAI key typed, then Ctrl+C at the next question
+  rm -f deploy/server.env
+  code=0
+  printf '%s\n' "$fake_key" "$(printf '\003')" |
+    in_terminal deploy/new-server-env.sh --env "$1" lookly.example.com >/dev/null 2>&1 || code=$?
+  # stopped by itself (not 0, and not 124: still waiting for an answer), writing nothing
+  [ "$code" -ne 0 ] && [ "$code" -ne 124 ] && [ ! -e deploy/server.env ]
+}
+check "staging on a terminal: Ctrl+C at a backup question stops, writing nothing" interrupted staging
+check "production on a terminal: Ctrl+C at a backup question stops, writing nothing" interrupted production
 rm -f deploy/server.env
 check "production refuses an empty bucket secret" refuses_production 7 ""
 check "production refuses an empty backup ping address" refuses_production 8 ""

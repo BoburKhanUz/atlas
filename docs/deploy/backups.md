@@ -84,7 +84,9 @@ none of these tools. Each step stops the run with an error when it fails:
 
 A backup's id is its start time in UTC and its reason, such as `20261225T221500Z-daily`
 (03:15 Tashkent is 22:15 UTC the day before). Reasons: `daily` (the timer), `pre-deploy`
-(before a deployment; the new deploy pipeline will call it), `pre-restore` (taken
+(before a deployment; no deployment takes one yet: the deploy pipeline that will is H1
+Phase 2, P1-1, so today a deployment's newest backup is the last daily one, or one you
+start by hand with `sudo deploy/backup.sh --reason pre-deploy`), `pre-restore` (taken
 automatically before a live restore).
 
 ## Retention (decision D2)

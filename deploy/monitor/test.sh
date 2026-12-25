@@ -157,7 +157,10 @@ for a in "$@"; do
   [[ $prev == -E ]] && code=$a
   prev=$a
 done
-if [[ ${*: -1} == true ]]; then # the deployment lock, probed
+if [[ ${*: -1} == true && "$*" == *lookly-backup.lock* ]]; then # the nightly backup's lock, probed
+  [[ -e $FAKE_DIR/fake/backup-lock-unopenable ]] && { echo "flock: cannot open lock file: Read-only file system" >&2; exit 1; }
+  [[ -e $FAKE_DIR/fake/backup-running ]] && exit "$code"
+elif [[ ${*: -1} == true ]]; then # the deployment lock, probed
   [[ -e $FAKE_DIR/fake/lock-unopenable ]] && { echo "flock: cannot open lock file: Read-only file system" >&2; exit 1; }
   [[ -e $FAKE_DIR/fake/deploy-running ]] && exit "$code"
 else # the monitor's own lock
@@ -166,11 +169,14 @@ fi
 exit 0
 EOF
 
-# systemctl: only "is the nightly backup running?"
+# systemctl, as systemd answers for lookly-backup.service (Type=oneshot): while
+# it runs, and while it waits behind a deployment, the unit is "activating",
+# never "active", so is-active fails. The monitor must not rely on it.
 cat >"$T/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 { printf 'systemctl'; printf ' %q' "$@"; echo; } >>"$FAKE_DIR/argv.log"
-[[ "$*" == "is-active --quiet lookly-backup.service" && -e $FAKE_DIR/fake/backup-running ]]
+[[ "$*" == *is-active* ]] && { [[ "$*" == *--quiet* ]] || echo activating; exit 3; }
+exit 0
 EOF
 chmod +x "$T/bin/"*
 
@@ -220,7 +226,7 @@ all_running() {
     "migrate c-migrate exited none 0"
 }
 healthy() { # every fake reports a healthy server at the current time
-  rm -f "$T/fake/"{docker-down,cert-fail,telegram-fail,deploy-running,monitor-running,backup-running,docker-slow,restart-fail,logs-fail,docker-mount}
+  rm -f "$T/fake/"{docker-down,cert-fail,telegram-fail,deploy-running,monitor-running,backup-running,backup-lock-unopenable,docker-slow,restart-fail,logs-fail,docker-mount}
   mkdir -p "$T/dockerroot"
   echo "$T/dockerroot" >"$T/fake/docker-root"
   echo ok >"$T/fake/api"
@@ -533,8 +539,8 @@ check "Docker fast again: a recovery" recovered "The monitor finishes its checks
 telegram_env
 run
 
-# The nightly backup holds the deployment lock for its whole run: the checks
-# run as usual (a backup replaces no container).
+# The nightly backup holds the deployment lock for its whole run, and its own
+# lock inside it: the checks run as usual (a backup replaces no container).
 touch "$T/fake/deploy-running" "$T/fake/backup-running"
 echo fail >"$T/fake/api"
 run
@@ -557,7 +563,18 @@ rm -f "$T/fake/lock-unopenable"
 echo ok >"$T/fake/api"
 run
 
-# A deployment holds the lock: the run is skipped without a check or a ping.
+# The deployment lock held and the backup's lock file not there yet (no backup
+# since the reboot): a deployment, skipped.
+touch "$T/fake/deploy-running" "$T/fake/backup-lock-unopenable"
+echo fail >"$T/fake/api"
+run
+check "deployment lock held, backup lock unopenable: skipped as a deployment" bash -c '[[ $0 == 0 ]] && grep -qF "A deployment is running; this run is skipped" "$1/out" && [[ $(wc -l <"$1/sent.log") == 0 ]]' "$rc" "$T"
+rm -f "$T/fake/deploy-running" "$T/fake/backup-lock-unopenable"
+healthy
+run
+
+# A deployment holds the lock (a backup started meanwhile waits behind it
+# without its own lock): the run is skipped without a check or a ping.
 touch "$T/fake/deploy-running"
 echo fail >"$T/fake/api"
 before=$(wc -l <"$T/argv.log")

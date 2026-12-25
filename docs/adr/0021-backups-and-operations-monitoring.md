@@ -97,8 +97,10 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
 - With `STORAGE_DRIVER=r2` the photos live in the photos bucket, not in this backup.
 - While it runs, a backup needs temporary space in the container for the plain dump, its
   restored copy and the encrypted files; the server's free disk must allow for that.
-- The deploy pipeline (P0-E) calls `backup.sh --reason pre-deploy` before a migration, and
-  monitoring (P0-D) alerts on the age of the last good backup.
+- `backup.sh --reason pre-deploy` exists, but no deployment calls it yet: the deploy
+  pipeline that takes it before a migration is H1 Phase 2 (P1-1, `docs/plan/H1.md`).
+  Until then a deployment runs its migrations with the last daily backup (at most about
+  a day old) as the newest. Monitoring (P0-D) alerts on the age of the last good backup.
 - The live restore takes the uploads volume from the environment's Compose project
   (`deploy/stack.sh`, P0-E): `atlas_uploads` on staging, `lookly-production_uploads` on
   production.
@@ -143,7 +145,8 @@ Decision:
 - **Messages:** one per problem, none while it persists, one when it clears; a failed
   send is retried at the next run. An unhealthy worker is restarted once, then at most
   every 6 hours, and an alert follows if it stays unhealthy. During a deployment the run
-  is skipped; during the nightly backup (which holds the same lock) it runs.
+  is skipped; during the nightly backup (which holds the same lock, and its own
+  `/run/lookly-backup.lock` inside it, so the monitor can tell it from a deployment) it runs.
 - **Secrets** (the bot token, the SMTP password, the ping address) stay in
   `deploy/server.env`, reach `curl` only through its configuration on standard input,
   and are never logged; the unit runs with the file system read-only except its own

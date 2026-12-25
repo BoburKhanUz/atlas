@@ -6,8 +6,10 @@
 #               healthy, with the fake SMS sender (a staging-only setting) on.
 #   production  PostgreSQL and lookly migrate run in production mode. The API
 #               and the worker stop at start-up with exit 2 and the one message
-#               of the draft legal texts (D7): every other check of a clean
-#               production configuration passed. Then each other staging-only
+#               of the draft legal texts (D7): the settings' own checks of a clean
+#               production configuration passed (the start-up steps after the
+#               legal check, such as the database and storage, are not reached).
+#               Then each other staging-only
 #               setting, one at a time, stops them with exit 2 and its own
 #               message instead: the fake SMS sender, Apple's Sandbox and a Payme
 #               checkout other than the live one.
@@ -76,7 +78,9 @@ else
     shift 2
     for command in serve worker; do
       code=0
-      out=$(compose run --rm --no-deps -T "$@" api "$command" 2>&1) || code=$?
+      # A refusal comes within seconds; a command that starts instead (final
+      # legal texts) is stopped after 120 s and counted as a failure.
+      out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" 2>&1) || code=$?
       if [ "$want" = "$legal" ]; then other='^invalid configuration:'; else other="^$legal"; fi
       if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && ! printf '%s\n' "$out" | grep -Eq -- "$other"; then
         ok "production, $what: $command exits 2 with its message"
