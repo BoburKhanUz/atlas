@@ -103,10 +103,11 @@ if [ -t 0 ]; then
   elif [ -n "$key_1$key_2" ]; then
     echo "  backups need both keys: LOOKLY_BACKUP_AGE_RECIPIENTS left empty" >&2
   fi
-  ask_backup LOOKLY_BACKUP_REMOTE "Backup destination (offsite:<bucket>/staging): " 'offsite:[a-z0-9][a-z0-9.-]{1,62}/[A-Za-z0-9._/-]+'
+  # Staging's own backup bucket and token, never production's (docs/deploy/backups.md).
+  ask_backup LOOKLY_BACKUP_REMOTE "Backup destination, staging's own bucket (offsite:<bucket>/staging): " 'offsite:[a-z0-9][a-z0-9.-]{1,62}/staging'
   ask_backup LOOKLY_BACKUP_S3_ENDPOINT "The bucket's S3 address (https://<account id>.r2.cloudflarestorage.com): " 'https://[A-Za-z0-9.-]+(:[0-9]+)?/?'
-  ask_backup LOOKLY_BACKUP_S3_ACCESS_KEY_ID "The bucket token's Access Key ID: " '[A-Za-z0-9]{16,128}'
-  ask_backup LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY "The bucket token's Secret Access Key (typing is hidden): " '[A-Za-z0-9+/=_-]{16,256}' hidden
+  ask_backup LOOKLY_BACKUP_S3_ACCESS_KEY_ID "The staging bucket token's Access Key ID: " '[A-Za-z0-9]{16,128}'
+  ask_backup LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY "The staging bucket token's Secret Access Key (typing is hidden): " '[A-Za-z0-9+/=_-]{16,256}' hidden
   ask_backup LOOKLY_BACKUP_PING_URL "The backup check's ping address (https://hc-ping.com/..., typing is hidden): " 'https://[A-Za-z0-9._~:/?=&%-]+' hidden
   trap - EXIT INT TERM
 fi

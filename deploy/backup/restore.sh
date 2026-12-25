@@ -12,9 +12,14 @@
 #
 #   restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id>
 #       Replaces the live database and images with the backup (CLAUDE.md rule
-#       8: only with the owner's go-ahead). Refuses without the flag. Stops the
-#       api and the worker, takes a fresh backup (reason pre-restore) and only
-#       then restores; the database in one transaction (all or nothing).
+#       8: only with the owner's go-ahead). Refuses without the flag. First
+#       runs every check that can refuse (the backup's environment against
+#       LOOKLY_ENV, the checksums, the key, the database connection) with
+#       nothing stopped; then stops the api and the worker, takes a fresh backup
+#       (reason pre-restore) and only then restores. The database is emptied
+#       (every schema dropped) and restored in one transaction, which ends with
+#       a check that its tables and row counts are exactly the backup's: all or
+#       nothing, and no table newer than the backup survives it.
 #
 # --identity - reads the key from the terminal without echo (or from standard
 # input); a file is read and left alone. The key stays in memory: never on a
@@ -24,7 +29,9 @@
 # Compose itself: the steps that need the tools run in the backup image. With
 # --local it does those steps here, where age, rclone and the PostgreSQL 16
 # programs are installed (inside the backup image, and in deploy/backup/test.sh);
-# --source <folder> then reads the backup from a folder instead of the remote.
+# --source <folder> then reads the backup from a folder instead of the remote
+# (the id comes from the folder's manifest unless --id is given), and --check
+# runs a live restore's checks and stops before changing anything.
 # docs/deploy/backups.md; ADR 0021.
 set -euo pipefail
 umask 077
@@ -37,10 +44,11 @@ usage() {
   cat >&2 <<'EOF'
 usage: restore.sh --drill --identity <key file|-> [--id <backup id>]
        restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id>
-       (with --local: run the steps here; --source <folder> reads the backup from a folder)
+       (with --local: run the steps here; --source <folder> reads the backup from a folder;
+        --check: a live restore's checks only, nothing changed)
 EOF
 }
-mode='' approved='' identity='' id='' local_run='' source_dir='' uploads_target=''
+mode='' approved='' identity='' id='' local_run='' source_dir='' uploads_target='' check_only=''
 while (($#)); do
   case $1 in
     --drill | --live)
@@ -60,11 +68,13 @@ while (($#)); do
       shift 2
       ;;
     --local) local_run=1; shift ;;
+    --check) check_only=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
 done
 [[ -n $mode ]] || { usage; exit 2; }
+[[ -z $check_only || ($mode == live && -n $local_run) ]] || { usage; exit 2; }
 if [[ $mode == live && -z $approved ]]; then
   echo "REFUSED: a restore into the live database replaces every account's data. It runs only with the owner's go-ahead, given as --i-have-owner-approval (CLAUDE.md rule 8). Nothing was changed. To check a backup without touching anything, use --drill." >&2
   exit 2
@@ -74,6 +84,7 @@ fi
 [[ $mode == drill || -n $id ]] || die "a live restore needs --id <backup id>: name the backup to go back to (deploy/backup/prune.sh --dry-run lists them)"
 
 read_identity "$identity"
+hide_db_password
 
 # ── On the server: Docker Compose around the steps in the backup image ──────
 if [[ -z $local_run ]]; then
@@ -86,7 +97,12 @@ if [[ -z $local_run ]]; then
     printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup restore.sh --local --drill "${pass[@]}"
     exit
   fi
-  log "Live restore of $id: stopping the api and the worker"
+  log "Live restore of $id: the checks first, with nothing stopped"
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup \
+    restore.sh --local --live --i-have-owner-approval --check "${pass[@]}"; then
+    die "the checks refused this restore (the reason is above); nothing was stopped or changed"
+  fi
+  log "Stopping the api and the worker"
   "$compose" stop api worker
   log "A fresh backup of the current data first (reason pre-restore)"
   if ! "$compose" run --rm -T --build backup backup.sh --reason pre-restore; then
@@ -96,7 +112,11 @@ if [[ -z $local_run ]]; then
   # The uploads volume of the stack (project atlas), writable for this run only.
   if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build -v atlas_uploads:/restore-uploads backup \
     restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads "${pass[@]}"; then
-    die "the restore failed (above). The api and the worker stay stopped. The data from before is in the pre-restore backup made just now (its id is above); restore it the same way, or ask for help before starting the stack"
+    log "ERROR: THE RESTORE FAILED (the reason is above). The app is STOPPED: the api and the worker are not running."
+    log "If the lines above end before 'Database restored', the database is unchanged (the restore is one transaction); after it, the database is the backup's and the images may be incomplete."
+    log "The data from before is also in the pre-restore backup made just now (its id is above)."
+    log "To start the app again: sudo deploy/compose.sh up -d api worker (from /opt/lookly), or ask for help first."
+    exit 1
   fi
   "$compose" up -d api worker
   log "Live restore of $id done; the api and the worker are started again"
@@ -117,18 +137,27 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# A live restore never crosses environments: this server's name is required.
+[[ $mode == drill ]] || require_env
+
+field() { awk -F '\t' -v k="$1" '$1 == k { print $2; exit }' "$work/$MANIFEST"; }
 if [[ -n $source_dir ]]; then
   [[ -f $source_dir/$MANIFEST ]] || die "$source_dir has no $MANIFEST: is it a backup folder?"
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
     cp "$source_dir/$f" "$work/$f" || die "cannot read $source_dir/$f"
   done
-  [[ -n $id ]] || id=$(basename "$(cd "$source_dir" && pwd)")
+  # The folder's name may be anything (a mount point such as /backup): the
+  # manifest names its backup.
+  if [[ -z $id ]]; then
+    id=$(field id)
+    [[ $id =~ $BACKUP_ID_RE ]] || die "$source_dir: the manifest names no backup id"
+  fi
   where=$source_dir
 else
   require_remote
   if [[ -z $id ]]; then
-    id=$(rcl lsf -R --files-only "$REMOTE" | sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" |
-      grep -E "$BACKUP_ID_RE" | sort | tail -n 1) || true
+    listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE (rclone's error is above); no backup was read"
+    id=$(sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort | tail -n 1)
     [[ -n $id ]] || die "no complete backup on $REMOTE"
   fi
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
@@ -137,10 +166,15 @@ else
   where=$REMOTE/$id
 fi
 manifest=$work/$MANIFEST
-field() { awk -F '\t' -v k="$1" '$1 == k { print $2; exit }' "$manifest"; }
 [[ $(field format) == lookly-backup-1 ]] || die "$where: the manifest is not a Lookly backup manifest"
 [[ $(field id) == "$id" ]] || die "$where: the manifest belongs to another backup"
-log "Backup $id from $where (made $(field created), env $(field env))"
+manifest_sum=$(sha256sum "$manifest")
+log "Backup $id from $where (made $(field created), env $(field env)); manifest sha256 ${manifest_sum%% *} (compare it with the one in the backup's success ping or journal)"
+backup_env=$(field env)
+if [[ $mode == live ]]; then
+  [[ $backup_env =~ $ENV_RE && $backup_env != unknown && $backup_env == "$LOOKLY_ENV" ]] ||
+    die "this backup is from '$backup_env', this server is '$LOOKLY_ENV': restoring one environment's data into another, or from an unknown one, is refused; nothing was changed"
+fi
 
 # ── Checksums, then decryption ──────────────────────────────────────────────
 for f in "$DB_FILE" "$UPLOADS_FILE"; do
@@ -184,19 +218,60 @@ if [[ $mode == drill ]]; then
   exit 0
 fi
 
-# ── Live restore (approved; the api and the worker are stopped) ─────────────
-backup_env=$(field env)
-[[ -z ${LOOKLY_ENV:-} || $backup_env == "$LOOKLY_ENV" ]] ||
-  die "this backup is from '$backup_env', this server is '$LOOKLY_ENV': restoring one environment's data into another is refused"
-uploads_target=${uploads_target:-${LOOKLY_BACKUP_UPLOADS_DIR:-}}
-[[ -n $uploads_target && -d $uploads_target && -w $uploads_target ]] ||
-  die "the images directory to restore into (--uploads-dir) is missing or not writable"
-log "Restoring the database ${PGDATABASE:-?} (one transaction: all or nothing)"
-pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error -d "${PGDATABASE:?PGDATABASE is not set}" "$work/db.dump"
-psql -X -q -A -t -F $'\t' -v ON_ERROR_STOP=1 -c "$ROW_COUNT_SQL" >"$work/rows.live"
-missing=$(comm -23 <(sort "$work/rows.manifest") <(sort "$work/rows.live"))
-[[ -z $missing ]] || die "after the restore these tables differ from the manifest: $(printf '%s' "$missing" | head -n 10 | tr '\n' ' ')"
-log "Database restored; row counts of all $tables tables match the manifest"
+# ── Live restore (approved; on a server the api and the worker are stopped) ─
+[[ -n ${PGDATABASE:-} ]] || die "PGDATABASE is not set: which database to restore into?"
+if [[ -z $check_only ]]; then
+  uploads_target=${uploads_target:-${LOOKLY_BACKUP_UPLOADS_DIR:-}}
+  [[ -n $uploads_target && -d $uploads_target && -w $uploads_target ]] ||
+    die "the images directory to restore into (--uploads-dir) is missing or not writable"
+fi
+with_db psql -X -q -v ON_ERROR_STOP=1 -c 'SELECT 1' >/dev/null || die "cannot connect to the database $PGDATABASE (psql's error is above)"
+if [[ -n $check_only ]]; then
+  log "checks passed: backup $id of '$backup_env' opens with this key, its checksums match, and the database $PGDATABASE is reachable; nothing was changed"
+  exit 0
+fi
+
+log "Restoring the database $PGDATABASE: every schema dropped, the backup restored, its tables and row counts checked, in one transaction (all or nothing)"
+# The SQL that runs inside psql's single transaction: empty the database, the
+# backup as pg_restore writes it out, then the check that makes any difference
+# from the manifest (a table newer than the backup, a missing row) roll the
+# whole restore back. pg_restore failing midway also rolls it back.
+{
+  cat <<'SQL'
+DO $empty$
+DECLARE s name;
+BEGIN
+  FOR s IN SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' LOOP
+    EXECUTE format('DROP SCHEMA %I CASCADE', s);
+  END LOOP;
+END $empty$;
+CREATE SCHEMA public AUTHORIZATION pg_database_owner;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+COMMENT ON SCHEMA public IS 'standard public schema';
+SELECT set_config('lookly.restore_expected', :'expected', true);
+SQL
+  if ! pg_restore --no-owner --exit-on-error -f - "$work/db.dump"; then
+    printf '%s\n' "DO \$\$BEGIN RAISE EXCEPTION 'pg_restore failed: the restore is rolled back'; END\$\$;"
+  fi
+  cat <<SQL
+DO \$check\$
+DECLARE
+  want text := current_setting('lookly.restore_expected');
+  got text;
+  extra text;
+  missing text;
+BEGIN
+  SELECT coalesce(string_agg(name || E'\\t' || n, E'\\n' ORDER BY name COLLATE "C"), '') INTO got FROM ($ROW_COUNTS_QUERY) r;
+  IF got IS DISTINCT FROM want THEN
+    SELECT string_agg(l, ', ') INTO extra FROM (SELECT unnest(string_to_array(got, E'\\n')) EXCEPT SELECT unnest(string_to_array(want, E'\\n'))) d (l);
+    SELECT string_agg(l, ', ') INTO missing FROM (SELECT unnest(string_to_array(want, E'\\n')) EXCEPT SELECT unnest(string_to_array(got, E'\\n'))) d (l);
+    RAISE EXCEPTION 'the restored database differs from the backup, so the restore is rolled back. Tables (with row counts) not as in the backup: %. Expected from the backup: %', coalesce(extra, 'none'), coalesce(missing, 'none');
+  END IF;
+END \$check\$;
+SQL
+} | with_db psql -X -q -v ON_ERROR_STOP=1 --single-transaction -v expected="$(cat "$work/rows.manifest")" -f - ||
+  die "the database restore failed and was rolled back: the database is as it was before (the error is above)"
+log "Database restored; its tables are exactly the backup's $tables, with the same row counts"
 find "$uploads_target" -mindepth 1 -delete
 tar -xzf "$work/uploads.tar.gz" -C "$uploads_target"
 got_files=$(find "$uploads_target" -type f | wc -l)

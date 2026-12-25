@@ -12,8 +12,11 @@
 #  - pre-deploy and pre-restore backups for LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS (30) days;
 #  - an unfinished folder (no manifest: an upload that failed or still runs)
 #    for 2 days.
-# Folders whose names are not backup ids are never touched. Prints one line per
-# backup ("keep <id> <rules>" or "delete <id>"). --dry-run deletes nothing;
+# Folders whose names are not backup ids are never touched, nor are folders
+# dated in the future (a wrong clock, or a folder planted to look newest): they
+# are listed as "ignore" and count for nothing. LOOKLY_BACKUP_REMOTE must end in
+# /$LOOKLY_ENV. Prints one line per backup ("keep <id> <rules>", "delete <id>"
+# or "ignore <id> dated-in-the-future"). --dry-run deletes nothing;
 # --now prunes as at that UTC time (to preview, and for the tests).
 # docs/deploy/backups.md; ADR 0021.
 set -euo pipefail
@@ -61,7 +64,15 @@ while IFS= read -r path; do
 done <<<"$listing"
 
 # Newest first (an id starts with its UTC time).
-mapfile -t ids < <(printf '%s\n' "${!seen[@]}" | sed '/^$/d' | sort -r)
+mapfile -t all < <(printf '%s\n' "${!seen[@]}" | sed '/^$/d' | sort -r)
+ids=()
+for id in "${all[@]}"; do
+  if (($(id_epoch "$id") > now)); then
+    printf 'ignore %s dated-in-the-future\n' "$id"
+  else
+    ids+=("$id")
+  fi
+done
 declare -A why=()
 keep() { why[$1]="${why[$1]:+${why[$1]},}$2"; }
 

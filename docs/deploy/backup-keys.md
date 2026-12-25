@@ -32,7 +32,8 @@ refuses to encrypt one file to both kinds, and `backup.sh` refuses such a settin
 Never on the server. Each key on a computer the owner trusts, ideally with no network
 for the moment:
 
-1. Install age 1.3 or newer: macOS `brew install age`; Windows `winget install
+1. Install age 1.4 or newer (the first version whose `age-keygen` makes post-quantum
+   keys by default): macOS `brew install age`; Windows `winget install
    FiloSottile.age`; Linux: the release from https://github.com/FiloSottile/age/releases.
    (Ubuntu 24.04's own `age` package is 1.1 and cannot open post-quantum keys.)
 2. Make the owner key: `age-keygen -o lookly-backup-owner.txt`. The file has three lines:
@@ -52,18 +53,19 @@ Then put both public keys on the server: in `deploy/server.env`,
 ## Restoring with either key
 
 Use whichever key is at hand: the owner's from the password manager, or the escrow key
-from its envelope. The drill and the live restore read it at a hidden prompt
-(`--identity -`) and keep it in memory only:
+from its envelope. The drill runs **on the owner's own computer**, so the key never
+leaves it: download a backup's folder from the bucket and run the drill in Docker
+([`backups.md`](backups.md), the restore drill); paste either private key at the hidden
+prompt (`--identity -`). The key stays in memory only.
 
-```bash
-cd /opt/lookly
-sudo deploy/backup/restore.sh --drill --identity -        # paste either private key
-```
+`drills/drills.log` on that computer records which public key opened the backup, so the
+record shows that both keys were tried. Before go-live, run the drill once with each key.
+CI's `ops` job proves the same with two keys it makes itself: both open the backup and
+restore it with matching row counts, and a third key cannot.
 
-`deploy/backups/drills.log` records which public key opened the backup, so the record
-shows that both keys were tried. Before go-live, run the drill once with each key. CI's
-`ops` job proves the same with two keys it makes itself: both open the backup and restore
-it with matching row counts, and a third key cannot.
+A key is typed on a server only for a live restore the owner has approved
+([`backups.md`](backups.md), restoring the live server), at the same hidden prompt; it is
+never saved there.
 
 ## Rotating a key (a new key pair replacing an old one)
 
@@ -89,6 +91,8 @@ Old backups are not re-encrypted: each one keeps the keys it was made with.
 | **Both keys lost** | Every existing backup is unreadable forever: there is no recovery and no back door, by design | The live database is unaffected: make two new keys at once, put them on the server and run a backup and a drill the same day |
 | The server is taken over | The attacker finds only public keys: the backups cannot be read with anything on the server. The bucket token lets them delete backups ([`backups.md`](backups.md), security notes) | Rotate the bucket token and the server's secrets; keys need no change |
 
-A private key is never typed into a chat, an e-mail or a ticket, never stored in the
-repository or in `deploy/server.env`, and never left in a file on the server. `backup.sh`
+**Never paste a private key into a chat** (with a person or with an AI assistant such
+as the one that builds Lookly), an e-mail or a ticket: whoever reads it can open every
+backup. A private key is never stored in the repository or in `deploy/server.env`, and
+never left in a file on the server. `backup.sh`
 refuses to run when it finds one in its settings, without printing it.

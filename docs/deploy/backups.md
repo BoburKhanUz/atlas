@@ -19,13 +19,13 @@ byte for byte. The server holds only the "padlocks" (public keys), never a key t
 a backup: someone who breaks into the server cannot read the backups.
 
 If a backup fails, healthchecks.io notices (no "all good" message arrives, or a "failed"
-message arrives with the end of the log) and tells you.
+message arrives with the script's own lines: which step failed and why) and tells you.
 
 ## What you provide (once)
 
 | What | Why | Where it goes |
 |---|---|---|
-| A separate Cloudflare R2 bucket for backups (not the photos bucket), and an API token for that bucket only, with "Object Read & Write" | The off-site copy (D1). Read is needed to check each upload and to prune; write to upload and delete old backups | `LOOKLY_BACKUP_REMOTE`, `LOOKLY_BACKUP_S3_*` in `deploy/server.env` |
+| For **each** environment its own Cloudflare R2 bucket for backups (not the photos bucket), such as `lookly-backups-staging` and `lookly-backups-production`, and for each bucket its own API token limited to that bucket, with "Object Read & Write" | The off-site copy (D1). Read is needed to check each upload and to prune; write to upload and delete old backups. One bucket and token per environment, because an R2 token cannot be limited to a folder: with one shared token, a taken-over staging server could delete or replace production's backups | `LOOKLY_BACKUP_REMOTE`, `LOOKLY_BACKUP_S3_*` in each server's `deploy/server.env` |
 | Two age key pairs: yours and an escrow key | Encryption (D3, MR2): either key opens every backup | Public keys in `LOOKLY_BACKUP_AGE_RECIPIENTS`; private keys **never on the server** ([`backup-keys.md`](backup-keys.md)) |
 | A healthchecks.io check (free), period 1 day, grace 2 hours | Notice a missing or failed backup from outside the server | `LOOKLY_BACKUP_PING_URL` |
 
@@ -38,10 +38,10 @@ the repository or a chat.
 | Variable | Value |
 |---|---|
 | `LOOKLY_BACKUP_AGE_RECIPIENTS` | The two public keys, separated by a comma: both `age1pq1...` (post-quantum, what `age-keygen` 1.4 makes) or both `age1...`. A backup refuses to run with fewer than two, with a private key here, or with one of each kind |
-| `LOOKLY_BACKUP_REMOTE` | `offsite:<bucket>/staging` or `offsite:<bucket>/production`: one path per environment (MR3) |
+| `LOOKLY_BACKUP_REMOTE` | `offsite:<that environment's bucket>/<LOOKLY_ENV>`, such as `offsite:lookly-backups-production/production` (MR3). The backup, prune and restore scripts refuse a value that does not end in `/` and the server's own `LOOKLY_ENV`, so a server never writes to or prunes another environment's folder |
 | `LOOKLY_BACKUP_S3_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` (R2 dashboard, the bucket's S3 API address without the bucket name) |
 | `LOOKLY_BACKUP_S3_REGION` | `auto` |
-| `LOOKLY_BACKUP_S3_ACCESS_KEY_ID`, `LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY` | The bucket token's two values |
+| `LOOKLY_BACKUP_S3_ACCESS_KEY_ID`, `LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY` | The two values of this environment's bucket token (never the other environment's) |
 | `LOOKLY_BACKUP_PING_URL` | The check's ping address, `https://hc-ping.com/<uuid>` |
 | `LOOKLY_BACKUP_KEEP_DAILY`, `_WEEKLY`, `_MONTHLY`, `_PRE_DEPLOY_DAYS` | Empty for the defaults 7, 4, 6 and 30 (D2) |
 
@@ -67,13 +67,20 @@ none of these tools. Each step stops the run with an error when it fails:
 5. **Manifest.** `manifest.txt`: the backup's id, reason, environment, time, the
    PostgreSQL version, the sha256 and size of each encrypted file, the number of photos
    and every table's row count. It is not encrypted (it holds table names and numbers, no
-   personal data), so a drill can compare against it.
+   personal data), so a drill can compare against it. The manifest's own sha256 is written
+   to the journal and sent in the success ping; a restore shows it again, so you can
+   compare the two.
 6. **Off-site copy.** rclone copies the files to `LOOKLY_BACKUP_REMOTE/<id>/`; each stored
-   file is downloaded again and its sha256 compared. The manifest is uploaded last: a
-   folder without one is an unfinished backup.
-7. **Retention.** The local copy (encrypted) stays in `deploy/backups/<id>/` for 2 days;
+   file is downloaded again and its sha256 compared. The manifest goes last, under a
+   temporary name until its stored copy is checked: a folder without `manifest.txt` is an
+   unfinished backup.
+7. **Retention.** The local copy (encrypted) stays in `deploy/backups/<id>/` for 2 days
+   (an unfinished local folder left by a killed run is removed after 2 days too);
    `deploy/backup/prune.sh` deletes old backups from the bucket (below).
-8. **Ping.** healthchecks.io gets "done", or `/fail` with the last 10 kB of the log.
+8. **Ping.** healthchecks.io gets "done", or `/fail`, with the script's own lines (the
+   steps, the manifest's sha256, the error). The tools' output (pg_dump, pg_restore,
+   rclone) is never sent: a database error can quote a row, such as an e-mail address.
+   It stays in the server's journal.
 
 A backup's id is its start time in UTC and its reason, such as `20261225T221500Z-daily`
 (03:15 Tashkent is 22:15 UTC the day before). Reasons: `daily` (the timer), `pre-deploy`
@@ -88,6 +95,7 @@ automatically before a live restore).
 | Pre-deploy and pre-restore | 30 days |
 | Unfinished (no manifest) | 2 days, then deleted |
 | The newest complete backup | Always, whatever its age |
+| A folder dated in the future (a wrong clock, or a planted folder) | Ignored: not counted as newest, never deleted; prune lists it as `ignore` |
 
 Preview what would be deleted, without deleting:
 `sudo deploy/compose.sh run --rm -T --build backup prune.sh --dry-run`.
@@ -118,40 +126,46 @@ The drill proves that a backup in the bucket can really be opened with **your** 
 restored. It touches nothing live. Do it once with your key and once with the escrow key
 before go-live, then monthly with either.
 
-**On the server** (simplest). Have your private key at hand (the `AGE-SECRET-KEY-...` line
-from your password manager), then:
+**Do it on your own computer**, not on the server: the private key then never leaves
+your computer. You need Docker and a copy of the repository.
 
-```bash
-cd /opt/lookly
-sudo deploy/backup/restore.sh --drill --identity -
-```
+1. In the R2 dashboard, open the environment's backup bucket and download one backup's
+   folder (its three files: `db.dump.age`, `uploads.tar.gz.age`, `manifest.txt`) into a
+   folder on your computer, for example `20261225T221500Z-daily`.
+2. In a terminal, in the repository's folder:
 
-Paste the key when asked (typing is hidden) and press Enter. The newest complete backup
-is fetched from the bucket, its checksums are checked, it is decrypted, the database is
-restored into a throwaway server and the photos into a scratch folder, and the row counts
-and the number of photos are compared with the manifest. The end of a good drill reads:
+   ```bash
+   docker build -t lookly-backup deploy/backup
+   mkdir -p drills
+   docker run --rm -it -v "$PWD/20261225T221500Z-daily:/backup:ro" -v "$PWD/drills:/backups" \
+     lookly-backup restore.sh --local --drill --identity - --source /backup
+   ```
+
+3. Paste the private key when asked (the `AGE-SECRET-KEY-...` line from your password
+   manager or the paper copy; typing is hidden) and press Enter.
+
+The backup's checksums are checked, it is decrypted, the database is restored into a
+throwaway server and the photos into a scratch folder, and the row counts and the number
+of photos are compared with the manifest. The end of a good drill reads:
 
 ```
 DRILL PASSED: 20261225T221500Z-daily restored into a throwaway server; row counts of all 24 tables and 1234 images match the manifest
 ```
 
-The result (time, backup, PASS or FAIL, and which public key opened it) is added to
-`deploy/backups/drills.log`: the drill record. A particular backup: add `--id <id>`.
-
-The key stays in memory for the drill only and is never written to the server's disk, but
-it does pass through the server. **On your own computer** instead (needs Docker and a copy
-of the repository): download the backup's folder from the R2 dashboard (its three files),
-then
-
-```bash
-docker build -t lookly-backup deploy/backup
-docker run --rm -it -v "$PWD/20261225T221500Z-daily:/backup:ro" lookly-backup \
-  restore.sh --local --drill --identity - --source /backup
-```
+The drill also prints the manifest's sha256: it should be the one in that night's success
+ping (healthchecks.io shows each ping's text) or in the server's journal. The result
+(time, backup, PASS or FAIL, and which public key opened it) is added to
+`drills/drills.log` on your computer: the drill record. The backup's id is read from its
+manifest, whatever the folder is called.
 
 A drill that fails (`CHECKSUM MISMATCH`, `this key cannot open the backup`, `DRILL FAILED`)
-means that backup cannot be trusted: tell the engineer, and try the previous one with
-`--id`.
+means that backup cannot be trusted: tell the engineer, and try the previous one.
+
+The server can run the drill too (`sudo deploy/backup/restore.sh --drill --identity -`),
+but the private key then passes through the server's memory. Type a key on the server
+only for a live restore you have approved (below). **Never paste a private key into a
+chat** (with a person or with an AI assistant), an e-mail or a ticket: whoever reads it
+can open every backup.
 
 ## Restoring the live server (only with your go-ahead)
 
@@ -164,14 +178,26 @@ cd /opt/lookly
 sudo deploy/backup/restore.sh --live --i-have-owner-approval --identity - --id 20261224T221500Z-daily
 ```
 
-In order, it: stops the api and the worker (the website shows the API as down); takes a
-fresh backup of the current data (`pre-restore`; if that fails, nothing is restored and
-the api and worker start again); checks and decrypts the chosen backup; refuses a backup
-of another environment (staging data never goes into production); restores the database
-in **one transaction** (all or nothing); compares the row counts with the manifest;
-replaces the photos; starts the api and the worker. If a step after the fresh backup
-fails, the api and the worker stay stopped and the message names the `pre-restore`
-backup that holds the data from before.
+In order, it:
+
+1. **checks, with nothing stopped**: the chosen backup is fetched, its checksums
+   compared, it is decrypted with your key, its environment must be this server's
+   (staging data never goes into production; a backup of an unknown environment is
+   refused too), and the database must be reachable. Any refusal here changes nothing;
+2. stops the api and the worker (the website shows the API as down);
+3. takes a fresh backup of the current data (`pre-restore`; if that fails, nothing is
+   restored and the api and worker start again);
+4. restores the database in **one transaction** (all or nothing): every schema is
+   dropped first, so tables added after the backup (by a newer migration) do not
+   survive, then the backup is restored, then its tables and row counts must be exactly
+   the manifest's, or the whole transaction is rolled back;
+5. replaces the photos;
+6. starts the api and the worker.
+
+If step 4 or 5 fails, the message says plainly that **the app is stopped**, whether the
+database is unchanged, that the data from before is in the `pre-restore` backup made in
+step 3, and how to start the app again (`sudo deploy/compose.sh up -d api worker`). After
+a restore to an older backup, the next deployment runs the newer migrations again.
 
 ## Tests and what they do not cover
 
@@ -179,11 +205,20 @@ CI's `ops` job builds the backup image and runs `deploy/backup/test.sh` inside i
 PostgreSQL 16 and a local directory as the bucket, with keys it makes and deletes itself:
 a backup is made and restored before encryption with matching row counts; it decrypts and
 restores with either of two keys (also by hand with `age` and `pg_restore`) and the photos
-come back byte for byte; a third key cannot open it; a changed byte fails the checksum; a
-restore that loses a row stops the backup; a failed upload exits with an error and sends
-the failure ping; missing, single, mixed or private keys are refused; prune keeps exactly
-the expected sets on fixed fake dates and never the newest; the live restore refuses
-without the approval flag and otherwise runs its steps in order; shellcheck is clean.
+come back byte for byte; the drill from a folder mounted as `/backup` works exactly as
+shown above; a third key cannot open it; a changed byte fails the checksum; a restore that
+loses a row stops the backup; a stored copy that reads back changed fails the backup and
+leaves no `manifest.txt`; a failed upload exits with an error and sends the failure ping,
+and a database error quoting an e-mail address does not reach the ping; the database
+password does not reach curl; missing, single, mixed or private keys, a missing
+`LOOKLY_ENV` and another environment's remote path are refused; a remote that cannot be
+listed is an error; prune keeps exactly the expected sets on fixed fake dates, never the
+newest, and ignores a folder dated in the future; the live restore refuses without the
+approval flag, without `LOOKLY_ENV`, or for another or an unknown environment, runs its
+checks before stopping anything, and otherwise runs its steps in order; a restore over a
+database with newer tables (one with a foreign key to an existing table) leaves exactly
+the backup's tables and goose's migration version; an extra table rolls the restore
+back; shellcheck is clean.
 
 Locally: `PGHOST=... PGPORT=... PGUSER=... deploy/backup/test.sh` with age 1.4 or newer,
 rclone and the PostgreSQL 16 client and server programs installed (the user needs
@@ -193,19 +228,35 @@ Not covered by CI: the real R2 bucket (its token, its S3 address, an upload over
 internet), healthchecks.io itself, the timer on a real server, and your drill with your
 real keys. Those are step V of the plan, done with you on the server.
 
+## Owner decision needed: protecting the backups from deletion
+
+The server has the two **public** keys only, so whoever takes over a server cannot read
+its backups. But the bucket token can delete them (pruning needs delete), so they could
+delete that environment's backups. Plan H1 asked for R2 object versioning against that
+(D1); **R2 has no object versioning**, so D1 cannot be met as written. The choices:
+
+| Option | Protects against deletion | Cost |
+|---|---|---|
+| A. No lock (today) | No: a taken-over server can delete its environment's backups | Nothing; prune works as described |
+| B. An R2 bucket lock rule on the backup bucket (for example 30 days) | Yes, for backups younger than the lock period | prune can no longer delete young folders (a second backup on the same day, an unfinished upload); prune would have to be changed to leave folders younger than the lock alone, and the bucket grows by those folders |
+| C. A token without delete for the server, and pruning from elsewhere | Would | Not possible on R2 today: a token with write access can also delete |
+
+Until you decide, option A applies, limited by one bucket and token per environment (a
+staging server cannot touch production's backups). The engineer recommends B with a lock
+period of at least 7 days, decided before production starts.
+
 ## Security notes
 
-- The server has the two **public** keys only. The bucket token can read and delete
-  backups (pruning needs delete), so whoever takes over the server can delete the
-  backups, though not read them. An R2 bucket lock rule would stop that, but it also
-  refuses prune's deletion of young folders (an unfinished upload, a second backup on the
-  same day), which would then report a failure: whether to use one, and for how long, is
-  open for the security review and the owner.
 - age protects the content, not who made it: anyone with the public keys and write access
-  to the bucket could put a fake backup there. The drill compares the row counts, which
-  catches a wrong backup, not a careful forgery. Only the server and you can write to the
-  bucket.
-- The local copies in `deploy/backups/` are encrypted and readable by root only. The plain
-  dump exists only inside the backup container while it runs.
-- The bucket's secret reaches only rclone, through its environment; the ping address
-  reaches curl through its standard input. Neither appears in the process list or the log.
+  to the bucket could put a fake backup there. The drill compares the row counts, and the
+  manifest's sha256 can be compared with the one the success ping recorded, which catches
+  a replaced backup unless the ping service is also controlled. Only that environment's
+  server and you can write to its bucket.
+- The local copies in `deploy/backups/` are encrypted and readable by root only. While a
+  backup runs, the plain dump and its restored copy are on the server's disk, in the
+  backup container's `/tmp`; they are deleted (not overwritten) once the encrypted copies
+  exist, and the container is removed at the end. Someone with root on the server could
+  read them during that time, as they could read the live database itself.
+- The bucket's secret reaches only rclone, through its environment; the database password
+  reaches only the PostgreSQL programs (not rclone, age or curl); the ping address reaches
+  curl through its standard input. None of them appears in the process list or the log.

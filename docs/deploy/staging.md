@@ -246,9 +246,10 @@ Since P0 (docs/plan/P0-app-policy.md) a Super Admin sets the minimum per platfor
 Backups, the daily timer, the restore drill and a restore of the live server:
 [`backups.md`](backups.md); the two encryption keys: [`backup-keys.md`](backup-keys.md).
 In short: `sudo deploy/backup.sh` makes one backup now (the timer does it every day at
-03:15 Tashkent once the `LOOKLY_BACKUP_*` settings are filled in), and
-`sudo deploy/backup/restore.sh --drill --identity -` checks that the newest one opens and
-restores. A restore into the live server runs only with the owner's go-ahead.
+03:15 Tashkent once the `LOOKLY_BACKUP_*` settings are filled in, with this environment's
+own bucket and token), and the owner's restore drill, on the owner's own computer, checks
+that a backup opens and restores. A restore into the live server runs only with the
+owner's go-ahead.
 
 ## Before production (not covered here)
 

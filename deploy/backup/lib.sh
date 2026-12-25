@@ -17,11 +17,23 @@ UPLOADS_FILE=uploads.tar.gz.age
 AGE_X25519_RECIPIENT_RE='^age1[02-9ac-hj-np-z]{58}$'
 is_pq_recipient() { [[ $1 == age1pq1* && ${#1} -eq 1959 && ${1:7} =~ ^[02-9ac-hj-np-z]+$ ]]; }
 
-log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+# log <message>: to standard error (the journal on a server) and, when
+# SCRIPT_LOG names a file, to that file too: the script's own lines only, which
+# is all the failure ping may carry. A tool's output (an error from PostgreSQL
+# can quote a row: an e-mail address, a name) goes to standard error alone.
+SCRIPT_LOG=''
+log() {
+  local line
+  line="$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"
+  printf '%s\n' "$line" >&2
+  [[ -z $SCRIPT_LOG ]] || printf '%s\n' "$line" >>"$SCRIPT_LOG"
+}
 die() {
   log "ERROR: $*"
   exit 1
 }
+# show_tail <file>: the end of a tool's output, to standard error only.
+show_tail() { tail -n 5 "$1" >&2 2>/dev/null || true; }
 
 # id_epoch <id>: the id's start time in seconds since 1970 (UTC).
 id_epoch() {
@@ -54,8 +66,39 @@ require_remote() {
     die "LOOKLY_BACKUP_REMOTE must start with offsite: (the bucket) or be a local directory"
   fi
   REMOTE=${remote%/}
+  # Each environment has its own bucket, token and path (docs/deploy/backups.md):
+  # a staging server pointed at production's backups must not prune them.
+  require_env
+  [[ $REMOTE == */"$LOOKLY_ENV" ]] ||
+    die "LOOKLY_BACKUP_REMOTE must end in /$LOOKLY_ENV (this server's environment), not '$REMOTE': each environment keeps its backups in its own bucket and path (docs/deploy/backups.md)"
   # The bucket's secret reaches rclone only (rcl below), not pg_dump, age or curl.
   export -n LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY 2>/dev/null || true
+}
+
+# require_env: LOOKLY_ENV names this server's environment (staging, production).
+ENV_RE='^[a-z][a-z0-9-]{0,31}$'
+require_env() {
+  [[ -n ${LOOKLY_ENV:-} ]] || die "LOOKLY_ENV is not set: it names this server's environment (staging or production, deploy/server.env)"
+  [[ $LOOKLY_ENV =~ $ENV_RE && $LOOKLY_ENV != unknown ]] || die "LOOKLY_ENV must be a lowercase name such as staging or production, not '$LOOKLY_ENV'"
+}
+
+# hide_db_password: the database password stays in this shell (not exported),
+# so that rclone, age and curl never see it; with_db gives it to the
+# PostgreSQL programs only.
+DB_PASSWORD='' DB_PASSWORD_SET=''
+hide_db_password() {
+  if [[ -n ${PGPASSWORD+set} ]]; then
+    DB_PASSWORD=$PGPASSWORD
+    DB_PASSWORD_SET=1
+  fi
+  unset PGPASSWORD
+}
+with_db() {
+  if [[ -n $DB_PASSWORD_SET ]]; then
+    PGPASSWORD=$DB_PASSWORD "$@"
+  else
+    "$@"
+  fi
 }
 
 # rcl <rclone arguments>: rclone with no configuration file and, for the
@@ -91,11 +134,11 @@ remote_sha256() {
 # The exact row count of every table, as "schema.table<TAB>count" sorted by
 # name; the same query runs on the source (in the dump's snapshot) and on the
 # restored copy (byte order, whatever the database's collation).
-ROW_COUNT_SQL="SELECT format('%I.%I', n.nspname, c.relname),
-  (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text
+ROW_COUNTS_QUERY="SELECT format('%I.%I', n.nspname, c.relname) AS name,
+  (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text AS n
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relkind IN ('r', 'p') AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
-ORDER BY format('%I.%I', n.nspname, c.relname) COLLATE \"C\""
+WHERE c.relkind IN ('r', 'p') AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'"
+ROW_COUNT_SQL="SELECT name, n FROM ($ROW_COUNTS_QUERY) r ORDER BY name COLLATE \"C\""
 
 # ── A throwaway PostgreSQL server, private to this run ─────────────────────
 # Restores are checked in a server started here on a Unix socket in a fresh
@@ -137,10 +180,10 @@ scratch_start() {
     chown -R postgres:postgres "$SCRATCH_DIR"
   fi
   as_pg_owner "$bindir/initdb" -D "$SCRATCH_DIR/data" -U postgres -A trust -E UTF8 --locale=C --no-sync >"$SCRATCH_DIR/initdb.log" 2>&1 ||
-    die "the throwaway PostgreSQL server could not be created: $(tail -n 5 "$SCRATCH_DIR/initdb.log")"
+    { show_tail "$SCRATCH_DIR/initdb.log"; die "the throwaway PostgreSQL server could not be created (initdb's output is above)"; }
   as_pg_owner "$bindir/pg_ctl" -D "$SCRATCH_DIR/data" -l "$SCRATCH_DIR/server.log" -w -t 60 \
     -o "-k $SCRATCH_DIR/socket -c listen_addresses= -p 5432 -c fsync=off -c full_page_writes=off -c synchronous_commit=off" \
-    start >/dev/null || die "the throwaway PostgreSQL server did not start: $(tail -n 5 "$SCRATCH_DIR/server.log")"
+    start >/dev/null || { show_tail "$SCRATCH_DIR/server.log"; die "the throwaway PostgreSQL server did not start (its log is above)"; }
 }
 
 # scratch <command...>: a PostgreSQL client command against the throwaway server.
@@ -159,9 +202,10 @@ scratch_stop() {
 
 # scratch_restore <plain dump> <database>: a full restore into a new database
 # of the throwaway server, then its row counts on standard output.
+# Returns non-zero when any step fails (the tool's error is on standard error).
 scratch_restore() {
-  scratch createdb "$2"
-  scratch pg_restore --exit-on-error --no-owner --no-acl -d "$2" "$1"
+  scratch createdb "$2" || return 1
+  scratch pg_restore --exit-on-error --no-owner --no-acl -d "$2" "$1" || return 1
   scratch psql -X -q -A -t -F $'\t' -v ON_ERROR_STOP=1 -d "$2" -c "$ROW_COUNT_SQL"
 }
 

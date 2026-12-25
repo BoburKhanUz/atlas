@@ -223,8 +223,9 @@ jobs:
     # deploy/backup/test.sh runs inside it, against PostgreSQL 16 and a local
     # directory as the off-site remote: a backup checked by a full restore,
     # encrypted to two keys and decrypted with each, a wrong key, a changed
-    # file, a failed upload and its failure ping, refused settings, prune with
-    # fixed dates, the live restore's refusal and order of steps. No network
+    # file, a failed upload and its failure ping (no personal data in it),
+    # refused settings, prune with fixed dates, the live restore's refusals,
+    # order of steps and a restore over tables newer than the backup. No network
     # service and no real key: the test makes its own keys and deletes them.
     name: ops (backup image, backup, restore, prune)
     runs-on: ubuntu-24.04
@@ -256,11 +257,13 @@ jobs:
           deploy/backup/prune.sh deploy/backup/restore.sh deploy/backup/test.sh
       - name: The timer's schedule is valid (03:15 Tashkent)
         run: systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' deploy/systemd/lookly-backup.timer)"
-      - name: The backup service in Compose (profile ops)
+      - name: The backup service in Compose (profile ops), alone and with the server overlay
         run: |
           # Throwaway values; nothing is stored.
-          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\n' > "$RUNNER_TEMP/ops.env"
+          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\nATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' > "$RUNNER_TEMP/ops.env"
           docker compose --env-file "$RUNNER_TEMP/ops.env" --profile ops config --quiet
+          docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/ops.env" --profile ops config --format json > "$RUNNER_TEMP/ops.json"
+          jq -e '.services.backup.environment.LOOKLY_ENV == "staging"' "$RUNNER_TEMP/ops.json"
       - name: Build the backup image
         run: docker build -t lookly-backup:ci deploy/backup
       - name: The image's tools

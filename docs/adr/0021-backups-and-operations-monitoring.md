@@ -18,7 +18,8 @@ password hashes included), and nothing noticed a backup that did not happen. Pro
 cannot start that way (H1 P0-1). The owner decided:
 
 - **D1** off-site storage: a separate Cloudflare R2 bucket for backups, reached through
-  its S3 API, with a token limited to that bucket;
+  its S3 API, with a token limited to that bucket (the plan also asked for object
+  versioning, which R2 does not offer: see Consequences);
 - **D2** retention: 7 daily, 4 weekly, 6 monthly; pre-deploy backups 30 days;
 - **D3** encryption with age to two public keys, the owner's (offline) and an escrow key;
   no private key on the server;
@@ -48,27 +49,38 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
    X25519) that `age-keygen` 1.4 makes by default are recommended: the backups are kept
    for months.
 5. **A plain manifest** per backup (sha256 and size of each encrypted file, row counts,
-   environment, photos count), uploaded after the data files, so a folder without one is
-   an unfinished backup; the drill compares against it.
+   environment, photos count), uploaded after the data files under a temporary name and
+   renamed only once its stored copy is checked, so a folder without `manifest.txt` is an
+   unfinished backup; the drill compares against it, and the manifest's own sha256 is
+   recorded in the journal and the success ping and shown at restore.
 6. **Upload with rclone, checked by download**: the S3 remote is defined in rclone's
    environment (no configuration file, no secret on a command line), and each stored file
    is downloaded and its sha256 compared, because S3 checksums (ETags) are not a sha256
    and not even an MD5 for multipart uploads.
 7. **Retention by `prune.sh`** with restic-style buckets (the newest backup per day, ISO
    week and month), pre-deploy and pre-restore by age, unfinished folders after 2 days,
-   and never the newest complete backup; names that are not backup ids are never touched.
+   and never the newest complete backup; names that are not backup ids, and folders dated
+   in the future, are never touched.
 8. **Restore by `restore.sh`**: `--drill` restores into the same kind of private server and
    records the result and the opening key's public key in `drills.log`; a live restore
-   refuses without `--i-have-owner-approval` and an explicit `--id`, stops the api and the
-   worker, takes a `pre-restore` backup first, refuses another environment's backup, and
-   restores the database in one transaction. The private key is read at a hidden prompt
-   (or from a file the operator gives) and passed to age on standard input only.
+   refuses without `--i-have-owner-approval` and an explicit `--id`, runs every check that
+   can refuse (environment, checksums, key, database connection) before stopping
+   anything, then stops the api and the worker, takes a `pre-restore` backup, and in one
+   transaction drops every schema, restores the backup and checks that the tables and row
+   counts are exactly the manifest's (so tables newer than the backup do not survive and
+   goose's version table matches the restored schema). The private key is read at a
+   hidden prompt (or from a file the operator gives) and passed to age on standard input
+   only; the owner's drill runs on the owner's own computer.
 9. **A systemd timer** at 03:15 Asia/Tashkent (`Persistent=true`), its run waiting on the
    deployment lock (`/run/lookly-deploy.lock`); `setup-server.sh` installs it.
-10. **A dead-man ping** to healthchecks.io after each good backup, and to `/fail` with the
-    end of the log after a failure; the address reaches curl on standard input.
+10. **A dead-man ping** to healthchecks.io after each good backup, and to `/fail` after a
+    failure, carrying the script's own log lines only (a tool's output can quote personal
+    data and stays in the journal); the address reaches curl on standard input.
 11. **CI job `ops`** builds the image and runs `deploy/backup/test.sh` inside it against
     PostgreSQL 16 and a local directory as the remote, with keys it makes itself.
+12. **One bucket, token and path per environment**: `LOOKLY_BACKUP_REMOTE` must end in
+    `/$LOOKLY_ENV`, and each environment has its own bucket and token, because an R2
+    token cannot be limited to a path.
 
 ## Consequences
 
@@ -77,9 +89,10 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
 - The server cannot read its own backups; restoring needs a private key brought by the
   owner. Losing both keys makes every backup unreadable: [`backup-keys.md`](../deploy/backup-keys.md)
   is binding, and the drill with each key is part of go-live (step V of the plan).
-- The bucket token can delete backups (pruning needs it); protection against deletion by
-  a compromised server (an R2 bucket lock rule) is an open decision for the security
-  review and the owner, because a lock also refuses prune's deletion of young folders.
+- The bucket token can delete backups (pruning needs it), and R2 has no object
+  versioning; protection against deletion by a compromised server (an R2 bucket lock
+  rule, which also refuses prune's deletion of young folders) is an owner decision
+  recorded in [`backups.md`](../deploy/backups.md).
 - With `STORAGE_DRIVER=r2` the photos live in the photos bucket, not in this backup.
 - While it runs, a backup needs temporary space in the container for the plain dump, its
   restored copy and the encrypted files; the server's free disk must allow for that.

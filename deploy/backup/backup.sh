@@ -14,14 +14,18 @@
 #  4. both files encrypted with age to every key in LOOKLY_BACKUP_AGE_RECIPIENTS
 #     (public keys; at least two, owner decision D3); the plain copies deleted;
 #  5. a manifest (sha256 and size of each file, the row counts);
-#  6. rclone copy to LOOKLY_BACKUP_REMOTE, and each stored copy downloaded and
-#     its sha256 compared; the manifest goes last, so a folder without one is
-#     an unfinished backup;
+#  6. rclone copy to LOOKLY_BACKUP_REMOTE (which must end in /$LOOKLY_ENV), and
+#     each stored copy downloaded and its sha256 compared; the manifest goes
+#     last, under a temporary name until its copy is checked, so a folder
+#     without manifest.txt is an unfinished backup;
 #  7. the local copy kept in LOOKLY_BACKUP_DIR for 2 days; prune.sh on the remote;
-#  8. a ping to LOOKLY_BACKUP_PING_URL, or to LOOKLY_BACKUP_PING_URL/fail with
-#     the end of the log when anything failed.
+#  8. a ping to LOOKLY_BACKUP_PING_URL, or to LOOKLY_BACKUP_PING_URL/fail when
+#     anything failed. The ping carries this script's own log lines (the steps,
+#     the manifest's sha256, the error), never a tool's output, which can
+#     quote personal data and stays in the journal.
 # Prints the backup's id (its folder name) on standard output; the log goes to
-# standard error. No secret is ever printed or passed on a command line.
+# standard error. No secret is ever printed or passed on a command line, and
+# the database password reaches the PostgreSQL programs only.
 # docs/deploy/backups.md; ADR 0021.
 set -euo pipefail
 umask 077
@@ -53,6 +57,7 @@ out_dir=${LOOKLY_BACKUP_DIR:-/backups}
 uploads_dir=${LOOKLY_BACKUP_UPLOADS_DIR:-/uploads}
 ping_url=${LOOKLY_BACKUP_PING_URL:-}
 export -n LOOKLY_BACKUP_PING_URL 2>/dev/null || true
+hide_db_password
 if [[ -n $ping_url && ! $ping_url =~ ^https://[A-Za-z0-9._~:/?=\&%-]+$ ]]; then
   # The value is not shown: a ping address is a secret of sorts.
   log "ERROR: LOOKLY_BACKUP_PING_URL is not an https:// address of letters, digits and . _ ~ : / ? = & % -; no ping is sent"
@@ -61,13 +66,9 @@ if [[ -n $ping_url && ! $ping_url =~ ^https://[A-Za-z0-9._~:/?=\&%-]+$ ]]; then
 fi
 
 work=$(mktemp -d /tmp/lookly-backup.XXXXXX)
-log_file=$work/log
+SCRIPT_LOG=$work/log
+: >"$SCRIPT_LOG"
 partial=''
-# Everything written to standard error also goes to the log, for the failure
-# ping; descriptor 4 keeps the terminal's (or the journal's) standard error.
-exec 4>&2
-exec 2> >(tee -a "$log_file" >&4)
-tee_pid=$!
 
 # send_ping <suffix> <body file>: the address goes to curl in its standard
 # input (-K -), so it never shows in the process list.
@@ -81,12 +82,9 @@ finish() {
   trap - EXIT
   scratch_stop
   if [[ -n $partial ]]; then rm -rf "$partial"; fi
-  # The log is complete once tee has written everything and exited.
-  exec 2>&4
-  wait "$tee_pid" 2>/dev/null || true
   if ((rc != 0)); then
-    log "Backup FAILED (exit $rc)" 2>&1 | tee -a "$log_file" >&2
-    tail -c 10000 "$log_file" >"$work/ping-body" 2>/dev/null || : >"$work/ping-body"
+    log "Backup FAILED (exit $rc); the tools' output is in this run's own log (for the timer: journalctl -u lookly-backup)"
+    tail -c 10000 "$SCRIPT_LOG" >"$work/ping-body" 2>/dev/null || : >"$work/ping-body"
     send_ping /fail "$work/ping-body" || log "the failure ping could not be sent"
   fi
   rm -rf "$work"
@@ -142,7 +140,7 @@ log "Backup $id starts (database ${PGDATABASE:-?} on ${PGHOST:-local socket}, up
 # it, and the row counts are taken in the same transaction afterwards, so a
 # busy database gives the same numbers in both.
 mkfifo "$work/sql"
-psql -X -q -A -t -F $'\t' -v ON_ERROR_STOP=1 -f "$work/sql" >"$work/psql.out" 2>&1 &
+with_db psql -X -q -A -t -F $'\t' -v ON_ERROR_STOP=1 -f "$work/sql" >"$work/psql.out" 2>&1 &
 psql_pid=$!
 # Read-write, so opening never blocks when psql has died before reading.
 exec 3<>"$work/sql"
@@ -158,14 +156,14 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 [[ $snapshot =~ ^[0-9A-F]+-[0-9A-F]+(-[0-9]+)?$ ]] ||
-  die "could not open a snapshot of the database: $(tail -n 5 "$work/psql.out")"
-pg_dump --format=custom --snapshot="$snapshot" --file="$work/db.dump"
+  { show_tail "$work/psql.out"; die "could not open a snapshot of the database (psql's output is above)"; }
+with_db pg_dump --format=custom --snapshot="$snapshot" --file="$work/db.dump"
 printf '%s\n' "$ROW_COUNT_SQL \\g $work/rows.source" 'COMMIT;' '\q' >&3
 exec 3>&-
-wait "$psql_pid" || die "the row count of the source failed: $(tail -n 5 "$work/psql.out")"
+wait "$psql_pid" || { show_tail "$work/psql.out"; die "the row count of the source failed (psql's output is above)"; }
 tables=$(wc -l <"$work/rows.source")
 ((tables > 0)) || die "the database ${PGDATABASE:-?} has no tables: is it the right database?"
-server_version=$(psql -X -A -t -c 'SHOW server_version')
+server_version=$(with_db psql -X -A -t -c 'SHOW server_version')
 log "1/8 dump: $(stat -c %s "$work/db.dump") bytes, $tables tables (PostgreSQL $server_version)"
 
 # ── 2. Restore before encrypting ────────────────────────────────────────────
@@ -173,11 +171,12 @@ entries=$(pg_restore --list "$work/db.dump" | grep -c -v '^;') ||
   die "pg_restore --list cannot read the dump"
 ((entries > 0)) || die "the dump's table of contents is empty"
 scratch_start
-scratch_restore "$work/db.dump" verify >"$work/rows.restored"
+scratch_restore "$work/db.dump" verify >"$work/rows.restored" ||
+  die "the restore into the throwaway server failed (pg_restore's error is in the journal)"
 scratch_stop
 if ! cmp -s "$work/rows.source" "$work/rows.restored"; then
   diff "$work/rows.source" "$work/rows.restored" | head -n 20 >&2 || true
-  die "the restored copy's row counts differ from the source's (above)"
+  die "the restored copy's row counts differ from the source's (the tables are listed in the journal)"
 fi
 log "2/8 restore check: $entries dump entries, a full restore into a throwaway server, row counts of all $tables tables match"
 
@@ -201,7 +200,7 @@ log "4/8 encrypted to ${#unique[@]} age keys; the plain copies are deleted"
   printf 'format\tlookly-backup-1\n'
   printf 'id\t%s\n' "$id"
   printf 'reason\t%s\n' "$reason"
-  printf 'env\t%s\n' "${LOOKLY_ENV:-unknown}"
+  printf 'env\t%s\n' "$LOOKLY_ENV"
   printf 'created\t%s\n' "$created"
   printf 'postgres\t%s\n' "$server_version"
   printf 'recipients\t%s\n' "${#unique[@]}"
@@ -212,25 +211,42 @@ log "4/8 encrypted to ${#unique[@]} age keys; the plain copies are deleted"
   done
   awk '{ print "rows\t" $0 }' "$work/rows.source"
 } >"$partial/$MANIFEST"
-log "5/8 manifest written"
+manifest_sum=$(sha256sum "$partial/$MANIFEST")
+manifest_sum=${manifest_sum%% *}
+log "5/8 manifest written: manifest sha256 $manifest_sum (a restore shows it again, to compare)"
 
 # ── 6. Off-site copy, checked ───────────────────────────────────────────────
-for f in "$DB_FILE" "$UPLOADS_FILE" "$MANIFEST"; do
-  rcl copyto "$partial/$f" "$REMOTE/$id/$f" || die "the upload of $f to $REMOTE failed"
-  want=$(sha256sum "$partial/$f")
-  got=$(remote_sha256 "$id/$f") || die "the uploaded $f could not be read back from $REMOTE"
-  [[ $got == "${want%% *}" ]] || die "the uploaded $f differs from the local file (sha256 $got, expected ${want%% *})"
-done
+# upload <local file> <name on the remote>: copied, then read back and compared.
+upload() {
+  local want got
+  rcl copyto "$partial/$1" "$REMOTE/$id/$2" || die "the upload of $1 to $REMOTE failed"
+  want=$(sha256sum "$partial/$1")
+  got=$(remote_sha256 "$id/$2") || die "the uploaded $1 could not be read back from $REMOTE"
+  [[ $got == "${want%% *}" ]] || die "the uploaded $1 differs from the local file (sha256 $got, expected ${want%% *})"
+}
+upload "$DB_FILE" "$DB_FILE"
+upload "$UPLOADS_FILE" "$UPLOADS_FILE"
+# The manifest marks the folder complete, so it gets its final name only once
+# its stored copy is checked; renamed within the bucket, then checked again.
+upload "$MANIFEST" "$MANIFEST.partial"
+rcl moveto "$REMOTE/$id/$MANIFEST.partial" "$REMOTE/$id/$MANIFEST" || die "the manifest could not be renamed on $REMOTE"
+got=$(remote_sha256 "$id/$MANIFEST") || got=''
+if [[ $got != "$manifest_sum" ]]; then
+  rcl deletefile "$REMOTE/$id/$MANIFEST" || log "the damaged manifest could not be deleted; prune.sh will count the folder as complete"
+  die "the stored manifest differs from the local file after the rename"
+fi
 log "6/8 copied to $REMOTE/$id and each stored file's sha256 matches"
 
 # ── 7. Local copy and retention ─────────────────────────────────────────────
 mv "$partial" "$out_dir/$id"
 partial=''
 now=$(date -u +%s)
-for dir in "$out_dir"/*/; do
+# Old local copies, and unfinished folders (.partial-<id>) that a killed run left.
+for dir in "$out_dir"/*/ "$out_dir"/.partial-*/; do
+  [[ -d $dir ]] || continue
   name=$(basename "$dir")
-  [[ $name =~ $BACKUP_ID_RE ]] || continue
-  if (($(id_epoch "$name") < now - 2 * 86400)); then
+  [[ ${name#.partial-} =~ $BACKUP_ID_RE ]] || continue
+  if (($(id_epoch "${name#.partial-}") < now - 2 * 86400)); then
     rm -rf "${out_dir:?}/$name"
     log "local copy $name removed (older than 2 days)"
   fi
@@ -240,7 +256,7 @@ LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-} "$her
 log "7/8 local copy in $out_dir/$id (kept 2 days); old backups pruned"
 
 # ── 8. Done ─────────────────────────────────────────────────────────────────
-log "8/8 Backup $id done"
-tail -c 10000 "$log_file" >"$work/ping-body"
+log "8/8 Backup $id done (manifest sha256 $manifest_sum)"
+tail -c 10000 "$SCRIPT_LOG" >"$work/ping-body"
 send_ping '' "$work/ping-body" || log "WARNING: the success ping could not be sent (the backup itself is fine)"
 printf '%s\n' "$id"
