@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deletes old backups from LOOKLY_BACKUP_REMOTE (owner decision D2). Runs in the
-# backup image; backup.sh calls it after each good backup.
+# backup image; backup.sh calls it after each good daily backup.
 #
 #   prune.sh [--dry-run] [--now 'YYYY-MM-DD HH:MM:SS']
 #
@@ -19,17 +19,20 @@
 # LOOKLY_BACKUP_LOCK_DAYS must be the number of days of the bucket's rule. When
 # the bucket refuses a deletion all the same (its rule is longer), that backup
 # is left whole, the other expired ones are deleted, and prune.sh fails.
-# Folders whose names are not backup ids are never touched. A folder that no
-# backup of ours can have made is listed as "suspect": dated in the future or on
-# no date. Someone who had the bucket's token planted it, or a clock was wrong;
-# counted as a backup on its day it would push a real one out of its day, week or
-# month. So while there is one, prune.sh deletes nothing and fails. A folder
-# whose complete.txt does not name its manifest, or that lacks a file, is no
-# complete backup: a warning names it, and it goes as an unfinished one.
-# LOOKLY_BACKUP_REMOTE must end in /$LOOKLY_ENV. Prints one line per backup
-# ("keep <id> <rules>", "delete <id>" or "suspect <id> <reason>"; with a suspect,
-# "delete" says what would have been deleted). --dry-run deletes nothing;
-# --now prunes as at that UTC time (to preview, and for the tests).
+# Folders whose names are not backup ids are never touched. Two kinds of folder
+# count for nothing, or they would push a real backup out of its day, week or
+# month; either makes prune.sh fail, so that someone looks:
+#  - "suspect": no backup of ours can have its date (in the future, on no date,
+#    or later than the bucket stored it). Someone who had the bucket's token
+#    planted it, or a clock was wrong. While there is one, nothing is deleted;
+#  - "damaged": it has a complete.txt but is no whole backup (lib.sh, damage).
+#    It is never deleted here, as its data may be worth saving; the rest is
+#    pruned as usual.
+# LOOKLY_BACKUP_REMOTE must end in /$LOOKLY_ENV. Prints one line per folder
+# ("keep <id> <rules>", "delete <id>", "suspect <id> <reason>" or "damaged <id>
+# <reason>"; with a suspect, "delete" says what would have been deleted).
+# --dry-run deletes nothing; --now prunes as at that UTC time (to preview a day to
+# come, and for the tests; before now, newer backups are "in the future").
 # docs/deploy/backups.md; ADR 0021.
 set -euo pipefail
 umask 077
@@ -68,52 +71,39 @@ lock_days=${LOOKLY_BACKUP_LOCK_DAYS:-7}
   die "LOOKLY_BACKUP_LOCK_DAYS must be a whole number of days from 7 to 999, the bucket's lock rule, not '$lock_days' (docs/deploy/backups.md)"
 require_remote
 
-listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE"
-declare -A complete=() seen=() file=()
-while IFS= read -r path; do
+list_stored || die "cannot list $REMOTE"
+declare -A complete=() seen=()
+for path in "${!STORED_SIZE[@]}"; do
   [[ $path == */* ]] || continue
   name=${path%%/*}
   [[ $name =~ $BACKUP_ID_RE ]] || continue
   seen[$name]=1
-  file[$path]=1
   [[ $path != "$name/$COMPLETE" ]] || complete[$name]=1
-done <<<"$listing"
-
-unproven() { # unproven <id> <why>: not a complete backup after all
-  log "WARNING: $1 $2 (damaged or planted): it counts as unfinished"
-  unset "complete[$1]"
-}
-# Each complete folder's end marker against its manifest, fetched in one go.
+done
 work=$(mktemp -d "${TMPDIR:-/tmp}/lookly-prune.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-rcl copy --max-size 1M --include "/*/$COMPLETE" --include "/*/$MANIFEST" "$REMOTE" "$work" ||
-  die "cannot read the manifests on $REMOTE; nothing was deleted"
-for id in "${!complete[@]}"; do
-  if [[ -z ${file[$id/$MANIFEST]:-} || -z ${file[$id/$DB_FILE]:-} || -z ${file[$id/$UPLOADS_FILE]:-} ]]; then
-    unproven "$id" "has a $COMPLETE but not the other files"
-  elif [[ ! -f $work/$id/$MANIFEST || ! -f $work/$id/$COMPLETE ]] ||
-    ! sum=$(sha256sum <"$work/$id/$MANIFEST") || [[ $(cat "$work/$id/$COMPLETE") != "${sum%% *}" ]]; then
-    unproven "$id" "has a $COMPLETE that does not name its manifest"
-  fi
-done
+fetch_marks "$work" "${!complete[@]}" || die "cannot read the manifests on $REMOTE; nothing was deleted"
 
 # Newest first (an id starts with its UTC time).
 mapfile -t all < <(printf '%s\n' "${!seen[@]}" | sed '/^$/d' | sort -r)
-ids=()
-suspects=0
+ids=() # the folders the rules below are for
+suspects=0 damaged=0
 for id in "${all[@]}"; do
-  why_suspect=''
-  if ! epoch=$(id_epoch "$id"); then
-    why_suspect=no-such-date
-  elif ((epoch > now)); then
-    why_suspect=dated-in-the-future
-  fi
-  if [[ -n $why_suspect ]]; then
-    printf 'suspect %s %s\n' "$id" "$why_suspect"
+  problem=$(date_problem "$id" "$now")
+  if [[ -n $problem ]]; then
+    printf 'suspect %s %s\n' "$id" "$problem"
     suspects=$((suspects + 1))
-  else
-    ids+=("$id")
+    continue
   fi
+  if [[ -n ${complete[$id]:-} ]]; then
+    problem=$(damage "$id" "$work")
+    if [[ -n $problem ]]; then
+      printf 'damaged %s %s\n' "$id" "$problem"
+      damaged=$((damaged + 1))
+      continue
+    fi
+  fi
+  ids+=("$id")
 done
 only_list=$dry_run
 ((suspects == 0)) || only_list=1
@@ -190,5 +180,17 @@ for id in "${ids[@]}"; do
   fi
 done
 log "prune: ${#ids[@]} backups on $REMOTE, $deleted deleted${dry_run:+ (dry run: none deleted)}"
-((suspects == 0)) || die "$suspects folders on $REMOTE have a date no backup of this server can have had (listed as suspect): nothing was deleted. Someone may have had the bucket's token, or a clock was wrong: docs/deploy/backups.md, \"A folder prune calls suspect\""
-((refused == 0)) || die "$refused expired backups could not be deleted; if the bucket answered ObjectLockedByBucketPolicy, its lock rule is longer than LOOKLY_BACKUP_LOCK_DAYS ($lock_days), and the two must be the same, or a file was added to an old backup lately (docs/deploy/backups.md)"
+failed=''
+if ((suspects > 0)); then
+  log "ERROR: $suspects folders on $REMOTE have a date no backup of this server can have (listed as suspect): nothing was deleted. Someone may have had the bucket's token, or a clock was wrong: docs/deploy/backups.md, \"A folder prune calls suspect or damaged\""
+  failed=1
+fi
+if ((damaged > 0)); then
+  log "ERROR: $damaged folders on $REMOTE have a $COMPLETE but are no whole backup (listed as damaged): they are kept, and count for nothing. docs/deploy/backups.md, \"A folder prune calls suspect or damaged\""
+  failed=1
+fi
+if ((refused > 0)); then
+  log "ERROR: $refused expired backups could not be deleted; if the bucket answered ObjectLockedByBucketPolicy, its lock rule is longer than LOOKLY_BACKUP_LOCK_DAYS ($lock_days), and the two must be the same, or a file was added to an old backup lately (docs/deploy/backups.md)"
+  failed=1
+fi
+[[ -z $failed ]] || exit 1

@@ -140,6 +140,87 @@ remote_sha256() {
   printf '%s\n' "${sum%% *}"
 }
 
+# ── Which folders on the remote are whole backups (prune.sh, restore.sh) ────
+# list_stored: every file on the remote into STORED_SIZE (bytes) and STORED_AT
+# (when the bucket stored it: its own clock, not a time the uploader chose).
+declare -A STORED_SIZE=() STORED_AT=()
+list_stored() {
+  local listing at size path
+  listing=$(TZ=UTC rcl lsf -R --files-only --use-server-modtime --format tsp --separator '|' "$REMOTE") || return 1
+  while IFS='|' read -r at size path; do
+    [[ -n $path ]] || continue
+    STORED_AT[$path]=$at
+    STORED_SIZE[$path]=$size
+  done <<<"$listing"
+}
+
+# date_problem <id> <now>: why no backup of ours can have this name, or nothing.
+# A folder stored before its own date was planted ahead of time (an hour is
+# allowed between the server's clock and the bucket's).
+date_problem() {
+  local epoch at=${STORED_AT[$1/$COMPLETE]:-}
+  if ! epoch=$(id_epoch "$1"); then
+    echo no-such-date
+  elif ((epoch > $2)); then
+    echo dated-in-the-future
+  elif [[ -n $at ]]; then
+    at=$(date -u -d "$at" +%s) || return 1
+    ((at + 3600 >= epoch)) || echo stored-before-its-date
+  fi
+}
+
+# fetch_marks <directory> <id>...: the folders' manifests and end markers into
+# <directory>/<id>/, in one run of rclone; fails when the remote cannot be read.
+# A file over 1 MB is neither and is left out.
+fetch_marks() {
+  local dir=$1 id f size
+  shift
+  for id in "$@"; do
+    for f in "$MANIFEST" "$COMPLETE"; do
+      size=${STORED_SIZE[$id/$f]:-}
+      if [[ -n $size ]] && ((size <= 1000000)); then printf '%s\n' "$id/$f"; fi
+    done
+  done >"$dir/wanted"
+  [[ ! -s $dir/wanted ]] || rcl copy --files-from-raw "$dir/wanted" "$REMOTE" "$dir"
+}
+
+# damage <id> <directory>: why a folder with an end marker is no whole backup
+# all the same, or nothing. It asks what a restore will: every file there, in
+# the size the manifest gives; the manifest the one the marker names, and of
+# this folder and environment (a copy under another name is refused later on).
+damage() {
+  local id=$1 dir=$2/$1 f sum want got
+  for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
+    if [[ -z ${STORED_SIZE[$id/$f]:-} ]]; then
+      echo "it has a $COMPLETE but no $f"
+      return 0
+    fi
+  done
+  if [[ -f $dir/$MANIFEST && -f $dir/$COMPLETE ]]; then
+    sum=$(sha256sum <"$dir/$MANIFEST") || return 1
+    [[ $(tr -d '\0' <"$dir/$COMPLETE") == "${sum%% *}" ]] || sum=''
+  else
+    sum=''
+  fi
+  if [[ -z $sum ]]; then
+    echo "its $COMPLETE does not name its manifest"
+    return 0
+  fi
+  got=$(awk -F '\t' '$1 == "format" || $1 == "id" || $1 == "env" { print $1 "=" $2 }' "$dir/$MANIFEST") || return 1
+  want=$(printf 'format=lookly-backup-1\nid=%s\nenv=%s' "$id" "$LOOKLY_ENV")
+  if [[ $got != "$want" ]]; then
+    echo "its manifest belongs to another backup"
+    return 0
+  fi
+  for f in "$DB_FILE" "$UPLOADS_FILE"; do
+    got=$(awk -F '\t' -v f="$f" '$1 == "file" && $4 == f { print $3 }' "$dir/$MANIFEST") || return 1
+    if [[ $got != "${STORED_SIZE[$id/$f]}" ]]; then
+      echo "its $f is not the size the manifest gives"
+      return 0
+    fi
+  done
+}
+
 # The exact row count of every table, as "schema.table<TAB>count" sorted by
 # name; the same query runs on the source (in the dump's snapshot) and on the
 # restored copy (byte order, whatever the database's collation).

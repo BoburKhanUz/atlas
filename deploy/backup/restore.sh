@@ -181,38 +181,35 @@ if [[ -n $source_dir ]]; then
 else
   require_remote
   if [[ -z $id ]]; then
-    listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE (rclone's error is above); no backup was read"
-    # The newest complete backup, not dated in the future (as prune.sh).
+    list_stored || die "cannot list $REMOTE (rclone's error is above); no backup was read"
+    # The newest whole backup; the same checks as prune.sh.
     now=$(date -u +%s)
-    while IFS= read -r candidate; do
-      [[ -n $candidate ]] || continue
-      if ! epoch=$(id_epoch "$candidate") || ((epoch > now)); then
-        log "skipping $candidate: dated in the future, or on no date (planted, or a wrong clock)"
-        continue
+    mkdir "$work/marks"
+    mapfile -t candidates < <(printf '%s\n' "${!STORED_SIZE[@]}" | awk -F / -v f="$COMPLETE" 'NF == 2 && $2 == f { print $1 }' | sort -r)
+    for candidate in "${candidates[@]}"; do
+      [[ $candidate =~ $BACKUP_ID_RE ]] || continue
+      problem=$(date_problem "$candidate" "$now")
+      if [[ -z $problem ]]; then
+        fetch_marks "$work/marks" "$candidate" || die "cannot read $candidate on $REMOTE (rclone's error is above)"
+        problem=$(damage "$candidate" "$work/marks")
       fi
-      # Its other files are there and its end marker names its manifest, as prune.sh asks.
-      for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
-        if ! grep -qxF "$candidate/$f" <<<"$listing"; then
-          log "skipping $candidate: it has a $COMPLETE but no $f (damaged or planted)"
-          continue 2
-        fi
-      done
-      if ! want=$(rcl cat --count 100 "$REMOTE/$candidate/$COMPLETE") || ! got=$(remote_sha256 "$candidate/$MANIFEST"); then
-        die "cannot read $candidate from $REMOTE (rclone's error is above)"
-      fi
-      if [[ $want != "$got" ]]; then
-        log "skipping $candidate: its $COMPLETE does not name its manifest (damaged or planted)"
+      if [[ -n $problem ]]; then
+        log "skipping $candidate: $problem (damaged or planted: docs/deploy/backups.md)"
         continue
       fi
       id=$candidate
       break
-    done < <(sed -n "s|^\([^/]*\)/$COMPLETE\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort -r)
+    done
     [[ -n $id ]] || die "no complete backup on $REMOTE"
   fi
-  rcl copyto "$REMOTE/$id/$COMPLETE" "$work/$COMPLETE" ||
-    die "cannot fetch $COMPLETE of $id from $REMOTE (rclone's error is above): an unfinished backup has none"
+  # The bucket answers a missing object with success and no file.
+  if ! rcl copyto "$REMOTE/$id/$COMPLETE" "$work/$COMPLETE" || [[ ! -f $work/$COMPLETE ]]; then
+    die "cannot fetch $COMPLETE of $id from $REMOTE (rclone's error, if any, is above): an unfinished backup has none"
+  fi
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
-    rcl copyto "$REMOTE/$id/$f" "$work/$f" || die "cannot fetch $f of $id from $REMOTE"
+    if ! rcl copyto "$REMOTE/$id/$f" "$work/$f" || [[ ! -f $work/$f ]]; then
+      die "cannot fetch $f of $id from $REMOTE"
+    fi
   done
   where=$REMOTE/$id
 fi

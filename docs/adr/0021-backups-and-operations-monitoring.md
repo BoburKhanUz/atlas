@@ -96,10 +96,14 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
     refusal never holds up a deployment or a restore.
 14. **A folder proves itself before it takes a place.** Whoever had the bucket's token for
     an hour could plant folders dated months ahead, each of which would push a real backup
-    out of its day, week and month. `prune.sh` counts a folder as complete only when all
-    its files are there and `complete.txt` names its manifest, and deletes nothing at all
-    while a folder is dated in the future or on no date. A consistent forgery dated today
-    or earlier still passes: neither the server nor the bucket holds a signing secret.
+    out of its day, week and month. `prune.sh`, and a restore looking for the newest backup,
+    count a folder only when all its files are there in the sizes the manifest gives,
+    `complete.txt` names that manifest, and the manifest names that folder and environment.
+    One that fails this is kept and reported, never deleted: it may hold the only copy of
+    something. While a folder has a date no backup can have (in the future, on no date, or
+    more than an hour after the bucket's own clock says it was stored), nothing at all is
+    deleted. A consistent forgery with the date it was stored on still passes: neither the
+    server nor the bucket holds a signing secret.
 
 ## Consequences
 

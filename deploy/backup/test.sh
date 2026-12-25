@@ -144,6 +144,26 @@ restore_local() { # restore_local <log> [VAR=value...] -- <restore.sh arguments>
 }
 ping_urls() { grep '^url = ' "$tmp/ping.log" >"$tmp/ping.urls" || : >"$tmp/ping.urls"; }
 last_ping_is() { [[ $(tail -n 1 "$tmp/ping.urls") == "url = \"https://ping.invalid/abc$1\"" ]] || { cat "$tmp/ping.urls"; return 1; }; }
+# manifest_of <folder> <id>: a manifest for the folder's files, as backup.sh writes it.
+manifest_of() {
+  local f sum
+  printf 'format\tlookly-backup-1\nid\t%s\nenv\ttest\n' "$2"
+  for f in db.dump.age uploads.tar.gz.age; do
+    sum=$(sha256sum "$1/$f")
+    printf 'file\t%s\t%s\t%s\n' "${sum%% *}" "$(stat -c %s "$1/$f")" "$f"
+  done
+}
+seal() { sha256sum "$1/manifest.txt" | cut -d ' ' -f 1 >"$1/complete.txt"; } # seal <folder>: its end marker
+# mk <remote> <id> [unfinished]: a small backup folder, stored 40 minutes after its id's time.
+mk() {
+  local t=$2
+  mkdir -p "$1/$2"
+  echo data >"$1/$2/db.dump.age"
+  echo images >"$1/$2/uploads.tar.gz.age"
+  manifest_of "$1/$2" "$2" >"$1/$2/manifest.txt"
+  [[ ${3:-} == unfinished ]] || seal "$1/$2"
+  [[ $t == 9999* ]] || touch -d "${t:0:4}-${t:4:2}-${t:6:2} ${t:9:2}:${t:11:2}:${t:13:2}Z + 40 minutes" "$1/$2"/*
+}
 completes() { find "$1" -name complete.txt | wc -l; }
 
 # The off-site bucket with its lock rule (owner decision, 2026-12-25), as R2
@@ -304,9 +324,8 @@ check "the bucket refused nothing: no deletion, rename or overwrite was tried" s
 lock_log=$tmp/lock-pre-restore.log
 : >"$lock_log"
 RP=$tmp/remote-pre-restore/test
-mkdir -p "$RP/20250101T221500Z-pre-deploy"
-for f in db.dump.age uploads.tar.gz.age manifest.txt; do echo old >"$RP/20250101T221500Z-pre-deploy/$f"; done
-sha256sum "$RP/20250101T221500Z-pre-deploy/manifest.txt" | cut -d ' ' -f 1 >"$RP/20250101T221500Z-pre-deploy/complete.txt"
+mk "$RP" 20250101T221500Z-pre-deploy
+touch "$RP/20250101T221500Z-pre-deploy"/* # locked: as if stored now
 rid=$(run_backup "$tmp/b20.log" PATH="$tmp/locked:$tmp/fake:$PATH" LOCK_LOG="$lock_log" LOOKLY_BACKUP_REMOTE="$RP" -- --reason pre-restore) && rc=0 || rc=$?
 check "a pre-restore backup succeeds where the bucket would refuse prune's deletions" sh -c "[ $rc = 0 ] && [ -s '$RP/$rid/complete.txt' ]"
 check "... tries no deletion, and leaves the old backups for the next daily one" sh -c "[ ! -s '$lock_log' ] && [ -s '$RP/20250101T221500Z-pre-deploy/complete.txt' ]"
@@ -396,17 +415,49 @@ restore_local "$tmp/d13.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-cut/test" -- --dr
 check "a folder without complete.txt is no backup for the drill's 'newest'" refused "$rc" "$tmp/d13.log" "no complete backup on"
 restore_local "$tmp/d14.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-cut/test" -- --drill --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "... nor when named with --id" refused "$rc" "$tmp/d14.log" "an unfinished backup has none"
-# A newer folder whose complete.txt was damaged on its way, or without its data.
+# Newer folders that are no backups of ours, each for one reason: the drill's
+# 'newest' passes them by for the good one.
 cp -R "$tmp/remote" "$tmp/remote-damaged"
 later=$(date -u -d "${id:0:4}-${id:4:2}-${id:6:2} ${id:9:2}:${id:11:2}:${id:13:2}" +%s)
-damaged1=$(date -u -d "@$((later + 1))" +%Y%m%dT%H%M%SZ)-daily
-damaged2=$(date -u -d "@$((later + 2))" +%Y%m%dT%H%M%SZ)-daily
-cp -R "$tmp/remote/test/$id" "$tmp/remote-damaged/test/$damaged1"
-echo 0000 >"$tmp/remote-damaged/test/$damaged1/complete.txt"
-cp -R "$tmp/remote/test/$id" "$tmp/remote-damaged/test/$damaged2"
-rm "$tmp/remote-damaged/test/$damaged2/db.dump.age"
+damaged=()
+copy_later() { # copy_later <seconds> [copy]: the good folder under a later id, its manifest renamed too unless "copy"
+  local name dir
+  name=$(date -u -d "@$((later + $1))" +%Y%m%dT%H%M%SZ)-daily
+  dir=$tmp/remote-damaged/test/$name
+  cp -R "$tmp/remote/test/$id" "$dir"
+  if [[ ${2:-} != copy ]]; then
+    sed -i "s/^id\t.*/id\t$name/" "$dir/manifest.txt"
+    seal "$dir"
+  fi
+  damaged+=("$name")
+  dir_later=$dir
+}
+copy_later 1 && echo 0000 >"$dir_later/complete.txt"
+copy_later 2 && rm "$dir_later/db.dump.age"
+copy_later 3 && : >"$dir_later/uploads.tar.gz.age"
+copy_later 4 copy
+copy_later 5 && printf '%0.s\n' {1..40} >>"$dir_later/complete.txt" && printf x >>"$dir_later/complete.txt"
+copy_later 6 && touch -d "@$((later - 90000))" "$dir_later/complete.txt" # stored a day before its own date
 restore_local "$tmp/d17.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-damaged/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
-check "the drill's 'newest' skips folders whose complete.txt proves nothing" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d17.log' && grep -qF 'skipping $damaged1' '$tmp/d17.log' && grep -qF 'skipping $damaged2' '$tmp/d17.log'"
+check "the drill's 'newest' skips a folder that does not prove itself, for the good one behind it" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d17.log'"
+for name in "${damaged[@]}"; do
+  check "... and names $name" has "$tmp/d17.log" "skipping $name"
+done
+# On the bucket rclone copies nothing for a missing object and still succeeds.
+mkdir -p "$tmp/s3like" "$tmp/copy-fails"
+printf '#!/usr/bin/env bash\nreal=%s\n' "$real_rclone" | tee "$tmp/s3like/rclone" >"$tmp/copy-fails/rclone"
+cat >>"$tmp/s3like/rclone" <<'EOF'
+for a in "$@"; do [[ $a != copyto ]] || copyto=1; done
+[[ -z ${copyto:-} || -e ${*: -2:1} ]] || exit 0
+exec "$real" "$@"
+EOF
+cat >>"$tmp/copy-fails/rclone" <<'EOF'
+for a in "$@"; do [[ $a != copy ]] || exit 5; done
+exec "$real" "$@"
+EOF
+chmod 755 "$tmp/s3like/rclone" "$tmp/copy-fails/rclone"
+restore_local "$tmp/d18.log" PATH="$tmp/s3like:$PATH" LOOKLY_BACKUP_REMOTE="$tmp/remote-cut/test" -- --drill --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+check "an unfinished backup is refused where a missing object is no error (the bucket)" refused "$rc" "$tmp/d18.log" "an unfinished backup has none"
 # The owner's drill reads a downloaded folder (--source).
 cp -R "$tmp/remote/test/$id" "$tmp/downloaded"
 printf '0%.0s' {1..64} >"$tmp/downloaded/complete.txt"
@@ -462,13 +513,6 @@ check "two classic keys work too: a pre-deploy backup decrypts with the second" 
   "[ $rc = 0 ] && age -d -i '$tmp/keys/c2' -o /dev/null '$tmp/remote-classic/test/$cid/db.dump.age' && ! age -d -i '$tmp/keys/k1' -o /dev/null '$tmp/remote-classic/test/$cid/db.dump.age'"
 
 echo "== prune (fixed dates)"
-mk() { # mk <remote> <id> [unfinished]
-  mkdir -p "$1/$2"
-  echo data >"$1/$2/db.dump.age"
-  echo images >"$1/$2/uploads.tar.gz.age"
-  echo "manifest of $2" >"$1/$2/manifest.txt"
-  [[ ${3:-} == unfinished ]] || sha256sum "$1/$2/manifest.txt" | cut -d ' ' -f 1 >"$1/$2/complete.txt"
-}
 prune() { env LOOKLY_ENV=test "$here/prune.sh" "$@"; }
 pr=$tmp/prune-remote/test
 d=$(date -u -d '2026-06-15 22:15:00' +%s)
@@ -548,20 +592,43 @@ suspect "a complete folder dated in the future" 20261226T235959Z-daily dated-in-
 ps=$tmp/suspect-date/test
 mk "$ps" 99999999T999999Z-daily unfinished
 suspect "a folder whose date does not exist" 99999999T999999Z-daily no-such-date
-# A folder whose complete.txt does not prove a backup (a damaged upload, or a
-# planted or half-emptied folder) takes no real backup's place, whatever its time.
+ps=$tmp/suspect-early/test
+mk "$ps" 20261224T235959Z-daily # its date has come, but it was stored days before
+touch -d '2026-12-20 10:00:00Z' "$ps/20261224T235959Z-daily"/*
+suspect "a folder stored before its own date (planted ahead)" 20261224T235959Z-daily stored-before-its-date
+# A folder that has a complete.txt but does not prove itself (a damaged or
+# half-emptied backup, a copy under another name) takes no real backup's place.
+# It may still hold data worth saving: it is never deleted, and prune fails.
 pd=$tmp/prune-damaged/test
 mk "$pd" 20261224T221500Z-daily
 mk "$pd" 20261212T221500Z-daily # the only real backup of its day and week
-mk "$pd" 20261212T235958Z-daily
-rm "$pd/20261212T235958Z-daily/db.dump.age"
-mk "$pd" 20261212T235959Z-daily
-echo changed >>"$pd/20261212T235959Z-daily/manifest.txt"
-mk "$pd" 20261224T235959Z-daily
-echo 0000 >"$pd/20261224T235959Z-daily/complete.txt"
+mk "$pd" 20260901T100000Z-pre-deploy # expired
+mk "$pd" 20261212T235951Z-daily && rm "$pd/20261212T235951Z-daily/db.dump.age"
+mk "$pd" 20261212T235952Z-daily && echo changed >>"$pd/20261212T235952Z-daily/manifest.txt"
+mk "$pd" 20261212T235953Z-daily && : >"$pd/20261212T235953Z-daily/db.dump.age"
+cp -R "$pd/20261212T221500Z-daily" "$pd/20261212T235954Z-daily"
+mk "$pd" 20261212T235955Z-daily && sed -i 's/^env\ttest/env\tproduction/' "$pd/20261212T235955Z-daily/manifest.txt" && seal "$pd/20261212T235955Z-daily"
+mk "$pd" 20261212T235956Z-daily && head -c 2000000 /dev/zero >>"$pd/20261212T235956Z-daily/complete.txt"
+mk "$pd" 20261224T235959Z-daily && echo 0000 >"$pd/20261224T235959Z-daily/complete.txt"
+find "$pd" -type f | grep -v 20260901 | sort >"$tmp/damaged.before"
 LOOKLY_BACKUP_REMOTE=$pd prune --now '2026-12-25 12:00:00' >"$tmp/damaged.out" 2>"$tmp/damaged.log" && rc=0 || rc=$?
-check "a folder whose end marker proves nothing takes no real backup's place" sh -c "[ $rc = 0 ] && grep -q '^keep 20261212T221500Z-daily daily,weekly' '$tmp/damaged.out' && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/damaged.out'"
-check "... is named in a warning, kept while locked and deleted after" sh -c "[ \$(grep -c 'WARNING: 202612' '$tmp/damaged.log') = 3 ] && grep -qx 'keep 20261224T235959Z-daily unfinished' '$tmp/damaged.out' && [ ! -e '$pd/20261212T235958Z-daily' ] && [ ! -e '$pd/20261212T235959Z-daily' ]"
+find "$pd" -type f | sort >"$tmp/damaged.after"
+check "a folder that does not prove itself takes no real backup's place" sh -c "grep -q '^keep 20261212T221500Z-daily daily,weekly' '$tmp/damaged.out' && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/damaged.out'"
+for t in 12T235951 12T235952 12T235953 12T235954 12T235955 12T235956 24T235959; do
+  check "... 202612${t}Z-daily is listed as damaged" grep -q "^damaged 202612${t}Z-daily " "$tmp/damaged.out"
+done
+check "... none of them is deleted, the expired real backup is" same "$tmp/damaged.before" "$tmp/damaged.after"
+check "... and prune fails, so the failure ping is sent" refused "$rc" "$tmp/damaged.log" "7 folders"
+# Not even when nothing else is left.
+po=$tmp/prune-only-damaged/test
+mk "$po" 20261201T221500Z-daily && echo 0000 >"$po/20261201T221500Z-daily/complete.txt"
+LOOKLY_BACKUP_REMOTE=$po prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/only.log" && rc=0 || rc=$?
+check "the last folder of a bucket is not deleted for a bad end marker" sh -c "[ $rc != 0 ] && [ -s '$po/20261201T221500Z-daily/db.dump.age' ]"
+# The bucket stops answering between the list and the manifests.
+mk "$po" 20260901T100000Z-pre-deploy
+mk "$po" 20261224T221500Z-daily
+PATH="$tmp/copy-fails:$PATH" LOOKLY_BACKUP_REMOTE=$po prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/copyfail.log" && rc=0 || rc=$?
+check "manifests that cannot be read: prune fails and deletes nothing" sh -c "[ $rc != 0 ] && grep -qF 'nothing was deleted' '$tmp/copyfail.log' && [ -d '$po/20260901T100000Z-pre-deploy' ]"
 pr2=$tmp/prune-remote-2/test
 mk "$pr2" 20261001T100000Z-pre-deploy
 mk "$pr2" 20260901T100000Z-pre-deploy

@@ -73,9 +73,9 @@ none of these tools. Each step stops the run with an error when it fails:
    compare the two.
 6. **Off-site copy.** rclone copies the files to `LOOKLY_BACKUP_REMOTE/<id>/`; each stored
    file is downloaded again and its sha256 compared. `complete.txt`, which holds the
-   manifest's sha256, goes last, once the others are checked: a folder without it, or with
-   one that does not match, is no complete backup. A restore from the bucket refuses it; a
-   drill from a downloaded folder warns when the file is missing and refuses a wrong one.
+   manifest's sha256, goes last, once the others are checked: a folder without it is an
+   unfinished backup, and one whose `complete.txt` does not match is a damaged one. A restore
+   from the bucket refuses both; a drill from a downloaded folder warns when the file is missing and refuses a wrong one.
 7. **Retention.** The local copy (encrypted) stays in `deploy/backups/<id>/` for 2 days
    (an unfinished local folder left by a killed run is removed after 2 days too);
    after a `daily` backup, `deploy/backup/prune.sh` deletes old backups from the bucket
@@ -103,7 +103,8 @@ automatically before a live restore).
 | Pre-deploy and pre-restore | 30 days |
 | Any folder, an unfinished one (no `complete.txt`) or a second one of its day included | While the bucket's lock covers it: 8 days (the lock's 7 and one more; "The bucket lock" below) |
 | The newest complete backup | Always, whatever its age |
-| A folder dated in the future or on a date that does not exist | Never counted as a backup. While there is one, prune deletes nothing and fails ("A folder prune calls suspect" below) |
+| A folder with a date no backup can have (in the future, on no date, or later than the bucket stored it) | Never counted as a backup. While there is one, prune deletes nothing and fails ("A folder prune calls suspect or damaged" below) |
+| A folder with a `complete.txt` that is no whole backup (a file missing or of another size, a manifest changed or of another backup) | Never counted as a backup and never deleted by prune, which prunes the rest and fails (same section) |
 
 Preview what would be deleted, without deleting:
 `sudo deploy/compose.sh run --rm -T --build backup prune.sh --dry-run`.
@@ -231,17 +232,17 @@ leaves no `complete.txt`; a failed upload exits with an error and sends the fail
 and a database error quoting an e-mail address does not reach the ping; the database
 password does not reach curl; missing, single, mixed or private keys, a missing
 `LOOKLY_ENV` and another environment's remote path are refused; a remote that cannot be
-listed is an error; a folder whose `complete.txt` proves nothing takes no real backup's
-place, and one on an impossible or future date stops prune before any deletion; prune keeps exactly the expected sets on fixed fake dates, never the
-newest; with a stand-in for a locked bucket, a
-backup never tries to delete, rename or overwrite, 45 nights of backups and pruning leave
-exactly the expected set with nothing refused, and a rule longer than the setting is
-reported while the other expired backups still go; the live restore refuses without the
-approval flag, without `LOOKLY_ENV`, or for another or an unknown environment, runs its
-checks before stopping anything, and otherwise runs its steps in order; a restore over a
-database with newer tables (one with a foreign key to an existing table) leaves exactly
-the backup's tables and goose's migration version; an extra table rolls the restore
-back; shellcheck is clean.
+listed is an error; a damaged or copied folder takes no real backup's place and is never
+deleted, and one with an impossible date stops prune before any deletion; prune keeps
+exactly the expected sets on fixed fake dates, never the newest; with a stand-in for a
+locked bucket, a backup never tries to delete, rename or overwrite, 45 nights of backups
+and pruning leave exactly the expected set with nothing refused, and a rule longer than
+the setting is reported while the other expired backups still go; the live restore refuses
+without the approval flag, without `LOOKLY_ENV`, or for another or an unknown environment,
+runs its checks before stopping anything, and otherwise runs its steps in order; a restore
+over a database with newer tables (one with a foreign key to an existing table) leaves
+exactly the backup's tables and goose's migration version; an extra table rolls the
+restore back; shellcheck is clean.
 
 Locally: `PGHOST=... PGPORT=... PGUSER=... deploy/backup/test.sh` with age 1.4 or newer,
 rclone and the PostgreSQL 16 client and server programs installed (the user needs
@@ -304,14 +305,28 @@ What the lock does **not** protect:
 - **When the rule is missing or wrong.** No script can see that: the backups work the same
   without it. Look at the rule in Cloudflare at each monthly drill.
 
-### A folder prune calls suspect
+### A folder prune calls suspect or damaged
 
-`prune.sh` prints `suspect <folder> dated-in-the-future` or `no-such-date`, deletes
-nothing and fails every night until the folder is gone. No backup of the server can have
-such a name: the server's clock was wrong once, or someone who had the bucket's token put
-the folder there, so that it later takes a real backup's place. New backups are stored
-meanwhile. Check the server's clock (`timedatectl`); if it was right, treat it as a stolen
-token (below). Then delete the folder in the Cloudflare dashboard, once its lock is over.
+Either makes the nightly run fail (healthchecks.io's `/fail`) until the folder is gone; new
+backups are stored meanwhile. The journal names it:
+`journalctl -u lookly-backup.service | grep -E ' ?(suspect|damaged) '`. While it lasts, that
+failure can hide another one, and the success of a `pre-deploy` or `pre-restore` backup turns
+the check green until the next night, so do not leave it.
+
+- `suspect <folder> <reason>`: no backup of the server can have this date
+  (`dated-in-the-future`, `no-such-date`, or `stored-before-its-date`: the bucket received it
+  more than an hour before the time in its name). Prune deletes nothing at all. The server's
+  clock was wrong once, or someone who had the bucket's token put the folder there, so that it
+  later takes a real backup's place. Check the clock (`timedatectl`); if it was right, treat
+  it as a stolen token (below).
+- `damaged <folder> <reason>`: the folder has a `complete.txt`, but a file is missing or of
+  another size, or the manifest was changed or belongs to another backup. Prune keeps it and
+  prunes the rest. If that night's run had failed at its last upload, this is that failure
+  and nothing more. Otherwise someone changed or copied the folder: treat it as a stolen
+  token. Its data may still be good: ask the engineer before deleting the last backup of a
+  period.
+
+Then delete the folder in the Cloudflare dashboard, once its lock is over.
 
 ### If the token or the server may have been in someone else's hands
 
@@ -320,7 +335,8 @@ token (below). Then delete the folder in the Cloudflare dashboard, once its lock
 2. Look at the bucket's folders in the dashboard before the next night's prune: each must
    be a backup you know, with the manifest's sha256 from that night's success ping (or
    the journal). A folder with no such ping was not made by the server: delete it, or once
-   its lock is over. A careful forgery passes `prune.sh`, so this step is by eye.
+   its lock is over. A careful forgery (its files consistent, its date the day it was stored)
+   passes `prune.sh`, so this step is by eye.
 3. Run a drill of the newest backup whose sha256 matches.
 
 Tested against a stand-in for a locked bucket (`deploy/backup/test.sh`), written from
