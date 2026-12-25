@@ -71,8 +71,9 @@ refuses() {
     # standard input: under timeout the command runs in the background and
     # would stop at a read from a terminal.
     out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" </dev/null 2>&1) || code=$?
-    if [ "$want" = "$legal" ]; then other='^invalid configuration:'; else other="^$legal"; fi
-    if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && ! printf '%s\n' "$out" | grep -Eq -- "$other"; then
+    # The settings' refusals follow "invalid configuration:", one a line.
+    refusals=$(printf '%s\n' "$out" | grep -Ec -e "^$legal" -e '^[A-Z][A-Z0-9_]+: ') || true
+    if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && [ "$refusals" -eq 1 ]; then
       ok "$env, $what: $command exits 2 with its message"
     else
       bad "$env, $what: $command exited $code: $out"

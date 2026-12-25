@@ -87,9 +87,9 @@ Old backups are not re-encrypted: each one keeps the keys it was made with.
 | Event | Effect | What to do |
 |---|---|---|
 | One key lost (destroyed, forgotten), not seen by anyone | Nothing is lost: the other key opens every backup | Rotate the lost key at once (above), so that two keys exist again; run a drill with the remaining key |
-| One key may have been **seen or copied** by someone else | That person could read any backup they can also download from the bucket (they would still need the bucket's token) | Rotate that key at once; after the first backup with the new keys has passed its drill, ask the engineer to delete the older backups from the bucket so the exposed key opens nothing that is kept |
+| One key may have been **seen or copied** by someone else | That person could read any backup they can also download from the bucket (they would still need the bucket's token) | Rotate that key at once; after the first backup with the new keys has passed its drill, ask the engineer to delete the older backups from the bucket so the exposed key opens nothing that is kept (the bucket's lock refuses this for a backup's first 7 days: those go when it is over) |
 | **Both keys lost** | Every existing backup is unreadable forever: there is no recovery and no back door, by design | The live database is unaffected: make two new keys at once, put them on the server and run a backup and a drill the same day |
-| The server is taken over | The attacker finds only public keys: the backups cannot be read with anything on the server. The bucket token lets them delete backups ([`backups.md`](backups.md), security notes) | Rotate the bucket token and the server's secrets; keys need no change |
+| The server is taken over | The attacker finds only public keys: the backups cannot be read with anything on the server. The bucket token lets them delete backups older than the bucket's lock ([`backups.md`](backups.md), "If the token or the server may have been in someone else's hands") | Follow that list; rotate the server's secrets; keys need no change |
 
 **Never paste a private key into a chat** (with a person or with an AI assistant such
 as the one that builds Lookly), an e-mail or a ticket: whoever reads it can open every

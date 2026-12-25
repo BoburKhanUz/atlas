@@ -167,7 +167,7 @@ refuse() {
   echo "${args[0]} $1" >>"${LOCK_LOG:-/dev/null}"
 }
 case ${args[0]} in
-  lsf | cat) ;;
+  lsf | cat | copy) ;; # reads (copy: from the bucket to a local folder)
   copyto)
     if young "${args[2]}"; then refuse "${args[2]}"; exit 1; fi
     ;;
@@ -298,18 +298,22 @@ lid2=$(run_backup "$tmp/b18.log" PATH="$tmp/locked:$tmp/fake:$PATH" LOCK_LOG="$l
 check "a second one on the same day too, and the first stays" sh -c "[ $rc = 0 ] && [ '$lid1' != '$lid2' ] && [ -s '$RL/$lid2/complete.txt' ] && [ -s '$RL/$lid1/complete.txt' ]"
 check "the bucket refused nothing: no deletion, rename or overwrite was tried" sh -c "cat '$lock_log'; [ ! -s '$lock_log' ]"
 
-# The backup a live restore takes first must not depend on old backups' deletion:
-# nor may it delete any, one of them may be the backup about to be restored.
+# Only the daily backup prunes. The one a live restore takes first must not
+# depend on old backups' deletion, nor delete any: one of them may be the backup
+# about to be restored. The same for the one before a deployment.
 lock_log=$tmp/lock-pre-restore.log
 : >"$lock_log"
 RP=$tmp/remote-pre-restore/test
 mkdir -p "$RP/20250101T221500Z-pre-deploy"
-for f in db.dump.age uploads.tar.gz.age manifest.txt complete.txt; do echo old >"$RP/20250101T221500Z-pre-deploy/$f"; done
+for f in db.dump.age uploads.tar.gz.age manifest.txt; do echo old >"$RP/20250101T221500Z-pre-deploy/$f"; done
+sha256sum "$RP/20250101T221500Z-pre-deploy/manifest.txt" | cut -d ' ' -f 1 >"$RP/20250101T221500Z-pre-deploy/complete.txt"
 rid=$(run_backup "$tmp/b20.log" PATH="$tmp/locked:$tmp/fake:$PATH" LOCK_LOG="$lock_log" LOOKLY_BACKUP_REMOTE="$RP" -- --reason pre-restore) && rc=0 || rc=$?
 check "a pre-restore backup succeeds where the bucket would refuse prune's deletions" sh -c "[ $rc = 0 ] && [ -s '$RP/$rid/complete.txt' ]"
 check "... tries no deletion, and leaves the old backups for the next daily one" sh -c "[ ! -s '$lock_log' ] && [ -s '$RP/20250101T221500Z-pre-deploy/complete.txt' ]"
+rid=$(run_backup "$tmp/b22.log" PATH="$tmp/locked:$tmp/fake:$PATH" LOCK_LOG="$lock_log" LOOKLY_BACKUP_REMOTE="$RP" -- --reason pre-deploy) && rc=0 || rc=$?
+check "a pre-deploy backup too: a refusal cannot hold up a deployment" sh -c "[ $rc = 0 ] && [ ! -s '$lock_log' ] && [ -s '$RP/$rid/complete.txt' ]"
 rid=$(run_backup "$tmp/b21.log" PATH="$tmp/locked:$tmp/fake:$PATH" LOCK_LOG="$lock_log" LOOKLY_BACKUP_REMOTE="$RP" -- --reason daily) && rc=0 || rc=$?
-check "a daily backup there is stored, and fails for the refused deletion" sh -c "[ $rc != 0 ] && grep -qF 'the backup is stored, but pruning' '$tmp/b21.log' && [ \$(ls '$RP' | wc -l) = 3 ]"
+check "a daily backup there is stored, and fails for the refused deletion" sh -c "[ $rc != 0 ] && grep -qF 'the backup is stored, but pruning' '$tmp/b21.log' && [ \$(ls '$RP' | wc -l) = 4 ]"
 
 # The bucket's secret reaches rclone only: pg_dump (here a fake that records
 # its environment, then stops the run) never sees it.
@@ -370,7 +374,7 @@ check "refused drills are not recorded as passed" test "$(grep -c '	PASS	' "$tmp
 cp -R "$tmp/remote" "$tmp/remote-manifest"
 awk -F '\t' -v OFS='\t' '$1 == "rows" && $2 == "public.cache" { $3 = 6 } { print }' "$R/$id/manifest.txt" \
   >"$tmp/remote-manifest/test/$id/manifest.txt"
-restore_local "$tmp/d12.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-manifest/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
+restore_local "$tmp/d12.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-manifest/test" -- --drill --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "a manifest other than the one complete.txt names is refused" refused "$rc" "$tmp/d12.log" "is not the one the backup ended with"
 sha256sum "$tmp/remote-manifest/test/$id/manifest.txt" | cut -d ' ' -f 1 >"$tmp/remote-manifest/test/$id/complete.txt"
 restore_local "$tmp/d6.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-manifest/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
@@ -379,9 +383,12 @@ restore_local "$tmp/d5.log" -- --drill --identity "$tmp/keys/k1" --source "$tmp/
 check "a drill from a folder (--source) passes" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED' '$tmp/d5.log'"
 cp -R "$tmp/remote" "$tmp/remote-future"
 mkdir -p "$tmp/remote-future/test/20270301T221500Z-daily"
-for f in manifest.txt complete.txt; do echo junk >"$tmp/remote-future/test/20270301T221500Z-daily/$f"; done
+mkdir -p "$tmp/remote-future/test/99999999T999999Z-daily"
+for f in manifest.txt complete.txt; do
+  echo junk | tee "$tmp/remote-future/test/20270301T221500Z-daily/$f" >"$tmp/remote-future/test/99999999T999999Z-daily/$f"
+done
 restore_local "$tmp/d11.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-future/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
-check "the drill's 'newest' skips a folder dated in the future" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d11.log' && grep -qF 'skipping 20270301T221500Z-daily' '$tmp/d11.log'"
+check "the drill's 'newest' skips a folder dated in the future or on no date" sh -c "[ $rc = 0 ] && grep -qF 'skipping 99999999T999999Z-daily' '$tmp/d11.log' && grep -qF 'DRILL PASSED: $id' '$tmp/d11.log' && grep -qF 'skipping 20270301T221500Z-daily' '$tmp/d11.log'"
 # An upload that was cut before its end: every file but the end marker.
 cp -R "$tmp/remote" "$tmp/remote-cut"
 rm "$tmp/remote-cut/test/$id/complete.txt"
@@ -389,6 +396,25 @@ restore_local "$tmp/d13.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-cut/test" -- --dr
 check "a folder without complete.txt is no backup for the drill's 'newest'" refused "$rc" "$tmp/d13.log" "no complete backup on"
 restore_local "$tmp/d14.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-cut/test" -- --drill --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "... nor when named with --id" refused "$rc" "$tmp/d14.log" "an unfinished backup has none"
+# A newer folder whose complete.txt was damaged on its way, or without its data.
+cp -R "$tmp/remote" "$tmp/remote-damaged"
+later=$(date -u -d "${id:0:4}-${id:4:2}-${id:6:2} ${id:9:2}:${id:11:2}:${id:13:2}" +%s)
+damaged1=$(date -u -d "@$((later + 1))" +%Y%m%dT%H%M%SZ)-daily
+damaged2=$(date -u -d "@$((later + 2))" +%Y%m%dT%H%M%SZ)-daily
+cp -R "$tmp/remote/test/$id" "$tmp/remote-damaged/test/$damaged1"
+echo 0000 >"$tmp/remote-damaged/test/$damaged1/complete.txt"
+cp -R "$tmp/remote/test/$id" "$tmp/remote-damaged/test/$damaged2"
+rm "$tmp/remote-damaged/test/$damaged2/db.dump.age"
+restore_local "$tmp/d17.log" LOOKLY_BACKUP_REMOTE="$tmp/remote-damaged/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
+check "the drill's 'newest' skips folders whose complete.txt proves nothing" sh -c "[ $rc = 0 ] && grep -qF 'DRILL PASSED: $id' '$tmp/d17.log' && grep -qF 'skipping $damaged1' '$tmp/d17.log' && grep -qF 'skipping $damaged2' '$tmp/d17.log'"
+# The owner's drill reads a downloaded folder (--source).
+cp -R "$tmp/remote/test/$id" "$tmp/downloaded"
+printf '0%.0s' {1..64} >"$tmp/downloaded/complete.txt"
+restore_local "$tmp/d15.log" -- --drill --identity "$tmp/keys/k1" --source "$tmp/downloaded" && rc=0 || rc=$?
+check "a downloaded folder whose complete.txt names another manifest is refused" refused "$rc" "$tmp/d15.log" "is not the one the backup ended with"
+rm "$tmp/downloaded/complete.txt"
+restore_local "$tmp/d16.log" -- --drill --identity "$tmp/keys/k1" --source "$tmp/downloaded" && rc=0 || rc=$?
+check "... one without it is drilled, with a warning" sh -c "[ $rc = 0 ] && grep -qF 'WARNING: $tmp/downloaded has no complete.txt' '$tmp/d16.log'"
 restore_local "$tmp/d9.log" LOOKLY_BACKUP_REMOTE="$tmp/nowhere/test" -- --drill --identity "$tmp/keys/k1" && rc=0 || rc=$?
 check "a remote that cannot be listed is an error, not 'no backup'" refused "$rc" "$tmp/d9.log" "cannot list $tmp/nowhere/test"
 
@@ -439,8 +465,9 @@ echo "== prune (fixed dates)"
 mk() { # mk <remote> <id> [unfinished]
   mkdir -p "$1/$2"
   echo data >"$1/$2/db.dump.age"
-  echo manifest >"$1/$2/manifest.txt"
-  [[ ${3:-} == unfinished ]] || echo marker >"$1/$2/complete.txt"
+  echo images >"$1/$2/uploads.tar.gz.age"
+  echo "manifest of $2" >"$1/$2/manifest.txt"
+  [[ ${3:-} == unfinished ]] || sha256sum "$1/$2/manifest.txt" | cut -d ' ' -f 1 >"$1/$2/complete.txt"
 }
 prune() { env LOOKLY_ENV=test "$here/prune.sh" "$@"; }
 pr=$tmp/prune-remote/test
@@ -460,7 +487,6 @@ mk "$pr" 20261216T101010Z-daily unfinished
 mk "$pr" 20261217T120001Z-daily # a second before the lock's 7 days and the day's margin are over
 mk "$pr" 20261217T120000Z-daily # exactly when they are
 mk "$pr" 20261210T100000Z-daily # a second backup of its day, long past the lock
-mk "$pr" 20270301T221500Z-daily # dated in the future: a wrong clock or a planted folder
 mkdir -p "$pr/notes" && echo keep >"$pr/notes/README"
 cat >"$tmp/keep.expected" <<'EOF'
 20260731T221500Z-daily
@@ -492,8 +518,6 @@ check "prune --dry-run exits 0" test "$rc" = 0
 check "prune keeps exactly 7 daily + 4 weekly + 6 monthly, pre-deploy 30 days, and what the lock covers" same "$tmp/keep.expected" "$tmp/keep.got"
 check "prune deletes every other backup ($((total - 21)))" test "$(grep -c '^delete ' "$tmp/prune.out")" = $((total - 21))
 check "the newest complete backup is kept as newest" grep -qx 'keep 20261224T221500Z-daily newest,daily,weekly,monthly' "$tmp/prune.out"
-check "a folder dated in the future is ignored: neither counted, kept nor deleted" sh -c \
-  "grep -qx 'ignore 20270301T221500Z-daily dated-in-the-future' '$tmp/prune.out' && [ \"\$(grep -c 20270301 '$tmp/prune.out')\" = 1 ]"
 check "a pre-deploy backup exactly 30 days old is kept, 35 days is deleted" sh -c "grep -q '^keep 20261125T120000Z-pre-deploy' '$tmp/prune.out' && grep -qx 'delete 20261120T100000Z-pre-deploy' '$tmp/prune.out'"
 check "a second backup on the same day is kept while locked, deleted after" sh -c "grep -qx 'keep 20261224T100000Z-daily locked' '$tmp/prune.out' && grep -qx 'delete 20261210T100000Z-daily' '$tmp/prune.out'"
 check "the lock's end, 7 days and a day's margin: kept a second before it, deleted at it" sh -c "grep -qx 'keep 20261217T120001Z-daily locked' '$tmp/prune.out' && grep -qx 'delete 20261217T120000Z-daily' '$tmp/prune.out'"
@@ -503,7 +527,41 @@ check "the dry run deleted nothing" test "$(find "$pr" -mindepth 1 -maxdepth 1 -
 LOOKLY_BACKUP_REMOTE=$pr prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/prune2.log" && rc=0 || rc=$?
 find "$pr" -mindepth 1 -maxdepth 1 -name '2026*' | sed 's|.*/||' | sort >"$tmp/left.got"
 check "prune deletes them for real: exactly the kept set is left" sh -c "[ $rc = 0 ] && diff '$tmp/keep.expected' '$tmp/left.got'"
-check "prune leaves folders that are not backups, and future ones, alone" sh -c "[ -f '$pr/notes/README' ] && [ -f '$pr/20270301T221500Z-daily/manifest.txt' ]"
+check "prune leaves folders that are not backups alone" test -f "$pr/notes/README"
+# A folder no backup of ours can have made: planted by someone who had the
+# bucket's token, or a wrong clock. Counted as a backup it would push a real one
+# out of its day, week or month, so prune deletes nothing at all and says so.
+# suspect <what> <id> <reason>: $ps holds that folder and an expired real backup.
+suspect() {
+  local before after
+  mk "$ps" 20261224T221500Z-daily
+  mk "$ps" 20260901T100000Z-pre-deploy
+  before=$(cd "$ps" && find . -type f | sort)
+  LOOKLY_BACKUP_REMOTE=$ps prune --now '2026-12-25 12:00:00' >"$tmp/suspect.out" 2>"$tmp/suspect.log" && rc=0 || rc=$?
+  after=$(cd "$ps" && find . -type f | sort)
+  check "$1: prune fails and names the folder" sh -c "[ $rc = 1 ] && grep -qx 'suspect $2 $3' '$tmp/suspect.out' && grep -qF 'nothing was deleted' '$tmp/suspect.log'"
+  check "... and deletes nothing" test "$before" = "$after"
+}
+ps=$tmp/suspect-future/test
+mk "$ps" 20261226T235959Z-daily
+suspect "a complete folder dated in the future" 20261226T235959Z-daily dated-in-the-future
+ps=$tmp/suspect-date/test
+mk "$ps" 99999999T999999Z-daily unfinished
+suspect "a folder whose date does not exist" 99999999T999999Z-daily no-such-date
+# A folder whose complete.txt does not prove a backup (a damaged upload, or a
+# planted or half-emptied folder) takes no real backup's place, whatever its time.
+pd=$tmp/prune-damaged/test
+mk "$pd" 20261224T221500Z-daily
+mk "$pd" 20261212T221500Z-daily # the only real backup of its day and week
+mk "$pd" 20261212T235958Z-daily
+rm "$pd/20261212T235958Z-daily/db.dump.age"
+mk "$pd" 20261212T235959Z-daily
+echo changed >>"$pd/20261212T235959Z-daily/manifest.txt"
+mk "$pd" 20261224T235959Z-daily
+echo 0000 >"$pd/20261224T235959Z-daily/complete.txt"
+LOOKLY_BACKUP_REMOTE=$pd prune --now '2026-12-25 12:00:00' >"$tmp/damaged.out" 2>"$tmp/damaged.log" && rc=0 || rc=$?
+check "a folder whose end marker proves nothing takes no real backup's place" sh -c "[ $rc = 0 ] && grep -q '^keep 20261212T221500Z-daily daily,weekly' '$tmp/damaged.out' && grep -q '^keep 20261224T221500Z-daily newest,' '$tmp/damaged.out'"
+check "... is named in a warning, kept while locked and deleted after" sh -c "[ \$(grep -c 'WARNING: 202612' '$tmp/damaged.log') = 3 ] && grep -qx 'keep 20261224T235959Z-daily unfinished' '$tmp/damaged.out' && [ ! -e '$pd/20261212T235958Z-daily' ] && [ ! -e '$pd/20261212T235959Z-daily' ]"
 pr2=$tmp/prune-remote-2/test
 mk "$pr2" 20261001T100000Z-pre-deploy
 mk "$pr2" 20260901T100000Z-pre-deploy
@@ -580,13 +638,13 @@ mk "$px" 20260901T100000Z-pre-deploy # expired, past any lock
 touch -d '2026-12-24 22:55:00Z' "$px"/20261224T221500Z-daily/*
 touch -d '2026-11-25 22:55:00Z' "$px"/20261125T221500Z-daily/*
 # Its data went up just before the lock's edge, its end marker just after.
-touch -d '2026-11-25 11:59:00Z' "$px"/20261125T100000Z-daily/db.dump.age "$px"/20261125T100000Z-daily/manifest.txt
+touch -d '2026-11-25 11:59:00Z' "$px"/20261125T100000Z-daily/{db.dump,uploads.tar.gz}.age "$px"/20261125T100000Z-daily/manifest.txt
 touch -d '2026-11-25 12:01:00Z' "$px"/20261125T100000Z-daily/complete.txt
 touch -d '2026-09-01 10:40:00Z' "$px"/20260901T100000Z-pre-deploy/*
 PATH="$tmp/locked:$PATH" LOCK_DAYS=30 LOCK_NOW=$(date -u -d '2026-12-25 12:00:00' +%s) LOOKLY_BACKUP_REMOTE=$px \
   prune --now '2026-12-25 12:00:00' >/dev/null 2>"$tmp/prune8.log" && rc=0 || rc=$?
 check "a bucket locked for longer than the setting says: prune fails and names the setting" refused "$rc" "$tmp/prune8.log" "LOOKLY_BACKUP_LOCK_DAYS"
-check "... the refused backup is left whole" test "$(find "$px/20261125T100000Z-daily" -type f | wc -l)" = 3
+check "... the refused backup is left whole" test "$(find "$px/20261125T100000Z-daily" -type f | wc -l)" = 4
 check "... and the expired one after it is deleted" test ! -e "$px/20260901T100000Z-pre-deploy"
 env LOOKLY_ENV=production LOOKLY_BACKUP_REMOTE="$pr2" "$here/prune.sh" --dry-run >/dev/null 2>"$tmp/prune5.log" && rc=0 || rc=$?
 check "a remote path of another environment: refused (prune)" refused "$rc" "$tmp/prune5.log" "must end in /production"
@@ -701,6 +759,7 @@ check "a live restore without LOOKLY_ENV is refused" refused "$rc" "$tmp/l10.log
 mkdir -p "$tmp/unknown-env"
 cp "$tmp/local/$id/"* "$tmp/unknown-env/"
 awk -F '\t' -v OFS='\t' '$1 == "env" { $2 = "unknown" } { print }' "$tmp/local/$id/manifest.txt" >"$tmp/unknown-env/manifest.txt"
+sha256sum "$tmp/unknown-env/manifest.txt" | cut -d ' ' -f 1 >"$tmp/unknown-env/complete.txt"
 live_restore "$tmp/l11.log" -- --source "$tmp/unknown-env" && rc=0 || rc=$?
 check "a backup whose environment is unknown is refused" refused "$rc" "$tmp/l11.log" "this backup is from 'unknown'"
 live_restore "$tmp/l12.log" -- --check && rc=0 || rc=$?

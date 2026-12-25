@@ -41,10 +41,13 @@ die() {
 # show_tail <file>: the end of a tool's output, to standard error only.
 show_tail() { tail -n 5 "$1" >&2 2>/dev/null || true; }
 
-# id_epoch <id>: the id's start time in seconds since 1970 (UTC).
+# id_epoch <id>: the id's start time in seconds since 1970 (UTC); fails for a
+# date that does not exist (BACKUP_ID_RE looks at the digits' places only).
 id_epoch() {
-  local s=${1%%-*}
-  date -u -d "${s:0:4}-${s:4:2}-${s:6:2} ${s:9:2}:${s:11:2}:${s:13:2}" +%s
+  local s=${1%%-*} epoch
+  epoch=$(date -u -d "${s:0:4}-${s:4:2}-${s:6:2} ${s:9:2}:${s:11:2}:${s:13:2}" +%s 2>/dev/null) || return 1
+  [[ $(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ) == "$s" ]] || return 1
+  printf '%s\n' "$epoch"
 }
 
 # parse_now <'YYYY-MM-DD HH:MM:SS'>: that UTC time in seconds since 1970.

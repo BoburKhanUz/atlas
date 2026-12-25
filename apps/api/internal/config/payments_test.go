@@ -225,18 +225,19 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 	// Google Play's test purchases are taken on staging, never in
 	// production.
 	vars := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://staging.lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
-	for envName, want := range map[string]bool{"staging": true, "production": false} {
+	// Real ones are never taken on staging; development takes both.
+	for envName, want := range map[string]struct{ test, real bool }{
+		"staging":     {test: true},
+		"production":  {real: true},
+		"development": {test: true, real: true},
+	} {
 		vars["LOOKLY_ENV"] = envName
 		c, err := config.Load(env(with(vars)))
 		if err != nil {
 			t.Fatalf("%s: %v", envName, err)
 		}
-		if c.Payments.GoogleTestPurchases != want {
-			t.Errorf("Google's test purchases on %s: %v, want %v", envName, c.Payments.GoogleTestPurchases, want)
-		}
-		// Real ones the other way round: never on staging.
-		if c.Payments.GoogleRealPurchases == want {
-			t.Errorf("Google's real purchases on %s: %v, want %v", envName, c.Payments.GoogleRealPurchases, !want)
+		if p := c.Payments; p.GoogleTestPurchases != want.test || p.GoogleRealPurchases != want.real {
+			t.Errorf("Google's purchases on %s: test %v, real %v; want %+v", envName, p.GoogleTestPurchases, p.GoogleRealPurchases, want)
 		}
 	}
 }

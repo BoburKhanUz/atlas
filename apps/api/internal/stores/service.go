@@ -428,7 +428,7 @@ func (s *Service) HandleGoogleNotification(ctx context.Context, authorization st
 	}
 	sub, err := s.google.Subscription(ctx, token)
 	if errors.Is(err, ErrInvalid) {
-		s.log.InfoContext(ctx, "google play: a notification of a purchase Google does not know", "error", err)
+		s.log.InfoContext(ctx, "google play: a notification of a purchase not taken here", "error", err)
 		return nil
 	}
 	if err != nil {

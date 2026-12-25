@@ -42,7 +42,8 @@ Both environments on one server are not supported by the setup: they would share
 ## What production refuses at start
 
 Each of these stops `lookly serve` and `lookly worker` at once, before anything
-listens, with exit code 2 and one message; staging takes them. Tests:
+listens, with exit code 2 and one message; staging takes them (of the Payme checkouts only
+the two test ones; the Click address alone, but no Click key: below). Tests:
 `internal/app/environment_test.go` (each setting alone under production, the same under
 staging, and a clean production), and `deploy/stack-test.sh production` in CI's docker
 job, which runs the built API image as the server does.
@@ -66,7 +67,8 @@ production alike.
 
 ## What staging refuses at start: real money
 
-Staging takes test payments only (owner decision, 2026-12-25). Each of these stops
+A real payment never gives Premium on staging, and staging sends nobody to a real checkout
+(owner decision, 2026-12-25). Each of these stops
 `lookly serve` and `lookly worker` on staging with exit code 2 and its message
 (`TestStagingRefusesEachRealPaymentSetting`; `deploy/stack-test.sh staging` in CI):
 
@@ -79,7 +81,14 @@ Staging takes test payments only (owner decision, 2026-12-25). Each of these sto
 A real Google Play purchase is no setting: staging asks Google about the purchase and
 refuses one Google does not mark as a test, whatever the app says
 (`TestGooglePurchasesAreTakenByTheirKind`). Not decidable by the server: Payme's test and
-live cabinet keys look alike, so staging is given the **test** cabinet's key.
+live cabinet keys look alike, so staging is given the **test** cabinet's key; with the live key
+and that cabinet's address set to staging, staging would take real payments.
+
+**The stores charge before the server is asked.** A real purchase in an app that talks to
+staging is refused by the server after Google or Apple has taken the money. Google gives
+it back by itself (an unacknowledged purchase, after about 3 days); for Apple no such
+refund is known: it would be asked of Apple by hand. So an app built for staging goes only
+to licence testers (Google) and TestFlight or sandbox testers (Apple), never to the public.
 
 ## What a production start proves today
 
@@ -105,7 +114,9 @@ run against a production stack.
 ## Setting it up
 
 The owner provides, for production only: the VPS and the domain's DNS A record; an
-OpenAI key with a spending limit; the backup bucket and a token limited to it; the two
+OpenAI key with a spending limit; the backup bucket **with its lock rule of 7 days or more**
+([`backups.md`](backups.md), "The bucket lock": no script notices when it is missing) and a
+token limited to it; the two
 age public keys ([`backup-keys.md`](backup-keys.md)); the Telegram bot and chat; two
 healthchecks.io checks (backups and the monitor); UptimeRobot on
 `https://<domain>/api/health`. Then, on the new server:
@@ -138,7 +149,9 @@ Differences from staging:
   deployment (CLAUDE.md rule 8): it asks for the domain to be typed first.
 - Payme's cabinet has a test key and a live key, and nothing in the key tells them apart:
   once payments are turned on, production's `LOOKLY_PAYME_KEY` is the **live** cabinet key
-  only, never the test one (the test key on production would make every payment fail).
+  only, never the test one. With the test key on production, real payments fail, and a test
+  payment, made with no real money, could give real Premium: the server cannot see the
+  mistake. After every change of this key the small real payment below is made again.
   Owner decision, 2026-12-25; the check before sales is below.
 - **Before every deployment, one backup by hand**: `sudo deploy/backup.sh --reason
   pre-deploy`, and go on only when it ends without an error. The deployment does not take
@@ -151,8 +164,9 @@ Owner decision, 2026-12-25. Real payments stay off until the owner approves turn
 on, and the payment itself is a second approval. In order, each with the owner present:
 
 1. The lawyer's texts are final and production runs with payments off.
-2. The refund fix is on the production server, and its proof there is agreed
-   (`docs/plan/refund-old-order-policy.md`).
+2. The Google refund fix (merged on 2026-12-25, `docs/plan/H1.md`, R1) is in the version
+   running in production. How it is proven there is still to be agreed with the owner:
+   until it is, no Premium sale starts (owner, 2026-12-24).
 3. The owner approves turning payments on for the check. The payments audience (D6, H1
    Phase 2, P1-3) must exist first, so that only the owner's account can buy; without it
    the switch opens sales to everyone. The stack must also pass the payment settings to
@@ -161,7 +175,9 @@ on, and the payment itself is a second approval. In order, each with the owner p
 5. One payment of the smallest plan from the owner's account, then its refund from Payme's
    cabinet: Premium starts after the payment and ends after the refund, and the amounts in
    the admin panel and in Payme's cabinet agree.
-6. The result goes to `docs/plan/H1.md`, section 8. Opening sales is a separate approval.
+6. Click is not covered by this: it has no test checkout, so its first payment would be a
+   real one. Before Click is offered the owner decides on the same check for it.
+7. The result goes to `docs/plan/H1.md`, section 8. Opening sales is a separate approval.
 
 ## GitHub's `production` environment (before the first Deploy to production)
 

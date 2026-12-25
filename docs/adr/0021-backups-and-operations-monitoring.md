@@ -61,8 +61,8 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
    and not even an MD5 for multipart uploads.
 7. **Retention by `prune.sh`** with restic-style buckets (the newest backup per day, ISO
    week and month), pre-deploy and pre-restore by age, every folder for the lock's days and
-   one more (item 13), and never the newest complete backup; names that are not backup ids, and folders dated
-   in the future, are never touched.
+   one more (item 13), and never the newest complete backup; names that are not backup ids are never touched
+   (folders dated in the future: item 14).
 8. **Restore by `restore.sh`**: `--drill` restores into the same kind of private server and
    records the result and the opening key's public key in `drills.log`; a live restore
    refuses without `--i-have-owner-approval` and an explicit `--id`, runs every check that
@@ -92,7 +92,14 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
     from its upload, a folder's from the start in its id, so prune waits one day more than
     the rule. It deletes `complete.txt` first: the youngest object, so a refusal comes
     before anything is lost and a half-deleted folder never counts as a backup. A refusal
-    fails the run without stopping the other deletions.
+    fails the run without stopping the other deletions. Only a `daily` backup prunes, so a
+    refusal never holds up a deployment or a restore.
+14. **A folder proves itself before it takes a place.** Whoever had the bucket's token for
+    an hour could plant folders dated months ahead, each of which would push a real backup
+    out of its day, week and month. `prune.sh` counts a folder as complete only when all
+    its files are there and `complete.txt` names its manifest, and deletes nothing at all
+    while a folder is dated in the future or on no date. A consistent forgery dated today
+    or earlier still passes: neither the server nor the bucket holds a signing secret.
 
 ## Consequences
 

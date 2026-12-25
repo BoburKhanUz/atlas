@@ -20,7 +20,7 @@
 #     unfinished backup. Nothing stored is renamed, overwritten or deleted
 #     here: the bucket's lock rule refuses it (docs/deploy/backups.md);
 #  7. the local copy kept in LOOKLY_BACKUP_DIR for 2 days; prune.sh on the remote
-#     (not for a pre-restore backup: nothing old is deleted before a restore);
+#     after a daily backup only;
 #  8. a ping to LOOKLY_BACKUP_PING_URL, or to LOOKLY_BACKUP_PING_URL/fail when
 #     anything failed. The ping carries this script's own log lines (the steps,
 #     the manifest's sha256, the error), never a tool's output, which can
@@ -248,13 +248,14 @@ for dir in "$out_dir"/*/ "$out_dir"/.partial-*/; do
     log "local copy $name removed (older than 2 days)"
   fi
 done
-if [[ $reason == pre-restore ]]; then
-  # A live restore waits for this backup: a deletion the bucket refuses must not
-  # stop it, and no old backup is deleted now, not the one to be restored either.
+if [[ $reason != daily ]]; then
+  # A restore or a deployment waits for this backup: a deletion the bucket
+  # refuses must not stop it, and no old backup is deleted now, not the one to
+  # be restored either.
   log "7/8 local copy in $out_dir/$id (kept 2 days); old backups are left to the next daily one"
 else
   # The bucket's secret is passed in the environment of prune.sh only.
-  LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-} "$here/prune.sh" >&2 || die "the backup is stored, but pruning old backups on $REMOTE failed"
+  LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-} "$here/prune.sh" >&2 || die "the backup is stored, but pruning old backups on $REMOTE failed: the reason is in the journal (journalctl -u lookly-backup.service), the cases in docs/deploy/backups.md"
   log "7/8 local copy in $out_dir/$id (kept 2 days); old backups pruned"
 fi
 

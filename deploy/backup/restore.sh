@@ -166,6 +166,11 @@ if [[ -n $source_dir ]]; then
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
     cp "$source_dir/$f" "$work/$f" || die "cannot read $source_dir/$f"
   done
+  if [[ -e $source_dir/$COMPLETE ]]; then
+    cp "$source_dir/$COMPLETE" "$work/$COMPLETE" || die "cannot read $source_dir/$COMPLETE"
+  else
+    log "WARNING: $source_dir has no $COMPLETE: in the bucket, a folder without it is an unfinished backup"
+  fi
   # The folder's name may be anything (a mount point such as /backup): the
   # manifest names its backup.
   if [[ -z $id ]]; then
@@ -181,8 +186,22 @@ else
     now=$(date -u +%s)
     while IFS= read -r candidate; do
       [[ -n $candidate ]] || continue
-      if (($(id_epoch "$candidate") > now)); then
-        log "skipping $candidate: dated in the future"
+      if ! epoch=$(id_epoch "$candidate") || ((epoch > now)); then
+        log "skipping $candidate: dated in the future, or on no date (planted, or a wrong clock)"
+        continue
+      fi
+      # Its other files are there and its end marker names its manifest, as prune.sh asks.
+      for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
+        if ! grep -qxF "$candidate/$f" <<<"$listing"; then
+          log "skipping $candidate: it has a $COMPLETE but no $f (damaged or planted)"
+          continue 2
+        fi
+      done
+      if ! want=$(rcl cat --count 100 "$REMOTE/$candidate/$COMPLETE") || ! got=$(remote_sha256 "$candidate/$MANIFEST"); then
+        die "cannot read $candidate from $REMOTE (rclone's error is above)"
+      fi
+      if [[ $want != "$got" ]]; then
+        log "skipping $candidate: its $COMPLETE does not name its manifest (damaged or planted)"
         continue
       fi
       id=$candidate
@@ -201,7 +220,7 @@ manifest=$work/$MANIFEST
 [[ $(field format) == lookly-backup-1 ]] || die "$where: the manifest is not a Lookly backup manifest"
 [[ $(field id) == "$id" ]] || die "$where: the manifest belongs to another backup"
 manifest_sum=$(sha256sum "$manifest")
-# A folder given with --source may hold the three files alone.
+# Only a folder given with --source can lack it (warned above).
 [[ ! -f $work/$COMPLETE || $(cat "$work/$COMPLETE") == "${manifest_sum%% *}" ]] ||
   die "$where: the manifest is not the one the backup ended with ($COMPLETE names another sha256): damaged or changed, do not use it"
 log "Backup $id from $where (made $(field created), env $(field env)); manifest sha256 ${manifest_sum%% *} (compare it with the one in the backup's success ping or journal)"
