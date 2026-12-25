@@ -171,8 +171,14 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		}
 	}
 	if v, ok := value("LOOKLY_PAYME_CHECKOUT_URL"); ok {
+		// Production takes Payme's live checkout only: a test checkout
+		// (checkout.test.paycom.uz, test.paycom.uz) takes no real money,
+		// and its payments, sent with the test cabinet's key, would grant
+		// real Premium (P0-E). Staging keeps the test checkout.
 		if origin, err := parseServiceOrigin(v, env, defaultPaymeCheckoutURL); err != nil {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "%v", err)
+		} else if env == Production && origin != defaultPaymeCheckoutURL {
+			fail("LOOKLY_PAYME_CHECKOUT_URL", "must be %s (Payme's live checkout) in production; a test checkout takes no real money (leave it empty for the live one)", defaultPaymeCheckoutURL)
 		} else {
 			p.PaymeCheckoutURL = origin
 		}

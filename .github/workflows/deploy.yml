@@ -1,9 +1,11 @@
 name: Deploy
 
-# Deploys the chosen branch's latest commit to the server, by hand only (each
-# deployment is the owner's decision; on production, CLAUDE.md rule 8). The
-# server was prepared once by deploy/setup-server.sh, which showed the two
-# secrets of the GitHub environment "server": DEPLOY_SSH_KEY (the key of the
+# Deploys the chosen branch's latest commit to the chosen server (target:
+# staging or production), by hand only (each deployment is the owner's
+# decision; on production, CLAUDE.md rule 8). Each server was prepared once by
+# deploy/setup-server.sh, which showed the two secrets of its own GitHub
+# environment, "server" for staging and "production" for production, so neither
+# server's key can reach the other (docs/deploy/production.md): DEPLOY_SSH_KEY (the key of the
 # server's user lookly-deploy, which can only run deploy/remote-deploy.sh) and
 # DEPLOY_SERVER ("lookly-deploy@<address>[:port] <domain> <host key>": SSH goes to
 # the address, so Cloudflare's proxy on the domain cannot get in the way, and
@@ -13,19 +15,27 @@ name: Deploy
 # key (docs/deploy/staging.md, "Deploy from GitHub").
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: The server to deploy to (each has its own GitHub environment and secrets)
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
 
 permissions:
   actions: read # to check that CI passed on the commit
 
 concurrency:
-  group: deploy
+  group: deploy-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: deploy to the server
+    name: deploy to ${{ inputs.target }}
     runs-on: ubuntu-24.04
-    environment: server
+    environment: ${{ inputs.target == 'production' && 'production' || 'server' }}
     timeout-minutes: 45
     steps:
       - name: CI passed on this commit
@@ -48,10 +58,11 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.target == 'production' && 'production' || 'server' }}
         run: |
           set -eu
           if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_SERVER" ]; then
-            echo "::error::The secrets DEPLOY_SSH_KEY and DEPLOY_SERVER of the environment 'server' are not set (docs/deploy/staging.md, Deploy from GitHub)."
+            echo "::error::The secrets DEPLOY_SSH_KEY and DEPLOY_SERVER of the environment '$DEPLOY_ENVIRONMENT' are not set (docs/deploy/staging.md, Deploy from GitHub)."
             exit 1
           fi
           umask 077

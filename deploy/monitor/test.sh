@@ -19,6 +19,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/fake" "$T/repo/deploy/monitor" "$T/repo/deploy/backups"
 cp "$src" "$(dirname "$src")/jobs.sql" "$T/repo/deploy/monitor/"
+cp "$(dirname "$src")/../stack.sh" "$T/repo/deploy/"
 real_date=$(command -v date)
 host=$(uname -n)
 
@@ -75,6 +76,8 @@ if [[ -e $d/fake/docker-down ]]; then echo "Cannot connect to the Docker daemon 
 case $1 in
   info) cat "$d/fake/docker-root" ;;
   ps)
+    # Only the containers of the environment's Compose project (fake/project).
+    [[ " $* " == *" label=com.docker.compose.project=$(cat "$d/fake/project") "* ]] || exit 0
     if [[ " $* " == *" label=com.docker.compose.oneoff=False "* ]]; then
       awk '$6 != "True" { print $2 }' "$d/fake/containers"
     else
@@ -189,6 +192,9 @@ check() { # check <description> <command...>
 }
 
 write_env() { # write_env <LOOKLY_ENV> [extra lines]: deploy/server.env
+  # The environment's Compose project (deploy/stack.sh), whose containers the
+  # fake docker lists.
+  case $1 in production) echo lookly-production ;; *) echo atlas ;; esac >"$T/fake/project"
   {
     printf 'LOOKLY_ENV=%s\nATLAS_DOMAIN=staging.example.com\n' "$1"
     shift
@@ -626,6 +632,8 @@ run
 check "production: the alert says production and the host" bash -c 'grep -qF "[Lookly production | $0] CRITICAL: " "$1/sent.log"' "$host" "$T"
 echo ok >"$T/fake/api"
 run
+run
+check "production: the containers checked are those of the project lookly-production" bash -c '[[ $0 == 0 && $(wc -l <"$1/sent.log") == 0 ]] && grep -qF -- "--filter label=com.docker.compose.project=lookly-production" "$1/argv.log"' "$rc" "$T"
 
 rm -rf "$T/state"
 write_env staging LOOKLY_ALERT_EMAIL_TO=owner@example.uz SMTP_HOST=smtp.example.uz SMTP_PORT=587 SMTP_SECURE=0 \

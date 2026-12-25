@@ -197,7 +197,8 @@ ends, so no deployment or timer backup starts in the middle. In order, it:
    manifest's, or the whole transaction is rolled back. If another session holds a
    table (for example one left open in a transaction), the restore gives up after 60
    seconds ("lock timeout") instead of waiting for ever, and nothing is changed;
-5. replaces the photos;
+5. replaces the photos in this environment's uploads volume (`atlas_uploads` on staging,
+   `lookly-production_uploads` in production: `deploy/stack.sh`, [`production.md`](production.md));
 6. starts the api and the worker.
 
 If step 4 or 5 fails, the message says plainly that **the app is stopped**, whether the

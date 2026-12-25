@@ -236,3 +236,52 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 		}
 	}
 }
+
+// Production takes Payme's live checkout only (P0-E): a test checkout
+// (checkout.test.paycom.uz, test.paycom.uz) takes no real money, and with
+// the test cabinet's key its payments would grant real Premium. Staging keeps
+// the test checkout.
+func TestProductionRefusesAPaymeCheckoutOtherThanTheLiveOne(t *testing.T) {
+	t.Parallel()
+	for _, checkout := range []string{"https://checkout.test.paycom.uz", "https://test.paycom.uz", "https://pay.example.com", "https://checkout.paycom.uz:8443"} {
+		_, err := config.Load(env(with(map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": checkout})))
+		if err == nil || !strings.Contains(err.Error(), "LOOKLY_PAYME_CHECKOUT_URL: must be https://checkout.paycom.uz (Payme's live checkout) in production") {
+			t.Errorf("%s in production: got %v, want the refusal", checkout, err)
+		}
+	}
+	for _, checkout := range []string{"https://checkout.paycom.uz", "https://checkout.paycom.uz/", "HTTPS://Checkout.Paycom.UZ"} {
+		c, err := config.Load(env(with(map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": checkout})))
+		if err != nil || c.Payments.PaymeCheckoutURL != "https://checkout.paycom.uz" {
+			t.Errorf("%s in production: %v, %q", checkout, err, c.Payments.PaymeCheckoutURL)
+		}
+	}
+	c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", "LOOKLY_PAYME_CHECKOUT_URL": "https://test.paycom.uz"})))
+	if err != nil || c.Payments.PaymeCheckoutURL != "https://test.paycom.uz" {
+		t.Errorf("Payme's test checkout on staging: %v, %q", err, c.Payments.PaymeCheckoutURL)
+	}
+}
+
+// Google Play's test purchases follow the environment alone (P0-E): no
+// variable the configuration reads can turn them on in production, so there
+// is no setting for production to refuse.
+func TestNoSettingTurnsOnGoogleTestPurchasesInProduction(t *testing.T) {
+	t.Parallel()
+	vars := with(map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"})
+	read := map[string]bool{}
+	c, err := config.Load(func(name string) (string, bool) {
+		read[name] = true
+		v, ok := vars[name]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Payments.GooglePlayConfigured() || c.Payments.GoogleTestPurchases {
+		t.Fatalf("Google Play in production: configured %v, test purchases %v", c.Payments.GooglePlayConfigured(), c.Payments.GoogleTestPurchases)
+	}
+	for name := range read {
+		if strings.Contains(name, "TEST") || strings.Contains(name, "SANDBOX") || strings.Contains(name, "LICENSE") {
+			t.Errorf("the configuration reads %s, which looks like a test purchase switch", name)
+		}
+	}
+}

@@ -67,7 +67,6 @@ backup_id_re='^[0-9]{8}T[0-9]{6}Z-(daily|pre-deploy|pre-restore)$'
 # systemd sets STATE_DIRECTORY (StateDirectory= in lookly-monitor.service).
 state=${STATE_DIRECTORY:-/var/lib/lookly-monitor}
 deploy_lock=/run/lookly-deploy.lock
-project=atlas # the Compose project name (deploy/compose.server.yml, name:)
 services=(postgres api worker web caddy)
 worker_restart_gap=$((6 * 3600)) # at most one automatic worker restart per 6 h
 job_wait_minutes=15              # the same 15 as in jobs.sql
@@ -97,13 +96,13 @@ problems=0       # faults of the monitor itself: no channel, undelivered message
 settings_bad=()  # malformed settings, reported by the "settings" alert
 env_name=$(setting LOOKLY_ENV)
 domain=$(setting ATLAS_DOMAIN)
-case $env_name in
-  staging | production) ;;
-  *)
-    log "ERROR: LOOKLY_ENV in deploy/server.env is '$env_name', not staging or production"
-    exit 1
-    ;;
-esac
+# The environment's Compose project (deploy/stack.sh), whose containers are checked.
+# shellcheck source=deploy/stack.sh
+. "$root/deploy/stack.sh"
+project=$(stack_project "$env_name") || {
+  log "ERROR: LOOKLY_ENV in deploy/server.env is '$env_name', not staging or production"
+  exit 1
+}
 [[ $domain =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || {
   log "ERROR: ATLAS_DOMAIN in deploy/server.env is not a host name"
   exit 1

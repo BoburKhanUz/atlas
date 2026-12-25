@@ -3,13 +3,16 @@
 # staging or production only, and nothing in the calling shell reaches the
 # containers. It writes a throwaway deploy/server.env and refuses to run when
 # one exists (a real server's settings are never touched).
+# The checks are code run later (sh -c), so their $ stays unexpanded on purpose:
+# shellcheck disable=SC2016
 set -eu
 cd "$(dirname "$0")/.."
 if [ -e deploy/server.env ]; then
   echo "compose-test: deploy/server.env exists; run this in a checkout without server settings" >&2
   exit 1
 fi
-trap 'rm -f deploy/server.env' EXIT
+shim_dir=$(mktemp -d)
+trap 'rm -rf deploy/server.env "$shim_dir"' EXIT
 failures=0
 check() { # check <what> <command...>: the command must succeed
   what=$1
@@ -58,7 +61,7 @@ printf '#!/bin/sh\nenv | cut -d= -f1 | sort\n' > "$shim/docker"
 chmod +x "$shim/docker"
 names=$(PATH="$shim:$PATH" SOME_SECRET=x ADMIN_PASSWORD=secret-pass DEMO_EMAIL='' deploy/compose.sh config)
 rm -rf "$shim"
-check "only docker's own variables, the version and the passwords reach docker" sh -c '! printf "%s\n" "$1" | grep -vxE "PATH|HOME|PWD|OLDPWD|SHLVL|_|LOOKLY_VERSION|ADMIN_PASSWORD|DOCKER_[A-Z_]+"' sh "$names"
+check "only docker's own variables, the version, the project and the passwords reach docker" sh -c '! printf "%s\n" "$1" | grep -vxE "PATH|HOME|PWD|OLDPWD|SHLVL|_|LOOKLY_VERSION|LOOKLY_COMPOSE_PROJECT|ADMIN_PASSWORD|DOCKER_[A-Z_]+"' sh "$names"
 check "an empty credential is dropped" sh -c '! printf "%s\n" "$1" | grep -qx DEMO_EMAIL && printf "%s\n" "$1" | grep -qx ADMIN_PASSWORD' sh "$names"
 
 # deploy/new-server-env.sh (called by deploy/setup-server.sh) writes a settings
@@ -84,6 +87,77 @@ printf '#!/bin/sh\nexit 1\n' > "$shim/openssl"
 chmod +x "$shim/openssl"
 check "new-server-env writes nothing when openssl fails" sh -c '! echo "$1" | PATH="$2:$PATH" deploy/new-server-env.sh staging.example.com 2>/dev/null && [ ! -e deploy/server.env ] && ! ls deploy/server.env.?????? >/dev/null 2>&1' sh "$fake_key" "$shim"
 rm -rf "$shim"
+
+# Each environment's own Compose project (deploy/stack.sh), so staging and
+# production never share a container, a network or a volume. Staging keeps
+# "atlas": its server's volumes are atlas_postgres-data and atlas_uploads.
+project_of() { # project_of <LOOKLY_ENV>: the rendered project name and its volumes' names
+  settings "$1"
+  deploy/compose.sh config --format json | python3 -I -c "
+import json, sys
+d = json.load(sys.stdin)
+print(d['name'], d['volumes']['postgres-data']['name'], d['volumes']['uploads']['name'])"
+}
+check "staging keeps the project atlas and its volumes" test "$(project_of staging)" = "atlas atlas_postgres-data atlas_uploads"
+check "production has its own project and volumes" test "$(project_of production)" = "lookly-production lookly-production_postgres-data lookly-production_uploads"
+settings staging
+echo "LOOKLY_COMPOSE_PROJECT=lookly-production" >>deploy/server.env
+check "server.env cannot choose another environment's project" sh -c 'deploy/compose.sh config | head -n 1 | grep -qx "name: atlas"'
+settings production
+check "the overlay without deploy/compose.sh names no project: refused" sh -c '! LOOKLY_COMPOSE_PROJECT= docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env config --quiet 2>/dev/null'
+check "production: every service of the overlay gets LOOKLY_ENV=production" sh -c 'deploy/compose.sh --profile ops config --format json | python3 -I -c "
+import json, sys
+s = json.load(sys.stdin)[\"services\"]
+assert all(s[n][\"environment\"][\"LOOKLY_ENV\"] == \"production\" for n in (\"migrate\", \"api\", \"worker\", \"web\", \"backup\")), s
+assert s[\"api\"][\"environment\"][\"AI_ALLOW_MOCK_IN_PRODUCTION\"] == \"\"
+assert s[\"api\"][\"environment\"][\"PUBLIC_BASE_URL\"] == \"https://staging.example.com\"
+"'
+
+# deploy/new-server-env.sh --env production: the backup and alert settings are
+# required, the backup destination is production's own; deploy/server-env-check.sh
+# (deploy/setup-server.sh runs it before it starts Lookly) refuses what is missing.
+rm -f deploy/server.env
+age_a=age1$(printf 'q%.0s' $(seq 58))
+age_b=age1$(printf 'p%.0s' $(seq 58))
+production_answers() { # production_answers [<line number> <replacement>]: the answers, one changed
+  printf '%s\n' "$fake_key" "$age_a" "$age_b" offsite:lookly-backups-prod/production https://acct.r2.example.com \
+    PRODACCESSKEY0123456 prod-secret-0123456789abcdef https://hc-ping.example/prod-backup \
+    123456789:prod-bot-token -1001234567890 https://hc-ping.example/prod-monitor |
+    awk -v n="${1:-0}" -v r="${2:-}" 'NR == n { print r; next } { print }'
+}
+nse_production() { production_answers "$@" | deploy/new-server-env.sh --env production lookly.example.com >/dev/null 2>&1; }
+refuses_production() { # refuses_production <line> <replacement>: nothing is written
+  ! nse_production "$1" "$2" && [ ! -e deploy/server.env ] && ! ls deploy/server.env.?????? >/dev/null 2>&1
+}
+check "new-server-env refuses an unknown environment" sh -c '! echo "$1" | deploy/new-server-env.sh --env development staging.example.com 2>/dev/null && [ ! -e deploy/server.env ]' sh "$fake_key"
+check "production refuses an empty owner key" refuses_production 2 ""
+check "production refuses two equal keys" refuses_production 3 "$age_a"
+check "production refuses keys of two kinds" refuses_production 3 "age1pq1$(printf 'q%.0s' $(seq 1952))"
+check "production refuses staging's backup destination" refuses_production 4 offsite:lookly-backups-staging/staging
+check "production refuses an empty bucket secret" refuses_production 7 ""
+check "production refuses an empty backup ping address" refuses_production 8 ""
+check "production refuses no Telegram bot" refuses_production 9 ""
+check "production refuses no Telegram chat" refuses_production 10 ""
+check "production refuses no monitor ping address" refuses_production 11 ""
+check "new-server-env --env production writes the settings" nse_production
+check "production's settings are accepted by the stack" deploy/compose.sh config --quiet
+check "production's settings are complete (server-env-check)" sh -c 'deploy/server-env-check.sh deploy/server.env >/dev/null'
+check "production's settings carry production, its backups and its alerts" sh -c 'grep -qx LOOKLY_ENV=production deploy/server.env &&
+  grep -qx "LOOKLY_BACKUP_AGE_RECIPIENTS=$1,$2" deploy/server.env && grep -qx LOOKLY_BACKUP_REMOTE=offsite:lookly-backups-prod/production deploy/server.env &&
+  grep -qx LOOKLY_ALERT_TELEGRAM_CHAT=-1001234567890 deploy/server.env && grep -qx LOOKLY_MONITOR_PING_URL=https://hc-ping.example/prod-monitor deploy/server.env' sh "$age_a" "$age_b"
+check "production's settings are readable by their owner only" test "$(stat -c %a deploy/server.env)" = 600
+cp deploy/server.env "$shim_dir/production.env"
+for name in LOOKLY_BACKUP_AGE_RECIPIENTS LOOKLY_BACKUP_REMOTE LOOKLY_BACKUP_S3_ENDPOINT LOOKLY_BACKUP_S3_ACCESS_KEY_ID \
+  LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY LOOKLY_BACKUP_PING_URL LOOKLY_ALERT_TELEGRAM_TOKEN LOOKLY_ALERT_TELEGRAM_CHAT LOOKLY_MONITOR_PING_URL; do
+  sed "s/^$name=.*/$name=/" "$shim_dir/production.env" >deploy/server.env
+  check "server-env-check refuses production without $name, by name, showing no value" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
+    printf "%s" "$out" | grep -qF "$1" && ! printf "%s" "$out" | grep -qF -e prod-secret -e prod-bot-token -e hc-ping.example' sh "$name"
+done
+sed 's/^LOOKLY_ENV=production$/LOOKLY_ENV=staging/' "$shim_dir/production.env" >deploy/server.env
+check "server-env-check refuses staging settings with production's backup destination" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
+rm -f deploy/server.env
+check "new-server-env --env staging is the default's settings" sh -c 'echo "$1" | deploy/new-server-env.sh --env staging staging.example.com >/dev/null && grep -qx LOOKLY_ENV=staging deploy/server.env && deploy/server-env-check.sh deploy/server.env >/dev/null' sh "$fake_key"
+rm -f deploy/server.env
 
 # The server overlay publishes no port at all: the shared entrance (deploy/edge)
 # owns 80 and 443 and reaches Lookly's Caddy (lookly-caddy) over Lookly's own

@@ -448,8 +448,13 @@ host_restore() { # host_restore <log> [VAR=value...] -- <restore.sh arguments>
   shift
   rm -f "$tmp/compose.log"*
   env LOOKLY_COMPOSE="$tmp/fake/compose" COMPOSE_LOG="$tmp/compose.log" COMPOSE_FAIL_CHECK= COMPOSE_FAIL_BACKUP= \
-    COMPOSE_FAIL_RESTORE= "${vars[@]}" "$here/restore.sh" "$@" 2>"$log" </dev/null
+    COMPOSE_FAIL_RESTORE= LOOKLY_SERVER_ENV="$tmp/server-staging.env" "${vars[@]}" "$here/restore.sh" "$@" 2>"$log" </dev/null
 }
+# The server's settings name the environment, whose Compose project names the
+# uploads volume (deploy/stack.sh): atlas on staging, lookly-production in production.
+printf 'ATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' >"$tmp/server-staging.env"
+printf 'ATLAS_DOMAIN=lookly.example.com\nLOOKLY_ENV=production\n' >"$tmp/server-production.env"
+printf 'LOOKLY_ENV=development\n' >"$tmp/server-development.env"
 check_run="run --rm -T --build backup restore.sh --local --live --i-have-owner-approval --check --identity - --id $id"
 host_restore "$tmp/l1.log" -- --live --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "live restore without --i-have-owner-approval: refused (exit 2)" sh -c "[ $rc = 2 ] && grep -qF 'REFUSED' '$tmp/l1.log'"
@@ -473,6 +478,13 @@ check "approved but the fresh backup fails: nothing restored, services started a
 host_restore "$tmp/l9.log" COMPOSE_FAIL_RESTORE=1 -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "a failed restore says the app is down and how to start it" sh -c \
   "[ $rc != 0 ] && grep -qF 'STOPPED' '$tmp/l9.log' && grep -qF 'sudo deploy/compose.sh up -d api worker' '$tmp/l9.log' && ! grep -qx 'up -d api worker' '$tmp/compose.log'"
+host_restore "$tmp/l10.log" LOOKLY_SERVER_ENV="$tmp/server-production.env" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+check "in production the images go back into production's uploads volume" sh -c \
+  "[ $rc = 0 ] && grep -qxF 'run --rm -T --build -v lookly-production_uploads:/restore-uploads backup restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads --identity - --id $id' '$tmp/compose.log' && ! grep -qF atlas_uploads '$tmp/compose.log'"
+for bad in development missing; do
+  host_restore "$tmp/l11.log" LOOKLY_SERVER_ENV="$tmp/server-$bad.env" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+  check "server settings that name no server environment ($bad): refused, nothing stopped" sh -c "[ $rc != 0 ] && [ ! -e '$tmp/compose.log' ]"
+done
 
 # One thing at a time: a deployment or a backup holds the deploy lock.
 exec 8>"$tmp/deploy.lock"
