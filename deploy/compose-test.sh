@@ -106,9 +106,12 @@ check "server.env cannot choose another environment's project" sh -c 'deploy/com
 # Compose reads COMPOSE_* (COMPOSE_PROJECT_NAME above the file's name:,
 # COMPOSE_PROFILES) and every form of a LOOKLY_ENV line from server.env; the
 # environment compose.sh reads must be the one Compose uses, so any second
-# LOOKLY_ENV line, in any form, and any COMPOSE_* setting are refused.
+# LOOKLY_ENV line, in any form, and any COMPOSE_* setting are refused. Compose
+# also starts a new setting after a closing quote on the same line, so a
+# quoted value is refused too.
 for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops "export COMPOSE_PROJECT_NAME=atlas" LOOKLY_ENV=staging \
-  "export LOOKLY_ENV=staging" " LOOKLY_ENV=staging" "LOOKLY_ENV =staging" "LOOKLY_ENV: staging"; do
+  "export LOOKLY_ENV=staging" " LOOKLY_ENV=staging" "LOOKLY_ENV =staging" "LOOKLY_ENV: staging" \
+  "FOO='x' LOOKLY_ENV=staging" 'BAR="y" COMPOSE_PROFILES=ops' "FOO='x'	LOOKLY_ENV=staging"; do
   settings production
   printf '%s\n' "$extra" >>deploy/server.env
   check "production settings with '$extra' added: refused by compose.sh" refused
@@ -212,7 +215,8 @@ for name in LOOKLY_BACKUP_AGE_RECIPIENTS LOOKLY_BACKUP_REMOTE LOOKLY_BACKUP_S3_E
   check "server-env-check refuses production without $name, by name, showing no value" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
     printf "%s" "$out" | grep -qF "$1" && ! printf "%s" "$out" | grep -qF -e prod-secret -e prod-bot-token -e hc-ping.example' sh "$name"
 done
-for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging "export LOOKLY_ENV=staging" "LOOKLY_ENV: staging"; do
+for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging "export LOOKLY_ENV=staging" "LOOKLY_ENV: staging" \
+  "FOO='x' LOOKLY_ENV=staging" 'BAR="y" COMPOSE_PROFILES=ops'; do
   { cat "$shim_dir/production.env"; printf '%s\n' "$extra"; } >deploy/server.env
   check "server-env-check refuses complete production settings with '$extra' added" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
 done

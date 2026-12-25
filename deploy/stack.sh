@@ -23,7 +23,8 @@ stack_project() {
 # (deploy/server-env-check.sh, deploy/monitor/monitor.sh). Compose's env file
 # also takes `export NAME=`, ` NAME=`, `NAME =` and `NAME: value`, the last line
 # of a name wins, and COMPOSE_PROJECT_NAME there stands above the overlay's
-# name. So every setting is a plain NAME=value line, LOOKLY_ENV has one line,
+# name; after a closing quote it reads another setting on the same line. So
+# every setting is a plain, unquoted NAME=value line, LOOKLY_ENV has one line,
 # and no COMPOSE_* setting is allowed. Line numbers only, never a value.
 stack_env_problems() {
   awk '
@@ -32,6 +33,8 @@ stack_env_problems() {
       n = substr($0, 1, index($0, "=") - 1)
       if (n ~ /^COMPOSE_/) print FILENAME ": line " NR ": " n " is a Compose setting; deploy/compose.sh names the project and its options, not this file"
       if (n == "LOOKLY_ENV" && seen++) print FILENAME ": line " NR ": a second LOOKLY_ENV line; keep one"
+      v = substr($0, index($0, "=") + 1)
+      if (v ~ /^["\047]/) print FILENAME ": line " NR ": " n " has a quoted value; write it without quotes (Compose would read more settings after the closing quote)"
       next
     }
     { print FILENAME ": line " NR ": not a NAME=value line (no export, no space before the name or around =); Compose would read it differently from the server scripts" }

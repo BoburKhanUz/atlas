@@ -23,10 +23,12 @@ Compose with `-p`, which stands above anything Compose reads from `deploy/server
 server overlay refuses to run without `compose.sh`. Compose would also read a
 `COMPOSE_PROJECT_NAME` (or any `COMPOSE_*`) line from that file, and it takes the last of
 several `LOOKLY_ENV` lines and forms the scripts do not read (`export LOOKLY_ENV=...`,
-` LOOKLY_ENV=...`, `LOOKLY_ENV =...`, `LOOKLY_ENV: ...`). So `deploy/compose.sh`,
+` LOOKLY_ENV=...`, `LOOKLY_ENV =...`, `LOOKLY_ENV: ...`), and after a closing quote it
+reads another setting on the same line (`FOO='x' LOOKLY_ENV=...`). So `deploy/compose.sh`,
 `deploy/server-env-check.sh` and the deploy command refuse a `deploy/server.env` with a
-`COMPOSE_*` setting, a second `LOOKLY_ENV` line, or any line that is not a plain
-`NAME=value` (`stack_env` in `deploy/stack.sh`; the message names the line, never a value).
+`COMPOSE_*` setting, a second `LOOKLY_ENV` line, a quoted value, or any line that is not a
+plain `NAME=value` (`stack_env` in `deploy/stack.sh`; the message names the line, never a
+value).
 Staging keeps the name `atlas` because its server's volumes were made under it: another
 name would start staging on new, empty volumes. The backup restore
 (`deploy/backup/restore.sh`) and the monitor (`deploy/monitor/monitor.sh`) take the same
