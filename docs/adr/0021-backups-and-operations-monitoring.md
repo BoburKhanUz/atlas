@@ -4,9 +4,8 @@
 - Date: 2026-12-25
 - Decided by: the engineer, within the owner-approved plan H1 (decisions D1, D2, D3; MR1, MR2)
 
-Scope: this record covers the backups (task P0-B of [`docs/plan/H1-P0.md`](../plan/H1-P0.md)).
-The plan gives ADR 0021 to backups and operations monitoring together; the monitoring
-decisions (task P0-D) are recorded in their own section of this file by that task.
+Scope: this record covers the backups (task P0-B of [`docs/plan/H1-P0.md`](../plan/H1-P0.md))
+and, in the section "Monitoring" at the end, the server monitor (task P0-D).
 
 ## Context
 
@@ -118,3 +117,38 @@ the stack's data is small (tens of MB) with a 24-hour recovery point accepted fo
 - **Trusting the S3 ETag**: not a sha256, and not the file's MD5 for multipart uploads.
 - **cron**: no catch-up after the server was off and no journal of each run; the systemd
   timer has both.
+
+## Monitoring (P0-D)
+
+Until P0-D nothing watched a server: a stopped container, a full disk, a worker that no
+longer took jobs or a backup that stopped running went unnoticed until a user said so
+(H1 P0-4, owner decision D4: Telegram first, e-mail optional, a dead-man switch).
+
+Decision:
+
+- **One shell script on a systemd timer** (`deploy/monitor/monitor.sh`, every 5 minutes,
+  a 4-minute limit and its own time budget) instead of a monitoring server: one VPS per
+  environment and one owner, nothing more to run and patch. Free outside services cover
+  what a script on the server cannot see: healthchecks.io (pinged after every clean run,
+  `/fail` otherwise) notices a dead server or monitor, UptimeRobot the DNS and the path
+  from the internet.
+- **What it checks:** the API through the shared entrance on the server itself, the
+  containers and their health checks, the worker's heartbeat (P0-A) and, because a live
+  process does not prove that jobs run, River's leader and jobs waiting more than 15
+  minutes (the query is `deploy/monitor/jobs.sql`, tested against the real migrations),
+  database growth, disk at 80 % and 90 % (with hysteresis), the newest good local backup
+  older than 26 hours (the folder layout of this ADR's backups), the certificate's expiry
+  within 14 days and the API's own count of 5xx responses.
+- **Messages:** one per problem, none while it persists, one when it clears; a failed
+  send is retried at the next run. An unhealthy worker is restarted once, then at most
+  every 6 hours, and an alert follows if it stays unhealthy. During a deployment the run
+  is skipped; during the nightly backup (which holds the same lock) it runs.
+- **Secrets** (the bot token, the SMTP password, the ping address) stay in
+  `deploy/server.env`, reach `curl` only through its configuration on standard input,
+  and are never logged; the unit runs with the file system read-only except its own
+  state directory.
+
+Consequences: the owner creates the Telegram bot, the healthchecks.io check and the
+UptimeRobot monitor once per server, each with its own address (a ping address reused on
+another server would hide a dead one). Details, the meaning of every alert and what to do
+about it: [`docs/deploy/monitoring.md`](../deploy/monitoring.md).
