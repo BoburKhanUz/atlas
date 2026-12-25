@@ -12,6 +12,7 @@ import (
 	"lookly/internal/database"
 	"lookly/internal/demo"
 	"lookly/internal/imaging"
+	"lookly/internal/legal"
 )
 
 const demoSeedUsage = "usage: lookly demo-seed --manifest <file> [--apply] [--reset] (DEMO_EMAIL and DEMO_PASSWORD from the environment; deploy/demo/README.md)"
@@ -59,14 +60,14 @@ func parseDemoSeed(args []string) (demoSeedOptions, error) {
 // dry run: the manifest is read and every photo goes through the image
 // pipeline, and nothing else is touched. Exit 0 ok, 1 a failure, 2 a usage
 // or configuration error.
-func demoSeed(ctx context.Context, args []string, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
+func demoSeed(ctx context.Context, args []string, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
 	opts, err := parseDemoSeed(args)
 	if err != nil {
 		fmt.Fprintf(stderr, "lookly demo-seed: %v\n%s\n", err, demoSeedUsage)
 		return exitUsage
 	}
 	// The log (JSON) goes to stderr: stdout is the report.
-	cfg, log, pool, code := open(ctx, getenv, stderr, stderr)
+	cfg, log, pool, code := open(ctx, getenv, texts, stderr, stderr)
 	if pool == nil {
 		return code
 	}

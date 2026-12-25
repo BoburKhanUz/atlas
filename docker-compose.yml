@@ -165,6 +165,9 @@ services:
       context: ./apps/web
     environment:
       LOOKLY_API_INTERNAL_URL: http://api:8080
+      # The API's environment: a production website refuses to start while
+      # the legal texts are drafts (D7; docs/release/legal-update.md).
+      LOOKLY_ENV: ${LOOKLY_ENV:-development}
 
   caddy:
     image: caddy:2.11-alpine

@@ -275,7 +275,11 @@ recorded answer those rules change, and adds vectors for the new rules.
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
   owns (`apps/web/src/lib/legal`; the copy is `internal/legal/documents.json`, written by
   `apps/web/scripts/legal-bundle.ts`). A test in each app fails when the copy is stale
-  or is not the version consent is taken for.
+  or is not the version consent is taken for. With `LOOKLY_ENV=production`, `lookly
+  serve`, `lookly worker` and `lookly demo-seed` refuse to start while the texts are not
+  final (`legal.Current().CheckFinal()`: a draft version or flag, a square bracket
+  anywhere, another version, unreadable texts), and so does the website
+  (`apps/web/src/instrumentation.ts`); steps in `docs/release/legal-update.md`.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
   row per user and version; the user's row is locked while the check and the insert run.
   The same box as at registration: `guardianConsent: true` or `ageConfirmed: true`,

@@ -1,0 +1,89 @@
+{
+  "note": "Placeholders in the legal texts (Go: legal.HasPlaceholder; web: hasPlaceholder in apps/web/src/lib/legal/final.ts). Written by hand: a text holds a placeholder when it contains an ASCII square bracket, [ or ]. Markdown links are no exception: neither the website nor the app renders them, so final texts write URLs and e-mail addresses as plain text.",
+  "cases": [
+    {
+      "text": "",
+      "placeholder": false
+    },
+    {
+      "text": "Plain text.",
+      "placeholder": false
+    },
+    {
+      "text": "Text (in parentheses).",
+      "placeholder": false
+    },
+    {
+      "text": "Plain text\u00a0with a no-break space.",
+      "placeholder": false
+    },
+    {
+      "text": "Write to support@example.com or see https://example.com/privacy.",
+      "placeholder": false
+    },
+    {
+      "text": "［full width］",
+      "placeholder": false
+    },
+    {
+      "text": "Lookly’ning saytida: https://lookly.uz/privacy",
+      "placeholder": false
+    },
+    {
+      "text": "[Kompaniya nomi]",
+      "placeholder": true
+    },
+    {
+      "text": "Lookly ilovasi [Kompaniya nomi] (keyin)",
+      "placeholder": true
+    },
+    {
+      "text": "[aloqa email manzili].",
+      "placeholder": true
+    },
+    {
+      "text": "[Javobgarlik chegaralari yurist tomonidan aniqlanadi.]",
+      "placeholder": true
+    },
+    {
+      "text": "[]",
+      "placeholder": true
+    },
+    {
+      "text": "[ ]",
+      "placeholder": true
+    },
+    {
+      "text": "[Kompaniya nomi",
+      "placeholder": true
+    },
+    {
+      "text": "Kompaniya nomi]",
+      "placeholder": true
+    },
+    {
+      "text": "[[nested]]",
+      "placeholder": true
+    },
+    {
+      "text": "[1]",
+      "placeholder": true
+    },
+    {
+      "text": "[Kompaniya nomi](tbd)",
+      "placeholder": true
+    },
+    {
+      "text": "[the website](https://example.com/terms)",
+      "placeholder": true
+    },
+    {
+      "text": "Write to [support](mailto:support@example.com).",
+      "placeholder": true
+    },
+    {
+      "text": "[text](https://example.com/a\u00a0b)",
+      "placeholder": true
+    }
+  ]
+}

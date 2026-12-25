@@ -101,6 +101,11 @@ const (
 // Run executes one command and returns the process exit code. ctx ends the
 // command (main cancels it on SIGINT/SIGTERM).
 func Run(ctx context.Context, args []string, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
+	return run(ctx, args, getenv, legal.Current(), stdout, stderr)
+}
+
+// run is Run with the legal texts that production start-up checks (open).
+func run(ctx context.Context, args []string, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "eval" {
 		return RunEval(ctx, args[1:], getenv, osStdin, stdout, stderr)
 	}
@@ -114,13 +119,13 @@ func Run(ctx context.Context, args []string, getenv func(string) (string, bool),
 		return adminCommand(ctx, args[1:], getenv, stdout, stderr)
 	}
 	if len(args) > 0 && args[0] == "demo-seed" {
-		return demoSeed(ctx, args[1:], getenv, stdout, stderr)
+		return demoSeed(ctx, args[1:], getenv, texts, stdout, stderr)
 	}
 	switch strings.Join(args, " ") {
 	case "serve":
-		return serve(ctx, getenv, stdout, stderr)
+		return serve(ctx, getenv, texts, stdout, stderr)
 	case "worker":
-		return worker(ctx, getenv, stdout, stderr)
+		return worker(ctx, getenv, texts, stdout, stderr)
 	case "health":
 		return probe(ctx, getenv, stderr)
 	case "migrate":
@@ -360,8 +365,8 @@ func openGeoIP(cfg config.Config, log *slog.Logger, stderr io.Writer) (*geoip.Lo
 	return geo, 0
 }
 
-func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
-	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
+func serve(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
+	cfg, log, pool, code := open(ctx, getenv, texts, stdout, stderr)
 	if pool == nil {
 		return code
 	}
@@ -486,8 +491,8 @@ func probe(ctx context.Context, getenv func(string) (string, bool), stderr io.Wr
 
 // worker runs the background jobs until ctx ends, then stops River within
 // the grace period (running jobs are cancelled after it).
-func worker(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
-	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
+func worker(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) int {
+	cfg, log, pool, code := open(ctx, getenv, texts, stdout, stderr)
 	if pool == nil {
 		return code
 	}
@@ -657,12 +662,20 @@ func migrateRiver(ctx context.Context, getenv func(string) (string, bool), stdou
 }
 
 // open loads the configuration and opens the pool. On failure it prints the
-// reason and returns a nil pool with the exit code.
-func open(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) (config.Config, *slog.Logger, *pgxpool.Pool, int) {
+// reason and returns a nil pool with the exit code. Production refuses legal
+// texts that are not the lawyer's final ones (D7): users would be asked to
+// accept drafts. Staging, development and test serve the drafts.
+func open(ctx context.Context, getenv func(string) (string, bool), texts legal.Texts, stdout, stderr io.Writer) (config.Config, *slog.Logger, *pgxpool.Pool, int) {
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return config.Config{}, nil, nil, exitUsage
+	}
+	if cfg.Env == config.Production {
+		if err := texts.CheckFinal(); err != nil {
+			fmt.Fprintf(stderr, "LOOKLY_ENV=production refuses to start: %v (put in the lawyer's final texts: docs/release/legal-update.md)\n", err)
+			return config.Config{}, nil, nil, exitUsage
+		}
 	}
 	// The WebP encoder must be the one this project ships (ADR 0009).
 	if err := imaging.CheckEncoder(); err != nil {

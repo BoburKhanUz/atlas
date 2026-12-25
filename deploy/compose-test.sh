@@ -35,6 +35,12 @@ done
 for env in staging production; do
   settings "$env"
   check "LOOKLY_ENV=$env is accepted" deploy/compose.sh config --quiet
+  # The website learns its environment too: in production it refuses draft
+  # legal texts (docs/release/legal-update.md).
+  check "the website gets LOOKLY_ENV=$env" sh -c 'deploy/compose.sh config --format json | python3 -I -c "
+import json, sys
+assert json.load(sys.stdin)[\"services\"][\"web\"][\"environment\"][\"LOOKLY_ENV\"] == sys.argv[1]
+" "$1"' sh "$env"
 done
 
 settings staging

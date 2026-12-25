@@ -161,6 +161,9 @@ web app's, written by its script; a test in each app fails when it is stale:
 bun scripts/legal-bundle.ts ../api/internal/legal/documents.json
 ```
 
+With `LOOKLY_ENV=production` the server refuses to start while those texts are drafts;
+how the lawyer's final texts are put in: `docs/release/legal-update.md`.
+
 A Go test that fails on a recorded case is a difference to investigate, not a reason to
 regenerate. A deliberate difference is listed by name in the test, with its reason.
 
