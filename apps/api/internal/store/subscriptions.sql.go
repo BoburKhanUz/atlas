@@ -386,8 +386,8 @@ type UpdateStoreSubscriptionParams struct {
 	ID            string
 }
 
-// A store's newer word on a grant: its period, renewal, state and when the
-// store said it.
+// A store's word on a grant: its period, renewal, state and when the store
+// said it (a newer word, or a late refund that keeps the recorded stamp).
 func (q *Queries) UpdateStoreSubscription(ctx context.Context, arg UpdateStoreSubscriptionParams) (Subscription, error) {
 	row := q.db.QueryRow(ctx, updateStoreSubscription,
 		arg.Plan,

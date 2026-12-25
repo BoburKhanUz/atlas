@@ -41,8 +41,8 @@ RETURNING *;
 SELECT * FROM "Subscription" WHERE source = sqlc.arg(source) AND "externalId" = sqlc.arg(external_id) FOR UPDATE;
 
 -- name: UpdateStoreSubscription :one
--- A store's newer word on a grant: its period, renewal, state and when the
--- store said it.
+-- A store's word on a grant: its period, renewal, state and when the store
+-- said it (a newer word, or a late refund that keeps the recorded stamp).
 UPDATE "Subscription"
    SET plan = sqlc.arg(plan), state = sqlc.arg(state), "startsAt" = sqlc.arg(starts_at), "endsAt" = sqlc.arg(ends_at),
        "autoRenew" = sqlc.arg(auto_renew), "productId" = sqlc.narg(product_id), "storeState" = sqlc.narg(store_state),

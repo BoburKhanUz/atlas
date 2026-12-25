@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookly/internal/subscriptions"
 )
 
 // GooglePlayAPI is the Play Developer API's address.
@@ -90,7 +92,7 @@ const (
 	googleInGrace         = "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"
 	googleOnHold          = "SUBSCRIPTION_STATE_ON_HOLD"
 	googlePaused          = "SUBSCRIPTION_STATE_PAUSED"
-	googleExpired         = "SUBSCRIPTION_STATE_EXPIRED"
+	googleExpired         = subscriptions.GoogleStateExpired
 	googleAckPending      = "ACKNOWLEDGEMENT_STATE_PENDING"
 	googlePending         = "SUBSCRIPTION_STATE_PENDING"
 	googlePendingCanceled = "SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED"
