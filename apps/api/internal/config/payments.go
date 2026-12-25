@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -45,7 +46,10 @@ type Payments struct {
 	GoogleRTDNServiceAccount string
 	// GoogleTestPurchases: Google Play's test purchases (licence testers)
 	// are taken; never in production, as Apple's Sandbox.
+	// GoogleRealPurchases: real ones are taken; never on staging, as
+	// Apple's Production. No variable sets them: LOOKLY_ENV alone does.
 	GoogleTestPurchases bool
+	GoogleRealPurchases bool
 
 	// App Store: the app's bundle id, Apple's root certificate (Apple Root
 	// CA - G3, the file from apple.com/certificateauthority, whose SHA-256
@@ -125,6 +129,14 @@ var (
 	emailLike   = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
 )
 
+// paymeTestCheckouts are Payme's test checkouts, the only ones staging sends
+// a buyer to (owner decision, 2026-12-25: staging takes no real money). A
+// list, not "anything but the live one": an address not known to be a test
+// checkout is refused.
+var paymeTestCheckouts = []string{"https://checkout.test.paycom.uz", "https://test.paycom.uz"}
+
+const paymeStagingRefusal = "must be Payme's test checkout on staging (https://checkout.test.paycom.uz or https://test.paycom.uz): staging takes no real money, and empty means the live checkout"
+
 // loadPayments reads the payment ways. readFile reads a key file (os.ReadFile
 // outside tests).
 func loadPayments(env Env, value func(string) (string, bool), raw func(string) (string, bool), readFile func(string) ([]byte, error), fail func(variable, format string, args ...any)) Payments {
@@ -138,6 +150,10 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 	hasSecret = hasSecret && secret != ""
 	if hasService || hasMerchant || hasSecret {
 		switch {
+		case env == Staging:
+			// Staging takes no real money (owner decision, 2026-12-25), and
+			// Click offers no test checkout: its keys always mean real money.
+			fail("LOOKLY_CLICK_SERVICE_ID", "Click has no test checkout: not on staging, which takes no real money (leave LOOKLY_CLICK_SERVICE_ID, LOOKLY_CLICK_MERCHANT_ID and LOOKLY_CLICK_SECRET_KEY empty)")
 		case !hasService || !clickID.MatchString(serviceID):
 			fail("LOOKLY_CLICK_SERVICE_ID", "must be the service id of the Click cabinet (digits); Click is set only in part")
 		case !hasMerchant || !clickID.MatchString(merchantID):
@@ -177,14 +193,18 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		// Production takes Payme's live checkout only: a test checkout
 		// (checkout.test.paycom.uz, test.paycom.uz) takes no real money,
 		// and its payments, sent with the test cabinet's key, would grant
-		// real Premium (P0-E). Staging keeps the test checkout.
+		// real Premium (P0-E). Staging takes the test checkouts only.
 		if origin, err := parseServiceOrigin(v, env, defaultPaymeCheckoutURL); err != nil {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "%v", err)
+		} else if env == Staging && !slices.Contains(paymeTestCheckouts, origin) {
+			fail("LOOKLY_PAYME_CHECKOUT_URL", "%s", paymeStagingRefusal)
 		} else if env == Production && origin != defaultPaymeCheckoutURL {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "must be %s (Payme's live checkout) in production; a test checkout takes no real money (leave it empty for the live one)", defaultPaymeCheckoutURL)
 		} else {
 			p.PaymeCheckoutURL = origin
 		}
+	} else if env == Staging && (hasPaymeMerchant || hasKey) {
+		fail("LOOKLY_PAYME_CHECKOUT_URL", "%s", paymeStagingRefusal)
 	}
 
 	// Google Play.
@@ -213,7 +233,7 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 				break
 			}
 			p.GooglePlayServiceAccount, p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount = account, audience, pusher
-			p.GoogleTestPurchases = env != Production
+			p.GoogleTestPurchases, p.GoogleRealPurchases = env != Production, env != Staging
 		}
 	}
 
@@ -238,6 +258,8 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 			fail("LOOKLY_APPLE_ENVIRONMENT", "must be Production or Sandbox")
 		case environment == AppleSandbox && env == Production:
 			fail("LOOKLY_APPLE_ENVIRONMENT", "Sandbox takes test purchases: not in production")
+		case environment == AppleProduction && env == Staging:
+			fail("LOOKLY_APPLE_ENVIRONMENT", "Production takes real purchases: not on staging")
 		case environment == AppleProduction && !hasAppID:
 			fail("LOOKLY_APPLE_APP_ID", "must be the app's Apple id (digits) in Production")
 		case hasFingerprint && !fingerprintOK:

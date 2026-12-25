@@ -37,17 +37,21 @@ type GooglePlay struct {
 	baseURL  string
 	client   *http.Client
 	now      func() time.Time
-	// testPurchases: Google's test purchases (licence testers) are taken;
-	// never in production.
-	testPurchases bool
+	takes    GoogleTakes
 
 	mu      sync.Mutex
 	token   string
 	expires time.Time
 }
 
+// GoogleTakes says which purchases the server takes, by Google's own answer
+// (its testPurchase field, never the app's word): real ones, and test ones
+// (licence testers, paid with test cards). Production takes the real ones
+// only, staging the test ones only. The zero value takes none.
+type GoogleTakes struct{ Real, Test bool }
+
 // NewGooglePlay returns the client. baseURL is GooglePlayAPI outside tests.
-func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *http.Client, testPurchases bool, now func() time.Time) (*GooglePlay, error) {
+func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *http.Client, takes GoogleTakes, now func() time.Time) (*GooglePlay, error) {
 	block, _ := pem.Decode([]byte(privateKeyPEM))
 	if block == nil {
 		return nil, errors.New("stores: the service account holds no PEM key")
@@ -60,7 +64,7 @@ func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *
 	if !ok {
 		return nil, errors.New("stores: the service account's key is not RSA")
 	}
-	return &GooglePlay{email: email, key: key, tokenURL: tokenURL, pkg: pkg, baseURL: strings.TrimSuffix(baseURL, "/"), client: client, testPurchases: testPurchases, now: now}, nil
+	return &GooglePlay{email: email, key: key, tokenURL: tokenURL, pkg: pkg, baseURL: strings.TrimSuffix(baseURL, "/"), client: client, takes: takes, now: now}, nil
 }
 
 // GoogleSubscription is the part of a SubscriptionPurchaseV2 the server reads.
@@ -108,8 +112,11 @@ func (g *GooglePlay) Subscription(ctx context.Context, purchaseToken string) (Go
 	if err := g.call(ctx, http.MethodGet, endpoint, &out); err != nil {
 		return GoogleSubscription{}, err
 	}
-	if out.TestPurchase != nil && !g.testPurchases {
+	if out.TestPurchase != nil && !g.takes.Test {
 		return GoogleSubscription{}, invalid("a test purchase: not taken here")
+	}
+	if out.TestPurchase == nil && !g.takes.Real {
+		return GoogleSubscription{}, invalid("a real purchase: not taken here")
 	}
 	return out, nil
 }

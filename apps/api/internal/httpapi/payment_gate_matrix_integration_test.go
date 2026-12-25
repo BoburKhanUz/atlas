@@ -49,9 +49,9 @@ const testAppleAppID = 6_700_000_001
 // storeConfigFor is the stores' configuration config.Load reads for a
 // server in env, with the fakes' service account and Apple root in files as
 // the operator gives them: Production for the App Store in production,
-// Sandbox on staging. Google's test purchases follow LOOKLY_ENV in
-// config.Load; the App Store environment is set here per column, and
-// config.Load only refuses Sandbox in production.
+// Sandbox on staging. Which of Google's purchases are taken (real or test)
+// follows LOOKLY_ENV in config.Load; the App Store environment is set here
+// per column, and config.Load refuses the other environment's.
 func storeConfigFor(t *testing.T, env config.Env, google *storestest.Google, apple *storestest.AppleChain) *config.Payments {
 	t.Helper()
 	dir := t.TempDir()
@@ -119,6 +119,9 @@ func (c gateColumn) name() string {
 }
 
 func (c gateColumn) production() bool { return c.env == config.Production }
+
+// googleTest: the server takes Google's test purchases, not real ones.
+func (c gateColumn) googleTest() bool { return !c.production() }
 
 // appleEnv is the App Store environment the server takes purchases from.
 func (c gateColumn) appleEnv() string {
@@ -485,7 +488,7 @@ var gateRows = []gateRow{
 			c.otherGot = shortAnswer(c.submitGoogle(c.other))
 			c.ownerGot = shortAnswer(c.submitGoogle(c.owner))
 		},
-		want: func(col gateColumn) gateWant { return storeSubmit(col, true, googleGrant) },
+		want: func(col gateColumn) gateWant { return storeSubmit(col, col.production(), googleGrant) },
 	},
 	{
 		name:  "google/submit/test-purchase",
@@ -521,7 +524,7 @@ var gateRows = []gateRow{
 			c.otherGot = restoreStatus(c.restoreGoogle(c.other))
 			c.ownerGot = restoreStatus(c.restoreGoogle(c.owner))
 		},
-		want: func(col gateColumn) gateWant { return storeRestore(col, true, restoreGrant("google_play")) },
+		want: func(col gateColumn) gateWant { return storeRestore(col, col.production(), restoreGrant("google_play")) },
 	},
 	{
 		name:  "restore/google-test-purchase",
@@ -557,12 +560,12 @@ var gateRows = []gateRow{
 		// extending that user's Premium while off).
 		name: "google/notification/renewal",
 		setup: func(c *gateCase) {
-			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.end, false)
+			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.end, c.col.googleTest())
 			c.a.is(c.submitGoogle(c.owner), http.StatusOK, "")
 		},
 		act: func(c *gateCase) {
 			c.endsAt = c.end.AddDate(0, 1, 0)
-			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.endsAt, false)
+			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.endsAt, c.col.googleTest())
 			c.ownerGot = c.rtdn(rtdn(c.googleToken(), 2))
 		},
 		want: func(gateColumn) gateWant {
@@ -572,11 +575,11 @@ var gateRows = []gateRow{
 	{
 		name: "google/notification/refund",
 		setup: func(c *gateCase) {
-			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.end, false)
+			c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.end, c.col.googleTest())
 			c.a.is(c.submitGoogle(c.owner), http.StatusOK, "")
 		},
 		act: func(c *gateCase) {
-			c.googleSells("SUBSCRIPTION_STATE_CANCELED", c.end, false)
+			c.googleSells("SUBSCRIPTION_STATE_CANCELED", c.end, c.col.googleTest())
 			c.ownerGot = c.rtdn(map[string]any{"version": "1.0", "packageName": testBundleID, "eventTimeMillis": strconv.FormatInt(time.Now().UnixMilli(), 10),
 				"voidedPurchaseNotification": map[string]any{"purchaseToken": c.googleToken(), "orderId": "GPA." + c.key, "productType": 1, "refundType": 1}})
 		},
@@ -586,11 +589,17 @@ var gateRows = []gateRow{
 	},
 	{
 		// B11, owner decision 8: a store purchase that names a user counts,
-		// also while off (the store took the money).
+		// also while off (the store took the money). A real one on staging is
+		// answered and gives nothing (owner decision, 2026-12-25).
 		name:  "google/notification/new-purchase",
 		setup: func(c *gateCase) { c.googleSells("SUBSCRIPTION_STATE_ACTIVE", c.end, false) },
 		act:   func(c *gateCase) { c.ownerGot = c.rtdn(rtdn(c.googleToken(), 4)) },
-		want:  func(gateColumn) gateWant { return notified(googleGrant) },
+		want: func(col gateColumn) gateWant {
+			if col.production() {
+				return notified(googleGrant)
+			}
+			return notified(nothing)
+		},
 	},
 	{
 		name:  "google/notification/new-test-purchase",
@@ -793,15 +802,22 @@ func TestATestPurchaseIsDecidedByTheServerNotTheApp(t *testing.T) {
 			if got := ledger(t, a, user); got != wantLedger {
 				t.Errorf("the licence tester's purchase on %s: %s, want %s", env, got, wantLedger)
 			}
-			if production {
-				// A real purchase with the same claims is an ordinary purchase.
-				google.SetSubscription(testBundleID, "gp-real", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", token, start, start.AddDate(0, 1, 0), true))
-				if got := googleCall(map[string]any{"productId": "premium", "purchaseToken": "gp-real", "isTest": true}, "?isTest=true", claims); got != "200" {
-					t.Errorf("a real purchase with flags: %s", got)
-				}
-				if got := ledger(t, a, user); got != googleGrant {
-					t.Errorf("the real purchase: %s", got)
-				}
+			// A real purchase with the same claims is an ordinary purchase:
+			// taken in production, refused on staging, which takes no real
+			// money (owner decision, 2026-12-25). The ledger holds one grant
+			// either way: the environment's own kind.
+			google.SetSubscription(testBundleID, "gp-real", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", token, start, start.AddDate(0, 1, 0), true))
+			want = "200"
+			if !production {
+				want = "422 PURCHASE_INVALID"
+			}
+			if got := googleCall(map[string]any{"productId": "premium", "purchaseToken": "gp-real", "isTest": true}, "?isTest=true", claims); got != want {
+				t.Errorf("a real purchase with flags: %s, want %s", got, want)
+			}
+			// On staging the ledger is still the licence tester's restore of
+			// the same purchase (one grant, no second event).
+			if got := ledger(t, a, user); got != googleGrant {
+				t.Errorf("after the real purchase on %s: %s", env, got)
 			}
 
 			// The App Store: the environment is the signed transaction's.

@@ -4,6 +4,9 @@
 # settings written by deploy/new-server-env.sh (P0-E, docs/deploy/production.md):
 #   staging     PostgreSQL, lookly migrate, the API and the worker start and turn
 #               healthy, with the fake SMS sender (a staging-only setting) on.
+#               Then each setting that takes real money, one at a time, stops
+#               serve and worker with exit 2 and its own message: Apple's
+#               Production, Payme's live checkout, Click.
 #   production  PostgreSQL and lookly migrate run in production mode. The API
 #               and the worker stop at start-up with exit 2 and the one message
 #               of the draft legal texts (D7): the settings' own checks of a clean
@@ -54,6 +57,29 @@ fi
 deploy/server-env-check.sh deploy/server.env >/dev/null
 compose() { deploy/compose.sh "$@"; }
 
+legal='LOOKLY_ENV=production refuses to start: the legal texts are not final: '
+# refuses <what> <first words of the one message> [-e NAME=value ...]: serve
+# and worker each exit 2 with that message, and with no other refusal.
+refuses() {
+  what=$1
+  want=$2
+  shift 2
+  for command in serve worker; do
+    code=0
+    # A refusal comes within seconds; a command that starts instead (final
+    # legal texts) is stopped after 120 s and counted as a failure. No
+    # standard input: under timeout the command runs in the background and
+    # would stop at a read from a terminal.
+    out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" </dev/null 2>&1) || code=$?
+    if [ "$want" = "$legal" ]; then other='^invalid configuration:'; else other="^$legal"; fi
+    if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && ! printf '%s\n' "$out" | grep -Eq -- "$other"; then
+      ok "$env, $what: $command exits 2 with its message"
+    else
+      bad "$env, $what: $command exited $code: $out"
+    fi
+  done
+}
+
 if [ "$env" = staging ]; then
   if compose up -d --no-build --wait --wait-timeout 180 api worker; then
     ok "staging: PostgreSQL, migrate, the API and the worker start and turn healthy (fake SMS on)"
@@ -62,6 +88,12 @@ if [ "$env" = staging ]; then
     compose logs --no-color --tail 50 migrate api worker >&2 || true
   fi
   if out=$(compose exec -T api /lookly health 2>&1); then ok "staging: the API answers its health check"; else bad "staging: the API's health check: $out"; fi
+  # Staging takes no real money (owner decision, 2026-12-25).
+  refuses "Apple's Production" "LOOKLY_APPLE_ENVIRONMENT: Production takes real purchases: not on staging" \
+    -e LOOKLY_APPLE_ROOT_CA_FILE=/apple-root.cer -e LOOKLY_APPLE_ENVIRONMENT=Production
+  refuses "Payme's live checkout" "LOOKLY_PAYME_CHECKOUT_URL: must be Payme's test checkout on staging" \
+    -e LOOKLY_PAYME_CHECKOUT_URL=https://checkout.paycom.uz
+  refuses "Click" "LOOKLY_CLICK_SERVICE_ID: Click has no test checkout: not on staging" -e LOOKLY_CLICK_SERVICE_ID=1
 else
   compose up -d --no-build --wait --wait-timeout 120 postgres
   if out=$(compose run --rm -T migrate 2>&1); then
@@ -69,28 +101,6 @@ else
   else
     bad "production: lookly migrate failed: $out"
   fi
-  legal='LOOKLY_ENV=production refuses to start: the legal texts are not final: '
-  # refuses <what> <first words of the one message> [-e NAME=value ...]: serve
-  # and worker each exit 2 with that message, and with no other refusal.
-  refuses() {
-    what=$1
-    want=$2
-    shift 2
-    for command in serve worker; do
-      code=0
-      # A refusal comes within seconds; a command that starts instead (final
-      # legal texts) is stopped after 120 s and counted as a failure. No
-      # standard input: under timeout the command runs in the background and
-      # would stop at a read from a terminal.
-      out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" </dev/null 2>&1) || code=$?
-      if [ "$want" = "$legal" ]; then other='^invalid configuration:'; else other="^$legal"; fi
-      if [ "$code" -eq 2 ] && printf '%s\n' "$out" | grep -qF -- "$want" && ! printf '%s\n' "$out" | grep -Eq -- "$other"; then
-        ok "production, $what: $command exits 2 with its message"
-      else
-        bad "production, $what: $command exited $code: $out"
-      fi
-    done
-  }
   refuses "clean settings, the draft legal texts" "$legal"
   sed -i 's/^LOOKLY_SMS_PROVIDER=$/LOOKLY_SMS_PROVIDER=fake/' deploy/server.env
   refuses "the fake SMS sender" "LOOKLY_SMS_PROVIDER: fake only writes files"

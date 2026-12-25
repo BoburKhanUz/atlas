@@ -225,7 +225,7 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 		apple  *stores.AppleVerifier
 	)
 	p := config.Payments{GooglePlayPackage: testBundleID, GoogleRTDNAudience: testRTDNAudience, GoogleRTDNServiceAccount: testRTDNPusher,
-		AppleBundleID: testBundleID, AppleEnvironment: config.AppleSandbox}
+		AppleBundleID: testBundleID, AppleEnvironment: config.AppleSandbox, GoogleRealPurchases: true}
 	if o.storeConfig != nil {
 		p = *o.storeConfig
 	}
@@ -235,7 +235,7 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 			email, key = account.ClientEmail, account.PrivateKey
 		}
 		var err error
-		google, err = stores.NewGooglePlay(email, key, g.TokenURL(), p.GooglePlayPackage, g.APIURL(), g.Server.Client(), p.GoogleTestPurchases, time.Now)
+		google, err = stores.NewGooglePlay(email, key, g.TokenURL(), p.GooglePlayPackage, g.APIURL(), g.Server.Client(), stores.GoogleTakes{Real: p.GoogleRealPurchases, Test: p.GoogleTestPurchases}, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
