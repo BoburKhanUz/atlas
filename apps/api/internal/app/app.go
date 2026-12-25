@@ -3,6 +3,8 @@
 //   - worker: the background jobs (River);
 //   - health: probes a running server (the container's health check: the
 //     image has no shell or curl);
+//   - health --worker: checks the worker's heartbeat in the database (the
+//     worker container's health check);
 //   - migrate: makes or continues the schema, then River's tables (ADR 0007);
 //   - migrate river: creates River's tables in their own schema;
 //   - eval: the AI evaluation's cases through this server's pipeline;
@@ -46,6 +48,7 @@ import (
 	"lookly/internal/engine"
 	"lookly/internal/geoip"
 	"lookly/internal/health"
+	"lookly/internal/heartbeat"
 	"lookly/internal/httpapi"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
@@ -75,7 +78,7 @@ import (
 var version = "dev"
 
 const (
-	usage = "usage: lookly serve | worker | health | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset] | admin create|reset (see lookly admin)"
+	usage = "usage: lookly serve | worker | health [--worker] | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset] | admin create|reset (see lookly admin)"
 
 	// Exit codes: 1 a runtime failure, 2 a usage or configuration error.
 	exitFailure = 1
@@ -123,6 +126,8 @@ func Run(ctx context.Context, args []string, getenv func(string) (string, bool),
 		return worker(ctx, getenv, stdout, stderr)
 	case "health":
 		return probe(ctx, getenv, stderr)
+	case "health --worker":
+		return probeWorker(ctx, getenv, stdout, stderr)
 	case "migrate":
 		return migrate(ctx, getenv, stdout, stderr)
 	case "migrate river":
@@ -484,8 +489,30 @@ func probe(ctx context.Context, getenv func(string) (string, bool), stderr io.Wr
 	return 0
 }
 
+// probeWorker checks the worker's heartbeat: exit 0 when the last beat is
+// at most heartbeat.MaxAge old, 1 when it is older, missing, or the
+// database cannot be read within healthProbeWait. It reads only the
+// database's settings.
+func probeWorker(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
+	_, pool, code := openDatabase(ctx, getenv, io.Discard, stderr)
+	if pool == nil {
+		return code
+	}
+	defer pool.Close()
+	ctx, cancel := context.WithTimeout(ctx, healthProbeWait)
+	defer cancel()
+	beat, err := heartbeat.Check(ctx, pool)
+	if err != nil {
+		fmt.Fprintln(stderr, "unhealthy:", err)
+		return exitFailure
+	}
+	fmt.Fprintf(stdout, "healthy: the worker's last heartbeat was %s ago (version %s)\n", beat.Age.Round(time.Second), beat.Version)
+	return 0
+}
+
 // worker runs the background jobs until ctx ends, then stops River within
-// the grace period (running jobs are cancelled after it).
+// the grace period (running jobs are cancelled after it). Its heartbeat
+// runs beside River, apart from it, from start to the stop signal.
 func worker(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
 	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
 	if pool == nil {
@@ -573,6 +600,14 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		return exitFailure
 	}
 	log.Info("worker starting", "version", version, "config", cfg)
+	// The heartbeat stops at the stop signal, or when the worker fails to
+	// start; it is waited for before the pool closes.
+	beatCtx, stopBeats := context.WithCancel(ctx)
+	beats := heartbeat.Start(beatCtx, heartbeat.Config{DB: pool, Version: version, Log: log})
+	defer func() {
+		stopBeats()
+		<-beats
+	}()
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		log.Error("worker start", "err", database.Describe(err))
 		return exitFailure

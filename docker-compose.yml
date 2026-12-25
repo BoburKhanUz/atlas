@@ -150,8 +150,10 @@ services:
     volumes:
       - uploads:/data/uploads
       - mail-outbox:/data/mail-outbox
+    # Its heartbeat in the database, at most 120 s old (P0-A); the timings
+    # are the image's.
     healthcheck:
-      disable: true
+      test: ["CMD", "/lookly", "health", "--worker"]
     depends_on:
       migrate:
         condition: service_completed_successfully

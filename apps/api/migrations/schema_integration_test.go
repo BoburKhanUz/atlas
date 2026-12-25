@@ -686,6 +686,19 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."PurchaseCheck"`:                                          `0`,
 		`table public."PurchaseCheck"`:                                         `r`,
 	})
+	// 00022_worker_heartbeat: the worker's beat, one row at most (P0-A,
+	// docs/plan/H1-P0.md).
+	maps.Copy(want, map[string]string{
+		`column public."WorkerHeartbeat"."beatAt"`:                            `timestamp(3) without time zone not null`,
+		`column public."WorkerHeartbeat".id`:                                  `smallint not null default 1`,
+		`column public."WorkerHeartbeat".version`:                             `text not null`,
+		`constraint public."WorkerHeartbeat"."WorkerHeartbeat_id_check"`:      `CHECK ((id = 1))`,
+		`constraint public."WorkerHeartbeat"."WorkerHeartbeat_pkey"`:          `PRIMARY KEY (id)`,
+		`constraint public."WorkerHeartbeat"."WorkerHeartbeat_version_check"`: `CHECK ((char_length(version) <= 100))`,
+		`index public."WorkerHeartbeat_pkey"`:                                 `CREATE UNIQUE INDEX "WorkerHeartbeat_pkey" ON public."WorkerHeartbeat" USING btree (id)`,
+		`rows public."WorkerHeartbeat"`:                                       `0`,
+		`table public."WorkerHeartbeat"`:                                      `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1911,5 +1924,44 @@ func TestThePurchaseCheckMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 20))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+func TestTheWorkerHeartbeatMigrationKeepsOneRowAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 21)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 22); err != nil {
+		t.Fatalf("migrate up to 22: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "WorkerHeartbeat" ("beatAt", version) VALUES (atlas_now(), 'v1')`); err != nil {
+		t.Fatalf("the first beat: %v", err)
+	}
+	for name, sql := range map[string]string{
+		"a second row":       `INSERT INTO "WorkerHeartbeat" (id, "beatAt", version) VALUES (2, atlas_now(), 'v1')`,
+		"the same row again": `INSERT INTO "WorkerHeartbeat" ("beatAt", version) VALUES (atlas_now(), 'v1')`,
+		"no time":            `UPDATE "WorkerHeartbeat" SET "beatAt" = NULL`,
+		"no version":         `UPDATE "WorkerHeartbeat" SET version = NULL`,
+		"a long version":     `UPDATE "WorkerHeartbeat" SET version = repeat('v', 101)`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "WorkerHeartbeat"`).Scan(&rows); err != nil || rows != 1 {
+		t.Errorf("%d rows, %v; want 1", rows, err)
+	}
+
+	if _, err := p.DownTo(ctx, 21); err != nil {
+		t.Fatalf("roll back to 00021: %v", err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 21)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	// And up again: the Up runs on the database it rolled back.
+	if _, err := p.UpTo(ctx, 22); err != nil {
+		t.Fatalf("migrate up to 22 again: %v", err)
 	}
 }
