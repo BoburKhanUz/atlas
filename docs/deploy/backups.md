@@ -262,7 +262,10 @@ period of at least 7 days, decided before production starts.
   backup runs, the plain dump and its restored copy are on the server's disk, in the
   backup container's `/tmp`; they are deleted (not overwritten) once the encrypted copies
   exist, and the container is removed at the end. Someone with root on the server could
-  read them during that time, as they could read the live database itself.
+  read them during that time, as they could read the live database itself. A restore
+  (drill or live) does the same: the decrypted dump, the images archive and the backup
+  written out as SQL sit in its container's `/tmp`, several times the size of the
+  encrypted backup, and are deleted when it ends; check the free disk space first.
 - The bucket's secret reaches only rclone, through its environment; the database password
   reaches only the PostgreSQL programs (not rclone, age or curl); the ping address reaches
   curl through its standard input. None of them appears in the process list or the log.

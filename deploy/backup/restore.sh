@@ -19,8 +19,9 @@
 #       (reason pre-restore) and only then restores. The whole run holds the
 #       deployment lock (/run/lookly-deploy.lock; refused at once when a
 #       deployment or a backup holds it). The database is emptied (every schema
-#       dropped) and restored in one transaction with a lock timeout
-#       (LOOKLY_RESTORE_LOCK_TIMEOUT, 60s), which ends with a check that its
+#       dropped) and restored in one transaction; emptying it waits at most
+#       LOOKLY_RESTORE_LOCK_TIMEOUT (60s) for another session's locks (the
+#       backup's own SQL then sets no limit), and it ends with a check that its
 #       tables and row counts are exactly the backup's: all or nothing, and no
 #       table newer than the backup survives it.
 #
@@ -262,6 +263,12 @@ log "Restoring the database $PGDATABASE: every schema dropped, the backup restor
 # newer than the backup, a missing row).
 pg_restore --no-owner --exit-on-error -f "$work/restore.sql" "$work/db.dump" ||
   die "pg_restore could not write out the backup (its error is above); the database was not touched"
+# pg_restore ends a complete file with this line (only \unrestrict and blank
+# lines follow it). The check below compares tables and row counts, not
+# constraints or indexes, so a file cut short after the data must not reach
+# psql even if pg_restore reported success.
+tail -n 10 "$work/restore.sql" | grep -qx -- '-- PostgreSQL database dump complete' ||
+  die "the backup's SQL is incomplete (no end marker); the database was not touched"
 cat >"$work/prelude.sql" <<'SQL'
 -- Another session holding a table (one left idle in a transaction, say) makes
 -- the restore fail after this long instead of waiting for ever.

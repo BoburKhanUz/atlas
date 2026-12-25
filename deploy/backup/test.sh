@@ -555,11 +555,19 @@ check "pg_restore dying inside the COPY of a multi-column table: refused" refuse
 check "... the data from before is intact" unchanged
 # Should pg_restore end inside a COPY block yet report success, the check
 # still runs as SQL (its own file) and rolls the restore back.
-fake_pg_restore "$tmp/fault-cut0" "$(cut_after public.notes 0)"
+fake_pg_restore "$tmp/fault-cut0" "$(cut_after public.notes 0 | sed '$d')
+printf '%s\\n' '-- PostgreSQL database dump complete' >>\"\$out\""
 live_restore "$tmp/l19.log" PATH="$tmp/fault-cut0:$PATH" -- && rc=0 || rc=$?
 check "a backup's SQL that ends inside a COPY block, reported as fine: rolled back by the check" sh -c \
   "[ $rc != 0 ] && grep -qF 'the restored database differs from the backup' '$tmp/l19.log' && grep -qF 'rolled back' '$tmp/l19.log'"
 check "... the data from before is intact, no SQL lines stored as rows" unchanged
+# A file cut short after the data (the constraints and indexes lost), yet
+# reported as fine: refused before psql runs, as its tables and row counts
+# alone would pass the check.
+fake_pg_restore "$tmp/fault-nopost" "awk '/; Type: CONSTRAINT;/ { exit } { print }' \"\$out\" >\"\$out.cut\" && mv \"\$out.cut\" \"\$out\""
+live_restore "$tmp/l21.log" PATH="$tmp/fault-nopost:$PATH" -- && rc=0 || rc=$?
+check "a backup's SQL cut short after the data, reported as fine: refused" refused "$rc" "$tmp/l21.log" "the backup's SQL is incomplete"
+check "... the data from before is intact" unchanged
 # A session left idle in a transaction, holding a table: the restore gives up
 # after its lock timeout instead of hanging, and changes nothing.
 mkfifo "$tmp/holder.sql"
