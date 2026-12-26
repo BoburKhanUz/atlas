@@ -34,7 +34,8 @@ func TestAnIDTheDatabaseCannotHoldIsABadRequest(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(a.logs(), "22021") {
+	// As pgx writes the error: the bare number also turns up in a time or an id.
+	if strings.Contains(a.logs(), "SQLSTATE 22021") {
 		t.Errorf("the database saw an id it cannot hold:\n%s", a.logs())
 	}
 }
