@@ -288,7 +288,7 @@ func newStores(cfg config.Config, subs *subscriptions.Service, log *slog.Logger)
 	p := cfg.Payments
 	if account := p.GooglePlayServiceAccount; account != nil {
 		var err error
-		google, err = stores.NewGooglePlay(account.ClientEmail, account.PrivateKey, account.TokenURI, p.GooglePlayPackage, stores.GooglePlayAPI, client, p.GoogleTestPurchases, time.Now)
+		google, err = stores.NewGooglePlay(account.ClientEmail, account.PrivateKey, account.TokenURI, p.GooglePlayPackage, stores.GooglePlayAPI, client, stores.GoogleTakes{Real: p.GoogleRealPurchases, Test: p.GoogleTestPurchases}, time.Now)
 		if err != nil {
 			return nil, err
 		}

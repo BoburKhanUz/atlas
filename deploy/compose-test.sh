@@ -235,6 +235,16 @@ for name in LOOKLY_BACKUP_AGE_RECIPIENTS LOOKLY_BACKUP_REMOTE LOOKLY_BACKUP_S3_E
   check "server-env-check refuses production without $name, by name, showing no value" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
     printf "%s" "$out" | grep -qF "$1" && ! printf "%s" "$out" | grep -qF -e prod-secret -e prod-bot-token -e hc-ping.example' sh "$name"
 done
+for days in 6 0 7d 1000; do
+  sed "s/^LOOKLY_BACKUP_LOCK_DAYS=.*/LOOKLY_BACKUP_LOCK_DAYS=$days/" "$shim_dir/production.env" >deploy/server.env
+  check "server-env-check refuses a backup lock of '$days' days" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
+    printf "%s" "$out" | grep -qF LOOKLY_BACKUP_LOCK_DAYS'
+done
+for days in 7 14; do
+  sed "s/^LOOKLY_BACKUP_LOCK_DAYS=.*/LOOKLY_BACKUP_LOCK_DAYS=$days/" "$shim_dir/production.env" >deploy/server.env
+  check "server-env-check takes a backup lock of $days days, and the backup container gets it" sh -c 'deploy/server-env-check.sh deploy/server.env >/dev/null &&
+    deploy/compose.sh --profile ops config 2>/dev/null | grep -Eq "LOOKLY_BACKUP_LOCK_DAYS: .?$1.?$"' sh "$days"
+done
 for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging "export LOOKLY_ENV=staging" "LOOKLY_ENV: staging" \
   "FOO='x' LOOKLY_ENV=staging" 'BAR="y" COMPOSE_PROFILES=ops'; do
   { cat "$shim_dir/production.env"; printf '%s\n' "$extra"; } >deploy/server.env

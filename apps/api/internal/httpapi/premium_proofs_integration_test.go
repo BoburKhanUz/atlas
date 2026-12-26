@@ -1050,7 +1050,7 @@ func TestProofProductionRefusesTestPurchases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.GoogleTestPurchases || settings.AppleEnvironment != "Production" {
+	if settings.GoogleTestPurchases || !settings.GoogleRealPurchases || settings.AppleEnvironment != "Production" {
 		t.Fatalf("production's settings take test purchases: %+v", settings)
 	}
 	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
@@ -1118,16 +1118,20 @@ func TestProofProductionRefusesTestPurchases(t *testing.T) {
 
 // With staging's settings (Apple's Sandbox) Google's test purchases and
 // Sandbox transactions are taken, each for the account it was made for
-// only; a real App Store transaction is not (a Sandbox server takes only
-// Sandbox).
+// only; a real App Store transaction or Google purchase is not (staging
+// takes no real money; a staging server cannot be set to Apple's
+// Production at all).
 func TestProofStagingTakesTestPurchases(t *testing.T) {
 	t.Parallel()
 	google, chain := storestest.NewGoogle(t), storestest.NewAppleChain(t, storestest.Options{})
+	if _, err := storeSettings(t, "staging", "Production", google, chain); err == nil || !strings.Contains(err.Error(), "LOOKLY_APPLE_ENVIRONMENT: Production takes real purchases") {
+		t.Errorf("a staging server set to Production: %v, want a refusal naming LOOKLY_APPLE_ENVIRONMENT", err)
+	}
 	settings, err := storeSettings(t, "staging", "Sandbox", google, chain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !settings.GoogleTestPurchases || settings.AppleEnvironment != "Sandbox" {
+	if !settings.GoogleTestPurchases || settings.GoogleRealPurchases || settings.AppleEnvironment != "Sandbox" {
 		t.Fatalf("staging's settings: %+v", settings)
 	}
 	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
@@ -1149,6 +1153,9 @@ func TestProofStagingTakesTestPurchases(t *testing.T) {
 	}
 	bought := chain.Sign(t, storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", "3600000002", thirdAccount, start, end))
 	a.is(a.appleSubmit(third, bought), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+	// A real Google purchase neither: staging takes no real money.
+	google.SetSubscription(testBundleID, "gp-real", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", thirdAccount, start, end, true))
+	a.is(a.googleSubmit(third, "gp-real"), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
 	if a.premiumNow(thirdID) {
 		t.Error("the third account is Premium")
 	}

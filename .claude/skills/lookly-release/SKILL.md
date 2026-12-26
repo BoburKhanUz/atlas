@@ -31,13 +31,17 @@ audit (report-only) runs first; then this checklist.
 2. Run `deploy/check-stack.py --remote` against staging (one paid analysis when its AI is
    on: owner approval) and the AI smoke (`docs/ai/staging.md`); open the app on a phone
    against staging.
-3. With the owner's go-ahead: back up production (`deploy/backup.sh` covers the database
-   and local uploads; R2 objects need their own versioning or copy) and move the backup,
-   encrypted, to the off-server destination the owner approved. Backups contain personal
-   photos and password hashes: never to a personal device, chat or public bucket.
-4. With the owner's go-ahead: deploy to production; run the smoke checks; watch errors
+3. Before the first production deployment: GitHub's `production` environment exists and is
+   protected, and the backup bucket has its lock rule (`docs/deploy/production.md`,
+   `docs/deploy/backups.md`).
+4. With the owner's go-ahead: back up production, `sudo deploy/backup.sh --reason
+   pre-deploy`, and go on only when it ends without an error. It covers the database and
+   local uploads (R2 objects need their own copy) and stores the backup, encrypted, in the
+   off-site bucket. Backups contain personal photos and password hashes: never to a chat
+   or a public bucket.
+5. With the owner's go-ahead: deploy to production; run the smoke checks; watch errors
    and latency for 30 minutes.
-5. Rollback plan, written before deploying. Images are built on the server today, so a
+6. Rollback plan, written before deploying. Images are built on the server today, so a
    rollback redeploys the previous release commit; for migrations, a tested forward fix
    (down migrations only with a fresh backup and the owner's approval).
 
@@ -78,6 +82,9 @@ audit (report-only) runs first; then this checklist.
       (`docs/plan/B11.md`).
 - [ ] Both prices saved; the payment ways' keys set on the server; the Apple root file
       with `LOOKLY_APPLE_ROOT_CA_SHA256` taken from apple.com; the owner's go-ahead.
+- [ ] Production has Payme's **live** key only, and the small real payment and its refund
+      passed ("Before sales open", `docs/deploy/production.md`), each with the owner's
+      approval; opening sales is a separate one.
 
 ## Turning payments off (B11)
 

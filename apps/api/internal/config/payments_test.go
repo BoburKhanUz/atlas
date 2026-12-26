@@ -225,15 +225,78 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 	// Google Play's test purchases are taken on staging, never in
 	// production.
 	vars := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://staging.lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
-	for envName, want := range map[string]bool{"staging": true, "production": false} {
+	// Real ones are never taken on staging; development takes both.
+	for envName, want := range map[string]struct{ test, real bool }{
+		"staging":     {test: true},
+		"production":  {real: true},
+		"development": {test: true, real: true},
+	} {
 		vars["LOOKLY_ENV"] = envName
 		c, err := config.Load(env(with(vars)))
 		if err != nil {
 			t.Fatalf("%s: %v", envName, err)
 		}
-		if c.Payments.GoogleTestPurchases != want {
-			t.Errorf("Google's test purchases on %s: %v, want %v", envName, c.Payments.GoogleTestPurchases, want)
+		if p := c.Payments; p.GoogleTestPurchases != want.test || p.GoogleRealPurchases != want.real {
+			t.Errorf("Google's purchases on %s: test %v, real %v; want %+v", envName, p.GoogleTestPurchases, p.GoogleRealPurchases, want)
 		}
+	}
+}
+
+// Staging takes no real money (owner decision, 2026-12-25): each payment way
+// that would is refused at startup, naming the variable and never the key.
+func TestStagingRefusesRealPayments(t *testing.T) {
+	t.Parallel()
+	payme := map[string]string{"LOOKLY_PAYME_MERCHANT_ID": "5e730e8e0b852a417aa49ceb", "LOOKLY_PAYME_KEY": paymeKey}
+	paymeAt := func(checkout string) map[string]string {
+		return map[string]string{"LOOKLY_PAYME_MERCHANT_ID": payme["LOOKLY_PAYME_MERCHANT_ID"], "LOOKLY_PAYME_KEY": paymeKey, "LOOKLY_PAYME_CHECKOUT_URL": checkout}
+	}
+	const paymeRefusal = "LOOKLY_PAYME_CHECKOUT_URL: must be Payme's test checkout on staging (https://checkout.test.paycom.uz or https://test.paycom.uz)"
+	for _, c := range []struct {
+		name, want string
+		vars       map[string]string
+	}{
+		{"Payme with no checkout named (the default is the live one)", paymeRefusal, payme},
+		{"Payme's live checkout", paymeRefusal, paymeAt("https://checkout.paycom.uz")},
+		{"Payme's live checkout in capitals", paymeRefusal, paymeAt("HTTPS://Checkout.Paycom.UZ/")},
+		{"Payme's live checkout with its port", paymeRefusal, paymeAt("https://checkout.paycom.uz:443")},
+		{"Payme's live checkout with a trailing dot", paymeRefusal, paymeAt("https://checkout.paycom.uz.")},
+		{"a checkout that is not known to be a test one", paymeRefusal, paymeAt("https://pay.example.com")},
+		{"a lookalike of the test checkout", paymeRefusal, paymeAt("https://test.paycom.uz.example.com")},
+		{"Payme's live checkout named without its keys", paymeRefusal, map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": "https://checkout.paycom.uz"}},
+		{"Click", "LOOKLY_CLICK_SERVICE_ID: Click has no test checkout: not on staging",
+			map[string]string{"LOOKLY_CLICK_SERVICE_ID": "12345", "LOOKLY_CLICK_MERCHANT_ID": "6789", "LOOKLY_CLICK_SECRET_KEY": clickSecret}},
+		{"Click with another checkout", "LOOKLY_CLICK_SERVICE_ID: Click has no test checkout: not on staging",
+			map[string]string{"LOOKLY_CLICK_SERVICE_ID": "12345", "LOOKLY_CLICK_MERCHANT_ID": "6789", "LOOKLY_CLICK_SECRET_KEY": clickSecret, "LOOKLY_CLICK_CHECKOUT_URL": "https://test.click.uz"}},
+		{"Apple's Production", "LOOKLY_APPLE_ENVIRONMENT: Production takes real purchases: not on staging",
+			map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": writeRoot(t, "Apple Root CA - G3", true), "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			vars := with(c.vars)
+			vars["LOOKLY_ENV"] = "staging"
+			_, err := config.Load(env(vars))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("got %v, want %q", err, c.want)
+			}
+			if strings.Contains(err.Error(), paymeKey) || strings.Contains(err.Error(), clickSecret) {
+				t.Fatalf("the refusal shows a key: %v", err)
+			}
+		})
+	}
+	// Payme's two test checkouts are taken with the test cabinet's keys.
+	for _, checkout := range []string{"https://checkout.test.paycom.uz", "https://test.paycom.uz", "HTTPS://Test.Paycom.UZ/"} {
+		vars := with(paymeAt(checkout))
+		vars["LOOKLY_ENV"] = "staging"
+		c, err := config.Load(env(vars))
+		if want := strings.TrimSuffix(strings.ToLower(checkout), "/"); err != nil || !c.Payments.PaymeConfigured() || c.Payments.PaymeCheckoutURL != want {
+			t.Errorf("%s on staging: %v, configured %v, %q", checkout, err, c.Payments.PaymeConfigured(), c.Payments.PaymeCheckoutURL)
+		}
+	}
+	// A staging server with no payment way starts, as today.
+	vars := with(nil)
+	vars["LOOKLY_ENV"] = "staging"
+	if _, err := config.Load(env(vars)); err != nil {
+		t.Errorf("staging without payments: %v", err)
 	}
 }
 

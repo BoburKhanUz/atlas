@@ -98,7 +98,7 @@ func TestANotificationOfAnotherAppIsNotOurs(t *testing.T) {
 func TestGooglePlayIsAskedAsTheServiceAccount(t *testing.T) {
 	t.Parallel()
 	g := storestest.NewGoogle(t)
-	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, false, time.Now)
+	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, stores.GoogleTakes{Real: true}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
 	g := storestest.NewGoogle(t)
 	now := time.Now()
 	g.SetSubscription(bundle, token, storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now.Add(-time.Minute), now.AddDate(0, 1, 0), true))
-	down, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{"/androidpublisher/"}}, false, time.Now)
+	down, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{"/androidpublisher/"}}, stores.GoogleTakes{Real: true}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
 
 	// The acknowledgement fails after the purchase is recorded: the user has
 	// Premium, the failure is logged, without the token.
-	ackDown, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{":acknowledge"}}, false, time.Now)
+	ackDown, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{":acknowledge"}}, stores.GoogleTakes{Real: true}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,26 +217,36 @@ func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
 	}
 }
 
-// Google's test purchases (licence testers, paid with test cards) give
-// Premium on staging only, as Apple's Sandbox.
-func TestAGoogleTestPurchaseIsTakenOnlyOutsideProduction(t *testing.T) {
+// A server takes the kinds of Google purchases it is told to, by Google's own
+// answer: production the real ones only, staging the test ones (licence
+// testers, paid with test cards) only, as with Apple's Sandbox. A server told
+// nothing takes none.
+func TestGooglePurchasesAreTakenByTheirKind(t *testing.T) {
 	t.Parallel()
 	g := storestest.NewGoogle(t)
 	now := time.Now()
-	sub := storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now, now.AddDate(0, 1, 0), true)
-	sub["testPurchase"] = map[string]any{}
-	g.SetSubscription(bundle, "tok-test", sub)
-	for _, staging := range []bool{false, true} {
-		play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, staging, time.Now)
+	sub := func() map[string]any {
+		return storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now, now.AddDate(0, 1, 0), true)
+	}
+	test := sub()
+	test["testPurchase"] = map[string]any{}
+	g.SetSubscription(bundle, "tok-test", test)
+	g.SetSubscription(bundle, "tok-real", sub())
+	for name, takes := range map[string]stores.GoogleTakes{
+		"production": {Real: true}, "staging": {Test: true}, "development": {Real: true, Test: true}, "unset": {},
+	} {
+		play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, takes, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = play.Subscription(context.Background(), "tok-test")
-		if staging && err != nil {
-			t.Errorf("a test purchase on staging: %v", err)
-		}
-		if !staging && !errors.Is(err, stores.ErrInvalid) {
-			t.Errorf("a test purchase in production: %v, want ErrInvalid", err)
+		for token, taken := range map[string]bool{"tok-test": takes.Test, "tok-real": takes.Real} {
+			_, err := play.Subscription(context.Background(), token)
+			if taken && err != nil {
+				t.Errorf("%s, %s: %v, want it taken", name, token, err)
+			}
+			if !taken && !errors.Is(err, stores.ErrInvalid) {
+				t.Errorf("%s, %s: %v, want ErrInvalid", name, token, err)
+			}
 		}
 	}
 }

@@ -166,6 +166,11 @@ if [[ -n $source_dir ]]; then
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
     cp "$source_dir/$f" "$work/$f" || die "cannot read $source_dir/$f"
   done
+  if [[ -e $source_dir/$COMPLETE ]]; then
+    cp "$source_dir/$COMPLETE" "$work/$COMPLETE" || die "cannot read $source_dir/$COMPLETE"
+  else
+    log "WARNING: $source_dir has no $COMPLETE: in the bucket, a folder without it is an unfinished backup"
+  fi
   # The folder's name may be anything (a mount point such as /backup): the
   # manifest names its backup.
   if [[ -z $id ]]; then
@@ -176,22 +181,41 @@ if [[ -n $source_dir ]]; then
 else
   require_remote
   if [[ -z $id ]]; then
-    listing=$(rcl lsf -R --files-only "$REMOTE") || die "cannot list $REMOTE (rclone's error is above); no backup was read"
-    # The newest complete backup, not dated in the future (as prune.sh).
+    list_stored || die "cannot list $REMOTE (rclone's error is above); no backup was read"
+    # The newest whole backup; the same checks as prune.sh.
     now=$(date -u +%s)
-    while IFS= read -r candidate; do
-      [[ -n $candidate ]] || continue
-      if (($(id_epoch "$candidate") > now)); then
-        log "skipping $candidate: dated in the future"
+    mkdir "$work/marks"
+    marked=()
+    for path in "${!STORED_SIZE[@]}"; do
+      name=${path%/"$COMPLETE"}
+      if [[ $name != "$path" && $name =~ $BACKUP_ID_RE ]]; then marked+=("$name"); fi
+    done
+    sorted=$(printf '%s\n' "${marked[@]}" | newest_first) || die "cannot sort the folders on $REMOTE"
+    candidates=()
+    [[ -z $sorted ]] || mapfile -t candidates <<<"$sorted"
+    for candidate in "${candidates[@]}"; do
+      problem=$(date_problem "$candidate" "$now") || die "cannot check $candidate"
+      if [[ -z $problem ]]; then
+        fetch_marks "$work/marks" "$candidate" || die "cannot read $candidate on $REMOTE (rclone's error is above)"
+        problem=$(damage "$candidate" "$work/marks") || die "cannot check $candidate"
+      fi
+      if [[ -n $problem ]]; then
+        log "skipping $candidate: $problem (damaged or planted: docs/deploy/backups.md)"
         continue
       fi
       id=$candidate
       break
-    done < <(sed -n "s|^\([^/]*\)/$MANIFEST\$|\1|p" <<<"$listing" | { grep -E "$BACKUP_ID_RE" || true; } | sort -r)
+    done
     [[ -n $id ]] || die "no complete backup on $REMOTE"
   fi
+  # The bucket answers a missing object with success and no file.
+  if ! rcl copyto "$REMOTE/$id/$COMPLETE" "$work/$COMPLETE" || [[ ! -f $work/$COMPLETE ]]; then
+    die "cannot fetch $COMPLETE of $id from $REMOTE (rclone's error, if any, is above): an unfinished backup has none"
+  fi
   for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
-    rcl copyto "$REMOTE/$id/$f" "$work/$f" || die "cannot fetch $f of $id from $REMOTE"
+    if ! rcl copyto "$REMOTE/$id/$f" "$work/$f" || [[ ! -f $work/$f ]]; then
+      die "cannot fetch $f of $id from $REMOTE"
+    fi
   done
   where=$REMOTE/$id
 fi
@@ -199,6 +223,9 @@ manifest=$work/$MANIFEST
 [[ $(field format) == lookly-backup-1 ]] || die "$where: the manifest is not a Lookly backup manifest"
 [[ $(field id) == "$id" ]] || die "$where: the manifest belongs to another backup"
 manifest_sum=$(sha256sum "$manifest")
+# Only a folder given with --source can lack it (warned above).
+[[ ! -f $work/$COMPLETE || $(cat "$work/$COMPLETE") == "${manifest_sum%% *}" ]] ||
+  die "$where: the manifest is not the one the backup ended with ($COMPLETE names another sha256): damaged or changed, do not use it"
 log "Backup $id from $where (made $(field created), env $(field env)); manifest sha256 ${manifest_sum%% *} (compare it with the one in the backup's success ping or journal)"
 backup_env=$(field env)
 if [[ $mode == live ]]; then

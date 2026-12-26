@@ -9,6 +9,12 @@ BACKUP_ID_RE='^[0-9]{8}T[0-9]{6}Z-(daily|pre-deploy|pre-restore)$'
 MANIFEST=manifest.txt
 DB_FILE=db.dump.age
 UPLOADS_FILE=uploads.tar.gz.age
+# The end marker: a folder is a complete backup only with it. It is stored
+# last, once every other file's stored copy is checked, and holds the
+# manifest's sha256. Nothing in a folder is ever renamed, overwritten or
+# deleted before prune.sh: the bucket's lock rule refuses all three
+# (docs/deploy/backups.md, "The bucket lock").
+COMPLETE=complete.txt
 # age public keys: the post-quantum hybrid (ML-KEM-768 + X25519) kind that
 # age-keygen 1.4 makes by default ("age1pq1", 1959 characters), and the classic
 # X25519 kind (age-keygen -pq=false, "age1", 62 characters). age refuses to mix
@@ -35,10 +41,13 @@ die() {
 # show_tail <file>: the end of a tool's output, to standard error only.
 show_tail() { tail -n 5 "$1" >&2 2>/dev/null || true; }
 
-# id_epoch <id>: the id's start time in seconds since 1970 (UTC).
+# id_epoch <id>: the id's start time in seconds since 1970 (UTC); fails for a
+# date that does not exist (BACKUP_ID_RE looks at the digits' places only).
 id_epoch() {
-  local s=${1%%-*}
-  date -u -d "${s:0:4}-${s:4:2}-${s:6:2} ${s:9:2}:${s:11:2}:${s:13:2}" +%s
+  local s=${1%%-*} epoch
+  epoch=$(date -u -d "${s:0:4}-${s:4:2}-${s:6:2} ${s:9:2}:${s:11:2}:${s:13:2}" +%s 2>/dev/null) || return 1
+  [[ $(date -u -d "@$epoch" +%Y%m%dT%H%M%SZ) == "$s" ]] || return 1
+  printf '%s\n' "$epoch"
 }
 
 # parse_now <'YYYY-MM-DD HH:MM:SS'>: that UTC time in seconds since 1970.
@@ -116,6 +125,9 @@ rcl() {
       export RCLONE_CONFIG_OFFSITE_REGION=${LOOKLY_BACKUP_S3_REGION:-auto}
       export RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=$LOOKLY_BACKUP_S3_ACCESS_KEY_ID
       export RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=$LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY
+      # rclone's default for S3 also decodes "‛64" in a name into "d", so a planted
+      # "‛64b.dump.age" would be listed as db.dump.age.
+      export RCLONE_CONFIG_OFFSITE_ENCODING=Slash,Dot
       # A token limited to one bucket may not list or create buckets.
       export RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true
     fi
@@ -129,6 +141,93 @@ remote_sha256() {
   local sum
   sum=$(rcl cat "$REMOTE/$1" | sha256sum) || return 1
   printf '%s\n' "${sum%% *}"
+}
+
+# ── Which folders on the remote are whole backups (prune.sh, restore.sh) ────
+# list_stored: every file on the remote into STORED_SIZE (bytes) and STORED_AT
+# (when the bucket stored it: its own clock, not a time the uploader chose).
+# The separator is a control character, which rclone never prints in a name: a
+# file named "db.dump.age|" could otherwise pass for db.dump.age.
+declare -A STORED_SIZE=() STORED_AT=()
+list_stored() {
+  local listing at size path sep=$'\x1f'
+  listing=$(TZ=UTC rcl lsf -R --files-only --use-server-modtime --format tsp --separator "$sep" "$REMOTE") || return 1
+  while IFS=$sep read -r at size path; do
+    [[ -n $path ]] || continue
+    STORED_AT[$path]=$at
+    STORED_SIZE[$path]=$size
+  done <<<"$listing"
+}
+
+# newest_first: ids from standard input, the newest first (an id starts with its
+# UTC time).
+newest_first() { sed '/^$/d' | sort -r; }
+
+# date_problem <id> <now>: why no backup of ours can have this name, or nothing.
+# A folder stored before its own date was planted ahead of time (an hour is
+# allowed between the server's clock and the bucket's).
+date_problem() {
+  local epoch at=${STORED_AT[$1/$COMPLETE]:-}
+  if ! epoch=$(id_epoch "$1"); then
+    echo no-such-date
+  elif ((epoch > $2)); then
+    echo dated-in-the-future
+  elif [[ -n $at ]]; then
+    at=$(date -u -d "$at" +%s) || return 1
+    ((at + 3600 >= epoch)) || echo stored-before-its-date
+  fi
+}
+
+# fetch_marks <directory> <id>...: the folders' manifests and end markers into
+# <directory>/<id>/, in one run of rclone; fails when the remote cannot be read.
+# A file over 1 MB is neither and is left out.
+fetch_marks() {
+  local dir=$1 id f size
+  shift
+  for id in "$@"; do
+    for f in "$MANIFEST" "$COMPLETE"; do
+      size=${STORED_SIZE[$id/$f]:-}
+      if [[ -n $size ]] && ((size <= 1000000)); then printf '%s\n' "$id/$f"; fi
+    done
+  done >"$dir/wanted"
+  [[ ! -s $dir/wanted ]] || rcl copy --files-from-raw "$dir/wanted" "$REMOTE" "$dir"
+}
+
+# damage <id> <directory>: why a folder with an end marker is no whole backup
+# all the same, or nothing. It asks what a restore will: every file there, in
+# the size the manifest gives; the manifest the one the marker names, and of
+# this folder and environment (a copy under another name is refused later on).
+damage() {
+  local id=$1 dir=$2/$1 f sum want got
+  for f in "$MANIFEST" "$DB_FILE" "$UPLOADS_FILE"; do
+    if [[ -z ${STORED_SIZE[$id/$f]:-} ]]; then
+      echo "it has a $COMPLETE but no $f"
+      return 0
+    fi
+  done
+  if [[ -f $dir/$MANIFEST && -f $dir/$COMPLETE ]]; then
+    sum=$(sha256sum <"$dir/$MANIFEST") || return 1
+    [[ $(tr -d '\0' <"$dir/$COMPLETE") == "${sum%% *}" ]] || sum=''
+  else
+    sum=''
+  fi
+  if [[ -z $sum ]]; then
+    echo "its $COMPLETE does not name its manifest"
+    return 0
+  fi
+  got=$(awk -F '\t' '$1 == "format" || $1 == "id" || $1 == "env" { print $1 "=" $2 }' "$dir/$MANIFEST") || return 1
+  want=$(printf 'format=lookly-backup-1\nid=%s\nenv=%s' "$id" "$LOOKLY_ENV")
+  if [[ $got != "$want" ]]; then
+    echo "its manifest belongs to another backup"
+    return 0
+  fi
+  for f in "$DB_FILE" "$UPLOADS_FILE"; do
+    got=$(awk -F '\t' -v f="$f" '$1 == "file" && $4 == f { print $3 }' "$dir/$MANIFEST") || return 1
+    if [[ $got != "${STORED_SIZE[$id/$f]}" ]]; then
+      echo "its $f is not the size the manifest gives"
+      return 0
+    fi
+  done
 }
 
 # The exact row count of every table, as "schema.table<TAB>count" sorted by

@@ -15,10 +15,12 @@
 #     (public keys; at least two, owner decision D3); the plain copies deleted;
 #  5. a manifest (sha256 and size of each file, the row counts);
 #  6. rclone copy to LOOKLY_BACKUP_REMOTE (which must end in /$LOOKLY_ENV), and
-#     each stored copy downloaded and its sha256 compared; the manifest goes
-#     last, under a temporary name until its copy is checked, so a folder
-#     without manifest.txt is an unfinished backup;
-#  7. the local copy kept in LOOKLY_BACKUP_DIR for 2 days; prune.sh on the remote;
+#     each stored copy downloaded and its sha256 compared; complete.txt goes
+#     last, once the others are checked, so a folder without it is an
+#     unfinished backup. Nothing stored is renamed, overwritten or deleted
+#     here: the bucket's lock rule refuses it (docs/deploy/backups.md);
+#  7. the local copy kept in LOOKLY_BACKUP_DIR for 2 days; prune.sh on the remote
+#     after a daily backup only;
 #  8. a ping to LOOKLY_BACKUP_PING_URL, or to LOOKLY_BACKUP_PING_URL/fail when
 #     anything failed. The ping carries this script's own log lines (the steps,
 #     the manifest's sha256, the error), never a tool's output, which can
@@ -216,25 +218,20 @@ manifest_sum=${manifest_sum%% *}
 log "5/8 manifest written: manifest sha256 $manifest_sum (a restore shows it again, to compare)"
 
 # ── 6. Off-site copy, checked ───────────────────────────────────────────────
-# upload <local file> <name on the remote>: copied, then read back and compared.
+# upload <file>: copied, then read back and compared.
 upload() {
   local want got
-  rcl copyto "$partial/$1" "$REMOTE/$id/$2" || die "the upload of $1 to $REMOTE failed"
+  rcl copyto "$partial/$1" "$REMOTE/$id/$1" || die "the upload of $1 to $REMOTE failed"
   want=$(sha256sum "$partial/$1")
-  got=$(remote_sha256 "$id/$2") || die "the uploaded $1 could not be read back from $REMOTE"
+  got=$(remote_sha256 "$id/$1") || die "the uploaded $1 could not be read back from $REMOTE"
   [[ $got == "${want%% *}" ]] || die "the uploaded $1 differs from the local file (sha256 $got, expected ${want%% *})"
 }
-upload "$DB_FILE" "$DB_FILE"
-upload "$UPLOADS_FILE" "$UPLOADS_FILE"
-# The manifest marks the folder complete, so it gets its final name only once
-# its stored copy is checked; renamed within the bucket, then checked again.
-upload "$MANIFEST" "$MANIFEST.partial"
-rcl moveto "$REMOTE/$id/$MANIFEST.partial" "$REMOTE/$id/$MANIFEST" || die "the manifest could not be renamed on $REMOTE"
-got=$(remote_sha256 "$id/$MANIFEST") || got=''
-if [[ $got != "$manifest_sum" ]]; then
-  rcl deletefile "$REMOTE/$id/$MANIFEST" || log "the damaged manifest could not be deleted; prune.sh will count the folder as complete"
-  die "the stored manifest differs from the local file after the rename"
-fi
+upload "$DB_FILE"
+upload "$UPLOADS_FILE"
+upload "$MANIFEST"
+# Last, with the other three checked: from here the folder is a complete backup.
+printf '%s\n' "$manifest_sum" >"$partial/$COMPLETE"
+upload "$COMPLETE"
 log "6/8 copied to $REMOTE/$id and each stored file's sha256 matches"
 
 # ── 7. Local copy and retention ─────────────────────────────────────────────
@@ -251,9 +248,16 @@ for dir in "$out_dir"/*/ "$out_dir"/.partial-*/; do
     log "local copy $name removed (older than 2 days)"
   fi
 done
-# The bucket's secret is passed in the environment of prune.sh only.
-LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-} "$here/prune.sh" >&2 || die "the backup is stored, but pruning old backups on $REMOTE failed"
-log "7/8 local copy in $out_dir/$id (kept 2 days); old backups pruned"
+if [[ $reason != daily ]]; then
+  # A restore or a deployment waits for this backup: a deletion the bucket
+  # refuses must not stop it, and no old backup is deleted now, not the one to
+  # be restored either.
+  log "7/8 local copy in $out_dir/$id (kept 2 days); old backups are left to the next daily one"
+else
+  # The bucket's secret is passed in the environment of prune.sh only.
+  LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY=${LOOKLY_BACKUP_S3_SECRET_ACCESS_KEY:-} "$here/prune.sh" >&2 || die "the backup is stored, but pruning old backups on $REMOTE failed: the reason is in the journal (journalctl -u lookly-backup.service), the cases in docs/deploy/backups.md"
+  log "7/8 local copy in $out_dir/$id (kept 2 days); old backups pruned"
+fi
 
 # ── 8. Done ─────────────────────────────────────────────────────────────────
 log "8/8 Backup $id done (manifest sha256 $manifest_sum)"
