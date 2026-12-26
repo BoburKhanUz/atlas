@@ -180,8 +180,9 @@ func TestAFailingWeatherServiceIsAnInternalErrorAndNoPlaceIsLogged(t *testing.T)
 		t.Fatalf("asked %d times", len(asked))
 	}
 	// The place is in no log line, exact or rounded.
+	placeless := withoutClocks(t, a.logs())
 	for _, part := range []string{"41.31", "69.24", "lat=", "lon="} {
-		if strings.Contains(a.logs(), part) {
+		if strings.Contains(placeless, part) {
 			t.Errorf("the logs hold the place (%q): %s", part, a.logs())
 		}
 	}
