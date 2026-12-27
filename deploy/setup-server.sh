@@ -28,17 +28,22 @@
 # SSH reachable from outside on another port than sshd's first: LOOKLY_SSH_PORT=<port>.
 # Run again, it keeps deploy/server.env, Docker and the entrance and repeats the
 # other steps, which are safe to repeat; it also installs the current
-# deploy/remote-deploy.sh. It refuses a server.env of another environment than
+# deploy/remote-deploy.sh (not while an older release runs after a rollback).
+# Started from a checkout of another branch, it asks whether Deploy takes that
+# branch from now on. It refuses a server.env of another environment than
 # --env; on production a run again can restart the live stack, so it asks for the
 # domain to be typed first (CLAUDE.md rule 8).
-# A new GitHub deployment key alone, with nothing restarted (staging and
-# production), from /opt/lookly:
+# A new GitHub deployment key alone, with nothing else installed, changed or
+# restarted (staging and production), from /opt/lookly:
 #   sudo deploy/setup-server.sh --env <staging|production> --rotate-deploy-key <domain>
 # Runbooks: docs/deploy/staging.md, docs/deploy/production.md.
 set -eu
 cd "$(dirname "$0")/.."
 
 target=/opt/lookly
+command=/usr/local/sbin/lookly-deploy
+deployer=lookly-deploy
+deployer_home=/var/lib/lookly-deploy
 work=''
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -134,6 +139,11 @@ fi
 # From then on only deployments and rollbacks move $target: its checkout is the
 # release that serves.
 has_release() { grep -Eq '^[^	]+	(deployed|rolled-back)	' /var/lib/lookly/releases 2>/dev/null; }
+# gone_back: whether the release that runs is an older one, after a rollback.
+gone_back() {
+  [ -f /var/lib/lookly/releases ] && awk -F '\t' '$2 == "deployed" { newest = now = $3 } $2 == "rolled-back" { now = $3 }
+    END { exit now == newest }' /var/lib/lookly/releases
+}
 if [ "$here" != "$target_real" ]; then
   command -v git >/dev/null 2>&1 || { apt_get update && apt_get install git; }
   in_here() { git -c safe.directory="$here" -C "$here" "$@"; }
@@ -161,6 +171,22 @@ if [ "$here" != "$target_real" ]; then
   # checkout, and an older version must not run against a newer database.
   if has_release; then
     echo "$target stays at the release that runs ($(git -C "$target" rev-parse --short HEAD)); only a deployment moves it."
+    # The branch Deploy takes new versions from (BRANCH in /etc/lookly-deploy.conf,
+    # written at the end) is the one $target is on.
+    branch_now=$(git -C "$target" rev-parse --abbrev-ref HEAD)
+    if [ "$branch" != "$branch_now" ]; then
+      git -C "$target" merge-base --is-ancestor HEAD "refs/remotes/origin/$branch" ||
+        fail "this checkout is on $branch, which does not contain the release that runs here (from $branch_now), so Deploy would refuse it. Merge that release into $branch first, or run this from a checkout of $branch_now"
+      printf 'This server takes new versions from the branch %s, and this checkout is on %s.\nType %s to take them from it from now on (the release that runs stays), or press Enter to keep %s: ' \
+        "$branch_now" "$branch" "$branch" "$branch_now" >&2
+      IFS= read -r answer || answer=
+      if [ "$answer" = "$branch" ]; then
+        git -C "$target" checkout --quiet -B "$branch"
+        echo "New versions come from $branch from now on. Select it in GitHub too: Settings > Environments > $gh_environment > Deployment branches."
+      else
+        echo "The branch stays $branch_now."
+      fi
+    fi
   elif git -C "$target" merge-base --is-ancestor HEAD "$commit"; then
     git -C "$target" checkout --quiet -B "$branch" "$commit"
   else
@@ -250,6 +276,8 @@ if [ -n "$rotate" ]; then
   branch=$(sed -n 's/^BRANCH=//p' /etc/lookly-deploy.conf 2>/dev/null | tail -n 1)
   is_branch "$branch" ||
     fail "/etc/lookly-deploy.conf names no branch: this server has no GitHub deployment set up yet; run sudo deploy/setup-server.sh --env $env $domain"
+  { [ -x "$command" ] && [ -s /etc/sudoers.d/lookly-deploy ] && id -u "$deployer" >/dev/null 2>&1; } ||
+    fail "$command, its user or its sudo rule is missing: this server has no GitHub deployment set up yet; run sudo deploy/setup-server.sh --env $env $domain"
 fi
 if [ "$env" = production ] && [ -n "$rerun" ] && [ -z "$rotate" ]; then
   # Run again, this updates the system and applies changed settings to the live
@@ -326,7 +354,7 @@ if [ "$env" = production ] && [ -z "$rerun" ]; then
 fi
 
 if [ -n "$rotate" ]; then
-  # Only step 8: no update, no restart, no admin question.
+  # Only the key: nothing else is installed or changed.
   step "A new GitHub deployment key for $env ($domain)"
   find_public_ip
 else
@@ -419,13 +447,23 @@ v6=$(getent ahostsv6 "$domain" 2>/dev/null | awk '$1 !~ /^::ffff:/ { print $1 }'
 
 step "7/8 Lookly's site, backups and monitoring"
 running=''
+# A version started before this server had a release: the one built on the server
+# itself (before ADR 0022), or one started by hand.
+earlier=''
 if has_release; then
   # The release that runs, with the settings as they are now; nothing is built.
   running=y
   deploy/compose.sh up -d --no-build
   deploy/compose.sh up -d --no-build --wait api web caddy
 else
-  echo "No release has been deployed here yet: the first Deploy from GitHub starts Lookly (what already runs is left as it is)."
+  # shellcheck source=deploy/stack.sh
+  . deploy/stack.sh
+  earlier=$(docker ps -q --filter "label=com.docker.compose.project=$(stack_project "$env")" --filter label=com.docker.compose.service=api)
+  if [ -n "$earlier" ]; then
+    echo "The version that runs from before is left as it is; the next Deploy from GitHub replaces it."
+  else
+    echo "No release has been deployed here yet: the first Deploy from GitHub starts Lookly."
+  fi
 fi
 # Lookly's site at the entrance: the domain goes to Lookly's Caddy
 # (lookly-caddy, on Lookly's network edge-lookly, which reload.sh connects the
@@ -462,8 +500,6 @@ if [ -n "$running" ]; then
   case "$answer" in [Yy]*) create_admin ;; esac
 fi
 
-fi # the steps a new deployment key skips
-
 step "8/8 GitHub deployment access"
 # The Deploy workflow (.github/workflows/deploy.yml) logs in as lookly-deploy,
 # a user with no password and no other use, whose one key can only run
@@ -471,12 +507,8 @@ step "8/8 GitHub deployment access"
 # loaded, the branch's latest commit deployed, a release that ran here gone back
 # to, nothing else. Its authorized_keys is root's, so the key cannot be changed
 # from that account. The command and its two helpers are copies outside
-# $target: a rollback, which moves $target back, leaves them current.
-deployer=lookly-deploy
-deployer_home=/var/lib/lookly-deploy
-install -d -o root -g root -m 755 /usr/local/lib/lookly-deploy
-install -o root -g root -m 644 deploy/stack.sh deploy/check-images.py /usr/local/lib/lookly-deploy/
-install -o root -g root -m 755 deploy/remote-deploy.sh /usr/local/sbin/lookly-deploy
+# $target: a rollback, which moves $target back, leaves them current, and so does
+# this script while $target is at a release gone back to.
 printf 'DIR=%s\nBRANCH=%s\nREPO=%s\n' "$target" "$branch" "$url" >/etc/lookly-deploy.conf
 chmod 644 /etc/lookly-deploy.conf
 if ! id -u "$deployer" >/dev/null 2>&1; then
@@ -486,11 +518,20 @@ fi
 # when PAM is off).
 usermod -p '*' "$deployer"
 install -d -o root -g root -m 755 "$deployer_home" "$deployer_home/.ssh"
-rule=$(mktemp)
-deploy/deploy-sudoers.sh "$deployer" >"$rule"
-visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $deployer"; }
-install -o root -g root -m 440 "$rule" /etc/sudoers.d/lookly-deploy
-rm -f "$rule"
+if [ -x "$command" ] && gone_back; then
+  echo "$command and its sudo rule are kept: $target is at a release this server went back to, whose own copy is older. Run this again after the next deployment."
+else
+  install -d -o root -g root -m 755 /usr/local/lib/lookly-deploy
+  install -o root -g root -m 644 deploy/stack.sh deploy/check-images.py /usr/local/lib/lookly-deploy/
+  install -o root -g root -m 755 deploy/remote-deploy.sh "$command"
+  rule=$(mktemp)
+  deploy/deploy-sudoers.sh "$deployer" >"$rule"
+  visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $deployer"; }
+  install -o root -g root -m 440 "$rule" /etc/sudoers.d/lookly-deploy
+  rm -f "$rule"
+fi
+fi # the steps a new deployment key skips
+
 keys=$deployer_home/.ssh/authorized_keys
 host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
 make_key=y
@@ -559,7 +600,18 @@ case "$make_key" in
   *) echo "The existing deployment key is kept." ;;
 esac
 
-if [ -z "$rotate" ] && [ -z "$running" ]; then
+if [ -z "$rotate" ] && [ -n "$earlier" ]; then
+  cat <<EOF
+
+The new deployment command is installed. The version from before still runs at
+https://$domain, unchanged, with its data and its admins.
+Now, today: GitHub > Actions > Deploy > Run workflow: branch $branch, action deploy, target $env;
+then approve it. (Its CI must be green: Deploy sends the images CI tested.)
+Until it has run, deploy/compose.sh and the nightly backup find no images and fail.
+That first Deploy makes a backup before it migrates, but it has no release to roll
+back to: the version from before is not one (its images were never tested in CI).
+EOF
+elif [ -z "$rotate" ] && [ -z "$running" ]; then
   cat <<EOF
 
 The server is ready; Lookly is not deployed on it yet. Now, in this order:

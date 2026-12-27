@@ -285,7 +285,7 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
           deploy/compose.sh deploy/stack.sh deploy/server-env-check.sh deploy/stack-test.sh
           deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh deploy/deploy-sudoers.sh
-          deploy/remote-deploy-test.sh deploy/rollback-test.sh deploy/worker-memory-test.sh
+          deploy/remote-deploy-test.sh deploy/setup-server-test.sh deploy/rollback-test.sh deploy/worker-memory-test.sh
           deploy/github-deploy.sh deploy/github-deploy-test.sh
       # The API image built above, run as deploy/compose.sh runs it on a server,
       # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
@@ -386,6 +386,8 @@ jobs:
           jq -e '.services.backup.environment.LOOKLY_ENV == "staging"' "$RUNNER_TEMP/ops.json"
       - name: The server's deployment command (requests, archives, order, refusals, cleanup)
         run: sudo deploy/remote-deploy-test.sh
+      - name: The server's setup on a server that has Lookly (a new key, another branch, after a rollback)
+        run: sudo deploy/setup-server-test.sh
       - name: The Deploy workflow's steps
         run: deploy/github-deploy-test.sh
 
