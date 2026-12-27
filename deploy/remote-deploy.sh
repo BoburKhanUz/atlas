@@ -17,6 +17,9 @@
 #                             of BRANCH on GitHub and its images are loaded
 #   rollback <commit>         switches back (or forward again) to a release this
 #                             server has run, without touching the database
+# And one for root on the server only, never through GitHub's key:
+#   sudo lookly-deploy retire <commit>...   after a security fix: these releases
+#                             can never be loaded, deployed or gone back to again
 # The server compares the request's target with LOOKLY_ENV in DIR's
 # deploy/server.env and refuses a request meant for the other server, so a
 # GitHub environment holding the other server's key and address cannot deploy
@@ -31,7 +34,9 @@
 # installed copies, so a rollback never brings back older checks.
 # A deployment and a rollback run in their own session with their output in
 # /var/lib/lookly/deploy.log, so a dropped connection or a cancelled run does not
-# stop them half-way; the SSH connection follows that log.
+# stop them half-way; the SSH connection follows that log. GitHub shows it to
+# everyone, so what the backup and the migrations print themselves (a PostgreSQL
+# error can quote a user's row) goes to deploy-details.log beside it instead.
 set -eu
 # Character classes such as [a-f] mean ASCII, whatever the caller's locale.
 LC_ALL=C
@@ -47,18 +52,26 @@ edge=/opt/edge/reload.sh
 log_dir=/var/lib/lookly
 
 log=$log_dir/deploy.log
+details=$log_dir/deploy-details.log
 # One line per event, tab-separated: time (UTC); event (migrating: a deployment
-# is about to migrate; deployed; rolled-back); commit; the database's newest
+# is about to migrate; deployed; rolled-back; retired, with "-" in the fields
+# after the commit); commit; the database's newest
 # migration at that moment, the application's and the job queue's (River's), so
 # that a deployed line holds the newest ones of its release; the ids of the api,
 # web and backup images; the backup made before (- for none).
 releases=$log_dir/releases
 keep_releases=5
-# The three images together are about 300 MB sent and 800 MB unpacked.
+# The three images together are about 300 MB sent; max_images is that archive and
+# its layers unpacked, about 1.4 GB.
 max_archive=1073741824
 max_images=3221225472
 receive_seconds=1800
+check_seconds=300
+lock_seconds=900
+# Free before anything is received, and what must stay free after docker load
+# (PostgreSQL and the backup before the deployment write to the same disk).
 free_mb_needed=5000
+free_mb_left=2000
 
 fail() { echo "lookly-deploy: $*" >&2; exit 1; }
 warn() { echo "lookly-deploy: warning: $*" >&2; }
@@ -110,7 +123,15 @@ if [ "${1:-}" = run ]; then
   background=y
   shift
 fi
-valid_request "$@" || fail "$requests"
+if [ "${1:-}" = retire ]; then
+  # Not one of the requests: neither GitHub's key nor sudo's rule allows it.
+  [ "$#" -ge 2 ] || fail "usage: sudo lookly-deploy retire <full commit id>..."
+  for word in "$@"; do
+    [ "$word" = retire ] || is_hex "$word" 40 || fail "usage: sudo lookly-deploy retire <full commit id>..."
+  done
+else
+  valid_request "$@" || fail "$requests"
+fi
 action=$1
 commit=${2:-}
 sum=''
@@ -149,10 +170,16 @@ recorded() {
   [ -f "$releases" ] || return 0
   awk -F '\t' -v c="$1" '($2 == "deployed" || $2 == "rolled-back") && $3 == c { r = $0 } END { if (r) print r }' "$releases"
 }
-# recent: the commits of the last releases that ran here, newest first.
+# is_retired <commit>
+is_retired() {
+  [ -f "$releases" ] && awk -F '\t' -v c="$1" '$2 == "retired" && $3 == c { found = 1 } END { exit !found }' "$releases"
+}
+# recent: the commits of the last releases that ran here and are not retired,
+# newest first.
 recent() {
   [ -f "$releases" ] || return 0
-  awk -F '\t' '$2 == "deployed" || $2 == "rolled-back" { last[$3] = NR } END { for (c in last) print last[c], c }' "$releases" |
+  awk -F '\t' '$2 == "deployed" || $2 == "rolled-back" { last[$3] = NR } $2 == "retired" { gone[$3] = 1 }
+    END { for (c in last) if (!(c in gone)) print last[c], c }' "$releases" |
     sort -rn | awk -v n="$keep_releases" 'NR <= n { print $2 }'
 }
 field() { printf '%s\n' "$1" | cut -f "$2"; }
@@ -170,25 +197,39 @@ if [ "$action" = check ]; then
   fi
   exit 0
 fi
-if ! stack_target_matches "$server_env" "$target"; then
+if [ "$action" != retire ] && ! stack_target_matches "$server_env" "$target"; then
   fail "this is the ${server_env} server, and the request was for ${target:-staging}: nothing was changed. The GitHub environment of that target holds this server's key and address; put the right server's in it (docs/deploy/production.md)"
 fi
 
 busy="another deployment, a backup, a restore or deploy/setup-server.sh is running; try again when it has finished"
-if [ -z "$background" ]; then
+[ ! -L "$log_dir" ] || fail "$log_dir is a link"
+install -d -o root -g root -m 750 "$log_dir"
+case "$action" in
+  load | deploy | rollback)
+    if is_retired "$commit"; then
+      fail "$commit was retired on this server (after a security fix, docs/deploy/staging.md): it never runs here again; nothing was changed. Deploy a newer commit"
+    fi
+    ;;
+esac
+if [ "$action" = load ]; then
+  # Receiving can take long, so it holds a lock of its own (one at a time) and
+  # the daily backup is not kept waiting; the common one is taken for docker load.
+  exec 8>"$log_dir/receive.lock"
+  flock -n 8 || fail "the images of another request are being received; try again when that has finished"
+  # Asked now as well, so that nothing is sent in vain.
+  flock -n "$lock" true || fail "$busy"
+elif [ -z "$background" ]; then
   # One change at a time; the background run inherits the lock.
   exec 9>"$lock"
   flock -n 9 || fail "$busy"
-  [ ! -L "$log_dir" ] || fail "$log_dir is a link"
-  install -d -o root -g root -m 750 "$log_dir"
 elif ! flock -n 9 2>/dev/null; then
   # The lock is held through the inherited descriptor; run by hand, it is taken.
   exec 9>"$lock"
   flock -n 9 || fail "$busy"
 fi
 
-if [ "$action" != load ] && [ -z "$background" ]; then
-  rm -f "$log"
+if [ "$action" != load ] && [ "$action" != retire ] && [ -z "$background" ]; then
+  rm -f "$log" "$details"
   (umask 077 && : >"$log")
   setsid -w nohup "$self" run "$@" >"$log" 2>&1 </dev/null &
   pid=$!
@@ -199,10 +240,10 @@ if [ "$action" != load ] && [ -z "$background" ]; then
 fi
 
 cd "$dir"
-# git and docker never keep the lock: descriptor 9 closed, no background
+# git and docker never keep a lock: descriptors 8 and 9 closed, no background
 # maintenance.
-git() { command git -c maintenance.auto=false -c gc.auto=0 "$@" 9>&-; }
-docker() { command docker "$@" 9>&-; }
+git() { command git -c maintenance.auto=false -c gc.auto=0 "$@" 8>&- 9>&-; }
+docker() { command docker "$@" 8>&- 9>&-; }
 # The version compose.sh runs (LOOKLY_VERSION, the images' tag).
 version=$(git rev-parse HEAD)
 compose() { LOOKLY_VERSION=$version deploy/compose.sh "$@" 9>&-; }
@@ -233,19 +274,47 @@ clean_up() {
   done
 }
 
-if [ "$action" = load ]; then
-  known=$(recorded "$commit")
-  if [ -n "$known" ] && [ "$(image_ids "$commit")" = "$(field "$known" 6-8)" ]; then
-    # A release that has run keeps the images it ran with.
-    echo "lookly-deploy: the images of $commit are on this server already; they are kept as they are"
-    exit 0
-  fi
-  docker_dir=$(docker info -f '{{.DockerRootDir}}') || fail "Docker does not answer"
-  for place in "$log_dir" "$docker_dir"; do
-    free=$(df -Pm "$place" | awk 'NR == 2 { print $4 }')
-    [ "$free" -ge "$free_mb_needed" ] ||
-      fail "only $free MB are free on the disk of $place, and $free_mb_needed MB are needed: nothing was loaded (docs/deploy/monitoring.md, \"disk\")"
+# record <event> <schema> <river> <image ids> <backup>
+record() {
+  (umask 077 && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$commit" "$2" "$3" "$4" "$5" >>"$releases")
+}
+
+if [ "$action" = retire ]; then
+  shift
+  running=$(git rev-parse HEAD)
+  for commit in "$@"; do
+    [ "$commit" != "$running" ] || fail "$commit is what runs here: deploy the fix first, then retire it; nothing was retired"
+    git cat-file -e "$commit^{commit}" 2>/dev/null || fail "$commit is not a commit this server knows; nothing was retired"
   done
+  for commit in "$@"; do
+    is_retired "$commit" || record retired - - "-	-	-" -
+    echo "lookly-deploy: $commit is retired: it cannot be loaded, deployed or gone back to here"
+  done
+  clean_up || warn "the retired images were not removed (above); the releases are refused all the same"
+  echo "Releases a rollback can still go to, newest first (retire each that has the hole too):"
+  list_releases
+  exit 0
+fi
+
+if [ "$action" = load ]; then
+  keep_what_ran() {
+    known=$(recorded "$commit")
+    if [ -n "$known" ] && [ "$(image_ids "$commit")" = "$(field "$known" 6-8)" ]; then
+      # A release that has run keeps the images it ran with.
+      echo "lookly-deploy: the images of $commit are on this server already; they are kept as they are"
+      exit 0
+    fi
+  }
+  # room <directory> <MB>: that much is free on its disk.
+  room() {
+    free=$(df -Pm "$1" | awk 'NR == 2 { print $4 }')
+    [ "$free" -ge "$2" ] ||
+      fail "only $free MB are free on the disk of $1, and $2 MB are needed: nothing was loaded (docs/deploy/monitoring.md, \"disk\")"
+  }
+  keep_what_ran
+  docker_dir=$(docker info -f '{{.DockerRootDir}}') || fail "Docker does not answer"
+  room "$log_dir" "$free_mb_needed"
+  room "$docker_dir" "$free_mb_needed"
   incoming=$log_dir/incoming
   rm -rf "$incoming" # what a killed run left
   trap 'rm -rf "$incoming"' EXIT
@@ -254,20 +323,37 @@ if [ "$action" = load ]; then
   echo "Receiving the images of $commit"
   # At most one byte over the limit is read, and nothing looks into the file
   # before its size and its digest are right.
-  timeout "$receive_seconds" head -c "$((max_archive + 1))" >"$incoming/archive" 9>&- ||
+  timeout "$receive_seconds" head -c "$((max_archive + 1))" >"$incoming/archive" 8>&- ||
     fail "the images did not arrive in full within $((receive_seconds / 60)) minutes; nothing was loaded"
   size=$(stat -c %s "$incoming/archive")
   [ "$size" -le "$max_archive" ] || fail "more than $max_archive bytes were sent; nothing was loaded"
   got=$(sha256sum <"$incoming/archive")
   [ "${got%% *}" = "$sum" ] || fail "the sha256 of the $size bytes received is not the request's; nothing was loaded"
   # What Docker is given is the unpacked file that was checked, byte for byte.
-  # The check reads untrusted data, so it runs as nobody.
-  setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs \
-    python3 -I -B "$lib/check-images.py" "$commit" "$max_images" <"$incoming/archive" >"$incoming/images.tar" 9>&- ||
-    fail "the images were refused (above); nothing was loaded"
+  # The check reads untrusted data, so it runs as nobody and not for ever.
+  checked=0
+  timeout "$check_seconds" setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs \
+    python3 -I -B "$lib/check-images.py" "$commit" "$max_images" \
+    <"$incoming/archive" >"$incoming/images.tar" 2>"$incoming/checked" 8>&- || checked=$?
+  cat "$incoming/checked" >&2
+  [ "$checked" -ne 124 ] || fail "the check of the images took over $check_seconds seconds; nothing was loaded"
+  [ "$checked" -eq 0 ] || fail "the images were refused (above); nothing was loaded"
+  total=$(sed -n 's/^check-images: total //p' "$incoming/checked")
+  is_number "$total" || fail "the check gave no size of the images; nothing was loaded"
   rm -f "$incoming/archive"
+
+  exec 9>"$lock"
+  if ! flock -n 9; then
+    echo "Another change or a backup is running; waiting up to $((lock_seconds / 60)) minutes for it"
+    flock -w "$lock_seconds" 9 || fail "$busy"
+  fi
+  # Another request may have changed both while this one received.
+  if is_retired "$commit"; then fail "$commit was retired meanwhile; nothing was loaded"; fi
+  keep_what_ran
   # Images loaded before and never deployed go first, so they cannot pile up.
   clean_up || warn "old Lookly images were not removed (above)"
+  # Docker keeps a copy of the archive and unpacks its layers.
+  room "$docker_dir" "$((total / 1048576 + 1 + free_mb_left))"
   docker load -i "$incoming/images.tar" || fail "docker load failed (above); what runs was not changed. Start Deploy again"
   image_ids "$commit" >/dev/null || fail "Docker loaded the archive, but the three images of $commit are not there; what runs was not changed"
   echo "lookly-deploy: the images of $commit are loaded; nothing was switched"
@@ -327,10 +413,6 @@ finish_switch() {
     warn "the shared entrance did not reload (above); Lookly itself is updated"
   fi
 }
-# record <event> <schema> <river> <image ids> <backup>
-record() {
-  (umask 077 && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$commit" "$2" "$3" "$4" "$5" >>"$releases")
-}
 record_release() { # record_release <event> <schema> <river> <image ids> <backup>
   # The commit stays in the clone while its release is kept, whatever happens
   # to the branch.
@@ -342,6 +424,8 @@ record_release() { # record_release <event> <schema> <river> <image ids> <backup
 # ended: what a run that stopped half-way leaves, in words, and the checkout of
 # what serves. Nothing is rolled back by itself: whether the version before may
 # run depends on the database, which the rollback request checks.
+(umask 077 && : >"$details")
+see_details="Why: on the server, sudo cat $details (its text can quote users' data, so it is not shown here)."
 stage=checks
 previous=$version
 back_up=''
@@ -460,8 +544,8 @@ if [ "$db_tables" -eq 0 ] && [ -z "$(recent)" ]; then
   echo "The database is empty and no release has run here: a first deployment, with nothing to back up"
 else
   echo "Backing up before the deployment"
-  back_up=$(LOOKLY_VERSION=$version deploy/backup.sh --reason pre-deploy </dev/null 9>&-) ||
-    fail "the backup failed (above), so nothing was migrated or switched. Fix it (docs/deploy/backups.md), then start Deploy again"
+  back_up=$(LOOKLY_VERSION=$version deploy/backup.sh --reason pre-deploy </dev/null 2>>"$details" 9>&-) ||
+    fail "the backup failed (exit $?), so nothing was migrated or switched. $see_details Fix it (docs/deploy/backups.md), then start Deploy again"
   back_up=$(printf '%s\n' "$back_up" | tail -n 1)
   printf '%s\n' "$back_up" | grep -Eqx '[0-9]{8}T[0-9]{6}Z-pre-deploy' ||
     fail "the backup named no backup id, so nothing was migrated or switched"
@@ -469,7 +553,8 @@ fi
 stage=migrating
 record migrating "$db_schema" "$db_river" "$images" "${back_up:--}"
 echo "Migrating the database from $db_schema to $schema"
-compose run --rm --no-deps -T migrate </dev/null
+compose run --rm --no-deps -T migrate </dev/null >>"$details" 2>&1 ||
+  fail "the migrations failed (exit $?). $see_details"
 read_database || fail "the database's version could not be read after the migrations (above)"
 [ "$db_schema" -eq "$schema" ] ||
   fail "after its migrations the database is at $db_schema, not $schema: the image is not this commit's"

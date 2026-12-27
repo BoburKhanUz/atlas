@@ -89,13 +89,18 @@ cat >"$tmp/fake/docker" <<'EOF2'
 set -euo pipefail
 FAKE=@tmp@ # compose.sh clears the environment
 state=$FAKE/state
-[[ ! -e /proc/self/fd/9 ]] || echo "LOCK LEAKED to docker $*" >>"$FAKE/calls"
+[[ ! -e /proc/self/fd/8 && ! -e /proc/self/fd/9 ]] || echo "LOCK LEAKED to docker $*" >>"$FAKE/calls"
 fail() { [[ -s $FAKE/fail ]] && grep -qE -f "$FAKE/fail" <<<"$*"; }
 if [[ $1 == compose ]]; then
   # What compose.sh adds is its own matter (deploy/compose-test.sh).
   while [[ $1 != --env-file ]]; do shift; done
   shift 2
   echo "compose[${LOOKLY_VERSION:0:7}] $*" | tr '\n' ' ' | sed 's/ $/\n/' >>"$FAKE/calls"
+  # What only the server may see: a row in an error, the bucket's path.
+  case "$*" in
+    run*' migrate') echo "ERROR: Key (email)=(user@private.example)"; echo "DETAIL: Failing row (user@private.example)" >&2 ;;
+    run*' backup backup.sh'*) echo "copied to offsite:private-bucket/staging; row user@private.example" >&2 ;;
+  esac
   if fail "$*"; then echo "fake failure of: $*" >&2; exit 1; fi
   case "$*" in
     *to_regclass*) printf '%s|%s|%s\n' "$([[ $(<"$state/schema") == 0 ]] && echo f || echo t)" "$([[ $(<"$state/river") == 0 ]] && echo f || echo t)" "$(<"$state/tables")" ;;
@@ -119,6 +124,7 @@ case "$1 ${2:-}" in
   'ps -a') cat "$state/containers" ;;
   'info -f') echo "$FAKE" ;;
   'load -i')
+    flock -n "$FAKE/lock" true && echo "LOADED WITHOUT THE LOCK" >>"$FAKE/calls"
     [[ $(stat -c '%a %u' "$(dirname "$3")") == '700 0' ]] || { echo "the archive is not root's alone" >&2; exit 1; }
     for name in $(tar -xOf "$3" manifest.json | python3 -I -c 'import json, sys; print(*(t for i in json.load(sys.stdin) for t in i["RepoTags"]))'); do
       awk -v n="$name" '$1 != n' "$state/images" >"$state/images.new"
@@ -162,16 +168,59 @@ calls_in_order() { # calls_in_order <pattern>...: each on a later line than the 
 # ── The archives ────────────────────────────────────────────────────────────
 cat >"$tmp/archive.py" <<'EOF2'
 """archive.py <commit> <kind>: a small image archive as docker save | gzip writes it, or a broken one."""
-import copy, gzip, hashlib, io, json, sys, tarfile
+import bz2, functools, gzip, hashlib, io, json, lzma, sys, tarfile
+packed = functools.partial(gzip.compress, mtime=0) # the same bytes each time
 commit, kind = sys.argv[1:3]
 blob = lambda text: "blobs/sha256/" + hashlib.sha256(text.encode()).hexdigest()
+def layer(text, *entries):
+    """A layer's tar with a small file and the given (name, size, type, pax records)."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w") as tar:
+        for name, size, type_, pax in [(text, 0, tarfile.REGTYPE, {}), *entries]:
+            info = tarfile.TarInfo(name)
+            info.size, info.type, info.pax_headers = size, type_, pax
+            tar.addfile(info, io.BytesIO(bytes(size)))
+    return out.getvalue()
+def old_sparse(real):
+    """GNU tar's older sparse form: the real size is a number in the header."""
+    head = bytearray(layer("x")[:512])
+    head[156:157], head[257:265], head[483:495] = b"S", b"ustar  \0", b"%011o\0" % real
+    head[148:156] = b" " * 8
+    head[148:156] = b"%06o\0 " % sum(head)
+    return bytes(head) + bytes(1024)
+sparse = {"GNU.sparse.major": "1", "GNU.sparse.minor": "0", "GNU.sparse.name": "big", "GNU.sparse.realsize": str(2 << 30)}
+first_layer = {
+    "bomb": lambda t: layer(t, ("zeros", 5_000_000, tarfile.REGTYPE, {})),
+    "layer-bomb": lambda t: packed(layer(t, ("zeros", 5_000_000, tarfile.REGTYPE, {}))),
+    "second-stream": lambda t: packed(layer(t)[:1024]) + packed(bytes(5_000_000)),
+    "small-files": lambda t: packed(layer(t, *((f"d{n}", 0, tarfile.DIRTYPE, {}) for n in range(400)))),
+    "sparse": lambda t: packed(layer(t, ("GNUSparseFile.0/big", 512, tarfile.REGTYPE, sparse))),
+    "old-sparse": lambda t: packed(old_sparse(2 << 30)),
+    "other-size": lambda t: packed(layer(t, ("big", 512, tarfile.REGTYPE, {"size": str(2 << 30)}))),
+    "zstd": lambda t: b"\x28\xb5\x2f\xfd" + bytes(60),
+    "zstd-skippable": lambda t: b"\x50\x2a\x4d\x18" + bytes(60),
+    "xz": lambda t: lzma.compress(layer(t)),
+    "bzip2": lambda t: bz2.compress(layer(t)),
+    "not-a-layer": lambda t: b"x" * 1024,
+    "layer-cut": lambda t: packed(layer(t, ("a", 5000, tarfile.REGTYPE, {}))[:2048]),
+    "stream-cut": lambda t: packed(layer(t))[:-9],
+    "empty-layer": lambda t: b"",
+    "large-json": lambda t: b"{}" + b" " * (4 << 20),
+}.get(kind, layer)
 names = [f"lookly-{n}:{commit}" for n in ("api", "web", "backup")]
 if kind == "missing": names.pop()
 if kind == "foreign": names.append("shop:1")
 if kind == "other-commit": names[2] = "lookly-backup:" + "e" * 40
 if kind == "twice": names.append(names[0])
 if kind == "option": names[1] = "--help"
-manifest = [{"Config": blob(n + "c"), "RepoTags": [n], "Layers": [blob(n + "l")]} for n in names]
+uses = 300 if kind in ("many-uses", "many-uses-oci") else 1
+manifest = [{"Config": blob(n + "c"), "RepoTags": [n], "Layers": [blob(n + "l")] * (1 if kind == "many-uses-oci" else uses)} for n in names]
+if kind == "absent-layer": manifest[0]["Layers"].append("blobs/sha256/" + "c" * 64)
+# The images' own manifests, which containerd's image store reads.
+oci = [{"schemaVersion": 2, "layers": [{"digest": blob(n + "l").replace("blobs/sha256/", "sha256:"), "size": 1}] * uses} for n in names]
+if kind == "absent-oci": oci[0]["layers"].append({"digest": "sha256:" + "c" * 64})
+if kind == "odd-oci": oci[0]["layers"] = ["x"]
+if kind == "case-oci": oci[0]["LAYERS"] = oci[0].pop("layers") * 300
 note = lambda n: {"io.containerd.image.name": "docker.io/library/" + n, "org.opencontainers.image.ref.name": n.split(":")[-1]}
 index = {"schemaVersion": 2, "manifests": [{"digest": "sha256:x", "size": 1, "annotations": note(n)} for n in names]}
 if kind == "two-names": manifest[0]["RepoTags"].append("postgres:16-alpine")
@@ -196,16 +245,19 @@ def add(name, data=b"", **more):
     for key, value in more.items(): setattr(info, key, value)
     tar.addfile(info, io.BytesIO(data))
 add("blobs/", type=tarfile.DIRTYPE); add("blobs/sha256/", type=tarfile.DIRTYPE)
-for n in names:
-    for part in "cl": add(blob(n + part), (n + part).encode()) if not (kind == "twice" and n == names[0] and part == "c") else None
-    if kind == "twice": break
+for n in dict.fromkeys(names):
+    data = (first_layer if n == names[0] else layer)(n.replace(":", "-"))
+    add(blob(n + "l"), data if n == names[0] and first_layer is not layer else packed(data) if "api" in n else data)
+    add(blob(n + "c"), json.dumps({"os": "linux", "for": n}).encode())
+    if kind != "no-index": add(blob(n + "m"), json.dumps(oci[names.index(n)]).encode())
+if kind == "entries":
+    for n in range(1000): add(blob(f"more {n}"), b"{}")
 for name, text in texts.items():
     more = {"pax_headers": {"path": "x.json"}} if kind == "pax" and name == "index.json" else {}
     add(name, text.encode(), **more)
 if kind == "duplicate": add("manifest.json", b"[]")
 if kind == "link": add("blobs/sha256/" + "a" * 64, type=tarfile.SYMTYPE, linkname="/etc/shadow")
 if kind == "path": add("../../etc/cron.d/x", b"x")
-if kind == "bomb": add("blobs/sha256/" + "b" * 64, bytes(5_000_000))
 tar.close()
 data = raw.getvalue()
 if kind == "trailing": data += b"x" * 512
@@ -230,7 +282,7 @@ echo "== the installed command and its requests"
 check "check: ready, naming the branch and the server" server check
 check "... and nothing was asked of Docker" test ! -s "$tmp/calls"
 for bad in "" "deploy" "deploy ${A%?}" "deploy $A extra" "deploy $A production x" "deploy --all" "load $A" "load $A ${A}" \
-  "load $A $(printf '0%.0s' {1..64}) staging" "rollback" "rollback ${A^^}" "rollback HEAD" "migrate" "check now" "run" "run check now" "run rm"; do
+  "load $A $(printf '0%.0s' {1..64}) staging" "rollback" "rollback ${A^^}" "rollback HEAD" "migrate" "check now" "run" "run check now" "run rm" "retire" "retire HEAD" "retire $A x"; do
   # Split into words on purpose.
   # shellcheck disable=SC2086
   check "root's part refuses: '$bad'" refuses $bad
@@ -262,7 +314,7 @@ for good in check "deploy $A" "deploy $A production" "rollback $A" "rollback $A 
   check "sudo allows: ${good//[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/}" allowed $good
 done
 for bad in "" "check x" "run deploy $A" "deploy" "deploy ${A%?}" "deploy ${A}0" "deploy ${A^^}" "deploy $A x" "deploy $A production x" \
-  "deploy $A $sum0" "load $A" "load $A ${sum0%?}" "load $A $sum0 staging" "rollback $A --force" "deploy * production"; do
+  "deploy $A $sum0" "load $A" "load $A ${sum0%?}" "load $A $sum0 staging" "rollback $A --force" "deploy * production" "retire $A"; do
   set -f
   # shellcheck disable=SC2086
   check "sudo refuses: '$bad'" fails allowed $bad
@@ -270,6 +322,8 @@ for bad in "" "check x" "run deploy $A" "deploy" "deploy ${A%?}" "deploy ${A}0" 
 done
 
 echo "== load"
+load_refused_busy() { refuses load "$Y" "$sum0" </dev/null && says "of another request are being received"; }
+wait_for_slow() { wait "$slow"; }
 check "the images of a commit are loaded" load "$A" good
 check "... saying that nothing was switched" says "nothing was switched"
 check "... after the digest and the names were checked, with no container touched" test "$(grep -c compose "$tmp/calls")" = 0
@@ -277,6 +331,7 @@ check "... and only the three images are new" test "$(awk '{ print $1 }' "$tmp/s
 check "... and the archive is gone" test ! -e "$tmp/var/incoming"
 check "an archive of the classic image store (no index.json) is loaded too" load "$A" no-index
 Z=$(printf 'f%.0s' {1..40})
+Y=$(printf 'd%.0s' {1..40})
 check "a wrong digest: refused" load_refused "$Z" good "$sum0"
 check "... before anything else looks at the archive" says "the sha256 of the"
 for kind in missing foreign other-commit twice option two-names unnamed outside index-foreign index-extra index-registry case-key fold-key \
@@ -291,12 +346,76 @@ check "... for its size, before its digest" says "more than 600 bytes were sent"
 endless() { ! timeout 20 "$tmp/bin/lookly-deploy" load "$Z" "$sum0" </dev/zero >"$tmp/out" 2>&1 && [[ ! -e $tmp/var/incoming ]] && says "more than 600 bytes"; }
 check "an endless stream is cut at the limit" env PATH="$tmp/fake:$PATH" bash -c "$(declare -f endless says); tmp=$tmp Z=$Z sum0=$sum0; endless"
 sed -i -e 's/^max_archive=.*/max_archive=1073741824/' -e 's/^max_images=.*/max_images=1000000/' "$tmp/bin/lookly-deploy"
-check "an archive that unpacks past its limit: refused" load_refused "$Z" bomb
-check "... saying so" says "larger than allowed"
-sed -i -e 's/^max_images=.*/max_images=3221225472/' -e 's/^receive_seconds=.*/receive_seconds=1/' "$tmp/bin/lookly-deploy"
+refused_for() { load_refused "$Z" "$1" && says "$2"; }
+check "a good archive is within the lower limit of the next checks" load "$Y" good
+for kind in bomb layer-bomb second-stream small-files many-uses many-uses-oci case-oci; do
+  check "a small archive that would fill the disk ('$kind'): refused" refused_for "$kind" "larger than allowed"
+done
+sed -i 's/^max_images=.*/max_images=3221225472/' "$tmp/bin/lookly-deploy"
+while read -r kind reason; do
+  check "a layer with the fault '$kind': refused" refused_for "$kind" "$reason"
+done <<'EOF2'
+sparse a file whose size is not that of its data
+other-size a file whose size is not that of its data
+old-sparse an unusual kind of file
+zstd compressed otherwise than with gzip
+zstd-skippable compressed otherwise than with gzip
+xz compressed otherwise than with gzip
+bzip2 compressed otherwise than with gzip
+not-a-layer a tar header with an unusual checksum
+layer-cut a layer is cut short
+stream-cut a layer is cut short
+empty-layer an empty blob
+large-json a JSON blob is too large
+absent-layer a layer that is not in the archive
+absent-oci a layer that is not in the archive
+odd-oci an image manifest has an unexpected form
+entries more than 1000 entries
+EOF2
+free_mb() { df -Pm "$1" | awk 'NR == 2 { print $4 }'; }
+sed -i "s/^free_mb_left=.*/free_mb_left=$(($(free_mb "$tmp") + 50000))/" "$tmp/bin/lookly-deploy"
+too_large() { ! load "$Z" good && ! grep -F 'docker load' "$tmp/calls"; }
+check "images that would leave too little of the disk: refused before docker load" too_large
+check "... saying so" says "MB are needed: nothing was loaded"
+sed -i 's/^free_mb_left=.*/free_mb_left=1/' "$tmp/bin/lookly-deploy"
+cp "$tmp/lib/check-images.py" "$tmp/check-images.kept"
+printf 'import time\ntime.sleep(30)\n' >"$tmp/lib/check-images.py"
+sed -i 's/^check_seconds=.*/check_seconds=1/' "$tmp/bin/lookly-deploy"
+check "a check that does not end is given up on" refused_for good "the check of the images took over 1 seconds"
+cp "$tmp/check-images.kept" "$tmp/lib/check-images.py"
+sed -i 's/^check_seconds=.*/check_seconds=300/' "$tmp/bin/lookly-deploy"
+sed -i -e 's/^receive_seconds=.*/receive_seconds=1/' "$tmp/bin/lookly-deploy"
 silent() { ! { sleep 5 | server load "$Z" "$sum0"; } && says "did not arrive in full"; }
-check "a sender that goes silent is given up on, so the lock is not held for ever" silent
-sed -i -e 's/^receive_seconds=.*/receive_seconds=1800/' -e 's/^free_mb_needed=.*/free_mb_needed=999999999/' "$tmp/bin/lookly-deploy"
+check "a sender that goes silent is given up on, so the next request can come" silent
+sed -i 's/^receive_seconds=.*/receive_seconds=1800/' "$tmp/bin/lookly-deploy"
+# A slow sender: its request waits for the archive while others come.
+slowly() { # slowly <commit>: a good archive of it, sent once $tmp/go is there
+  local sum
+  rm -f "$tmp/go"
+  sum=$(archive "$1" good)
+  cp "$tmp/archive" "$tmp/slow-archive"
+  { until [[ -e $tmp/go ]]; do sleep 0.1; done; cat "$tmp/slow-archive"; } |
+    PATH="$tmp/fake:$PATH" timeout 60 "$tmp/bin/lookly-deploy" load "$1" "$sum" >"$tmp/slow.out" 2>&1 &
+  slow=$!
+  for _ in {1..100}; do
+    if grep -q Receiving "$tmp/slow.out" 2>/dev/null; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+slowly "$Z"
+check "while an archive is received, the daily backup's lock is free" flock -n "$tmp/lock" true
+check "... another load is refused" load_refused_busy
+exec 7>"$tmp/lock"
+flock -n 7
+: >"$tmp/calls"
+touch "$tmp/go"
+sleep 3
+check "... and docker load waits for a backup that started meanwhile" sh -c "grep -q 'a backup is running; waiting' '$tmp/slow.out' && ! grep 'docker load' '$tmp/calls'"
+exec 7>&-
+check "... then loads" wait_for_slow
+check "... with the lock held, which Docker does not inherit" sh -c "grep -q 'docker load' '$tmp/calls' && ! grep -E 'WITHOUT|LEAKED' '$tmp/calls'"
+sed -i 's/^free_mb_needed=.*/free_mb_needed=999999999/' "$tmp/bin/lookly-deploy"
 check "too little free disk: refused before anything is received" load_refused "$Z" good
 check "... saying so" says "MB are free on the disk"
 sed -i 's/^free_mb_needed=.*/free_mb_needed=1/' "$tmp/bin/lookly-deploy"
@@ -326,12 +445,17 @@ check "a failed backup stops the deployment" refuses deploy "$B"
 check "... before the migrations and the switch" sh -c "! grep -E ' migrate|api worker web' '$tmp/calls'"
 check "... the checkout is the serving release's again" test "$(serving)" = "$A"
 check "... nothing is recorded, and the containers are A's" sh -c "[ \$(wc -l <'$tmp/var/releases') = $records ] && grep -qx 'lookly-api:$A' '$tmp/state/containers'"
-check "... saying what to do" says "so nothing was migrated or switched"
+check "... saying what to do, and where the backup's own messages are" says "the backup failed (exit 1), so nothing was migrated or switched. Why: on the server, sudo cat $tmp/var/deploy-details.log"
+private='private.example|private-bucket|Failing row'
+check "... the bucket's path and a user's row are not in the output GitHub shows" fails grep -E "$private" "$tmp/out" "$tmp/var/deploy.log"
+check "... but in that file, root's alone" sh -c "grep -q private-bucket '$tmp/var/deploy-details.log' && [ \"\$(stat -c '%a %u' '$tmp/var/deploy-details.log')\" = '600 0' ]"
 echo ' migrate$' >"$tmp/fail"
 check "a failed migration stops the deployment before the switch" refuses deploy "$B"
 check "... no container was switched" sh -c "! grep -E 'api worker web' '$tmp/calls'"
 check "... the checkout is the serving release's again" test "$(serving)" = "$A"
 check "... naming the backup made before" says "The backup made before the migrations: 20261227T"
+check "... and where the migration's own messages are" says "the migrations failed (exit 1). Why: on the server, sudo cat $tmp/var/deploy-details.log"
+check "... which quote a user's row on the server only" sh -c "! grep -E '$private' '$tmp/out' '$tmp/var/deploy.log' && grep -q 'Failing row' '$tmp/var/deploy-details.log' && grep -q 'Key (email)' '$tmp/var/deploy-details.log'"
 : >"$tmp/fail"
 echo "$newest" >"$tmp/state/image_schema"
 check "images whose migrations are not the commit's stop the deployment before the switch" refuses deploy "$B"
@@ -339,6 +463,7 @@ check "... saying so" says "the image is not this commit's"
 rm "$tmp/state/image_schema"
 check "B is deployed" server deploy "$B"
 check "... in order: the backup, the migrations alone, the switch" calls_in_order 'run --rm -T backup backup.sh --reason pre-deploy' ' migrate$' 'api worker web caddy$'
+check "... with nothing of a user in the output GitHub shows" fails grep -E "$private" "$tmp/out" "$tmp/var/deploy.log"
 check "... each with B's images" sh -c "! grep '^compose' '$tmp/calls' | grep -v '^compose.${B:0:7}'"
 check "... the containers and the checkout are B's" sh -c "grep -qx 'lookly-api:$B' '$tmp/state/containers' && [ \$(git -C '$tmp/opt' rev-parse HEAD) = $B ]"
 backup_of_b=$(tail -n 1 "$tmp/var/releases" | cut -f 9)
@@ -431,12 +556,39 @@ for action in "load $D $sum0" "deploy $D" "rollback $C"; do
 done
 exec 7>&-
 
+echo "== retired releases"
+check "the running release cannot be retired" unchanged retire "$B" "$D"
+check "... saying what to do" says "deploy the fix first"
+check "a commit the server does not know: refused" unchanged retire "$Z"
+exec 7>"$tmp/lock"
+flock -n 7
+check "while another change runs: refused" unchanged retire "$B"
+exec 7>&-
+not_root_retires() { ! setpriv --reuid=65534 --regid=65534 --clear-groups env SSH_ORIGINAL_COMMAND="retire $B" "$tmp/bin/lookly-deploy" >"$tmp/out" 2>&1 && says "the requests are"; }
+check "GitHub's key cannot ask for it" not_root_retires
+check "root retires two releases" server retire "$A" "$C"
+check "... naming those a rollback can still go to" says "  $B  (last started"
+check "... and not the retired ones" sh -c "! grep -F '(last started' '$tmp/out' | grep -E '$A|$C'"
+check "... their images are gone, the others are not" test "$(awk '{ print $1 }' "$tmp/state/images" | sort | tr '\n' ' ')" = "$(for c in "$B" "$D"; do printf '%s\n' "lookly-api:$c" "lookly-web:$c" "lookly-backup:$c"; done | sort | tr '\n' ' ')"
+check "a rollback to a retired release: refused" unchanged rollback "$C"
+check "... saying why" says "$C was retired on this server"
+check "its images are not taken again" load_refused "$C" good
+check "... and it is not among the releases to go back to" sh -c "PATH='$tmp/fake:$PATH' '$tmp/bin/lookly-deploy' check | grep -F '$B' && ! PATH='$tmp/fake:$PATH' '$tmp/bin/lookly-deploy' check | grep -E '$A|$C'"
+check "retired twice: no second record" sh -c "PATH='$tmp/fake:$PATH' '$tmp/bin/lookly-deploy' retire '$A' && [ \$(grep -c 'retired	$A' '$tmp/var/releases') = 1 ]"
+server rollback "$B"
+server retire "$D"
+check "a retired release that is the branch's latest commit is not deployed again" unchanged deploy "$D"
+check "... saying what to do" says "Deploy a newer commit"
+fix=$(commit fix)
+load "$fix" good
+check "the fix, which contains it, is deployed" server deploy "$fix"
+
 echo "== cleanup"
 printf '%s\n' "shop:1 sha256:1" "postgres:16-alpine sha256:2" "lookly-api:latest sha256:3" "lookly-apiserver:$Z sha256:4" "registry.example/lookly-api:$Z sha256:5" \
   "lookly-api:$Z sha256:6" "lookly-web:$(printf '9%.0s' {1..40}) sha256:7" >>"$tmp/state/images"
 foreign_before=$(grep -vE "^lookly-(api|web|backup):[0-9a-f]{40} " "$tmp/state/images" | sort)
-all=("$A" "$B" "$C" "$D")
-for n in 1 2 3; do
+all=("$B" "$fix")
+for n in 1 2 3 4 5; do
   next=$(commit "more $n")
   load "$next" good
   server deploy "$next"
@@ -456,7 +608,6 @@ server deploy "$last"
 check "... and counts as started again when the next cleanup chooses" test "$(kept)" = "$(wanted "$last" "${all[-5]}" "${all[@]: -3}")"
 load "$Z" good
 echo "lookly-web:$Z" >>"$tmp/state/containers" # some container, stopped or not
-Y=$(printf 'd%.0s' {1..40})
 load "$Y" good
 check "images loaded and never deployed go with the next load, except one a container uses" \
   test "$(kept | grep -E ":($Z|$Y) ")" = "$({ wanted "$Y"; echo "lookly-web:$Z "; } | sort)"
