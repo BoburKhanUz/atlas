@@ -39,8 +39,8 @@ The server queues jobs too (password reset mail, the e-mail codes of B9, removal
 deleted account's images), so run `migrate` before using those. In development, mail is written to
 files (`MAIL_OUTBOX_DIR`, default `./storage/mail-outbox`); nothing is sent.
 
-Premium (B11, `docs/plan/B11.md`) is off until the admin panel's payments switch
-is turned on. Each payment way has its own variables (`LOOKLY_CLICK_*`,
+Premium (B11, `docs/plan/B11.md`) is off until the admin panel turns payments
+on, for the test accounts or for everyone (ADR 0023). Each payment way has its own variables (`LOOKLY_CLICK_*`,
 `LOOKLY_PAYME_*`, `LOOKLY_GOOGLE_*`, `LOOKLY_APPLE_*`, listed in
 `docs/architecture/backend.md`); a way without its keys is not offered and its
 callbacks are refused. Tests never call Click, Payme, Google or Apple: their

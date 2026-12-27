@@ -34,7 +34,10 @@ type Keeper interface {
 	ApplyStoreToKnown(ctx context.Context, w subscriptions.StoreWord) (bool, error)
 	StoreTokenOf(ctx context.Context, userID string) (string, error)
 	UserOfStoreToken(ctx context.Context, token string) (string, bool, error)
-	PaymentsEnabled(ctx context.Context) bool
+	// PaymentsEnabled says whether payments are on for the user.
+	PaymentsEnabled(ctx context.Context, userID string) bool
+	// TestAccount says whether the user is one of the test accounts.
+	TestAccount(ctx context.Context, userID string) bool
 }
 
 // Service verifies the stores' purchases and notifications and records them.
@@ -61,7 +64,7 @@ func (s *Service) AppleConfigured() bool  { return s.apple != nil }
 // acknowledges it and records it; premium says whether it gives Premium
 // now.
 func (s *Service) SubmitGoogle(ctx context.Context, userID, productID, purchaseToken string, restored bool) (premium bool, err error) {
-	if err := s.takes(ctx, s.google != nil); err != nil {
+	if err := s.takes(ctx, userID, s.google != nil); err != nil {
 		return false, err
 	}
 	if productID != GoogleSubscriptionID {
@@ -74,6 +77,9 @@ func (s *Service) SubmitGoogle(ctx context.Context, userID, productID, purchaseT
 	now := s.now()
 	word, err := googleWord(sub, purchaseToken, now, nil)
 	if err != nil {
+		return false, err
+	}
+	if err := s.takesTest(ctx, userID, word); err != nil {
 		return false, err
 	}
 	if err := s.ownedBy(ctx, userID, googleAccount(sub)); err != nil {
@@ -110,13 +116,24 @@ func (s *Service) acknowledge(ctx context.Context, sub GoogleSubscription, purch
 }
 
 // takes refuses a purchase the server does not take now: ErrPaymentsOff
-// while the switch is off, ErrUnavailable when the store is not configured.
-func (s *Service) takes(ctx context.Context, configured bool) error {
-	if !s.keeper.PaymentsEnabled(ctx) {
+// while payments are off for the user, ErrUnavailable when the store is not
+// configured.
+func (s *Service) takes(ctx context.Context, userID string, configured bool) error {
+	if !s.keeper.PaymentsEnabled(ctx, userID) {
 		return ErrPaymentsOff
 	}
 	if !configured {
 		return ErrUnavailable
+	}
+	return nil
+}
+
+// takesTest refuses a store's test purchase unless a test account sends it
+// (ADR 0023): the store marks it, never the app, and nobody else may get
+// Premium that no money paid for.
+func (s *Service) takesTest(ctx context.Context, userID string, w subscriptions.StoreWord) error {
+	if w.Environment == subscriptions.Sandbox && !s.keeper.TestAccount(ctx, userID) {
+		return invalid("a test purchase from an account that is not a test account")
 	}
 	return nil
 }
@@ -134,7 +151,7 @@ type RestoreItem struct {
 // the user's limit; its error, and a store that cannot be reached, end the
 // restore with what was applied so far kept.
 func (s *Service) Restore(ctx context.Context, userID string, ios bool, items []RestoreItem, take func(context.Context) error) (applied, skipped int, err error) {
-	if err := s.takes(ctx, (ios && s.apple != nil) || (!ios && s.google != nil)); err != nil {
+	if err := s.takes(ctx, userID, (ios && s.apple != nil) || (!ios && s.google != nil)); err != nil {
 		return 0, 0, err
 	}
 	for _, it := range items {
@@ -221,7 +238,10 @@ func googleWord(sub GoogleSubscription, purchaseToken string, now time.Time, rev
 		Source: subscriptions.GooglePlay, ExternalID: purchaseToken, ProductID: GoogleSubscriptionID + ":" + item.OfferDetails.BasePlanID,
 		Plan: plan, StartsAt: sub.StartTime, EndsAt: item.ExpiryTime, StoreState: sub.SubscriptionState, SignedAt: now,
 		AutoRenew: item.AutoRenewingPlan != nil && item.AutoRenewingPlan.AutoRenewEnabled && sub.SubscriptionState == googleActive,
-		RevokedAt: revokedAt,
+		RevokedAt: revokedAt, Environment: subscriptions.Production,
+	}
+	if sub.TestPurchase != nil {
+		w.Environment = subscriptions.Sandbox
 	}
 	switch sub.SubscriptionState {
 	case googleOnHold, googlePaused:
@@ -237,7 +257,7 @@ func googleWord(sub GoogleSubscription, purchaseToken string, now time.Time, rev
 // SubmitApple verifies an App Store transaction the app sends for the user
 // and records it; premium says whether it gives Premium now.
 func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction string, restored bool) (premium bool, err error) {
-	if err := s.takes(ctx, s.apple != nil); err != nil {
+	if err := s.takes(ctx, userID, s.apple != nil); err != nil {
 		return false, err
 	}
 	t, err := s.apple.Transaction(signedTransaction)
@@ -246,6 +266,9 @@ func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction str
 	}
 	word, err := appleWord(t, nil)
 	if err != nil {
+		return false, err
+	}
+	if err := s.takesTest(ctx, userID, word); err != nil {
 		return false, err
 	}
 	if err := s.ownedBy(ctx, userID, t.AppAccountToken); err != nil {
@@ -274,6 +297,10 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 		Source: subscriptions.AppStore, ExternalID: t.OriginalTransactionID, ProductID: t.ProductID, Plan: plan,
 		StartsAt: time.UnixMilli(start).UTC(), EndsAt: time.UnixMilli(t.ExpiresDate).UTC(),
 		StoreState: "transaction", SignedAt: time.UnixMilli(t.SignedDate).UTC(),
+		Environment: subscriptions.Production,
+	}
+	if t.Environment == appleSandbox {
+		w.Environment = subscriptions.Sandbox
 	}
 	if renewal != nil && renewal.OriginalTransactionID == t.OriginalTransactionID {
 		w.AutoRenew = renewal.AutoRenewStatus == 1
@@ -317,6 +344,10 @@ func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload str
 		}
 		renewal = &r
 	}
+	// One notification is of one environment: Apple never mixes them.
+	if t.Environment != n.Data.Environment || (renewal != nil && renewal.Environment != n.Data.Environment) {
+		return invalid("the notification's parts are of different environments")
+	}
 	word, err := appleWord(t, renewal)
 	if errors.Is(err, ErrInvalid) {
 		s.log.InfoContext(ctx, "app store: a notification of another product", "type", n.NotificationType)
@@ -336,7 +367,9 @@ func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload str
 
 // applyNotified applies a notification's word to the grant that has the
 // purchase, or to the user the purchase's account token names; applied is
-// false when no user has the purchase.
+// false when no user has the purchase. A real purchase counts also while
+// payments are off (the store took the money, B11); a new test purchase
+// only while they are on for the test account it names.
 func (s *Service) applyNotified(ctx context.Context, word subscriptions.StoreWord, token, kind string) (applied bool, err error) {
 	known, err := s.keeper.ApplyStoreToKnown(ctx, word)
 	if err != nil || known {
@@ -348,6 +381,10 @@ func (s *Service) applyNotified(ctx context.Context, word subscriptions.StoreWor
 	}
 	if !ok {
 		s.log.InfoContext(ctx, "stores: a notification of a purchase no user has", "source", word.Source, "type", kind)
+		return false, nil
+	}
+	if word.Environment == subscriptions.Sandbox && !(s.keeper.TestAccount(ctx, userID) && s.keeper.PaymentsEnabled(ctx, userID)) {
+		s.log.InfoContext(ctx, "stores: a notification of a test purchase not taken", "source", word.Source, "type", kind)
 		return false, nil
 	}
 	_, err = s.keeper.ApplyStoreWord(ctx, userID, word, false)

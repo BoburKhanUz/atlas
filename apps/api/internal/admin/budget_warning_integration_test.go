@@ -87,7 +87,7 @@ func newBudgetWorld(t *testing.T) *budgetWorld {
 	dbtest.SetClock(t, pool, octoberNoon)
 	w := &budgetWorld{t: t, pool: pool, outbox: &outbox{}, log: &bytes.Buffer{}}
 	w.logger = slog.New(slog.NewJSONHandler(w.log, nil))
-	w.centre = admin.NewAICentre(pool, appsettings.New(pool, w.logger), admin.NewAISettings(config.AI{}, admin.AIRoute{}, admin.PromptVersions{}))
+	w.centre = admin.NewAICentre(pool, appsettings.New(pool, w.logger, config.Test), admin.NewAISettings(config.AI{}, admin.AIRoute{}, admin.PromptVersions{}))
 	w.warner = admin.NewBudgetWarner(w.centre, pool, w.outbox, w.logger)
 	// The admins: two active Super Admins get the warnings; a disabled
 	// one, one whose invite is not accepted yet and an Admin do not.

@@ -412,6 +412,7 @@ type Subscription struct {
 	RevokedAt     *time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Environment   string
 }
 
 type SubscriptionAccount struct {

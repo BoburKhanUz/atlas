@@ -35,8 +35,8 @@ import (
 //     and a later replay of the purchase does not bring Premium back.
 //  3. Integrity: a payment and the Premium it gives are written in one
 //     transaction (proved by making the database refuse one of the writes).
-//  4. Test purchases: refused with production's settings, taken with
-//     staging's.
+//  4. Test purchases: refused from every account that is not a test
+//     account, with production's settings and with staging's.
 //
 // Every expected value is worked out by hand from the providers' protocols
 // and the database state, never read from the code under test.
@@ -555,7 +555,7 @@ func TestProofTheSameAppleTransactionTwiceAtOnce(t *testing.T) {
 		m, user, account := a.storeUser()
 		original := strconv.Itoa(3_000_000_000 + round)
 		start, end := period(1)
-		jws := chain.Sign(t, storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", original, account, start, end))
+		jws := chain.Sign(t, storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", original, account, start, end))
 		var first, second answer
 		a.together(gated(round, userHold(user)), func() { first = a.appleSubmit(m, jws) }, func() { second = a.appleSubmit(m, jws) })
 		for _, got := range []answer{first, second} {
@@ -580,8 +580,8 @@ func TestProofAStoreNotificationAndTheAppsSubmissionAtOnce(t *testing.T) {
 		m, user, account := a.storeUser()
 		original := strconv.Itoa(3_100_000_000 + round)
 		start, end := period(1)
-		tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", original, account, start, end)
-		jws, notice := chain.Sign(t, tx), appleNotice(t, chain, "SUBSCRIBED", "Sandbox", 0, tx)
+		tx := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", original, account, start, end)
+		jws, notice := chain.Sign(t, tx), appleNotice(t, chain, "SUBSCRIBED", "Production", 0, tx)
 		var submitted answer
 		var notified int
 		a.together(gated(round, userHold(user)), func() { submitted = a.appleSubmit(m, jws) }, func() { notified = a.appleNotify(notice) })
@@ -730,12 +730,12 @@ func TestProofAnAppleRefundBeforeOrAfterThePurchase(t *testing.T) {
 	a.paymentsOn(a.premiumAdmin())
 	start, end := period(1)
 	transactions := func(original, account string) (string, []byte) {
-		tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", original, account, start, end)
+		tx := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", original, account, start, end)
 		refunded := maps.Clone(tx)
 		refunded["revocationDate"] = time.Now().UnixMilli()
 		refunded["revocationReason"] = 0
 		refunded["signedDate"] = time.Now().Add(time.Second).UnixMilli()
-		return chain.Sign(t, tx), appleNotice(t, chain, "REFUND", "Sandbox", 0, refunded)
+		return chain.Sign(t, tx), appleNotice(t, chain, "REFUND", "Production", 0, refunded)
 	}
 
 	// Before.
@@ -966,7 +966,7 @@ func TestProofAStorePurchaseIsRecordedInOneTransaction(t *testing.T) {
 	a.revokedOnly("Google: the revocation retried", user, "google_play", "gp-fault")
 
 	m, user, account = a.storeUser()
-	tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", "3400000001", account, start, end)
+	tx := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", "3400000001", account, start, end)
 	jws := chain.Sign(t, tx)
 	restore = a.failOn("SubscriptionEvent", "BEFORE INSERT")
 	a.is(a.appleSubmit(m, jws), http.StatusInternalServerError, "INTERNAL")
@@ -980,7 +980,7 @@ func TestProofAStorePurchaseIsRecordedInOneTransaction(t *testing.T) {
 	refunded := maps.Clone(tx)
 	refunded["revocationDate"] = time.Now().UnixMilli()
 	refunded["signedDate"] = time.Now().Add(time.Second).UnixMilli()
-	notice := appleNotice(t, chain, "REFUND", "Sandbox", 0, refunded)
+	notice := appleNotice(t, chain, "REFUND", "Production", 0, refunded)
 	restore = a.failOn("Subscription", "BEFORE UPDATE")
 	if code := a.appleNotify(notice); code != http.StatusServiceUnavailable {
 		t.Errorf("Apple: a refund whose write is refused: %d, want 503", code)
@@ -996,7 +996,7 @@ func TestProofAStorePurchaseIsRecordedInOneTransaction(t *testing.T) {
 }
 
 // ============================================================
-// 4. Test purchases: production refuses them, staging takes them.
+// 4. Test purchases: taken from the test accounts only (ADR 0023).
 // ============================================================
 
 const proofAppleAppID = 1234567890
@@ -1034,11 +1034,12 @@ func testPurchase(sub map[string]any) map[string]any {
 	return sub
 }
 
-// With production's settings nobody gets Premium from a Google test
-// purchase or an App Store Sandbox transaction: the account it was made
+// With production's settings nobody but a test account gets Premium from a
+// Google test purchase or an App Store Sandbox transaction: the account it was made
 // for and every other account are refused with PURCHASE_INVALID, a restore
 // skips it, the store's notification of it records nothing. The same
-// purchases made for real are taken (the refusal is the test purchase's).
+// purchases made for real are taken (the refusal is the test purchase's),
+// and the test purchases themselves once their accounts are listed.
 // A production server cannot be set to Apple's Sandbox at all.
 func TestProofProductionRefusesTestPurchases(t *testing.T) {
 	t.Parallel()
@@ -1050,11 +1051,12 @@ func TestProofProductionRefusesTestPurchases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.GoogleTestPurchases || !settings.GoogleRealPurchases || settings.AppleEnvironment != "Production" {
-		t.Fatalf("production's settings take test purchases: %+v", settings)
+	if !settings.GoogleRealPurchases || settings.AppleEnvironment != "Production" {
+		t.Fatalf("production's settings: %+v", settings)
 	}
-	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
-	a.paymentsOn(a.premiumAdmin())
+	a := newAPI(t, apiOptions{env: config.Production, google: google, apple: chain, storeConfig: &settings})
+	admin := a.premiumAdmin()
+	a.paymentsOn(admin)
 	first, firstID, firstAccount := a.storeUser()
 	second, secondID, secondAccount := a.storeUser()
 	third, thirdID, _ := a.storeUser()
@@ -1111,14 +1113,21 @@ func TestProofProductionRefusesTestPurchases(t *testing.T) {
 	if got := a.appleSubmit(second, chain.Sign(t, bought)); got.status != http.StatusOK || tierOf(got) != "premium" {
 		t.Errorf("a real App Store purchase in production: %d %s", got.status, got.raw)
 	}
-	if a.premiumNow(thirdID) {
-		t.Error("the third account is Premium")
+
+	// The test account's own test purchase is taken here too: the App
+	// Store's reviewer and the owner's licence tester buy from production.
+	a.testAccounts(admin, thirdID)
+	thirdAccount := a.entitlement(third)["storeAccountToken"].(string)
+	google.SetSubscription(testBundleID, "gp-listed", testPurchase(storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", thirdAccount, start, end, true)))
+	if got := a.googleSubmit(third, "gp-listed"); got.status != http.StatusOK || tierOf(got) != "premium" {
+		t.Errorf("a test account's Google test purchase in production: %d %s", got.status, got.raw)
 	}
+	a.is(a.googleSubmit(first, "gp-listed"), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
 }
 
 // With staging's settings (Apple's Sandbox) Google's test purchases and
-// Sandbox transactions are taken, each for the account it was made for
-// only; a real App Store transaction or Google purchase is not (staging
+// Sandbox transactions are taken from the test accounts, each for the
+// account it was made for only; a real App Store transaction or Google purchase is not (staging
 // takes no real money; a staging server cannot be set to Apple's
 // Production at all).
 func TestProofStagingTakesTestPurchases(t *testing.T) {
@@ -1131,14 +1140,16 @@ func TestProofStagingTakesTestPurchases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !settings.GoogleTestPurchases || settings.GoogleRealPurchases || settings.AppleEnvironment != "Sandbox" {
+	if settings.GoogleRealPurchases || settings.AppleEnvironment != "Sandbox" {
 		t.Fatalf("staging's settings: %+v", settings)
 	}
-	a := newAPI(t, apiOptions{google: google, apple: chain, storeConfig: &settings})
-	a.paymentsOn(a.premiumAdmin())
-	first, _, firstAccount := a.storeUser()
-	second, _, secondAccount := a.storeUser()
-	third, thirdID, thirdAccount := a.storeUser()
+	a := newAPI(t, apiOptions{env: config.Staging, google: google, apple: chain, storeConfig: &settings})
+	admin := a.premiumAdmin()
+	first, second, third := a.proofUser(), a.proofUser(), a.proofUser()
+	thirdID := a.userID(third.email)
+	a.paymentsListed(admin, a.userID(first.email), a.userID(second.email), thirdID)
+	account := func(m mobileSession) string { return a.entitlement(m)["storeAccountToken"].(string) }
+	firstAccount, secondAccount, thirdAccount := account(first), account(second), account(third)
 	start, end := period(1)
 
 	google.SetSubscription(testBundleID, "gp-test", testPurchase(storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", firstAccount, start, end, true)))

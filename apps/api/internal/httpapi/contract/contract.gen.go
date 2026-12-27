@@ -2046,6 +2046,27 @@ func (e PaymentOrderState) Valid() bool {
 	}
 }
 
+// Defines values for PaymentsAudience.
+const (
+	PaymentsAudienceEveryone PaymentsAudience = "everyone"
+	PaymentsAudienceListed   PaymentsAudience = "listed"
+	PaymentsAudienceOff      PaymentsAudience = "off"
+)
+
+// Valid indicates whether the value is a known member of the PaymentsAudience enum.
+func (e PaymentsAudience) Valid() bool {
+	switch e {
+	case PaymentsAudienceEveryone:
+		return true
+	case PaymentsAudienceListed:
+		return true
+	case PaymentsAudienceOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PremiumFeature.
 const (
 	PremiumFeatureBuyingAdvisor     PremiumFeature = "buyingAdvisor"
@@ -5219,15 +5240,17 @@ type AdminPasswordRequest struct {
 
 // AdminPayments defines model for AdminPayments.
 type AdminPayments struct {
-	Counts struct {
+	// Audience Whom payments are on for now: off until both prices are set, and off on staging when everyone is stored.
+	Audience PaymentsAudience `json:"audience"`
+
+	// AudienceStored The audience as saved.
+	AudienceStored PaymentsAudience `json:"audienceStored"`
+	Counts         struct {
 		PremiumUsers int `json:"premiumUsers"`
 		Refunded     int `json:"refunded"`
 		TrialUsers   int `json:"trialUsers"`
 	} `json:"counts"`
-
-	// Enabled Payments are on now (the switch is on and both prices are set).
-	Enabled           bool `json:"enabled"`
-	FreeWardrobeItems int  `json:"freeWardrobeItems"`
+	FreeWardrobeItems int `json:"freeWardrobeItems"`
 	Limits            struct {
 		Free    AdminTierLimits `json:"free"`
 		Premium AdminTierLimits `json:"premium"`
@@ -5248,10 +5271,10 @@ type AdminPayments struct {
 		Payme      bool `json:"payme"`
 	} `json:"providers"`
 
-	// SwitchStored The switch is saved on (it takes effect only with both prices).
-	SwitchStored bool                   `json:"switchStored"`
-	TrialDays    AdminPaymentsTrialDays `json:"trialDays"`
-	YearlyTiyin  nullable.Nullable[int] `json:"yearlyTiyin"`
+	// TestAccounts The test accounts: payments are on for them while the audience is listed, and only their test purchases (Apple's Sandbox, Google's test purchases) are taken and give Premium.
+	TestAccounts []AdminPaymentsTestAccount `json:"testAccounts"`
+	TrialDays    AdminPaymentsTrialDays     `json:"trialDays"`
+	YearlyTiyin  nullable.Nullable[int]     `json:"yearlyTiyin"`
 }
 
 // AdminPaymentsPolicy Whether the settings in force are the saved ones (as the app policy's state).
@@ -5259,6 +5282,12 @@ type AdminPaymentsPolicy string
 
 // AdminPaymentsTrialDays defines model for AdminPayments.TrialDays.
 type AdminPaymentsTrialDays int
+
+// AdminPaymentsAudienceRequest defines model for AdminPaymentsAudienceRequest.
+type AdminPaymentsAudienceRequest struct {
+	// Audience Whom payments are on for: nobody, the test accounts only, or every account.
+	Audience PaymentsAudience `json:"audience"`
+}
 
 // AdminPaymentsFeaturesRequest The Premium-only switches as the admin panel sends them; buyingAdvisor may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
 type AdminPaymentsFeaturesRequest struct {
@@ -5290,9 +5319,18 @@ type AdminPaymentsResponse struct {
 	Payments AdminPayments `json:"payments"`
 }
 
-// AdminPaymentsSwitchRequest defines model for AdminPaymentsSwitchRequest.
-type AdminPaymentsSwitchRequest struct {
-	Enabled bool `json:"enabled"`
+// AdminPaymentsTestAccount defines model for AdminPaymentsTestAccount.
+type AdminPaymentsTestAccount struct {
+	// Contact The account's e-mail or phone, masked; null when the account no longer exists.
+	Contact nullable.Nullable[string] `json:"contact"`
+
+	// Id The user's id.
+	Id string `json:"id"`
+}
+
+// AdminPaymentsTestAccountsRequest The whole list: it replaces the saved one; empty clears it.
+type AdminPaymentsTestAccountsRequest struct {
+	UserIds []string `json:"userIds"`
 }
 
 // AdminPeriodCount A count of the period and of the period before it (as the AI centre counts the periods).
@@ -5491,6 +5529,9 @@ type AdminSubscriptionEvent struct {
 
 	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
 	Source SubscriptionSource `json:"source"`
+
+	// Test Of a store's test purchase.
+	Test bool `json:"test"`
 }
 
 // AdminSubscriptionEventKind defines model for AdminSubscriptionEvent.Kind.
@@ -5517,11 +5558,14 @@ type AdminSubscriptionRow struct {
 	Plan      SubscriptionPlan          `json:"plan"`
 
 	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
-	Source    SubscriptionSource     `json:"source"`
-	StartsAt  time.Time              `json:"startsAt"`
-	State     AdminSubscriptionState `json:"state"`
-	UpdatedAt time.Time              `json:"updatedAt"`
-	UserId    string                 `json:"userId"`
+	Source   SubscriptionSource     `json:"source"`
+	StartsAt time.Time              `json:"startsAt"`
+	State    AdminSubscriptionState `json:"state"`
+
+	// Test A store's test purchase: it gives Premium only while its account is a test account, and counts in no number.
+	Test      bool      `json:"test"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	UserId    string    `json:"userId"`
 }
 
 // AdminSubscriptionState defines model for AdminSubscriptionState.
@@ -5756,8 +5800,11 @@ type AdminUserSubscription struct {
 	Source  nullable.Nullable[SubscriptionSource] `json:"source"`
 
 	// State none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
-	State     SubscriptionState `json:"state"`
-	TrialUsed bool              `json:"trialUsed"`
+	State SubscriptionState `json:"state"`
+
+	// Test The state is of a store's test purchase (it counts while the account is a test account).
+	Test      bool `json:"test"`
+	TrialUsed bool `json:"trialUsed"`
 }
 
 // AdminUserSubscriptionResponse defines model for AdminUserSubscriptionResponse.
@@ -6754,6 +6801,9 @@ type PaymentOrderResponse struct {
 	Order PaymentOrder `json:"order"`
 }
 
+// PaymentsAudience Whom payments are on for: nobody, the test accounts only, or every account.
+type PaymentsAudience string
+
 // PhoneCodeRequest defines model for PhoneCodeRequest.
 type PhoneCodeRequest struct {
 	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
@@ -7418,7 +7468,7 @@ type SubscriptionEntitlement struct {
 	// LockedFeatures Features the caller cannot use now (each refused with PREMIUM_REQUIRED or, for the wardrobe, WARDROBE_LIMIT_REACHED).
 	LockedFeatures []PremiumFeature `json:"lockedFeatures"`
 
-	// PaymentsEnabled The admin panel's payments switch is on: show the paywall.
+	// PaymentsEnabled Payments are on for the caller (for everyone, or the caller is a test account while the audience is listed): show the paywall.
 	PaymentsEnabled bool                                `json:"paymentsEnabled"`
 	Plan            nullable.Nullable[SubscriptionPlan] `json:"plan"`
 
@@ -7964,6 +8014,9 @@ type AdminLoginJSONRequestBody = AdminLoginRequest
 // ChangeAdminPasswordJSONRequestBody defines body for ChangeAdminPassword for application/json ContentType.
 type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 
+// PutAdminPaymentsAudienceJSONRequestBody defines body for PutAdminPaymentsAudience for application/json ContentType.
+type PutAdminPaymentsAudienceJSONRequestBody = AdminPaymentsAudienceRequest
+
 // PutAdminPaymentsFeaturesJSONRequestBody defines body for PutAdminPaymentsFeatures for application/json ContentType.
 type PutAdminPaymentsFeaturesJSONRequestBody = AdminPaymentsFeaturesRequest
 
@@ -7973,8 +8026,8 @@ type PutAdminPaymentsLimitsJSONRequestBody = AdminPaymentsLimitsRequest
 // PutAdminPaymentsPricesJSONRequestBody defines body for PutAdminPaymentsPrices for application/json ContentType.
 type PutAdminPaymentsPricesJSONRequestBody = AdminPaymentsPricesRequest
 
-// PutAdminPaymentsSwitchJSONRequestBody defines body for PutAdminPaymentsSwitch for application/json ContentType.
-type PutAdminPaymentsSwitchJSONRequestBody = AdminPaymentsSwitchRequest
+// PutAdminPaymentsTestAccountsJSONRequestBody defines body for PutAdminPaymentsTestAccounts for application/json ContentType.
+type PutAdminPaymentsTestAccountsJSONRequestBody = AdminPaymentsTestAccountsRequest
 
 // PutAdminAiBudgetSettingsJSONRequestBody defines body for PutAdminAiBudgetSettings for application/json ContentType.
 type PutAdminAiBudgetSettingsJSONRequestBody = AdminAiBudgetSettingsRequest
@@ -8417,6 +8470,9 @@ type ServerInterface interface {
 	// GetAdminPayments The payments' settings, payment ways and counts
 	// (GET /api/admin/v1/payments)
 	GetAdminPayments(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsAudience Choose whom payments are on for
+	// (PUT /api/admin/v1/payments/audience)
+	PutAdminPaymentsAudience(w http.ResponseWriter, r *http.Request)
 	// PutAdminPaymentsFeatures Save which features are Premium-only
 	// (PUT /api/admin/v1/payments/features)
 	PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request)
@@ -8426,9 +8482,9 @@ type ServerInterface interface {
 	// PutAdminPaymentsPrices Save the website's prices
 	// (PUT /api/admin/v1/payments/prices)
 	PutAdminPaymentsPrices(w http.ResponseWriter, r *http.Request)
-	// PutAdminPaymentsSwitch Turn payments on or off
-	// (PUT /api/admin/v1/payments/switch)
-	PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsTestAccounts Save the test accounts
+	// (PUT /api/admin/v1/payments/test-accounts)
+	PutAdminPaymentsTestAccounts(w http.ResponseWriter, r *http.Request)
 	// GetAdminSettings Settings
 	// (GET /api/admin/v1/settings)
 	GetAdminSettings(w http.ResponseWriter, r *http.Request)
@@ -9334,6 +9390,20 @@ func (siw *ServerInterfaceWrapper) GetAdminPayments(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// PutAdminPaymentsAudience operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsAudience(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymentsAudience(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PutAdminPaymentsFeatures operation middleware
 func (siw *ServerInterfaceWrapper) PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request) {
 
@@ -9376,11 +9446,11 @@ func (siw *ServerInterfaceWrapper) PutAdminPaymentsPrices(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// PutAdminPaymentsSwitch operation middleware
-func (siw *ServerInterfaceWrapper) PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request) {
+// PutAdminPaymentsTestAccounts operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsTestAccounts(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutAdminPaymentsSwitch(w, r)
+		siw.Handler.PutAdminPaymentsTestAccounts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11650,7 +11720,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/billing/checkout", wrapper.StartBillingCheckout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/billing/orders/{id}", wrapper.GetBillingOrder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/payments", wrapper.GetAdminPayments)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/switch", wrapper.PutAdminPaymentsSwitch)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/audience", wrapper.PutAdminPaymentsAudience)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/test-accounts", wrapper.PutAdminPaymentsTestAccounts)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/prices", wrapper.PutAdminPaymentsPrices)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/limits", wrapper.PutAdminPaymentsLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/features", wrapper.PutAdminPaymentsFeatures)
@@ -13805,6 +13876,122 @@ func (response GetAdminPayments500JSONResponse) VisitGetAdminPaymentsResponse(w 
 	return err
 }
 
+type PutAdminPaymentsAudienceRequestObject struct {
+	Body *PutAdminPaymentsAudienceJSONRequestBody
+}
+
+type PutAdminPaymentsAudienceResponseObject interface {
+	VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymentsAudience200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymentsAudience200JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience400JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsAudience400JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience401JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsAudience401JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience403JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsAudience403JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience413JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsAudience413JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymentsAudience429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymentsAudience429ResponseHeaders
+}
+
+func (response PutAdminPaymentsAudience429JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsAudience500JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsAudience500JSONResponse) VisitPutAdminPaymentsAudienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutAdminPaymentsFeaturesRequestObject struct {
 	Body *PutAdminPaymentsFeaturesJSONRequestBody
 }
@@ -14153,17 +14340,17 @@ func (response PutAdminPaymentsPrices500JSONResponse) VisitPutAdminPaymentsPrice
 	return err
 }
 
-type PutAdminPaymentsSwitchRequestObject struct {
-	Body *PutAdminPaymentsSwitchJSONRequestBody
+type PutAdminPaymentsTestAccountsRequestObject struct {
+	Body *PutAdminPaymentsTestAccountsJSONRequestBody
 }
 
-type PutAdminPaymentsSwitchResponseObject interface {
-	VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error
+type PutAdminPaymentsTestAccountsResponseObject interface {
+	VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error
 }
 
-type PutAdminPaymentsSwitch200JSONResponse AdminPaymentsResponse
+type PutAdminPaymentsTestAccounts200JSONResponse AdminPaymentsResponse
 
-func (response PutAdminPaymentsSwitch200JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts200JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14175,9 +14362,9 @@ func (response PutAdminPaymentsSwitch200JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch400JSONResponse ErrorResponse
+type PutAdminPaymentsTestAccounts400JSONResponse ErrorResponse
 
-func (response PutAdminPaymentsSwitch400JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts400JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14189,9 +14376,9 @@ func (response PutAdminPaymentsSwitch400JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch401JSONResponse ErrorResponse
+type PutAdminPaymentsTestAccounts401JSONResponse ErrorResponse
 
-func (response PutAdminPaymentsSwitch401JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts401JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14203,9 +14390,9 @@ func (response PutAdminPaymentsSwitch401JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch403JSONResponse ErrorResponse
+type PutAdminPaymentsTestAccounts403JSONResponse ErrorResponse
 
-func (response PutAdminPaymentsSwitch403JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts403JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14217,9 +14404,9 @@ func (response PutAdminPaymentsSwitch403JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch413JSONResponse ErrorResponse
+type PutAdminPaymentsTestAccounts413JSONResponse ErrorResponse
 
-func (response PutAdminPaymentsSwitch413JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts413JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14231,16 +14418,16 @@ func (response PutAdminPaymentsSwitch413JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch429ResponseHeaders struct {
+type PutAdminPaymentsTestAccounts429ResponseHeaders struct {
 	RetryAfter *string
 }
 
-type PutAdminPaymentsSwitch429JSONResponse struct {
+type PutAdminPaymentsTestAccounts429JSONResponse struct {
 	Body    ErrorResponse
-	Headers PutAdminPaymentsSwitch429ResponseHeaders
+	Headers PutAdminPaymentsTestAccounts429ResponseHeaders
 }
 
-func (response PutAdminPaymentsSwitch429JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts429JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14255,9 +14442,9 @@ func (response PutAdminPaymentsSwitch429JSONResponse) VisitPutAdminPaymentsSwitc
 	return err
 }
 
-type PutAdminPaymentsSwitch500JSONResponse ErrorResponse
+type PutAdminPaymentsTestAccounts500JSONResponse ErrorResponse
 
-func (response PutAdminPaymentsSwitch500JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+func (response PutAdminPaymentsTestAccounts500JSONResponse) VisitPutAdminPaymentsTestAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -25555,6 +25742,9 @@ type StrictServerInterface interface {
 	// GetAdminPayments The payments' settings, payment ways and counts
 	// (GET /api/admin/v1/payments)
 	GetAdminPayments(ctx context.Context, request GetAdminPaymentsRequestObject) (GetAdminPaymentsResponseObject, error)
+	// PutAdminPaymentsAudience Choose whom payments are on for
+	// (PUT /api/admin/v1/payments/audience)
+	PutAdminPaymentsAudience(ctx context.Context, request PutAdminPaymentsAudienceRequestObject) (PutAdminPaymentsAudienceResponseObject, error)
 	// PutAdminPaymentsFeatures Save which features are Premium-only
 	// (PUT /api/admin/v1/payments/features)
 	PutAdminPaymentsFeatures(ctx context.Context, request PutAdminPaymentsFeaturesRequestObject) (PutAdminPaymentsFeaturesResponseObject, error)
@@ -25564,9 +25754,9 @@ type StrictServerInterface interface {
 	// PutAdminPaymentsPrices Save the website's prices
 	// (PUT /api/admin/v1/payments/prices)
 	PutAdminPaymentsPrices(ctx context.Context, request PutAdminPaymentsPricesRequestObject) (PutAdminPaymentsPricesResponseObject, error)
-	// PutAdminPaymentsSwitch Turn payments on or off
-	// (PUT /api/admin/v1/payments/switch)
-	PutAdminPaymentsSwitch(ctx context.Context, request PutAdminPaymentsSwitchRequestObject) (PutAdminPaymentsSwitchResponseObject, error)
+	// PutAdminPaymentsTestAccounts Save the test accounts
+	// (PUT /api/admin/v1/payments/test-accounts)
+	PutAdminPaymentsTestAccounts(ctx context.Context, request PutAdminPaymentsTestAccountsRequestObject) (PutAdminPaymentsTestAccountsResponseObject, error)
 	// GetAdminSettings Settings
 	// (GET /api/admin/v1/settings)
 	GetAdminSettings(ctx context.Context, request GetAdminSettingsRequestObject) (GetAdminSettingsResponseObject, error)
@@ -26498,6 +26688,37 @@ func (sh *strictHandler) GetAdminPayments(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// PutAdminPaymentsAudience operation middleware
+func (sh *strictHandler) PutAdminPaymentsAudience(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsAudienceRequestObject
+
+	var body PutAdminPaymentsAudienceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymentsAudience(ctx, request.(PutAdminPaymentsAudienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymentsAudience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymentsAudienceResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsAudienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PutAdminPaymentsFeatures operation middleware
 func (sh *strictHandler) PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request) {
 	var request PutAdminPaymentsFeaturesRequestObject
@@ -26591,11 +26812,11 @@ func (sh *strictHandler) PutAdminPaymentsPrices(w http.ResponseWriter, r *http.R
 	}
 }
 
-// PutAdminPaymentsSwitch operation middleware
-func (sh *strictHandler) PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request) {
-	var request PutAdminPaymentsSwitchRequestObject
+// PutAdminPaymentsTestAccounts operation middleware
+func (sh *strictHandler) PutAdminPaymentsTestAccounts(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsTestAccountsRequestObject
 
-	var body PutAdminPaymentsSwitchJSONRequestBody
+	var body PutAdminPaymentsTestAccountsJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -26603,18 +26824,18 @@ func (sh *strictHandler) PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.R
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.PutAdminPaymentsSwitch(ctx, request.(PutAdminPaymentsSwitchRequestObject))
+		return sh.ssi.PutAdminPaymentsTestAccounts(ctx, request.(PutAdminPaymentsTestAccountsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PutAdminPaymentsSwitch")
+		handler = middleware(handler, "PutAdminPaymentsTestAccounts")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PutAdminPaymentsSwitchResponseObject); ok {
-		if err := validResponse.VisitPutAdminPaymentsSwitchResponse(w); err != nil {
+	} else if validResponse, ok := response.(PutAdminPaymentsTestAccountsResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsTestAccountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

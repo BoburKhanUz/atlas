@@ -153,7 +153,7 @@ func TestAFailedCheckIsAnalysedAgainForANewUnit(t *testing.T) {
 	w.advisorOn(true)
 	w.paymentsOn(w.token)
 	w.is(w.do(checkAction(w.m, failed, "retry", nil)), http.StatusForbidden, "PREMIUM_REQUIRED")
-	w.is(w.putPayments(w.token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
+	w.audience(w.token, "off")
 	if w.checksCharged() != 0 {
 		t.Errorf("%d units taken by refused retries", w.checksCharged())
 	}

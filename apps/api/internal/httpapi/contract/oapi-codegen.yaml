@@ -131,7 +131,8 @@ output-options:
     - startBillingCheckout
     - getBillingOrder
     - getAdminPayments
-    - putAdminPaymentsSwitch
+    - putAdminPaymentsAudience
+    - putAdminPaymentsTestAccounts
     - putAdminPaymentsPrices
     - putAdminPaymentsLimits
     - putAdminPaymentsFeatures

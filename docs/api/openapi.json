@@ -9410,7 +9410,7 @@
         "properties": {
           "paymentsEnabled": {
             "type": "boolean",
-            "description": "The admin panel's payments switch is on: show the paywall."
+            "description": "Payments are on for the caller (for everyone, or the caller is a test account while the audience is listed): show the paywall."
           },
           "tier": {
             "type": "string",
@@ -10170,8 +10170,9 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "enabled",
-          "switchStored",
+          "audience",
+          "audienceStored",
+          "testAccounts",
           "monthlyTiyin",
           "yearlyTiyin",
           "trialDays",
@@ -10183,13 +10184,29 @@
           "policy"
         ],
         "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "Payments are on now (the switch is on and both prices are set)."
+          "audience": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentsAudience"
+              }
+            ],
+            "description": "Whom payments are on for now: off until both prices are set, and off on staging when everyone is stored."
           },
-          "switchStored": {
-            "type": "boolean",
-            "description": "The switch is saved on (it takes effect only with both prices)."
+          "audienceStored": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentsAudience"
+              }
+            ],
+            "description": "The audience as saved."
+          },
+          "testAccounts": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/AdminPaymentsTestAccount"
+            },
+            "description": "The test accounts: payments are on for them while the audience is listed, and only their test purchases (Apple's Sandbox, Google's test purchases) are taken and give Premium."
           },
           "monthlyTiyin": {
             "anyOf": [
@@ -10316,15 +10333,64 @@
           }
         }
       },
-      "AdminPaymentsSwitchRequest": {
+      "PaymentsAudience": {
+        "type": "string",
+        "enum": [
+          "off",
+          "listed",
+          "everyone"
+        ],
+        "description": "Whom payments are on for: nobody, the test accounts only, or every account."
+      },
+      "AdminPaymentsTestAccount": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "enabled"
+          "id",
+          "contact"
         ],
         "properties": {
-          "enabled": {
-            "type": "boolean"
+          "id": {
+            "type": "string",
+            "description": "The user's id."
+          },
+          "contact": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account's e-mail or phone, masked; null when the account no longer exists."
+          }
+        }
+      },
+      "AdminPaymentsAudienceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/PaymentsAudience"
+          }
+        }
+      },
+      "AdminPaymentsTestAccountsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userIds"
+        ],
+        "description": "The whole list: it replaces the saved one; empty clears it.",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{1,64}$"
+            }
           }
         }
       },
@@ -10423,7 +10489,8 @@
           "startsAt",
           "endsAt",
           "autoRenew",
-          "updatedAt"
+          "updatedAt",
+          "test"
         ],
         "properties": {
           "id": {
@@ -10467,6 +10534,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "A store's test purchase: it gives Premium only while its account is a test account, and counts in no number."
           }
         }
       },
@@ -10510,7 +10581,8 @@
           "kind",
           "source",
           "endsAt",
-          "at"
+          "at",
+          "test"
         ],
         "properties": {
           "kind": {
@@ -10544,6 +10616,10 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Of a store's test purchase."
           }
         }
       },
@@ -10558,6 +10634,7 @@
           "endsAt",
           "autoRenew",
           "trialUsed",
+          "test",
           "events"
         ],
         "properties": {
@@ -10603,6 +10680,10 @@
           },
           "trialUsed": {
             "type": "boolean"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "The state is of a store's test purchase (it counts while the account is a test account)."
           },
           "events": {
             "type": "array",
@@ -11671,7 +11752,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.8.1"
+    "version": "0.9.0"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -23721,7 +23802,7 @@
           }
         ],
         "summary": "The caller's Premium, limits and locked features",
-        "description": "What the caller may use now and what Premium would add. While the payments switch is off nothing is locked for anyone; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server's own limits).",
+        "description": "What the caller may use now and what Premium would add. While payments are off for the caller nothing is locked; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server's own limits).",
         "responses": {
           "200": {
             "content": {
@@ -23825,7 +23906,7 @@
           }
         ],
         "summary": "Start the 7-day free trial",
-        "description": "Once per account, while payments are on, for an account that is not Premium now. No body.",
+        "description": "Once per account, while payments are on for it, for an account that is not Premium now. No body.",
         "responses": {
           "201": {
             "content": {
@@ -23912,7 +23993,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED (FEATURE_DISABLED: payments are off)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED (FEATURE_DISABLED: payments are off for the caller)",
             "x-error-codes": [
               "MAINTENANCE",
               "FEATURE_DISABLED"
@@ -23944,7 +24025,7 @@
           }
         ],
         "summary": "Verify a Google Play subscription purchase and apply it",
-        "description": "The server asks the Play Developer API for the purchase (purchases.subscriptionsv2), checks the package, the product and the account token, acknowledges it and records it. Idempotent.",
+        "description": "The server asks the Play Developer API for the purchase (purchases.subscriptionsv2), checks the package, the product and the account token, acknowledges it and records it. A test purchase (by Google's own answer) is taken only from a test account (PURCHASE_INVALID otherwise). Idempotent.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24101,7 +24182,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off for the caller; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
               "FEATURE_DISABLED",
@@ -24134,7 +24215,7 @@
           }
         ],
         "summary": "Verify an App Store subscription transaction and apply it",
-        "description": "The server verifies the signed transaction (its certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment, the product and the account token) and records it. Idempotent; an older transaction than the one recorded changes nothing.",
+        "description": "The server verifies the signed transaction (its certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment, the product and the account token) and records it. A transaction of Apple's Sandbox is taken only from a test account (PURCHASE_INVALID otherwise). Idempotent; an older transaction than the one recorded changes nothing.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24291,7 +24372,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off for the caller; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
               "FEATURE_DISABLED",
@@ -24481,7 +24562,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off for the caller; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
               "FEATURE_DISABLED",
@@ -24505,9 +24586,14 @@
         "tags": [
           "billing"
         ],
-        "security": [],
+        "security": [
+          {},
+          {
+            "cookieAuth": []
+          }
+        ],
         "summary": "What the website sells: prices, trial, Premium features, payment ways",
-        "description": "Public, for the website; never cached (the owner's changes show at once). A mobile client (X-Atlas-Client: mobile) or a bearer token is refused with FORBIDDEN: the apps sell only through their stores.",
+        "description": "Public, for the website: what everyone may buy, or for a caller signed in with the web cookies what they may; never cached (the owner's changes show at once). A mobile client (X-Atlas-Client: mobile) or a bearer token is refused with FORBIDDEN: the apps sell only through their stores.",
         "responses": {
           "200": {
             "content": {
@@ -24679,7 +24765,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the provider is not configured)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off for the caller; PAYMENT_UNAVAILABLE: the provider is not configured)",
             "x-error-codes": [
               "MAINTENANCE",
               "FEATURE_DISABLED",
@@ -25032,7 +25118,7 @@
         ],
         "x-admin-role": "admin",
         "summary": "The payments' settings, payment ways and counts",
-        "description": "Obuna va to\u2018lovlar (B11): the switch, the prices, the limits per tier, which features are Premium-only, which payment ways the server is configured for (never a key) and the Premium counts. Either role.",
+        "description": "Obuna va to‘lovlar (B11): whom payments are on for, the test accounts, the prices, the limits per tier, which features are Premium-only, which payment ways the server is configured for (never a key) and the Premium counts. Either role.",
         "responses": {
           "200": {
             "content": {
@@ -25073,9 +25159,9 @@
         }
       }
     },
-    "/api/admin/v1/payments/switch": {
+    "/api/admin/v1/payments/audience": {
       "put": {
-        "operationId": "putAdminPaymentsSwitch",
+        "operationId": "putAdminPaymentsAudience",
         "tags": [
           "admin"
         ],
@@ -25085,13 +25171,138 @@
           }
         ],
         "x-admin-role": "super_admin",
-        "summary": "Turn payments on or off",
-        "description": "Turning on is refused (VALIDATION_ERROR on enabled) until both prices are saved. Takes effect within 15 seconds on every server. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "summary": "Choose whom payments are on for",
+        "description": "listed and everyone are refused (VALIDATION_ERROR on audience) until both prices are saved; everyone is refused on staging, which takes no real money. Takes effect within 15 seconds on every server. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminPaymentsSwitchRequest"
+                "$ref": "#/components/schemas/AdminPaymentsAudienceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Saved: the payments' settings as now in force"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments/test-accounts": {
+      "put": {
+        "operationId": "putAdminPaymentsTestAccounts",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Save the test accounts",
+        "description": "Replaces the list of at most 20 accounts, each named by its user id once; an id no user has is refused (VALIDATION_ERROR on userIds.n). An account taken off the list loses the Premium of its test purchases at once and keeps the Premium it paid for. Takes effect within 15 seconds on every server. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentsTestAccountsRequest"
               }
             }
           },

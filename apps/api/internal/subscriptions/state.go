@@ -4,8 +4,8 @@
 // limits of their tier, the Premium-only features).
 //
 // Premium is computed from the grants at the time it is asked: no job
-// expires anything. While the admin panel's payments switch is off,
-// nothing here changes what anybody may use.
+// expires anything. While payments are off for an account (the admin
+// panel's audience, ADR 0023), nothing here changes what it may use.
 package subscriptions
 
 import (
@@ -22,6 +22,17 @@ const (
 	Payme      Source = "payme"
 	GooglePlay Source = "google_play"
 	AppStore   Source = "app_store"
+)
+
+// Environment is where a grant's money came from.
+type Environment string
+
+const (
+	// Production: real money (or the trial, which takes none).
+	Production Environment = "production"
+	// Sandbox: a store's test purchase (Apple's Sandbox, Google's test
+	// purchase). It counts only for a test account (ADR 0023).
+	Sandbox Environment = "sandbox"
 )
 
 // Plan is how long a paid grant runs.
@@ -57,6 +68,8 @@ type Grant struct {
 	AutoRenew bool
 	// RevokedAt is when the grant was taken back; nil while it stands.
 	RevokedAt *time.Time
+	// Test: a test purchase's.
+	Test bool
 }
 
 func (g Grant) active() bool { return g.RevokedAt == nil }
@@ -85,6 +98,8 @@ type Status struct {
 	Plan      *Plan
 	EndsAt    *time.Time
 	AutoRenew bool
+	// Test: that grant is a test purchase's.
+	Test bool
 	// TrialUsed: the account had its trial.
 	TrialUsed bool
 }
@@ -125,6 +140,7 @@ func StatusOf(grants []Grant, now time.Time) Status {
 		}
 		end := chainEnd(grants, now)
 		st.Source, st.Plan, st.EndsAt, st.AutoRenew = &decisive.Source, &decisive.Plan, &end, decisive.AutoRenew
+		st.Test = decisive.Test
 		return st
 	}
 	var last *Grant
@@ -146,7 +162,7 @@ func StatusOf(grants []Grant, now time.Time) Status {
 		st.State = StateRefunded
 	}
 	end := last.end()
-	st.Source, st.Plan, st.EndsAt = &last.Source, &last.Plan, &end
+	st.Source, st.Plan, st.EndsAt, st.Test = &last.Source, &last.Plan, &end, last.Test
 	return st
 }
 

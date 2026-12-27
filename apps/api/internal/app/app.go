@@ -174,7 +174,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	// configuration names.
 	monitor := ai.NewMonitor(log, string(cfg.Env))
 	records := aicalls.New(pool, log)
-	settings := appsettings.New(pool, log)
+	settings := appsettings.New(pool, log, cfg.Env)
 	// The mobile app's version policy and maintenance mode
 	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
 	// app; a Super Admin's save reads it again at once. The payments'
@@ -288,7 +288,7 @@ func newStores(cfg config.Config, subs *subscriptions.Service, log *slog.Logger)
 	p := cfg.Payments
 	if account := p.GooglePlayServiceAccount; account != nil {
 		var err error
-		google, err = stores.NewGooglePlay(account.ClientEmail, account.PrivateKey, account.TokenURI, p.GooglePlayPackage, stores.GooglePlayAPI, client, stores.GoogleTakes{Real: p.GoogleRealPurchases, Test: p.GoogleTestPurchases}, time.Now)
+		google, err = stores.NewGooglePlay(account.ClientEmail, account.PrivateKey, account.TokenURI, p.GooglePlayPackage, stores.GooglePlayAPI, client, p.GoogleRealPurchases, time.Now)
 		if err != nil {
 			return nil, err
 		}
@@ -539,7 +539,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		return code
 	}
 	sender := mail.New(cfg.Mail)
-	settings := appsettings.New(pool, log)
+	settings := appsettings.New(pool, log, cfg.Env)
 	centre := admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI))
 	// The uploads' analyses (B12): the providers the configuration names,
 	// every call told to the monitoring and kept as a call record, the admin

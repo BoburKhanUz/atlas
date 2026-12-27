@@ -312,7 +312,7 @@ func TestAGoogleRefundLeavesTheUsersOtherPurchasesAlone(t *testing.T) {
 		other.ExternalID, other.StoreState, other.AutoRenew = "gp-order-other", "SUBSCRIPTION_STATE_ACTIVE", true
 		other.EndsAt = app.EndsAt.AddDate(0, 1, 0)
 		apple := subscriptions.StoreWord{
-			Source: subscriptions.AppStore, ExternalID: "2000000000000001", ProductID: "uz.lookly.premium.yearly", Plan: subscriptions.PlanYearly,
+			Environment: subscriptions.Production, Source: subscriptions.AppStore, ExternalID: "2000000000000001", ProductID: "uz.lookly.premium.yearly", Plan: subscriptions.PlanYearly,
 			StartsAt: app.StartsAt, EndsAt: app.StartsAt.AddDate(1, 0, 0), AutoRenew: true, StoreState: "transaction", SignedAt: now,
 		}
 		for _, w := range []subscriptions.StoreWord{app, other, apple} {
@@ -357,7 +357,7 @@ func TestALateGoogleRefundOfAReplacedPeriodKeepsTheRenewal(t *testing.T) {
 	// The refund changes nothing, so Google will not send it again: the
 	// server logs it (without the purchase token) to leave a trace.
 	var logs bytes.Buffer
-	logged := subscriptions.New(pool, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+	logged := subscriptions.New(pool, unsetPolicy{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 	if known, err := logged.ApplyStoreToKnown(context.Background(), refund); err != nil || !known {
 		t.Fatalf("the refund: known %v, %v", known, err)
 	}
@@ -465,7 +465,7 @@ func TestAnOlderAppleRevocationStaysOlder(t *testing.T) {
 	now := time.Now().UTC()
 	start := now.Add(-time.Minute).Truncate(time.Second)
 	newer := subscriptions.StoreWord{
-		Source: subscriptions.AppStore, ExternalID: "2000000000000002", ProductID: "uz.lookly.premium.monthly", Plan: subscriptions.PlanMonthly,
+		Environment: subscriptions.Production, Source: subscriptions.AppStore, ExternalID: "2000000000000002", ProductID: "uz.lookly.premium.monthly", Plan: subscriptions.PlanMonthly,
 		StartsAt: start, EndsAt: start.AddDate(0, 1, 0), AutoRenew: true, StoreState: "transaction", SignedAt: now,
 	}
 	if _, err := s.ApplyStoreWord(context.Background(), user, newer, false); err != nil {
@@ -496,7 +496,7 @@ func TestAnOlderAppleRevocationStaysOlder(t *testing.T) {
 func revokedWords(revoked, staleRead time.Time) (refund, stale subscriptions.StoreWord) {
 	start := time.Now().Add(-time.Hour).Truncate(time.Second).UTC()
 	stale = subscriptions.StoreWord{
-		Source: subscriptions.GooglePlay, ExternalID: "gp-revoked-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
+		Environment: subscriptions.Production, Source: subscriptions.GooglePlay, ExternalID: "gp-revoked-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
 		StartsAt: start, EndsAt: start.AddDate(0, 1, 0), StoreState: "SUBSCRIPTION_STATE_ACTIVE", AutoRenew: true, SignedAt: staleRead,
 	}
 	refund = stale
@@ -587,7 +587,7 @@ func TestAGoogleRevocationReadTwiceAfterItIsKept(t *testing.T) {
 func lapsedWords(refundRead time.Time) (refund, later subscriptions.StoreWord) {
 	start := time.Now().Add(-time.Hour).Truncate(time.Second).UTC()
 	refund = subscriptions.StoreWord{
-		Source: subscriptions.GooglePlay, ExternalID: "gp-lapsed-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
+		Environment: subscriptions.Production, Source: subscriptions.GooglePlay, ExternalID: "gp-lapsed-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
 		StartsAt: start, EndsAt: start.AddDate(0, 1, 0), StoreState: "SUBSCRIPTION_STATE_EXPIRED", SignedAt: refundRead,
 		RevokedAt: &refundRead, Lapsed: true,
 	}
@@ -709,7 +709,7 @@ func TestALateGoogleRefundMargin(t *testing.T) {
 func keptPeriodRefund(storeState string, end, refundRead time.Time, lapsed bool) (refund, recovered subscriptions.StoreWord) {
 	start := time.Now().AddDate(0, -2, 0).Truncate(time.Second).UTC()
 	refund = subscriptions.StoreWord{
-		Source: subscriptions.GooglePlay, ExternalID: "gp-kept-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
+		Environment: subscriptions.Production, Source: subscriptions.GooglePlay, ExternalID: "gp-kept-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
 		StartsAt: start, EndsAt: end, StoreState: storeState, SignedAt: refundRead, RevokedAt: &refundRead, Lapsed: lapsed,
 	}
 	recovered = refund

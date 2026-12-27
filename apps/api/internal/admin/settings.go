@@ -105,7 +105,14 @@ func (s *SettingsService) save(ctx context.Context, who Identity, values map[str
 			if refusal := policyRefusal(stored, values, s.service.now()); refusal != nil {
 				return refusal
 			}
-			if refusal := billingRefusal(stored, values); refusal != nil {
+			if refusal := billingRefusal(stored, values, s.settings.PublicSales()); refusal != nil {
+				return refusal
+			}
+			refusal, err := testAccountsRefusal(ctx, q, values)
+			if err != nil {
+				return err
+			}
+			if refusal != nil {
 				return refusal
 			}
 		}

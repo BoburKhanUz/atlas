@@ -31,11 +31,11 @@ func (q *Queries) EnsureSubscriptionAccount(ctx context.Context, arg EnsureSubsc
 
 const insertSubscription = `-- name: InsertSubscription :one
 INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId",
-                            "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt")
+                            "storeState", "storeSignedAt", "revokedAt", environment, "createdAt", "updatedAt")
 VALUES ($1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11, $12,
-        $13, atlas_now() AT TIME ZONE 'UTC', atlas_now() AT TIME ZONE 'UTC')
-RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt"
+        $13, $14, atlas_now() AT TIME ZONE 'UTC', atlas_now() AT TIME ZONE 'UTC')
+RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment
 `
 
 type InsertSubscriptionParams struct {
@@ -52,6 +52,7 @@ type InsertSubscriptionParams struct {
 	StoreState    *string
 	StoreSignedAt *time.Time
 	RevokedAt     *time.Time
+	Environment   string
 }
 
 func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscriptionParams) (Subscription, error) {
@@ -69,6 +70,7 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		arg.StoreState,
 		arg.StoreSignedAt,
 		arg.RevokedAt,
+		arg.Environment,
 	)
 	var i Subscription
 	err := row.Scan(
@@ -87,6 +89,7 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Environment,
 	)
 	return i, err
 }
@@ -121,10 +124,12 @@ func (q *Queries) InsertSubscriptionEvent(ctx context.Context, arg InsertSubscri
 const latestPremiumEnd = `-- name: LatestPremiumEnd :one
 SELECT max("endsAt")::timestamptz AS ends_at FROM "Subscription"
  WHERE "userId" = $1::text AND state = 'active' AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
+   AND environment = 'production'
 `
 
 // The end of the user's last active grant that has not ended: a website
-// payment made meanwhile starts there. Null when none.
+// payment made meanwhile starts there. Null when none. A test purchase's is
+// left out: a period paid for never waits for a test one to end.
 func (q *Queries) LatestPremiumEnd(ctx context.Context, userID string) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, latestPremiumEnd, userID)
 	var ends_at pgtype.Timestamptz
@@ -137,7 +142,7 @@ UPDATE "Subscription"
    SET state = 'revoked', "revokedAt" = atlas_now() AT TIME ZONE 'UTC', "autoRenew" = false,
        "updatedAt" = atlas_now() AT TIME ZONE 'UTC'
  WHERE id = $1 AND state = 'active'
-RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt"
+RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment
 `
 
 // Takes a grant back (a refund): it gives no Premium from now on.
@@ -160,12 +165,13 @@ func (q *Queries) RevokeSubscription(ctx context.Context, id string) (Subscripti
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Environment,
 	)
 	return i, err
 }
 
 const runningWebsiteSubscriptionsOfUser = `-- name: RunningWebsiteSubscriptionsOfUser :many
-SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt" FROM "Subscription"
+SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment FROM "Subscription"
  WHERE "userId" = $1::text AND source IN ('click', 'payme') AND state = 'active'
    AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
  ORDER BY "startsAt", id
@@ -199,6 +205,7 @@ func (q *Queries) RunningWebsiteSubscriptionsOfUser(ctx context.Context, userID 
 			&i.RevokedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Environment,
 		); err != nil {
 			return nil, err
 		}
@@ -222,17 +229,20 @@ func (q *Queries) StoreTokenOfUser(ctx context.Context, userID string) (pgtype.U
 }
 
 const subscriptionByExternal = `-- name: SubscriptionByExternal :one
-SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt" FROM "Subscription" WHERE source = $1 AND "externalId" = $2 FOR UPDATE
+SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment FROM "Subscription"
+ WHERE source = $1 AND environment = $2 AND "externalId" = $3
+   FOR UPDATE
 `
 
 type SubscriptionByExternalParams struct {
-	Source     string
-	ExternalID *string
+	Source      string
+	Environment string
+	ExternalID  *string
 }
 
 // The grant a purchase or an order made, locked until the transaction ends.
 func (q *Queries) SubscriptionByExternal(ctx context.Context, arg SubscriptionByExternalParams) (Subscription, error) {
-	row := q.db.QueryRow(ctx, subscriptionByExternal, arg.Source, arg.ExternalID)
+	row := q.db.QueryRow(ctx, subscriptionByExternal, arg.Source, arg.Environment, arg.ExternalID)
 	var i Subscription
 	err := row.Scan(
 		&i.ID,
@@ -250,14 +260,16 @@ func (q *Queries) SubscriptionByExternal(ctx context.Context, arg SubscriptionBy
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Environment,
 	)
 	return i, err
 }
 
 const subscriptionEventsOfUser = `-- name: SubscriptionEventsOfUser :many
-SELECT id, "subscriptionId", kind, source, "endsAt", at FROM "SubscriptionEvent"
- WHERE "userId" = $1::text
- ORDER BY at DESC, id DESC
+SELECT e.id, e."subscriptionId", e.kind, e.source, e."endsAt", e.at, coalesce(s.environment = 'sandbox', false)::boolean AS test
+  FROM "SubscriptionEvent" e LEFT JOIN "Subscription" s ON s.id = e."subscriptionId"
+ WHERE e."userId" = $1::text
+ ORDER BY e.at DESC, e.id DESC
  LIMIT $2
 `
 
@@ -273,9 +285,11 @@ type SubscriptionEventsOfUserRow struct {
 	Source         string
 	EndsAt         *time.Time
 	At             time.Time
+	Test           bool
 }
 
-// The user's history, newest first.
+// The user's history, newest first; test says the grant is a test
+// purchase's.
 func (q *Queries) SubscriptionEventsOfUser(ctx context.Context, arg SubscriptionEventsOfUserParams) ([]SubscriptionEventsOfUserRow, error) {
 	rows, err := q.db.Query(ctx, subscriptionEventsOfUser, arg.UserID, arg.RowLimit)
 	if err != nil {
@@ -292,6 +306,7 @@ func (q *Queries) SubscriptionEventsOfUser(ctx context.Context, arg Subscription
 			&i.Source,
 			&i.EndsAt,
 			&i.At,
+			&i.Test,
 		); err != nil {
 			return nil, err
 		}
@@ -319,16 +334,23 @@ func (q *Queries) SubscriptionNow(ctx context.Context) (pgtype.Timestamptz, erro
 }
 
 const subscriptionsOfUser = `-- name: SubscriptionsOfUser :many
-SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt" FROM "Subscription" WHERE "userId" = $1::text
+SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment FROM "Subscription" WHERE "userId" = $1::text
+   AND (environment = 'production' OR $2::boolean)
  ORDER BY "endsAt" DESC, id DESC
  LIMIT 200
 `
 
+type SubscriptionsOfUserParams struct {
+	UserID      string
+	WithSandbox bool
+}
+
 // The user's grants, the latest ending first: what decides the user's state
 // (a user has a few: one per website payment, one per store subscription,
-// one trial).
-func (q *Queries) SubscriptionsOfUser(ctx context.Context, userID string) ([]Subscription, error) {
-	rows, err := q.db.Query(ctx, subscriptionsOfUser, userID)
+// one trial). A test purchase's grant is left out unless with_sandbox: it
+// counts only while the account is one of the test accounts (ADR 0023).
+func (q *Queries) SubscriptionsOfUser(ctx context.Context, arg SubscriptionsOfUserParams) ([]Subscription, error) {
+	rows, err := q.db.Query(ctx, subscriptionsOfUser, arg.UserID, arg.WithSandbox)
 	if err != nil {
 		return nil, err
 	}
@@ -352,6 +374,7 @@ func (q *Queries) SubscriptionsOfUser(ctx context.Context, userID string) ([]Sub
 			&i.RevokedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Environment,
 		); err != nil {
 			return nil, err
 		}
@@ -370,7 +393,7 @@ UPDATE "Subscription"
        "storeSignedAt" = $8, "revokedAt" = $9,
        "updatedAt" = atlas_now() AT TIME ZONE 'UTC'
  WHERE id = $10
-RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt"
+RETURNING id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment
 `
 
 type UpdateStoreSubscriptionParams struct {
@@ -418,6 +441,7 @@ func (q *Queries) UpdateStoreSubscription(ctx context.Context, arg UpdateStoreSu
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Environment,
 	)
 	return i, err
 }
@@ -439,13 +463,20 @@ SELECT EXISTS (
     SELECT 1 FROM "Subscription"
      WHERE "userId" = $1::text AND state = 'active'
        AND "startsAt" <= (atlas_now() AT TIME ZONE 'UTC') AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
+       AND (environment = 'production' OR $2::boolean)
 )::boolean AS premium
 `
 
+type UserIsPremiumParams struct {
+	UserID      string
+	WithSandbox bool
+}
+
 // Whether a grant of the user's holds now: read on every AI charge, every
-// upload and every Premium feature while payments are on.
-func (q *Queries) UserIsPremium(ctx context.Context, userID string) (bool, error) {
-	row := q.db.QueryRow(ctx, userIsPremium, userID)
+// upload and every Premium feature while payments are on. with_sandbox as
+// in SubscriptionsOfUser.
+func (q *Queries) UserIsPremium(ctx context.Context, arg UserIsPremiumParams) (bool, error) {
+	row := q.db.QueryRow(ctx, userIsPremium, arg.UserID, arg.WithSandbox)
 	var premium bool
 	err := row.Scan(&premium)
 	return premium, err

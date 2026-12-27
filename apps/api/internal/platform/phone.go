@@ -1,6 +1,9 @@
 package platform
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Uzbek phone numbers (B9, docs/plan/B9.md; owner decision of 2026-12-07:
 // +998 numbers only). A number is stored and answered as "+998" and 9
@@ -41,6 +44,18 @@ func NormalizeUzPhone(input string) (string, bool) {
 func ValidUzPhone(s string) bool {
 	n, ok := NormalizeUzPhone(s)
 	return ok && n == s
+}
+
+// MaskEmail is an address as the admin panel shows it where the whole one is
+// not needed: its first character and its domain ("a***@mail.uz"). Anything
+// that is not an address is masked whole.
+func MaskEmail(email string) string {
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 || at == len(email)-1 {
+		return "[email]"
+	}
+	_, size := utf8.DecodeRuneInString(email)
+	return email[:size] + "***" + email[at:]
 }
 
 // MaskPhone is a number as logs and error reports may carry it: the country

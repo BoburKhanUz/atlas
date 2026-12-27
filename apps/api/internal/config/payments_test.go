@@ -125,7 +125,7 @@ func TestEveryPaymentWayLoadsAndItsKeysStayHidden(t *testing.T) {
 	if !p.ClickConfigured() || !p.PaymeConfigured() || !p.GooglePlayConfigured() || !p.AppStoreConfigured() {
 		t.Fatalf("not every way is configured: %s", p)
 	}
-	if p.ClickServiceID != "12345" || p.ClickMerchantID != "6789" || p.PaymeMerchantID != "5e730e8e0b852a417aa49ceb" || p.AppleAppID != 1234567890 || p.AppleEnvironment != "Production" || p.GoogleTestPurchases {
+	if p.ClickServiceID != "12345" || p.ClickMerchantID != "6789" || p.PaymeMerchantID != "5e730e8e0b852a417aa49ceb" || p.AppleAppID != 1234567890 || p.AppleEnvironment != "Production" {
 		t.Errorf("loaded %+v", p)
 	}
 	var logged strings.Builder
@@ -222,22 +222,16 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 	if c.Payments.AppleEnvironment != "Sandbox" || c.Payments.PaymeCheckoutURL != "https://checkout.test.paycom.uz" {
 		t.Fatalf("got %+v", c.Payments)
 	}
-	// Google Play's test purchases are taken on staging, never in
-	// production.
 	vars := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://staging.lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
-	// Real ones are never taken on staging; development takes both.
-	for envName, want := range map[string]struct{ test, real bool }{
-		"staging":     {test: true},
-		"production":  {real: true},
-		"development": {test: true, real: true},
-	} {
+	// Google Play's real purchases are never taken on staging.
+	for envName, want := range map[string]bool{"staging": false, "production": true, "development": true} {
 		vars["LOOKLY_ENV"] = envName
 		c, err := config.Load(env(with(vars)))
 		if err != nil {
 			t.Fatalf("%s: %v", envName, err)
 		}
-		if p := c.Payments; p.GoogleTestPurchases != want.test || p.GoogleRealPurchases != want.real {
-			t.Errorf("Google's purchases on %s: test %v, real %v; want %+v", envName, p.GoogleTestPurchases, p.GoogleRealPurchases, want)
+		if p := c.Payments; p.GoogleRealPurchases != want {
+			t.Errorf("Google's real purchases on %s: %v, want %v", envName, p.GoogleRealPurchases, want)
 		}
 	}
 }
@@ -324,10 +318,10 @@ func TestProductionRefusesAPaymeCheckoutOtherThanTheLiveOne(t *testing.T) {
 	}
 }
 
-// Google Play's test purchases follow the environment alone (P0-E): no
-// variable the configuration reads can turn them on in production, so there
-// is no setting for production to refuse.
-func TestNoSettingTurnsOnGoogleTestPurchasesInProduction(t *testing.T) {
+// The stores' test purchases are taken from the admin panel's test accounts
+// only (ADR 0023): no variable the configuration reads can take them from
+// anybody else, so there is no setting for production to refuse.
+func TestNoSettingTakesTestPurchases(t *testing.T) {
 	t.Parallel()
 	vars := with(map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"})
 	read := map[string]bool{}
@@ -339,8 +333,8 @@ func TestNoSettingTurnsOnGoogleTestPurchasesInProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Payments.GooglePlayConfigured() || c.Payments.GoogleTestPurchases {
-		t.Fatalf("Google Play in production: configured %v, test purchases %v", c.Payments.GooglePlayConfigured(), c.Payments.GoogleTestPurchases)
+	if !c.Payments.GooglePlayConfigured() {
+		t.Fatal("Google Play is not configured")
 	}
 	for name := range read {
 		if strings.Contains(name, "TEST") || strings.Contains(name, "SANDBOX") || strings.Contains(name, "LICENSE") {

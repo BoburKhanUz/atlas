@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"lookly/internal/apierr"
@@ -17,6 +18,10 @@ var (
 	msgPurchaseField = i18n.T("Xarid ma’lumotlari noto‘g‘ri.", "The purchase details are not valid.", "Неверные данные покупки.")
 	msgPlatform      = i18n.T("Platformani tanlang: android yoki ios.", "Choose the platform: android or ios.", "Выберите платформу: android или ios.")
 	msgPurchases     = i18n.T("1 tadan 10 tagacha xarid yuboring.", "Send from 1 to 10 purchases.", "Отправьте от 1 до 10 покупок.")
+	msgAudience      = i18n.T("To‘lovlar kim uchun yoqilishini tanlang.", "Choose whom payments are on for.", "Выберите, для кого включены платежи.")
+	msgTestAccounts  = i18n.T("Sinov hisoblari 20 tadan oshmasin.", "There can be at most 20 test accounts.", "Тестовых аккаунтов может быть не больше 20.")
+	msgAccountID     = i18n.T("Foydalanuvchi ID’si noto‘g‘ri.", "The user ID is not valid.", "Неверный ID пользователя.")
+	msgAccountTwice  = i18n.T("Bu hisob ro‘yxatda bor.", "This account is already on the list.", "Этот аккаунт уже есть в списке.")
 	msgPlan          = i18n.T("Tarifni tanlang: oylik yoki yillik.", "Choose a plan: monthly or yearly.", "Выберите тариф: месячный или годовой.")
 	msgProvider      = i18n.T("To‘lov usulini tanlang: Click yoki Payme.", "Choose a payment method: Click or Payme.", "Выберите способ оплаты: Click или Payme.")
 	msgPrice         = i18n.T("Narx 1 000 dan 10 000 000 so‘mgacha butun so‘m bo‘lsin.",
@@ -139,14 +144,54 @@ func CheckoutBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-// AdminPaymentsSwitchBody is the body of PUT /api/admin/v1/payments/switch.
-func AdminPaymentsSwitchBody(raw []byte) ([]byte, *apierr.Error) {
+// AdminPaymentsAudienceBody is the body of PUT
+// /api/admin/v1/payments/audience.
+func AdminPaymentsAudienceBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]any{}
-	v.requiredBoolean(out, "enabled", msgFeatureSwitch)
+	allowed := make([]string, 0, len(appsettings.Audiences))
+	for _, a := range appsettings.Audiences {
+		allowed = append(allowed, string(a))
+	}
+	v.requiredChoice(out, "audience", allowed, msgAudience)
+	return v.result(out)
+}
+
+// AdminPaymentsTestAccountsBody is the body of PUT
+// /api/admin/v1/payments/test-accounts: the whole list, each account once.
+func AdminPaymentsTestAccountsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	items, ok := v.list("userIds", false)
+	if ok && len(items) > appsettings.MaxTestAccounts {
+		v.report("userIds", msgTestAccounts)
+		ok = false
+	}
+	if ok {
+		ids := make([]string, 0, len(items))
+		for i, item := range items {
+			var id string
+			name := "userIds." + strconv.Itoa(i)
+			if json.Unmarshal(item, &id) != nil {
+				id = ""
+			}
+			switch _, valid := appsettings.TestAccountsValue([]string{id}); {
+			case !valid:
+				v.report(name, msgAccountID)
+			case slices.Contains(ids, id):
+				v.report(name, msgAccountTwice)
+			default:
+				ids = append(ids, id)
+			}
+		}
+		out["userIds"] = ids
+	}
 	return v.result(out)
 }
 

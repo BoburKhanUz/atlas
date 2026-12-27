@@ -44,18 +44,19 @@ type Payments struct {
 	GooglePlayServiceAccount *GoogleServiceAccount // secret: holds a private key
 	GoogleRTDNAudience       string
 	GoogleRTDNServiceAccount string
-	// GoogleTestPurchases: Google Play's test purchases (licence testers)
-	// are taken; never in production, as Apple's Sandbox.
-	// GoogleRealPurchases: real ones are taken; never on staging, as
-	// Apple's Production. No variable sets them: LOOKLY_ENV alone does.
-	GoogleTestPurchases bool
+	// GoogleRealPurchases: Google Play's real purchases are taken; never
+	// on staging, as Apple's Production. No variable sets it: LOOKLY_ENV
+	// alone does. Test purchases (licence testers) are taken on every
+	// server from the admin panel's test accounts only, as Apple's Sandbox
+	// (ADR 0023).
 	GoogleRealPurchases bool
 
 	// App Store: the app's bundle id, Apple's root certificate (Apple Root
 	// CA - G3, the file from apple.com/certificateauthority, whose SHA-256
 	// the operator copies from that page into LOOKLY_APPLE_ROOT_CA_SHA256:
 	// required in production, checked whenever set), the environment the
-	// server takes purchases from, and the app's Apple id (checked on
+	// server takes purchases from (test accounts' Sandbox purchases are
+	// taken besides), and the app's Apple id (checked on
 	// production notifications).
 	AppleBundleID    string
 	AppleRootCA      *x509.Certificate
@@ -233,7 +234,7 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 				break
 			}
 			p.GooglePlayServiceAccount, p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount = account, audience, pusher
-			p.GoogleTestPurchases, p.GoogleRealPurchases = env != Production, env != Staging
+			p.GoogleRealPurchases = env != Staging
 		}
 	}
 

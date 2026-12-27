@@ -73,6 +73,34 @@ func TestWhatIsNotTheAppStoresIsRefused(t *testing.T) {
 	}
 }
 
+// The Sandbox's transactions are read on every server (the service takes
+// them from the test accounts only); production's only where the server is
+// set to Production, and no other environment's anywhere.
+func TestTheEnvironmentsOfATransaction(t *testing.T) {
+	t.Parallel()
+	chain := storestest.NewAppleChain(t, storestest.Options{})
+	now := time.Now()
+	for server, takes := range map[string]map[string]bool{
+		"Production": {"Production": true, "Sandbox": true, "Xcode": false, "": false},
+		"Sandbox":    {"Production": false, "Sandbox": true, "Xcode": false, "": false},
+	} {
+		v := stores.NewAppleVerifier(chain.Root, bundle, server, 42)
+		for environment, taken := range takes {
+			tx, err := v.Transaction(chain.Sign(t, storestest.Transaction(bundle, environment, "uz.lookly.premium.monthly", "1", "acct", now, now.AddDate(0, 1, 0))))
+			if taken && (err != nil || tx.Environment != environment) {
+				t.Errorf("%s, a transaction of %q: %q, %v", server, environment, tx.Environment, err)
+			}
+			if !taken && !errors.Is(err, stores.ErrInvalid) {
+				t.Errorf("%s, a transaction of %q: %v, want ErrInvalid", server, environment, err)
+			}
+			_, err = v.Renewal(chain.Sign(t, map[string]any{"originalTransactionId": "1", "environment": environment, "signedDate": now.UnixMilli()}))
+			if taken != (err == nil) {
+				t.Errorf("%s, renewal information of %q: %v", server, environment, err)
+			}
+		}
+	}
+}
+
 func TestANotificationOfAnotherAppIsNotOurs(t *testing.T) {
 	t.Parallel()
 	chain := storestest.NewAppleChain(t, storestest.Options{})
@@ -84,7 +112,10 @@ func TestANotificationOfAnotherAppIsNotOurs(t *testing.T) {
 	}{
 		{"ours", map[string]any{"appAppleId": 42, "bundleId": bundle, "environment": "Production"}, true},
 		{"another app id", map[string]any{"appAppleId": 43, "bundleId": bundle, "environment": "Production"}, false},
-		{"the sandbox", map[string]any{"appAppleId": 42, "bundleId": bundle, "environment": "Sandbox"}, false},
+		{"the sandbox, which names no app id", map[string]any{"bundleId": bundle, "environment": "Sandbox"}, true},
+		{"the sandbox of another bundle", map[string]any{"bundleId": "x.y", "environment": "Sandbox"}, false},
+		{"Xcode's own environment", map[string]any{"appAppleId": 42, "bundleId": bundle, "environment": "Xcode"}, false},
+		{"no environment", map[string]any{"appAppleId": 42, "bundleId": bundle}, false},
 		{"another bundle", map[string]any{"appAppleId": 42, "bundleId": "x.y", "environment": "Production"}, false},
 	} {
 		n := map[string]any{"notificationType": "DID_RENEW", "notificationUUID": "u", "signedDate": time.Now().UnixMilli(), "data": c.data}
@@ -98,7 +129,7 @@ func TestANotificationOfAnotherAppIsNotOurs(t *testing.T) {
 func TestGooglePlayIsAskedAsTheServiceAccount(t *testing.T) {
 	t.Parallel()
 	g := storestest.NewGoogle(t)
-	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, stores.GoogleTakes{Real: true}, time.Now)
+	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, true, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +210,8 @@ func (k keeper) StoreTokenOf(context.Context, string) (string, error) { return k
 func (k keeper) UserOfStoreToken(context.Context, string) (string, bool, error) {
 	return "", false, nil
 }
-func (k keeper) PaymentsEnabled(context.Context) bool { return true }
+func (k keeper) PaymentsEnabled(context.Context, string) bool { return true }
+func (k keeper) TestAccount(context.Context, string) bool     { return false }
 
 // A purchase token is a credential of the user's purchase: it is never in
 // an error or a log line, even when the request carrying it fails.
@@ -189,7 +221,7 @@ func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
 	g := storestest.NewGoogle(t)
 	now := time.Now()
 	g.SetSubscription(bundle, token, storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now.Add(-time.Minute), now.AddDate(0, 1, 0), true))
-	down, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{"/androidpublisher/"}}, stores.GoogleTakes{Real: true}, time.Now)
+	down, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{"/androidpublisher/"}}, true, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +234,7 @@ func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
 
 	// The acknowledgement fails after the purchase is recorded: the user has
 	// Premium, the failure is logged, without the token.
-	ackDown, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{":acknowledge"}}, stores.GoogleTakes{Real: true}, time.Now)
+	ackDown, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{":acknowledge"}}, true, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,14 +264,12 @@ func TestGooglePurchasesAreTakenByTheirKind(t *testing.T) {
 	test["testPurchase"] = map[string]any{}
 	g.SetSubscription(bundle, "tok-test", test)
 	g.SetSubscription(bundle, "tok-real", sub())
-	for name, takes := range map[string]stores.GoogleTakes{
-		"production": {Real: true}, "staging": {Test: true}, "development": {Real: true, Test: true}, "unset": {},
-	} {
-		play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, takes, time.Now)
+	for name, takesReal := range map[string]bool{"production": true, "staging": false} {
+		play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, takesReal, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for token, taken := range map[string]bool{"tok-test": takes.Test, "tok-real": takes.Real} {
+		for token, taken := range map[string]bool{"tok-test": true, "tok-real": takesReal} {
 			_, err := play.Subscription(context.Background(), token)
 			if taken && err != nil {
 				t.Errorf("%s, %s: %v, want it taken", name, token, err)

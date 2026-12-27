@@ -12,6 +12,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/config"
 	"lookly/internal/dbtest"
 	"lookly/internal/ratelimit"
 	"lookly/migrations"
@@ -38,7 +39,7 @@ func TestOnlyASuperAdminSavesSettingsItKnows(t *testing.T) {
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	reader := appsettings.New(pool, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	reader := appsettings.New(pool, slog.New(slog.NewJSONHandler(io.Discard, nil)), config.Test)
 	if _, err := pool.Exec(ctx, `INSERT INTO "AppSetting" (key, value) VALUES ('other.key', 'kept')`); err != nil {
 		t.Fatal(err)
 	}

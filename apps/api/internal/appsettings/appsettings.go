@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"lookly/internal/config"
 	"lookly/internal/platform"
 	"lookly/internal/store"
 )
@@ -210,13 +211,28 @@ type Settings struct {
 
 // Service reads the settings from the database.
 type Service struct {
-	q   *store.Queries
-	log *slog.Logger
+	q           *store.Queries
+	log         *slog.Logger
+	publicSales bool
 }
 
-// New returns a Service over the database.
-func New(db store.DBTX, log *slog.Logger) *Service {
-	return &Service{q: store.New(db), log: log}
+// New returns a Service over the database for a server in env: staging
+// never has payments on for everyone.
+func New(db store.DBTX, log *slog.Logger, env config.Env) *Service {
+	return &Service{q: store.New(db), log: log, publicSales: env != config.Staging}
+}
+
+// PublicSales says whether payments may be on for everyone here.
+func (s *Service) PublicSales() bool { return s.publicSales }
+
+// policyFrom is PolicyFrom on this server: an audience of everyone stored
+// where it cannot hold counts as off.
+func (s *Service) policyFrom(values map[string]string) Policy {
+	p := PolicyFrom(values)
+	if !s.publicSales && p.Billing.OnForEveryone() {
+		p.Billing.Audience = AudienceOff
+	}
+	return p
 }
 
 // values reads the stored values of keys (key → value).
@@ -300,7 +316,7 @@ func (s *Service) All(ctx context.Context) (Settings, error) {
 	support, invalidSupport := SupportFrom(values)
 	stores, invalidStores := StoresFrom(values)
 	s.logInvalid(ctx, append(invalidSupport, invalidStores...))
-	return Settings{Support: support, Stores: stores, MonthlyAIBudget: s.budgetFrom(ctx, values), Policy: PolicyFrom(values)}, nil
+	return Settings{Support: support, Stores: stores, MonthlyAIBudget: s.budgetFrom(ctx, values), Policy: s.policyFrom(values)}, nil
 }
 
 // Policy reads the mobile app's version policy and maintenance mode (the
@@ -310,5 +326,5 @@ func (s *Service) Policy(ctx context.Context) (Policy, error) {
 	if err != nil {
 		return Policy{}, fmt.Errorf("read the app policy: %w", err)
 	}
-	return PolicyFrom(values), nil
+	return s.policyFrom(values), nil
 }

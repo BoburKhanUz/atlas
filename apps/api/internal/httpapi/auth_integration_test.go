@@ -138,6 +138,9 @@ func (h *quickHasher) comparisons() int {
 }
 
 type apiOptions struct {
+	// env is the server's environment for the payments' settings (staging
+	// never sells to everyone): the test environment when empty.
+	env config.Env
 	// images replaces the image storage (a temporary directory).
 	images storage.Store
 	// media replaces the link signer; now, the clock the links are signed by.
@@ -216,6 +219,13 @@ func defaultPaymentKeys() payments.Keys {
 	}
 }
 
+func (o apiOptions) settingsEnv() config.Env {
+	if o.env == "" {
+		return config.Test
+	}
+	return o.env
+}
+
 // testStores is the stores' service of a test server over the fakes.
 func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *slog.Logger) *stores.Service {
 	t.Helper()
@@ -225,7 +235,7 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 		apple  *stores.AppleVerifier
 	)
 	p := config.Payments{GooglePlayPackage: testBundleID, GoogleRTDNAudience: testRTDNAudience, GoogleRTDNServiceAccount: testRTDNPusher,
-		AppleBundleID: testBundleID, AppleEnvironment: config.AppleSandbox, GoogleRealPurchases: true}
+		AppleBundleID: testBundleID, AppleEnvironment: config.AppleProduction, GoogleRealPurchases: true}
 	if o.storeConfig != nil {
 		p = *o.storeConfig
 	}
@@ -235,7 +245,7 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 			email, key = account.ClientEmail, account.PrivateKey
 		}
 		var err error
-		google, err = stores.NewGooglePlay(email, key, g.TokenURL(), p.GooglePlayPackage, g.APIURL(), g.Server.Client(), stores.GoogleTakes{Real: p.GoogleRealPurchases, Test: p.GoogleTestPurchases}, time.Now)
+		google, err = stores.NewGooglePlay(email, key, g.TokenURL(), p.GooglePlayPackage, g.APIURL(), g.Server.Client(), p.GoogleRealPurchases, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -378,7 +388,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
 	// timed by a fixed clock: a save reads it again at once. Premium's
 	// tiers read the payments' settings from it (B11).
-	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log), Now: func() time.Time { return statusStarted }, Log: log})
+	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log, o.settingsEnv()), Now: func() time.Time { return statusStarted }, Log: log})
 	a.subs = subscriptions.New(pool, a.policy, log)
 	tiers := subscriptions.Tiers{S: a.subs}
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt, tiers)
@@ -417,7 +427,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	}
 	a.accounts = admin.NewAccounts(admin.AccountsConfig{Service: a.admins, Limiter: limiter, Queue: inviteQueue, MailEnabled: !o.mailDisabled})
 	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
-	a.appSettings = admin.NewSettings(a.admins, limiter, appsettings.New(pool, log))
+	a.appSettings = admin.NewSettings(a.admins, limiter, appsettings.New(pool, log, o.settingsEnv()))
 	a.appSettings.AfterSave(a.policy.Refresh)
 	answers, ok := queue.(stylist.Queue)
 	if !ok {
@@ -454,13 +464,13 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Admin:           a.admin,
 		AdminAccounts:   a.accounts,
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
-		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
-		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
+		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log, o.settingsEnv()), app.AdminAISettings(aiSettings)),
+		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log, o.settingsEnv())),
 		AdminStatistics: admin.NewStatistics(pool),
 		AdminInsights:   admin.NewInsights(pool),
 		AdminSettings:   a.appSettings,
 		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, log, o)),
-		Settings:        appsettings.New(pool, log),
+		Settings:        appsettings.New(pool, log, o.settingsEnv()),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 		Subscriptions:  a.subs,
 		Stores:         testStores(t, a.subs, o, log),

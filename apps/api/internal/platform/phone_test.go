@@ -79,3 +79,15 @@ func TestMaskPhoneKeepsTheOperatorAndTheLastTwoDigits(t *testing.T) {
 		}
 	}
 }
+
+func TestMaskEmailKeepsTheFirstCharacterAndTheDomain(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"ali@mail.uz": "a***@mail.uz", "x@mail.uz": "x***@mail.uz", "шали@mail.uz": "ш***@mail.uz", `"a@b"@mail.uz`: `"***@mail.uz`,
+		"": "[email]", "ali": "[email]", "@mail.uz": "[email]", "ali@": "[email]",
+	} {
+		if got := platform.MaskEmail(in); got != want {
+			t.Errorf("%q masked as %q, want %q", in, got, want)
+		}
+	}
+}
