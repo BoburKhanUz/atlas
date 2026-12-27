@@ -117,7 +117,7 @@ ci_run completed success
 rm -rf "$tmp/artifact" "$tmp/runner"
 check "a missing artifact stops the run" stops images
 check "... before any SSH" no_ssh
-check "... saying how to get it again" says "Re-run all jobs"
+check "... saying how to get it again (GitHub re-runs nothing older than 30 days)" says "Push a new commit to the branch, wait until its CI is green, then run Deploy."
 check "... and the server step alone has nothing to send" stops server
 check "... still without SSH" no_ssh
 artifact

@@ -127,7 +127,7 @@ case ${1:-} in
     echo "CI passed on $commit (run $run)"
     # By the id of the run just checked, so no other run's images can come.
     gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "images-$commit" --dir "$RUNNER_TEMP/images" ||
-      fail "The images of $commit are not in CI run $run (they are kept for 30 days). Open that run, choose Re-run all jobs, wait until it is green, then run Deploy again. Nothing was sent to the server."
+      fail "The images of $commit are not in CI run $run (they are kept for 30 days). Push a new commit to the branch, wait until its CI is green, then run Deploy. (Only for a run younger than 30 days can GitHub also do Re-run all jobs.) Nothing was sent to the server."
     archive_sum >/dev/null || fail "The images of $commit do not match the sha256 CI wrote. Nothing was sent to the server."
     echo "The images match their sha256"
     ;;
