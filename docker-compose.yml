@@ -195,7 +195,7 @@ services:
         condition: service_healthy
 
   # Backups (docs/deploy/backups.md, ADR 0021): never started by `up`; run as
-  # `deploy/compose.sh run --rm -T backup backup.sh` by deploy/backup.sh
+  # `deploy/compose.sh run --rm --no-deps -T backup backup.sh` by deploy/backup.sh
   # and the daily systemd timer, and for prune.sh and restore.sh. It reads the
   # database over the network and the images read-only; the encrypted copies
   # are kept 2 days in deploy/backups and sent to LOOKLY_BACKUP_REMOTE.

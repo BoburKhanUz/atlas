@@ -99,8 +99,14 @@ if [[ $1 == compose ]]; then
   # What only the server may see: a row in an error, the bucket's path.
   case "$*" in
     run*' migrate') echo "ERROR: Key (email)=(user@private.example)"; echo "DETAIL: Failing row (user@private.example)" >&2 ;;
-    run*' backup backup.sh'*) echo "copied to offsite:private-bucket/staging; row user@private.example" >&2 ;;
+    run*' backup backup.sh'*)
+      # Counted over all requests: each attempt makes a backup of its own.
+      echo $(($(<"$FAKE/backups") + 1)) >"$FAKE/backups"
+      echo "copied to offsite:private-bucket/staging; row user@private.example" >&2 ;;
   esac
+  if [[ -s $FAKE/slow ]] && grep -qE -f "$FAKE/slow" <<<"$*"; then
+    for _ in {1..200}; do [[ ! -e $FAKE/go ]] || break; sleep 0.1; done
+  fi
   if fail "$*"; then echo "fake failure of: $*" >&2; exit 1; fi
   case "$*" in
     *to_regclass*) printf '%s|%s|%s\n' "$([[ $(<"$state/schema") == 0 ]] && echo f || echo t)" "$([[ $(<"$state/river") == 0 ]] && echo f || echo t)" "$(<"$state/tables")" ;;
@@ -110,7 +116,8 @@ if [[ $1 == compose ]]; then
       git -C "$FAKE/opt" ls-tree --name-only "$LOOKLY_VERSION" apps/api/migrations/ | sed -E 's#.*/0*([1-9][0-9]*)_.*#\1#' | sort -n | tail -n 1 >"$state/schema"
       [[ ! -e $state/image_schema ]] || cp "$state/image_schema" "$state/schema"
       echo 6 >"$state/river"; echo 40 >"$state/tables" ;;
-    run*' backup backup.sh'*) echo "20261227T0000$(printf %02d "$(grep -c 'backup backup.sh' "$FAKE/calls")")Z-pre-deploy" ;;
+    run*' backup backup.sh'*) echo "20261227T0000$(printf %02d "$(<"$FAKE/backups")")Z-pre-deploy" ;;
+    'ps -q --status running postgres') echo 0123456789ab ;;
     *' api worker web caddy') printf '%s\n' "lookly-api:$LOOKLY_VERSION" "lookly-web:$LOOKLY_VERSION" shop:1 >"$state/containers" ;;
   esac
   exit 0
@@ -138,7 +145,7 @@ sed -i "s#@tmp@#$tmp#" "$tmp/fake/docker"
 chmod 755 "$tmp/fake/docker"
 reset_database() { echo "$1" >"$tmp/state/schema"; echo "$2" >"$tmp/state/river"; echo "$3" >"$tmp/state/tables"; }
 reset_database 0 0 0
-: >"$tmp/state/images"; : >"$tmp/state/containers"; : >"$tmp/fail"
+: >"$tmp/state/images"; : >"$tmp/state/containers"; : >"$tmp/fail"; : >"$tmp/slow"; echo 0 >"$tmp/backups"
 
 server() { # server <request words...>: root's part of the script; output in $tmp/out
   : >"$tmp/calls"
@@ -382,8 +389,11 @@ cp "$tmp/lib/check-images.py" "$tmp/check-images.kept"
 printf 'import time\ntime.sleep(30)\n' >"$tmp/lib/check-images.py"
 sed -i 's/^check_seconds=.*/check_seconds=1/' "$tmp/bin/lookly-deploy"
 check "a check that does not end is given up on" refused_for good "the check of the images took over 1 seconds"
-cp "$tmp/check-images.kept" "$tmp/lib/check-images.py"
+printf 'import os, sys\nsys.exit(f"ids {os.getresuid()} {os.getresgid()} {os.getgroups()} " + [l for l in open("/proc/self/status") if l.startswith("NoNewPrivs")][0])\n' >"$tmp/lib/check-images.py"
 sed -i 's/^check_seconds=.*/check_seconds=300/' "$tmp/bin/lookly-deploy"
+check "the archive is checked as nobody, with no group and no way to more rights" refused_for good \
+  "ids (65534, 65534, 65534) (65534, 65534, 65534) [] NoNewPrivs:	1"
+cp "$tmp/check-images.kept" "$tmp/lib/check-images.py"
 sed -i -e 's/^receive_seconds=.*/receive_seconds=1/' "$tmp/bin/lookly-deploy"
 silent() { ! { sleep 5 | server load "$Z" "$sum0"; } && says "did not arrive in full"; }
 check "a sender that goes silent is given up on, so the next request can come" silent
@@ -415,6 +425,12 @@ check "... and docker load waits for a backup that started meanwhile" sh -c "gre
 exec 7>&-
 check "... then loads" wait_for_slow
 check "... with the lock held, which Docker does not inherit" sh -c "grep -q 'docker load' '$tmp/calls' && ! grep -E 'WITHOUT|LEAKED' '$tmp/calls'"
+slowly "$Z"
+# The script itself, not the tail or timeout around it.
+kill -TERM "$(pgrep -f "^/bin/sh $tmp/bin/lookly-deploy load")"
+touch "$tmp/go"
+stopped_clean() { ! wait "$slow" && [[ ! -e $tmp/var/incoming ]]; }
+check "a load that is stopped leaves no archive behind" stopped_clean
 sed -i 's/^free_mb_needed=.*/free_mb_needed=999999999/' "$tmp/bin/lookly-deploy"
 check "too little free disk: refused before anything is received" load_refused "$Z" good
 check "... saying so" says "MB are free on the disk"
@@ -462,15 +478,18 @@ check "images whose migrations are not the commit's stop the deployment before t
 check "... saying so" says "the image is not this commit's"
 rm "$tmp/state/image_schema"
 check "B is deployed" server deploy "$B"
-check "... in order: the backup, the migrations alone, the switch" calls_in_order 'run --rm -T backup backup.sh --reason pre-deploy' ' migrate$' 'api worker web caddy$'
+check "... in order: the backup, the migrations alone, the switch" calls_in_order 'run --rm --no-deps -T backup backup.sh --reason pre-deploy' ' migrate$' 'api worker web caddy$'
 check "... with nothing of a user in the output GitHub shows" fails grep -E "$private" "$tmp/out" "$tmp/var/deploy.log"
+check "... the database's container is changed after the backup and the migrations, before the app" calls_in_order \
+  'backup backup.sh' ' migrate$' 'up -d --no-build --no-deps --wait .* postgres$' 'api worker web caddy$'
 check "... each with B's images" sh -c "! grep '^compose' '$tmp/calls' | grep -v '^compose.${B:0:7}'"
 check "... the containers and the checkout are B's" sh -c "grep -qx 'lookly-api:$B' '$tmp/state/containers' && [ \$(git -C '$tmp/opt' rev-parse HEAD) = $B ]"
 backup_of_b=$(tail -n 1 "$tmp/var/releases" | cut -f 9)
+check "... after three attempts that made backups of their own" sh -c "[ \$(grep -c 'migrating	$B' '$tmp/var/releases') = 3 ] && [ $backup_of_b = 20261227T000004Z-pre-deploy ]"
 
 echo "== rollback"
 check "back to A is refused: the database is newer" unchanged rollback "$A"
-check "... with the restore procedure and the backup made before B" says "sudo deploy/backup/restore.sh --live --i-have-owner-approval --identity - --leave-stopped --id $backup_of_b"
+check "... with the restore procedure and the newest backup made before B" says "sudo deploy/backup/restore.sh --live --i-have-owner-approval --identity - --leave-stopped --id $backup_of_b"
 check "... and the owner's approval" says "owner's approval"
 check "a commit this server never ran: refused" unchanged rollback "$Z"
 check "... listing the releases it can go back to" says "  $A  (last started"
@@ -479,7 +498,8 @@ load "$C" good
 check "a commit that is loaded but was never deployed: refused" unchanged rollback "$C"
 check "C, with the same schema, is deployed" server deploy "$C"
 check "back to B works" server rollback "$B"
-check "... with B's images and compose files" calls_in_order "compose.${B:0:7}. up -d --no-build --no-deps --wait .*api worker web caddy"
+check "... with B's images and compose files, and Caddy's configuration loaded" calls_in_order \
+  "compose.${B:0:7}. up -d --no-build --no-deps --wait .*api worker web caddy" "compose.${B:0:7}. exec -T caddy caddy reload" 'edge reload'
 check "... without a migration, a backup or a touch of the database's container" sh -c "! grep -E 'migrate|backup.sh|recreate.* api' '$tmp/calls' && ! grep ' postgres' '$tmp/calls' | grep -vE 'no-recreate|exec -T'"
 check "... the checkout is B's" test "$(serving)" = "$B"
 check "... and it is recorded" sh -c "tail -n 1 '$tmp/var/releases' | cut -f 2-3 | grep -qx 'rolled-back	$B'"
@@ -517,6 +537,47 @@ check "going back to C from there works" server rollback "$C"
 check "... D's images, never recorded, go with the cleanup" unchanged deploy "$D"
 load "$D" good
 check "... and D can be loaded and deployed again" server deploy "$D"
+
+echo "== a deployment that is interrupted"
+F1=$(commit F1)
+load "$F1" good
+# begin <pattern> <request...>: the request in a session of its own, like SSH's,
+# until Docker is at the call of that pattern, which waits for $tmp/go.
+begin() {
+  echo "$1" >"$tmp/slow"
+  shift
+  rm -f "$tmp/go"
+  : >"$tmp/calls"
+  PATH="$tmp/fake:$PATH" setsid "$tmp/bin/lookly-deploy" "$@" >"$tmp/out" 2>&1 &
+  front=$!
+  for _ in {1..100}; do
+    if grep -qE -f "$tmp/slow" "$tmp/calls"; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+half() { pgrep -f "^/bin/sh $tmp/bin/lookly-deploy run" | head -n 1; }
+ended() { # ended: Docker goes on, and the detached half comes to its end
+  touch "$tmp/go"
+  for _ in {1..200}; do
+    if [[ -z $(half) ]]; then : >"$tmp/slow"; return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+check "a deployment is stopped in the middle of its backup" begin 'backup backup.sh' deploy "$F1"
+kill -TERM "$(half)"
+check "... it ends" ended
+wait "$front" || true
+check "... says that what ran is unchanged" says "STOPPED before the switch: what ran before ($D) is unchanged"
+check "... with that release's checkout again, and nothing migrated" sh -c "[ \$(git -C '$tmp/opt' rev-parse HEAD) = $D ] && ! grep ' migrate' '$tmp/calls'"
+check "a deployment whose SSH connection is cut while it migrates" begin ' migrate$' deploy "$F1"
+kill -TERM -- "-$front"
+kill -HUP "$(half)"
+check "... goes on to its end" ended
+check "... and is recorded" sh -c "tail -n 1 '$tmp/var/releases' | cut -f 2-3 | grep -qx 'deployed	$F1' && grep -qx 'lookly-api:$F1' '$tmp/state/containers'"
+D0=$D # it ran as well
+D=$F1
 
 echo "== forward only"
 check "an older commit: refused" unchanged deploy "$C"
@@ -569,7 +630,7 @@ check "GitHub's key cannot ask for it" not_root_retires
 check "root retires two releases" server retire "$A" "$C"
 check "... naming those a rollback can still go to" says "  $B  (last started"
 check "... and not the retired ones" sh -c "! grep -F '(last started' '$tmp/out' | grep -E '$A|$C'"
-check "... their images are gone, the others are not" test "$(awk '{ print $1 }' "$tmp/state/images" | sort | tr '\n' ' ')" = "$(for c in "$B" "$D"; do printf '%s\n' "lookly-api:$c" "lookly-web:$c" "lookly-backup:$c"; done | sort | tr '\n' ' ')"
+check "... their images are gone, the others are not" test "$(awk '{ print $1 }' "$tmp/state/images" | sort | tr '\n' ' ')" = "$(for c in "$B" "$D0" "$D"; do printf '%s\n' "lookly-api:$c" "lookly-web:$c" "lookly-backup:$c"; done | sort | tr '\n' ' ')"
 check "a rollback to a retired release: refused" unchanged rollback "$C"
 check "... saying why" says "$C was retired on this server"
 check "its images are not taken again" load_refused "$C" good

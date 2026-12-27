@@ -163,12 +163,18 @@ images_of "$B" "lookly-api:$B"
 check "B's images are loaded" send "$B"
 check "... while A serves" serving "$A"
 setting LOOKLY_BACKUP_REMOTE /backups/missing/production
+# A setting of the database's container changed too, as with a release that brings
+# new limits: Compose would make it anew as soon as a run starts what it depends on.
+echo LOOKLY_MEM_POSTGRES=1100m >>"$tmp/opt/deploy/server.env"
+postgres=$(compose ps -q postgres)
 check "a failed backup stops the deployment" refused deploy "$B"
+check "... with the database's container as it was, although its memory limit changed" test "$(compose ps -q postgres)" = "$postgres"
 check "... with A serving and the database as it was" sh -c "[ $(schema) = $newest ]"
 check "... (A)" serving "$A"
 setting LOOKLY_BACKUP_REMOTE "$remote"
 check "B is deployed" server deploy "$B"
 check "... and serves" serving "$B"
+check "... with the database's new memory limit" test "$(docker inspect -f '{{.HostConfig.Memory}}' "$(compose ps -q postgres)")" = $((1100 * 1048576))
 check "... with its migration" test "$(schema)" = $((newest + 1))
 sign_up 2
 
@@ -205,9 +211,19 @@ check "back to C works" server rollback "$C"
 check "... and C serves" serving "$C"
 
 echo "== the way back over a migration, as the refusal says"
+postgres=$(compose ps -q postgres)
+sed -i 's/^LOOKLY_MEM_POSTGRES=.*/LOOKLY_MEM_POSTGRES=1000m/' "$tmp/opt/deploy/server.env"
 check "the restore of the backup made before B" env LOOKLY_DEPLOY_LOCK="$tmp/lock" \
   "$tmp/opt/deploy/backup/restore.sh" --live --i-have-owner-approval --identity "$tmp/key" --leave-stopped --id "$restore_id"
+check "... in the same database container, although its memory limit changed" test "$(compose ps -q postgres)" = "$postgres"
 check "... leaves the api and the worker stopped" test -z "$(compose ps -q --status running api worker)"
+sessions() { sql 'SELECT (SELECT count(*) FROM "SessionFamily") + (SELECT count(*) FROM "Session") + (SELECT count(*) FROM "AdminSession")'; }
+check "... with the sessions of that time" test "$(sessions)" -gt 0
+# The runbook's own command (docs/deploy/backups.md, "What comes back with an older backup").
+sed -n "/<<'SQL'\$/,/^ *SQL\$/{//!p}" "$repo/docs/deploy/backups.md" >"$tmp/end-sessions.sql"
+# shellcheck disable=SC2016 # expanded inside the container
+end_sessions() { compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"$tmp/end-sessions.sql" && [[ $(sessions) == 0 ]]; }
+check "... which the runbook's command ends, all of them" end_sessions
 check "then the rollback to A works" server rollback "$A"
 check "... and A serves" serving "$A"
 check "... on A's schema" test "$(schema)" = "$newest"

@@ -493,7 +493,7 @@ if [ "$action" = rollback ]; then
     cat >&2 <<EOM
 lookly-deploy: REFUSED: the database is at migration $db_schema (job queue $db_river), and $commit knows only up to $schema (job queue $river). Its code would run on a schema it does not know. Nothing was changed: $previous still runs.
 The better way is usually forward: a fix in a new commit, deployed as always.
-Going back means that the database goes back too, and everything users did since that backup is lost. Only with the owner's approval (CLAUDE.md rule 8), on the server:
+Going back means that the database goes back too, to the backup below (if it still exists: they are deleted after 30 days by default), and everything users did since is lost. Only with the owner's approval (CLAUDE.md rule 8), on the server:
   cd $dir
   sudo deploy/backup/restore.sh --live --i-have-owner-approval --identity - --leave-stopped --id ${restore_id:-<the pre-deploy backup made before the newer release>}
 Then start this rollback again: the app stays stopped until it has run (docs/deploy/backups.md).

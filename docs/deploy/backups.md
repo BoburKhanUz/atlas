@@ -104,7 +104,7 @@ automatically before a live restore).
 | A folder with a `complete.txt` that is no whole backup (a file missing or of another size, a manifest changed or of another backup) | Never counted as a backup and never deleted by prune, which prunes the rest and fails (same section) |
 
 Preview what would be deleted, without deleting:
-`sudo deploy/compose.sh run --rm -T backup prune.sh --dry-run`.
+`sudo deploy/compose.sh run --rm --no-deps -T backup prune.sh --dry-run`.
 The privacy policy must state the same periods (the lawyer's text, D2). In days, the
 lock changes them only for the first 8: no backup is deleted sooner than that.
 
@@ -181,7 +181,7 @@ This replaces every account's data with the backup's (CLAUDE.md rule 8). Before 
 confirm the backup, compare the manifest's sha256 the script shows with the one in that
 backup's success ping: a planted copy of an old backup under a new name shows another. The script
 refuses without `--i-have-owner-approval`, and needs the id of the backup to go back to
-(a list: `sudo deploy/compose.sh run --rm -T backup prune.sh --dry-run`):
+(a list: `sudo deploy/compose.sh run --rm --no-deps -T backup prune.sh --dry-run`):
 
 ```bash
 cd /opt/lookly
@@ -217,6 +217,42 @@ database is unchanged, that the data from before is in the `pre-restore` backup 
 step 3, and how to start the app again (`sudo deploy/compose.sh up -d api worker`). After
 a restore to an older backup, the start in step 6 runs the newer migrations again.
 
+### What comes back with an older backup, and must go again
+
+The database is then exactly what it was at that moment, so what people ended since has
+begun again:
+
+- **deleted accounts**, with their photos and chats: their owners asked for them to be
+  gone, and that request still stands;
+- **sessions that were ended**: signed-out devices, sessions closed after a password reset
+  or a stolen phone;
+- **old passwords**, and **admins** who were removed or lost a role.
+
+So before users reach the app again:
+
+1. Restore with `--leave-stopped`, so that the api and the worker do not start by themselves.
+2. End every session, users' and admins', on the server (everybody signs in again):
+
+   ```bash
+   cd /opt/lookly
+   sudo deploy/compose.sh exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   BEGIN;
+   DELETE FROM "AdminSession";
+   DELETE FROM "Session";
+   DELETE FROM "SessionFamily";
+   COMMIT;
+   SQL
+   ```
+
+3. With the engineer: compare the accounts and the admins with the `pre-restore` backup made
+   in step 3 above (restored into a throwaway server, never the live one). Accounts missing
+   there were deleted since: delete them again. Do the same with the admins and their roles.
+4. Start the app: the rollback, or `sudo deploy/compose.sh up -d api worker`. Write down in
+   the incident's notes which backup was restored and that this was done, and tell the users
+   that a password changed since the backup is the old one again.
+
+There is no script for step 3 yet.
+
 ## Going back to an older release together with the database
 
 Only when a rollback was refused because the database is newer than the release
@@ -224,7 +260,9 @@ Only when a rollback was refused because the database is newer than the release
 will not do, and you have approved it: **everything users did since that backup is lost**.
 
 1. Take the backup's id from the refusal's message (the run's log): the one made just
-   before the newer release's migrations.
+   before the newer release's migrations, if it still exists (pre-deploy backups are deleted
+   after `LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS`, 30 days). Otherwise choose the newest one from
+   before that release from the list (`prune.sh --dry-run`, above).
 2. On the server:
 
    ```bash
@@ -236,7 +274,9 @@ will not do, and you have approved it: **everything users did since that backup 
    the restored database again. Lookly is down from here until step 3 is done. (The data
    from before is in the `pre-restore` backup the script makes first.)
 3. GitHub > Actions > Deploy with action `rollback` and the same commit as before: now the
-   database is one that release knows, and it starts.
+   database is one that release knows, and it starts. Before this step, end the sessions and
+   delete again what was deleted since the backup ("What comes back with an older backup,
+   and must go again", above).
 
 `deploy/rollback-test.sh` does exactly this in CI's docker job, with the id taken from the
 refusal's message.

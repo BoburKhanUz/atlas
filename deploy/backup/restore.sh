@@ -112,7 +112,7 @@ if [[ -z $local_run ]]; then
   pass=(--identity -)
   [[ -z $id ]] || pass+=(--id "$id")
   if [[ $mode == drill ]]; then
-    printf '%s\n' "$IDENTITY" | "$compose" run --rm -T backup restore.sh --local --drill "${pass[@]}"
+    printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T backup restore.sh --local --drill "${pass[@]}"
     exit
   fi
   # Not while a deployment or a backup runs, and none starts during the
@@ -122,21 +122,25 @@ if [[ -z $local_run ]]; then
   lock=${LOOKLY_DEPLOY_LOCK:-/run/lookly-deploy.lock}
   exec 9>"$lock" || die "cannot open the lock $lock (run this with sudo)"
   flock -n 9 || die "a deployment or a backup is running (it holds $lock); nothing was stopped or changed. Run this again when it has finished"
+  # As it is: with --no-deps in the runs below, Compose never recreates the live
+  # database for a changed setting.
+  "$compose" up -d --no-build --no-recreate --wait --wait-timeout 180 postgres ||
+    die "PostgreSQL is not running and did not start (above); nothing was stopped or changed"
   log "Live restore of $id: the checks first, with nothing stopped"
-  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T backup \
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T backup \
     restore.sh --local --live --i-have-owner-approval --check "${pass[@]}"; then
     die "the checks refused this restore (the reason is above); nothing was stopped or changed"
   fi
   log "Stopping the api and the worker"
   "$compose" stop api worker
   log "A fresh backup of the current data first (reason pre-restore)"
-  if ! "$compose" run --rm -T backup backup.sh --reason pre-restore; then
+  if ! "$compose" run --rm --no-deps -T backup backup.sh --reason pre-restore; then
     "$compose" up -d api worker || true
     die "the fresh backup failed, so nothing was restored; the api and the worker are started again"
   fi
   # The uploads volume of this environment's stack (deploy/stack.sh names its
   # project), writable for this run only.
-  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T -v "${project}_uploads:/restore-uploads" backup \
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T -v "${project}_uploads:/restore-uploads" backup \
     restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads "${pass[@]}"; then
     log "ERROR: THE RESTORE FAILED (the reason is above). The app is STOPPED: the api and the worker are not running."
     log "If the lines above end before 'Database restored', the database is unchanged (the restore is one transaction); after it, the database is the backup's and the images may be incomplete."
