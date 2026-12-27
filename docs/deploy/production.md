@@ -94,7 +94,8 @@ to licence testers (Google) and TestFlight or sandbox testers (Apple), never to 
 
 **Until the lawyer's texts are in, production does not start** (D7,
 [`docs/release/legal-update.md`](../release/legal-update.md)): the API, the worker and the
-website stop with the legal message, so a production setup stops at its step 7.
+website stop with the legal message, so the first Deploy fails at its health wait, after
+the migrations, and says so.
 
 What CI's production stack (`deploy/stack-test.sh production`, docker job) boots, and no
 more: PostgreSQL, then `lookly migrate` on it; then it runs `lookly serve` and
@@ -125,6 +126,11 @@ healthchecks.io checks (backups and the monitor); UptimeRobot on
 sudo deploy/setup-server.sh --env production lookly.uz
 ```
 
+It builds and starts nothing: Lookly starts with the first Deploy from GitHub (target
+`production`), and then, in `/opt/lookly`, `sudo deploy/setup-server.sh --env production
+--first-admin lookly.uz` checks HTTPS and creates the first Super Admin
+([`staging.md`](staging.md), "Quick setup").
+
 Differences from staging:
 
 - On a first run the production settings are asked first, before the system update,
@@ -145,18 +151,16 @@ Differences from staging:
   are met by the stack itself (`sslmode=disable` on the stack's private network, log
   level `info`); Apple's root fingerprint and app id are needed only once the App Store
   is turned on, with the owner's approval.
-- Run again on production, the setup rebuilds and restarts the live stack, which is a
-  deployment (CLAUDE.md rule 8): it asks for the domain to be typed first.
+- Run again on production, the setup updates the server and can restart the live stack
+  (CLAUDE.md rule 8): it asks for the domain to be typed first.
 - Payme's cabinet has a test key and a live key, and nothing in the key tells them apart:
   once payments are turned on, production's `LOOKLY_PAYME_KEY` is the **live** cabinet key
   only, never the test one. With the test key on production, real payments fail, and a test
   payment, made with no real money, could give real Premium: the server cannot see the
   mistake. After every change of this key the small real payment below is made again.
   Owner decision, 2026-12-25; the check before sales is below.
-- **Before every deployment, one backup by hand**: `sudo deploy/backup.sh --reason
-  pre-deploy`, and go on only when it ends without an error. The deployment does not take
-  one itself until H1 Phase 2 (P1-1), which the owner wants done before real users arrive
-  (decision of 2026-12-25).
+- **Every deployment makes its own backup** before the migrations and stops when it fails
+  ([ADR 0022](../adr/0022-servers-run-the-images-ci-tested.md)); none has to be made by hand.
 
 ## Before sales open: one small real payment
 
@@ -202,18 +206,12 @@ protection, and the run would get no approval step.
   repository secret stands in for a missing environment secret and would bypass the
   environment's protection.
 
-A deployment is started with the target `production`. The workflow then asks the server
-`deploy <commit> production`; staging's request stays `deploy <commit>`. Each server
-compares the request with its own `LOOKLY_ENV` (`deploy/remote-deploy.sh`,
-`stack_target_matches` in `deploy/stack.sh`) and refuses one meant for the other server,
-naming both, with nothing deployed: staging's key and address filed by mistake under
-`production` (or the reverse) cannot deploy to the wrong server. Staging's request keeps
-its old form, so the staging server deploys as before with the script it has; a staging
-server whose script predates targets refuses `deploy <commit> production` too, only with a
-less clear message ("not a full commit id"). To get the clear message there, install the
-current script once: `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key
-<domain>` (a new key; replace both secrets of the environment `server`) or the full setup
-re-run (staging.md, "Deploy from GitHub").
+A deployment, and a rollback, is started with the target `production`. The workflow then
+ends each of its requests to the server in `production` (`load`, `deploy`, `rollback`);
+staging's have no such word. Each server compares the request with its own `LOOKLY_ENV`
+(`deploy/remote-deploy.sh`, `stack_target_matches` in `deploy/stack.sh`) and refuses one
+meant for the other server, naming both, with nothing changed: staging's key and address
+filed by mistake under `production` (or the reverse) can do nothing on the wrong server.
 
 ## Rotating keys and secrets
 
@@ -222,8 +220,8 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
 
 - **GitHub's deployment key** (staging and production alike): `sudo deploy/setup-server.sh
   --env production --rotate-deploy-key <domain>` makes a new key, tests it, shows
-  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing is updated, rebuilt or
-  restarted. It also installs the current `deploy/remote-deploy.sh` and the sudo rule from
+  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing is updated or
+  restarted. It also installs the current `deploy/remote-deploy.sh`, its helpers and the sudo rule from
   `/opt/lookly`, and rewrites `/etc/lookly-deploy.conf` with the same branch as before
   (it refuses a server whose file names no branch: set that server up first). Replace both
   secrets in the GitHub environment `production`; the old key no longer works. The old key
