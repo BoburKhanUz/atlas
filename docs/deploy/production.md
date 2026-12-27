@@ -191,8 +191,10 @@ on, and the payment itself is a second approval. In order, each with the owner p
 ## GitHub's `production` environment (before the first Deploy to production)
 
 **Decided by the owner on 2026-12-25: protected before the first production deployment.**
-The owner makes it; nothing in GitHub's settings has been changed yet, and the protected
-`main` branch it needs does not exist yet (R2, `docs/plan/H1-P0.md`).
+The owner sets it up. The protected `main` branch it needs exists since 2026-12-27. A run that
+day named `production` before this was done and stopped at its missing secrets
+(`docs/plan/H1.md`, section 8): GitHub may have made the environment then, without protection,
+so look for it under Settings > Environments first and protect that one.
 
 Set it up in GitHub (Settings > Environments) **before** Deploy is first run with the
 target `production`: a run for an environment that does not exist makes one with no
