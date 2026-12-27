@@ -409,8 +409,8 @@ jobs:
           detect --source /repo --redact --verbose
 
   api:
-    # Go backend (apps/api). The runner's Go switches itself to the toolchain
-    # pinned in go.mod (checksum-verified); tool versions are pinned here.
+    # Go backend (apps/api). The tests run on the toolchain pinned
+    # in go.mod (checksum-verified); tool versions are pinned here.
     name: "api (Go: generate, vet, staticcheck, test, integration, vulncheck)"
     runs-on: ubuntu-24.04
     # 15 to 17 minutes on a usual runner; a slow one took over 20 (2026-12-25).
@@ -438,8 +438,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      # A runner with a newer Go would keep it: the tests run on the version
+      # the image is built with.
       - name: Toolchain
-        run: go version
+        run: |
+          echo "GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)" >> "$GITHUB_ENV"
+          GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod) go version
       - name: Generated code matches docs/api/openapi.json
         run: scripts/generate.sh --check
       - name: Format

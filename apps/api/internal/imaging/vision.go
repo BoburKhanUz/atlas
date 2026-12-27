@@ -62,11 +62,11 @@ func (p *Processor) PrepareVision(ctx context.Context, data []byte, maxSide int)
 		return VisionInput{}, err
 	}
 	memory := memoryOf(h, data, maxSide)
-	done, err := p.admit(ctx, memory)
+	share, err := p.admit(ctx, memory)
 	if err != nil {
 		return VisionInput{}, err
 	}
-	defer done()
+	defer share.done()
 	upright, err := p.d.open(data, h, memory)
 	if err != nil {
 		return VisionInput{}, err
@@ -97,11 +97,11 @@ func (p *Processor) Canvas(ctx context.Context, data []byte) (rgb []byte, width,
 		return nil, 0, 0, err
 	}
 	memory := memoryOf(h, data, canvasSide)
-	done, err := p.admit(ctx, memory)
+	share, err := p.admit(ctx, memory)
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	defer done()
+	defer share.done()
 	upright, err := p.d.open(data, h, memory)
 	if err != nil {
 		return nil, 0, 0, err

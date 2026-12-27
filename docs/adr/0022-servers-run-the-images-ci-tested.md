@@ -132,12 +132,15 @@ wrong GitHub environment changes nothing on the other server.
 
     | Four photos of | Worker's peak (limit 900) | API's peak so far (limit 700) |
     |---|---|---|
-    | 12 megapixels, JPEG as a phone makes it | 238 MB | 302 MB |
-    | 12 megapixels, PNG | 243 MB | 318 MB |
-    | 40 megapixels on its side, JPEG, the heaviest kind measured that the API takes | 285 MB | 610 MB |
-    | Interlaced PNG of 1.2 MB made to cost memory: refused | not reached | 610 MB |
+    | 12 megapixels, JPEG as a phone makes it | 303 MB | 278 MB |
+    | 12 megapixels, PNG | 303 MB | 386 MB |
+    | A cut-out of 2048×2048 with noisy transparency, PNG | 156 MB | 567 MB |
+    | 40 megapixels on its side, JPEG, the heaviest kind measured that the API takes | 375 MB | 609 MB |
+    | Interlaced PNG of 1.2 MB made to cost memory: refused | not reached | 609 MB |
 
-    The API's figure holds because a picture's memory is estimated from its header and
+    Each figure is the highest of two runs, of the process alone; with the kernel's file
+    cache, which it gives back when memory is short, the API's container reached 682 MB.
+    Nothing was killed. The API's figure holds because a picture's memory is estimated from its header and
     limited before it is decoded (ADR 0009, amendment of 2026-12-27).
 
     The limits of the containers that always run add up to 3278 MB, and to 3790 MB while a

@@ -2,8 +2,9 @@
 # Measures the worker's peak memory while it analyses four photos at once
 # (jobs.AnalysisWorkers), and the API's while it takes them two at a time, under the
 # limits a server gives them (deploy/stack.sh; ADR 0022): the worker must make an item
-# of each, and the kernel must stop nothing. Three rounds: a phone's JPEG and a PNG of
-# 12 megapixels, and a JPEG of 40 megapixels on its side; it prints the peak of each.
+# of each, and the kernel must stop nothing. Four rounds: a phone's JPEG and a PNG of
+# 12 megapixels, a cut-out with noisy transparency, and a JPEG of 40 megapixels on its
+# side; it prints the peak of each.
 # Then the API must refuse pictures made to cost memory (ADR 0009), and still run.
 #
 # The stack is the server's own (deploy/compose.sh's rendered configuration with
@@ -109,7 +110,7 @@ api_runs() {
     { echo "worker-memory-test: the API was stopped (out of memory?)" >&2; exit 1; }
 }
 round=0
-for kind in jpeg png large; do
+for kind in jpeg png cutout large; do
   round=$((round + 1))
   # The photos wait for a worker that has just started: it takes four at once,
   # and its peak is this round's.
@@ -129,5 +130,5 @@ done
 python3 -I -B deploy/worker-memory.py refuse "$base" || { api_runs; exit 1; }
 api_runs
 read -r process container <<<"$(peaks api)"
-echo "PEAK api (12 uploads and 4 refused, two at a time): process $process MiB, its container $container MiB; limit $(($(jq -r '.services.api.mem_limit' "$tmp/stack.json") / 1048576)) MiB"
+echo "PEAK api (16 uploads and 4 refused, two at a time): process $process MiB, its container $container MiB; limit $(($(jq -r '.services.api.mem_limit' "$tmp/stack.json") / 1048576)) MiB"
 echo "worker-memory-test passed"

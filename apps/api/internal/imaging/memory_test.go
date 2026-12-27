@@ -7,6 +7,8 @@ import (
 	"errors"
 	"hash/crc32"
 	"image"
+	"image/color"
+	"image/png"
 	"math/rand/v2"
 	"sync"
 	"testing"
@@ -98,11 +100,15 @@ func TestAPictureThatNeedsTooMuchMemoryIsRefused(t *testing.T) {
 		"a grey one":                                 {jpegHeader(8000, 5000, 0xc0, 0, 0x11), true},
 		"the app's largest, progressive full colour": {jpegHeader(4096, 4096, 0xc2, 6, 0x11, 0x11, 0x11), true},
 		"progressive full colour":                    {jpegHeader(8000, 5000, 0xc2, 0, 0x11, 0x11, 0x11), false},
-		"full colour":                                {jpegHeader(8000, 5000, 0xc0, 0, 0x11, 0x11, 0x11), false},
+		"full colour":                                {jpegHeader(8000, 5000, 0xc0, 0, 0x11, 0x11, 0x11), true},
+		"full colour, nearly square":                 {jpegHeader(6400, 6250, 0xc0, 0, 0x11, 0x11, 0x11), false},
+		"8-bit PNG, nearly square":                   {pngHeader(6400, 6250, 8, 6, 0), true},
+		"a camera's 4:2:2 photo":                     {jpegHeader(7296, 5472, 0xc0, 0, 0x21, 0x11, 0x11), true},
 		"full colour of 35 megapixels":               {jpegHeader(8000, 4400, 0xc0, 0, 0x11, 0x11, 0x11), true},
 		"the same, progressive":                      {jpegHeader(8000, 4400, 0xc2, 0, 0x11, 0x11, 0x11), false},
 		"progressive CMYK":                           {jpegHeader(8000, 5000, 0xc2, 0, 0x11, 0x11, 0x11, 0x11), false},
 		"8-bit PNG":                                  {pngHeader(8000, 5000, 8, 6, 0), true},
+		"a square 8-bit PNG":                         {pngHeader(2950, 2950, 8, 6, 0), true},
 		"8-bit PNG, sideways":                        {sideways, false},
 		"the app's cut-out":                          {pngHeader(2048, 2048, 8, 6, 0), true},
 		"16-bit PNG":                                 {pngHeader(8000, 5000, 16, 6, 0), false},
@@ -116,8 +122,8 @@ func TestAPictureThatNeedsTooMuchMemoryIsRefused(t *testing.T) {
 		"RGB behind a JFIF marker that a later one takes back": {after(jpegHeader(8000, 5000, 0xc0, 6, 0x22, 0x11, 0x11), []byte("\xff\xe0\x00\x07JFIF\x00"), []byte("\xff\xe0\x00\x07XXXXX"), adobe(0)), false},
 		"lossy WebP":                            {vp8File(8000, 5000), true},
 		"lossless WebP of a phone photo's size": {vp8lFile(4032, 3024, false), true},
-		"lossless WebP":                         {vp8lFile(8000, 5000, false), false},
-		"lossless WebP said to be lossy":        {vp8lFile(8000, 5000, true), false},
+		"lossless WebP":                         {vp8lFile(8000, 5000, false), true},
+		"lossless WebP said to be lossy":        {vp8lFile(8000, 5000, true), true},
 	} {
 		err := imaging.Inspect(c.data)
 		if c.ok && err != nil || !c.ok && !errors.Is(err, imaging.ErrDimensions) {
@@ -132,12 +138,19 @@ func TestPixelsLargerThanTheHeaderSaidAreRefused(t *testing.T) {
 	t.Parallel()
 	photo := jpegHeader(400, 300, 0xc0, 0, 0x22, 0x11, 0x11)
 	box := image.Rect(0, 0, 400, 300)
+	camera := imaging.NewProcessorWithDecoders(1, nil, func([]byte) (image.Image, error) {
+		return image.NewYCbCr(box, image.YCbCrSubsampleRatio422), nil
+	})
+	if _, err := camera.Process(context.Background(), jpegHeader(400, 300, 0xc0, 0, 0x21, 0x11, 0x11)); err != nil {
+		t.Errorf("4:2:2 as said: %v", err)
+	}
 	for name, c := range map[string]struct {
 		pixels image.Image
 		ok     bool
 	}{
 		"as said":           {image.NewYCbCr(box, image.YCbCrSubsampleRatio420), true},
 		"RGBA":              {image.NewRGBA(box), false},
+		"4:2:2":             {image.NewYCbCr(box, image.YCbCrSubsampleRatio422), false},
 		"full colour":       {image.NewYCbCr(box, image.YCbCrSubsampleRatio444), false},
 		"one byte would do": {image.NewGray(box), true},
 	} {
@@ -153,7 +166,7 @@ func TestPixelsLargerThanTheHeaderSaidAreRefused(t *testing.T) {
 // master passes the cap, and no more than the cap is written.
 func TestAMasterThatGrowsPastItsCapIsRefused(t *testing.T) {
 	t.Parallel()
-	noise := image.NewNRGBA64(image.Rect(0, 0, 2100, 2100)) // 35 MB of pixels
+	noise := image.NewNRGBA64(image.Rect(0, 0, 2300, 2300)) // 42 MB of pixels, 37 of them noise
 	if _, err := rand.NewChaCha8([32]byte{1}).Read(noise.Pix); err != nil {
 		t.Fatal(err)
 	}
@@ -161,8 +174,79 @@ func TestAMasterThatGrowsPastItsCapIsRefused(t *testing.T) {
 		noise.Pix[i] = 0x80
 	}
 	p := imaging.NewProcessorWithDecoders(1, nil, func([]byte) (image.Image, error) { return noise, nil })
-	if _, err := p.Process(context.Background(), pngHeader(2100, 2100, 16, 6, 0)); !errors.Is(err, imaging.ErrDimensions) {
-		t.Errorf("%v, want ErrDimensions", err)
+	if _, err := p.Process(context.Background(), pngHeader(2300, 2300, 16, 6, 0)); !errors.Is(err, imaging.ErrMasterTooLarge) || !errors.Is(err, imaging.ErrDimensions) {
+		t.Errorf("%v, want ErrMasterTooLarge, an ErrDimensions", err)
+	}
+}
+
+// A lossy WebP with transparency decodes to a type that image/png writes
+// with 16 bits a sample: the worker would refuse the master of a picture
+// the upload accepted.
+func TestAMasterOfALossyWebPWithTransparencyHasEightBits(t *testing.T) {
+	t.Parallel()
+	pixels := image.NewNYCbCrA(image.Rect(0, 0, 400, 300), image.YCbCrSubsampleRatio420)
+	for i := range pixels.A {
+		pixels.Y[i], pixels.A[i] = 200, uint8(i)
+	}
+	p := imaging.NewProcessorWithDecoders(1, nil, func([]byte) (image.Image, error) { return pixels, nil })
+	v, err := p.Process(context.Background(), pngHeader(400, 300, 8, 6, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(v.Master))
+	if err != nil || cfg.ColorModel != color.NRGBAModel {
+		t.Errorf("the master's pixels are %v (%v), want NRGBA with 8 bits", cfg.ColorModel, err)
+	}
+}
+
+// A large picture with transparency is encoded step by step: the variants
+// after the master, when the picture itself is gone.
+func TestALargePictureWithTransparencyIsProcessed(t *testing.T) {
+	t.Parallel()
+	pixels := image.NewNRGBA(image.Rect(0, 0, 3000, 3000))
+	for i := 0; i < len(pixels.Pix); i += 4 {
+		pixels.Pix[i], pixels.Pix[i+3] = 200, 100
+	}
+	p := imaging.NewProcessorWithDecoders(1, nil, func([]byte) (image.Image, error) { return pixels, nil })
+	v, err := p.Process(context.Background(), pngHeader(3000, 3000, 8, 6, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		format string
+		data   []byte
+		side   int
+	}{"master": {"png", v.Master, 3000}, "display": {"webp", v.Display, 1600}, "thumbnail": {"webp", v.Thumbnail, 400}} {
+		img := decode(t, c.format, c.data)
+		if _, _, _, a := img.At(c.side/2, c.side/2).RGBA(); img.Bounds().Dx() != c.side || a>>8 != 100 {
+			t.Errorf("the %s is %v with alpha %d, want %d wide with 100", name, img.Bounds(), a>>8, c.side)
+		}
+	}
+	if len(v.Sample) != imaging.SampleSide*imaging.SampleSide*3 || v.Sample[0] != 200 {
+		t.Errorf("the sample: %d bytes", len(v.Sample))
+	}
+}
+
+// Only so many uploads hold a picture's results at a time; one that waits
+// for a place stops with its context.
+func TestResultsAreHeldAFewAtATime(t *testing.T) {
+	t.Parallel()
+	p := imaging.NewProcessor(1)
+	var leave func()
+	for range imaging.ResultsAtOnce {
+		var err error
+		if leave, err = p.Keep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := p.Keep(ctx); !errors.Is(err, imaging.ErrBusy) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("one more: %v, want ErrBusy", err)
+	}
+	leave()
+	if _, err := p.Keep(context.Background()); err != nil {
+		t.Errorf("after one left: %v", err)
 	}
 }
 
@@ -178,6 +262,10 @@ func TestPicturesInWorkShareTheMemory(t *testing.T) {
 	}{
 		"40-megapixel photos held upright": {jpegHeader(8000, 5000, 0xc0, 6, 0x22, 0x11, 0x11), false},
 		"the app's photos":                 {small, true},
+		"cut-outs":                         {pngHeader(2048, 2048, 8, 6, 0), false},
+		"PNGs that declare a colour clear": {append(pngHeader(2048, 2048, 8, 2, 0), "\x00\x00\x00\x06tRNS"...), false},
+		"lossless WebPs said to be lossy":  {vp8lFile(2048, 2048, true), false},
+		"opaque PNGs":                      {pngHeader(2048, 2048, 8, 2, 0), true},
 	} {
 		decoding, finish := make(chan struct{}, 2), make(chan struct{})
 		p := imaging.NewProcessorWithDecoders(2, nil, func([]byte) (image.Image, error) {

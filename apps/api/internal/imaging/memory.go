@@ -18,9 +18,20 @@ import (
 const PictureMemory = 450 << 20
 
 const (
-	// encodersMemory is what the display and thumbnail encoders and the
-	// small copies take beside a picture, whatever its size (measured).
+	// encodersMemory is what the encoders of opaque display and thumbnail
+	// variants and the small copies take beside a picture, whatever its size
+	// (measured).
 	encodersMemory = 80 << 20
+	// smallCopies is what the thumbnail and the small copies take beside a
+	// display variant that is encoded alone.
+	smallCopies = 40 << 20
+	// transparentPixel is what the WebP encoder takes for a pixel of a
+	// display variant with transparency, which it keeps losslessly: measured
+	// 85 bytes for a garment cut out of its background, 135 for noise.
+	transparentPixel = 135
+	// losslessTables is what x/image's decoder takes for the code tables of
+	// a lossless WebP made to have as many as it allows (measured).
+	losslessTables = 80 << 20
 	// MaxMasterBytes is the most a stored master may have. A picture made
 	// to compress only as it was uploaded (an interlaced PNG of repeated
 	// noise: 1.5 MB) would otherwise become a file of the pixels' own size.
@@ -32,22 +43,18 @@ const (
 	bigPicture = 100 << 20
 )
 
-// memoryOf estimates, from the header alone, the most memory a picture's
-// work holds at once: the largest of decoding it, turning it upright, and
-// scaling it to side while its master is encoded. Formats differ by a
-// factor of ten for the same pixels: a baseline JPEG photo is 1.5 bytes a
+// memoryOf estimates, from the header alone, the most memory it takes at
+// once to decode a picture, turn it upright and scale it to side. Formats
+// differ by a factor of ten for the same pixels: a baseline JPEG photo is 1.5 bytes a
 // pixel decoded, a progressive one keeps 4 bytes a sample besides, a 16-bit
 // PNG is 8 bytes a pixel.
 func memoryOf(h header, data []byte, side int) int64 {
 	pixels := float64(h.w) * float64(h.h)
 	decoding, decoded, halves := h.pixels(data)
-	// The master is at most the pixels' own size, and half as much again
-	// stands beside it while its buffer grows (cappedBuffer).
-	master := decoded
-	if masterFormat(h) == jpegFormat {
-		master = 1.5
+	decoding *= pixels
+	if h.format == webpFormat && !h.lossy {
+		decoding += losslessTables
 	}
-	master = 1.5 * min(master*pixels, MaxMasterBytes)
 	turning := 0.0
 	if h.orientation > 1 {
 		turning = decoded + 8 // the picture in RGBA, and turned
@@ -55,7 +62,7 @@ func memoryOf(h header, data []byte, side int) int64 {
 	}
 	w, height := h.w, h.h
 	dw, dh := fitSize(w, height, side)
-	scaling := 0.0
+	scaling := decoded * pixels
 	if dw != w || dh != height {
 		if halves {
 			for w/2 >= dw && height/2 >= dh {
@@ -63,9 +70,53 @@ func memoryOf(h header, data []byte, side int) int64 {
 			}
 			decoded += decoded / 3 // the halves
 		}
-		scaling = scaledPixel * float64(dw) * float64(height)
+		scaling = decoded*pixels + scaledPixel*float64(dw)*float64(height)
 	}
-	return int64(max(decoding*pixels, turning*pixels, decoded*pixels+master+scaling+encodersMemory))
+	return int64(max(decoding, turning*pixels, scaling+encodersMemory))
+}
+
+// memoryToStore is memoryOf for the whole of Process: its variants are
+// encoded besides, as render does it. transparent: the picture may have
+// transparency (the header's word, until its pixels are known). together:
+// the master and the variants fit when they are encoded at once.
+func memoryToStore(h header, data []byte, transparent bool) (memory int64, together bool) {
+	pixels := float64(h.w) * float64(h.h)
+	_, decoded, _ := h.pixels(data)
+	if h.orientation > 1 {
+		decoded = 4
+	}
+	// The master is at most the pixels' own size. While its buffer doubles
+	// (cappedBuffer), the old half stands beside the new whole.
+	size := decoded
+	if masterFormat(h) == jpegFormat {
+		size = 1.5
+	}
+	master := min(3*size*pixels, 1.5*MaxMasterBytes)
+	encoding, together := decoded*pixels+master+encodersMemory, true
+	if transparent {
+		w, height := fitSize(h.w, h.h, DisplayMaxSide)
+		display := (transparentPixel+4)*float64(w)*float64(height) + smallCopies
+		if atOnce := decoded*pixels + master + display; atOnce <= PictureMemory {
+			encoding = atOnce
+		} else { // the picture itself is let go before the display variant
+			encoding, together = max(encoding, min(size*pixels, MaxMasterBytes)+display), false
+		}
+	}
+	return max(memoryOf(h, data, DisplayMaxSide), int64(encoding)), together
+}
+
+// mayBeTransparent tells whether the file may hold transparency. A PNG
+// without an alpha channel can declare transparent colours in a chunk that
+// image/png's header does not tell of.
+func (h header) mayBeTransparent(data []byte) bool {
+	switch h.format {
+	case pngFormat:
+		alpha := h.cfg.ColorModel == color.NRGBAModel || h.cfg.ColorModel == color.NRGBA64Model
+		return alpha || bytes.Contains(data, []byte("tRNS"))
+	case webpFormat:
+		return !h.lossy
+	}
+	return false
 }
 
 // pixels tells how many bytes a pixel the picture takes while it is decoded
@@ -87,9 +138,12 @@ func (h header) pixels(data []byte) (decoding, decoded float64, halves bool) {
 		// than encoding it takes.
 		decoding = decoded
 	default:
-		decoding, decoded, halves = 4, 4, false
-		if h.lossy {
-			decoding, decoded, halves = 1.5, 1.5, true
+		decoding, decoded, halves = 4, 4, true
+		switch {
+		case h.lossy:
+			decoding, decoded = 1.5, 1.5
+		case h.cfg.ColorModel == color.NYCbCrAModel: // made NRGBA beside it (open)
+			decoding = 6.5
 		}
 	}
 	return decoding, decoded, halves
@@ -153,6 +207,8 @@ func frameBytes(b []byte, progressive, jfif, adobeRGB bool) (decoding, decoded f
 		decoding, decoded = 8, 4
 	case b[7] == 0x22 && b[10] == 0x11 && b[13] == 0x11: // 4:2:0
 		decoding, decoded, halves = 1.5, 1.5, true
+	case (b[7] == 0x21 || b[7] == 0x12) && b[10] == 0x11 && b[13] == 0x11: // 4:2:2, 4:4:0
+		decoding, decoded = 2, 2
 	default:
 		decoding, decoded = 3, 3
 	}
@@ -180,8 +236,11 @@ func pixelBytes(img image.Image) float64 {
 	case *image.Gray16:
 		return 2
 	case *image.YCbCr:
-		if img.SubsampleRatio == image.YCbCrSubsampleRatio420 {
+		switch img.SubsampleRatio {
+		case image.YCbCrSubsampleRatio420:
 			return 1.5
+		case image.YCbCrSubsampleRatio422, image.YCbCrSubsampleRatio440:
+			return 2
 		}
 		return 3
 	case *image.RGBA64, *image.NRGBA64:
@@ -198,7 +257,7 @@ type cappedBuffer struct{ b []byte }
 func (c *cappedBuffer) Write(p []byte) (int, error) {
 	need := len(c.b) + len(p)
 	if need > MaxMasterBytes {
-		return 0, fmt.Errorf("%w: its master would have over %d bytes", ErrDimensions, MaxMasterBytes)
+		return 0, ErrMasterTooLarge
 	}
 	if need > cap(c.b) {
 		grown := make([]byte, len(c.b), min(max(need, 2*cap(c.b), 1<<20), MaxMasterBytes))
@@ -209,9 +268,32 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// ErrMasterTooLarge is an ErrDimensions found only after all the picture's
+// work: its master would have over MaxMasterBytes.
+var ErrMasterTooLarge = fmt.Errorf("%w: its master would have over %d bytes", ErrDimensions, MaxMasterBytes)
+
+// share is a picture's place in the work: a slot, and memory.
+type share struct {
+	p      *Processor
+	memory int64
+}
+
+// shrink gives back what the picture turned out not to need.
+func (s *share) shrink(memory int64) {
+	if memory < s.memory {
+		s.p.memory.Release(s.memory - memory)
+		s.memory = memory
+	}
+}
+
+func (s *share) done() {
+	s.p.memory.Release(s.memory)
+	<-s.p.slots
+}
+
 // admit waits within ctx for a slot and for the picture's share of the
 // memory; done gives both back.
-func (p *Processor) admit(ctx context.Context, memory int64) (done func(), err error) {
+func (p *Processor) admit(ctx context.Context, memory int64) (*share, error) {
 	select {
 	case p.slots <- struct{}{}:
 	case <-ctx.Done():
@@ -222,10 +304,25 @@ func (p *Processor) admit(ctx context.Context, memory int64) (done func(), err e
 		<-p.slots
 		return nil, fmt.Errorf("%w: %w", ErrBusy, err)
 	}
-	return func() {
-		p.memory.Release(memory)
-		<-p.slots
-	}, nil
+	return &share{p: p, memory: memory}, nil
+}
+
+// ResultsAtOnce is how many pictures' results a process holds at a time
+// (Keep).
+const ResultsAtOnce = 3
+
+// Keep waits within ctx for a place among the pictures whose results are
+// held; the caller calls Process after it, and leaves once the results are
+// stored. A result (a master of up to MaxMasterBytes) outlives its picture's
+// share of PictureMemory: without a bound, every upload the server takes at
+// once could hold one while it waits for its next step.
+func (p *Processor) Keep(ctx context.Context) (leave func(), err error) {
+	select {
+	case p.results <- struct{}{}:
+		return func() { <-p.results }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
+	}
 }
 
 // open decodes a picture inspect accepted and turns it upright. What each
@@ -239,6 +336,9 @@ func (d decoders) open(data []byte, h header, memory int64) (image.Image, error)
 	}
 	if src.Bounds().Dx() != h.cfg.Width || src.Bounds().Dy() != h.cfg.Height {
 		return nil, ErrInvalid // the header and the pixels disagree
+	}
+	if transparent, ok := src.(*image.NYCbCrA); ok {
+		src = toNRGBA(transparent) // PNG would keep it with 16 bits a sample
 	}
 	if pixelBytes(src) > pixelBytesOf(h, data) {
 		return nil, ErrInvalid // so do they here, and the memory was judged by the header

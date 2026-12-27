@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The photos and the requests of deploy/worker-memory-test.sh. Standard library only.
 
-  worker-memory.py upload <API address> <jpeg|png|large>  registers an account, uploads
+  worker-memory.py upload <API address> <jpeg|png|cutout|large>  registers an account, uploads
       four photos, two at a time (httpapi.MaxUploadsPerUser), prints the account's
       access token
   worker-memory.py refuse <API address>               uploads four pictures made to cost
@@ -13,6 +13,8 @@ The photos are made here (a pattern with noise), so no picture has to be kept in
 repository. Of 12 megapixels: a JPEG as a phone's camera writes it (baseline, 4:2:0,
 about 4 MB), and a PNG, which decodes to four bytes a pixel. "large" is the heaviest
 kind the API was measured to take (ADR 0009): such a JPEG of 40 megapixels, on its side.
+"cutout" has the size of the garments the app cuts out of their background, and a
+transparency of noise, which costs the WebP encoder the most.
 The costly picture is an interlaced PNG of 1.2 MB: its passes repeat one row of noise,
 and the picture they make does not compress at all.
 """
@@ -28,7 +30,7 @@ import urllib.request
 import uuid
 import zlib
 
-PHONE, LARGE = (4000, 3000), (8000, 5000)
+PHONE, CUTOUT, LARGE = (4000, 3000), (2048, 2048), (8000, 5000)
 PHOTOS = 4
 MOBILE = {"X-Atlas-Client": "mobile"}
 
@@ -99,6 +101,18 @@ def costly(rng):
     return png_file(LARGE, 6, 1, data + packer.flush())
 
 
+def cutout(rng):
+    width, height = CUTOUT
+    packer = zlib.compressobj(1)
+    data = b""
+    for y in range(height):
+        row = bytearray(4 * width)
+        shade = bytes(210 if light(x, y) else 40 for x in range(width))
+        row[0::4], row[1::4], row[2::4], row[3::4] = shade, shade, shade, rng.randbytes(width)
+        data += packer.compress(b"\0" + bytes(row))
+    return png_file(CUTOUT, 6, 0, data + packer.flush())
+
+
 def png(rng):
     width, height = PHONE
     noise = [bytes(v + rng.getrandbits(1) for _ in range(400 * 3)) for v in (40, 210) for _ in range(64)]
@@ -151,7 +165,7 @@ def send_all(base, make, mime, want):
 
 
 def upload(base, kind):
-    make, mime = {"jpeg": (jpeg, "image/jpeg"), "png": (png, "image/png"), "large": (large, "image/jpeg")}[kind]
+    make, mime = {"jpeg": (jpeg, "image/jpeg"), "png": (png, "image/png"), "cutout": (cutout, "image/png"), "large": (large, "image/jpeg")}[kind]
     print(send_all(base, make, mime, 202))
 
 

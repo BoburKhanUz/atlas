@@ -786,6 +786,10 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		t.Fatalf("an upload on a pool of one connection: %v", err)
 	}
 	// More at a time than the API lets one user send: the use case itself.
+	// A deadline of their own: they wait for one another, and on a busy
+	// machine the first upload has used up part of its own.
+	together, cancelTogether := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancelTogether()
 	const n = 5
 	uploads := uploadsOn(n)
 	var wg sync.WaitGroup
@@ -794,7 +798,7 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := uploads.Create(single, upload)
+			_, err := uploads.Create(together, upload)
 			var limit *wardrobe.TierLimitError
 			switch {
 			case err == nil:
