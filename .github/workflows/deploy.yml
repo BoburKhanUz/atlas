@@ -1,29 +1,47 @@
 name: Deploy
 
-# Deploys the chosen branch's latest commit to the chosen server (target:
-# staging or production), by hand only (each deployment is the owner's
-# decision; on production, CLAUDE.md rule 8). Each server was prepared once by
-# deploy/setup-server.sh, which showed the two secrets of its own GitHub
-# environment, "server" for staging and "production" for production, so neither
-# server's key can reach the other (docs/deploy/production.md): DEPLOY_SSH_KEY (the key of the
-# server's user lookly-deploy, which can only run deploy/remote-deploy.sh) and
-# DEPLOY_SERVER ("lookly-deploy@<address>[:port] <domain> <host key>": SSH goes to
-# the address, so Cloudflare's proxy on the domain cannot get in the way, and
-# the server's identity is checked, not trusted; the domain is for the health
-# check). The environment admits only the deployed branch and
-# waits for the owner's approval, so no other workflow or branch can read the
-# key (docs/deploy/staging.md, "Deploy from GitHub"). Production's environment
-# (docs/deploy/production.md, "GitHub's production environment") must exist
-# before the first run with target production (a run makes a missing one with
-# no protection), with Required reviewers and Deployment branches: Selected,
-# the protected main branch only (never claude/*); the repository must hold no
-# DEPLOY_SSH_KEY or DEPLOY_SERVER repository secret, which would stand in for a
-# missing environment secret. The server refuses a request for the other
-# target (deploy/remote-deploy.sh), so a key filed under the wrong environment
-# cannot deploy to the wrong server.
+# By hand only (each run is the owner's decision; on production, CLAUDE.md rule
+# 8), to the chosen server (target: staging or production):
+#   action deploy    the chosen branch's latest commit: the images CI built and
+#                    tested on it, taken from that very CI run (nothing is built
+#                    here or on the server), are sent to the server, which
+#                    backs up, migrates and switches
+#   action rollback  a release the server has run before (commit: its full id);
+#                    the server refuses it when the database is too new for it
+# The steps are deploy/github-deploy.sh (tests: deploy/github-deploy-test.sh); the
+# server's half is deploy/remote-deploy.sh; ADR 0022.
+# Each server was prepared once by deploy/setup-server.sh, which showed the two
+# secrets of its own GitHub environment, "server" for staging and "production"
+# for production, so neither server's key can reach the other
+# (docs/deploy/production.md): DEPLOY_SSH_KEY (the key of the server's user
+# lookly-deploy, which can only run deploy/remote-deploy.sh) and DEPLOY_SERVER
+# ("lookly-deploy@<address>[:port] <domain> <host key>": SSH goes to the address,
+# so Cloudflare's proxy on the domain cannot get in the way, and the server's
+# identity is checked, not trusted; the domain is for the health check). The
+# environment admits only the deployed branch and waits for the owner's approval,
+# so no other workflow or branch can read the key (docs/deploy/staging.md,
+# "Deploy from GitHub"). Production's environment (docs/deploy/production.md,
+# "GitHub's production environment") must exist before the first run with target
+# production (a run makes a missing one with no protection), with Required
+# reviewers and Deployment branches: Selected, the protected main branch only
+# (never claude/*); the repository must hold no DEPLOY_SSH_KEY or DEPLOY_SERVER
+# repository secret, which would stand in for a missing environment secret. The
+# server refuses a request for the other target, so a key filed under the wrong
+# environment cannot deploy to the wrong server.
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: deploy the branch's latest commit, or roll back to an earlier release
+        type: choice
+        options:
+          - deploy
+          - rollback
+        default: deploy
+      commit:
+        description: "Rollback only: the full commit id of the release to go back to (leave empty for deploy)"
+        type: string
+        default: ""
       target:
         description: The server to deploy to (each has its own GitHub environment and secrets)
         type: choice
@@ -33,7 +51,8 @@ on:
         default: staging
 
 permissions:
-  actions: read # to check that CI passed on the commit
+  actions: read # the commit's CI run: its result and its images
+  contents: read # the checkout of deploy/github-deploy.sh
 
 concurrency:
   group: deploy-${{ inputs.target }}
@@ -41,118 +60,34 @@ concurrency:
 
 jobs:
   deploy:
-    name: deploy to ${{ inputs.target }}
+    name: ${{ inputs.action }} on ${{ inputs.target }}
     runs-on: ubuntu-24.04
     environment: ${{ inputs.target == 'production' && 'production' || 'server' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      ACTION: ${{ inputs.action }}
+      COMMIT: ${{ inputs.commit }}
+      TARGET: ${{ inputs.target }}
     steps:
-      - name: CI passed on this commit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The request is valid
+        run: deploy/github-deploy.sh request
+      - name: CI passed on this commit; its images
+        if: inputs.action == 'deploy'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # The latest CI run of a push of this commit to this branch (a pull
-          # request's run tests another tree; an earlier success does not count
-          # once a re-run failed).
-          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=$GITHUB_REF_NAME&per_page=1" --jq '.workflow_runs[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end')
-          case "$state" in
-            success) ;;
-            running) echo "::error::CI is still running on $GITHUB_SHA; wait until it is green, then run Deploy again."; exit 1 ;;
-            none) echo "::error::CI has not run on $GITHUB_SHA ($GITHUB_REF_NAME)."; exit 1 ;;
-            *) echo "::error::CI on $GITHUB_SHA ($GITHUB_REF_NAME) ended '$state', not success; deploy a commit with green CI."; exit 1 ;;
-          esac
-          echo "CI passed on $GITHUB_SHA"
-
-      - name: Deploy over SSH
+        run: deploy/github-deploy.sh images
+      - name: The server deploys, or rolls back
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
-          DEPLOY_ENVIRONMENT: ${{ inputs.target == 'production' && 'production' || 'server' }}
-          DEPLOY_TARGET: ${{ inputs.target }}
-          DEPLOY_DOC: ${{ inputs.target == 'production' && 'production.md, GitHub''s production environment' || 'staging.md, Deploy from GitHub' }}
-        run: |
-          set -eu
-          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_SERVER" ]; then
-            echo "::error::The secrets DEPLOY_SSH_KEY and DEPLOY_SERVER of the environment '$DEPLOY_ENVIRONMENT' are not set (docs/deploy/$DEPLOY_DOC)."
-            exit 1
-          fi
-          umask 077
-          mkdir -p "$RUNNER_TEMP/ssh"
-          # Copying from a terminal can join the key's lines, or add spaces,
-          # carriage returns or line breaks: keep only what lies between the
-          # BEGIN and END lines, drop every space and line break, and lay the
-          # key out again in lines of 70 characters.
-          # Built from parts, so the secret scan does not take the markers for a key.
-          kind='OPENSSH PRIVATE KEY'
-          begin="-----BEGIN $kind-----"
-          end="-----END $kind-----"
-          flat=$(printf '%s' "$DEPLOY_SSH_KEY" | tr '\r\n\t' '   ')
-          case "$flat" in
-            *"$begin"*"$end"*) ;;
-            *) echo "::error::DEPLOY_SSH_KEY lacks the line $begin or $end; copy the key again from the setup, those two lines included."; exit 1 ;;
-          esac
-          body=${flat#*"$begin"}
-          body=$(printf '%s' "${body%%"$end"*}" | tr -d ' ')
-          case "$body" in '' | *[!A-Za-z0-9+/=]*) echo "::error::DEPLOY_SSH_KEY has characters a key does not have between its BEGIN and END lines (${#body} characters there); copy it again from the setup."; exit 1 ;; esac
-          { echo "$begin"; printf '%s\n' "$body" | fold -w 70; echo "$end"; } > "$RUNNER_TEMP/ssh/key"
-          if ! ssh-keygen -y -f "$RUNNER_TEMP/ssh/key" > /dev/null 2>&1; then
-            echo "::error::DEPLOY_SSH_KEY is not a valid private key (${#body} characters between its BEGIN and END lines; a key from the setup has about 310); a part may be missing: copy it again from the setup."
-            exit 1
-          fi
-          set -f
-          # shellcheck disable=SC2046 # split on any spaces or line breaks
-          set -- $(printf '%s' "$DEPLOY_SERVER" | tr -d '\r')
-          set +f
-          if [ "$#" -lt 4 ]; then
-            echo "::error::DEPLOY_SERVER must be one line: lookly-deploy@address[:port] domain key-type key."
-            exit 1
-          fi
-          target=$1
-          site=$2
-          key_type=$3
-          shift 3
-          # A key wrapped by the terminal when copied arrives in pieces.
-          key_body=$(printf '%s' "$@")
-          user=${target%%@*}
-          address=${target#*@}
-          host=${address%%:*}
-          port=22
-          case "$address" in *:*) port=${address#*:} ;; esac
-          case "$user$host$port$site$key_type" in *[!A-Za-z0-9.@:_-]*) echo "::error::DEPLOY_SERVER has an unexpected character."; exit 1 ;; esac
-          case "$key_body" in *[!A-Za-z0-9+/=]*) echo "::error::The host key in DEPLOY_SERVER has an unexpected character."; exit 1 ;; esac
-          case "$port" in '' | *[!0-9]*) echo "::error::The port in DEPLOY_SERVER is not a number."; exit 1 ;; esac
-          if [ "$port" = 22 ]; then known=$host; else known="[$host]:$port"; fi
-          printf '%s %s %s\n' "$known" "$key_type" "$key_body" > "$RUNNER_TEMP/ssh/known_hosts"
-          echo "site=$site" >> "$GITHUB_ENV"
-          # The server refuses a request for the other target (deploy/remote-deploy.sh):
-          # production's names production; staging's keeps the form without a
-          # target, which the staging server takes even from a script installed
-          # before targets existed.
-          case "$DEPLOY_TARGET" in
-            production) request="deploy $GITHUB_SHA production" ;;
-            staging) request="deploy $GITHUB_SHA" ;;
-            *) echo "::error::Unknown target '$DEPLOY_TARGET'."; exit 1 ;;
-          esac
-          ssh -i "$RUNNER_TEMP/ssh/key" -p "$port" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
-            -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=30 \
-            -- "$user@$host" "$request"
-
-      - name: The server answers with this version
-        run: |
-          short=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
-          for _ in $(seq 1 18); do
-            if health=$(curl -fsS --max-time 10 "https://$site/api/health"); then
-              version=$(printf '%s' "$health" | jq -r '.version')
-              case "$GITHUB_SHA" in
-                "$version"*) if [ ${#version} -ge 7 ]; then echo "https://$site runs $version"; exit 0; fi ;;
-              esac
-              echo "https://$site still answers version $version, expected $short"
-            fi
-            sleep 10
-          done
-          echo "::error::https://$site/api/health does not show $short after 3 minutes."
-          exit 1
-
+        run: deploy/github-deploy.sh server
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/ssh"
+      - name: The server answers with this version
+        env:
+          DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
+        run: deploy/github-deploy.sh health

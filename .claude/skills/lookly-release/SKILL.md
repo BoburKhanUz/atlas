@@ -26,24 +26,36 @@ audit (report-only) runs first; then this checklist.
 
 ## Server (VPS)
 
-1. Deploy the commit to **staging** (same compose files, separate database and server
-   settings; `deploy/compose.sh up -d --build`, then `up -d --wait api web caddy`; `lookly migrate` runs first).
+1. Deploy the commit to **staging**: GitHub > Actions > Deploy, action `deploy`, target
+   `staging`. It takes the images CI built and tested on that commit (nothing is built on a
+   server), makes a pre-deploy backup, migrates, switches and waits for health (ADR 0022).
 2. Run `deploy/check-stack.py --remote` against staging (one paid analysis when its AI is
    on: owner approval) and the AI smoke (`docs/ai/staging.md`); open the app on a phone
    against staging.
 3. Before the first production deployment: GitHub's `production` environment exists and is
    protected, and the backup bucket has its lock rule (`docs/deploy/production.md`,
    `docs/deploy/backups.md`).
-4. With the owner's go-ahead: back up production, `sudo deploy/backup.sh --reason
-   pre-deploy`, and go on only when it ends without an error. It covers the database and
-   local uploads (R2 objects need their own copy) and stores the backup, encrypted, in the
-   off-site bucket. Backups contain personal photos and password hashes: never to a chat
-   or a public bucket.
-5. With the owner's go-ahead: deploy to production; run the smoke checks; watch errors
-   and latency for 30 minutes.
-6. Rollback plan, written before deploying. Images are built on the server today, so a
-   rollback redeploys the previous release commit; for migrations, a tested forward fix
-   (down migrations only with a fresh backup and the owner's approval).
+4. With the owner's go-ahead: the same Deploy with target `production`, of the commit staging
+   ran. It makes and checks its own backup (the database and local uploads; R2 objects need
+   their own copy), stores it encrypted in the off-site bucket and stops before the
+   migrations when that fails. Backups contain personal photos and password hashes: never
+   to a chat or a public bucket.
+5. Run the smoke checks; watch errors and latency for 30 minutes.
+6. Rollback plan, written before deploying:
+   - Does the release add a migration (`apps/api/migrations`)? **No:** the way back is
+     Deploy with action `rollback` and the full id of the release that runs now (the last
+     deployment's log lists the possible ones, up to 5). It runs no migration and leaves
+     the database alone.
+   - **Yes:** the server refuses that rollback, because the database is newer than the
+     older release. The way back is a tested forward fix; or, only with the owner's
+     approval and the loss of everything since the backup, the restore of the pre-deploy
+     backup and then the rollback (`docs/deploy/backups.md`, "Going back to an older release
+     together with the database"). Tell the owner this before the go-ahead.
+   - There is no automatic rollback and no down migration in production.
+   - The first Deploy to a server set up before ADR 0022 has no release to go back to.
+7. A release that fixes a security hole: once it has proved healthy, the same day, root
+   retires every kept release that has the hole (`sudo lookly-deploy retire <commit>...`,
+   `docs/deploy/staging.md`, "After a security fix"). Until then a rollback brings it back.
 
 ## Android (Google Play)
 
@@ -98,4 +110,5 @@ audit (report-only) runs first; then this checklist.
 ## After release
 
 - Watch crash reports, server errors, AI cost and quota events daily for the first week.
-- A regression that affects users gets a rollback first, a fix second.
+- A regression that affects users gets a rollback first, a fix second (never to a release
+  with a known security hole).

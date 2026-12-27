@@ -12,5 +12,11 @@ cd "$(dirname "$0")/.."
 # The local copies (encrypted, kept 2 days) are readable by root only.
 mkdir -p deploy/backups
 chmod 700 deploy/backups
-# --build: the image follows the checked-out scripts after every deployment.
-exec deploy/compose.sh run --rm -T --build backup backup.sh "$@"
+if [ -z "$(deploy/compose.sh ps -q --status running postgres)" ]; then
+  # The backup is run all the same: it fails and sends the failure ping.
+  echo "backup.sh: PostgreSQL is not running, so this backup will fail. Start it, then run the backup again: sudo deploy/compose.sh up -d --no-build --no-recreate --wait postgres" >&2
+fi
+# The backup image is the running release's, loaded with it (ADR 0022). With
+# --no-deps, as Compose would otherwise recreate the live PostgreSQL first when
+# one of its settings has changed, before there is a backup.
+exec deploy/compose.sh run --rm --no-deps -T backup backup.sh "$@"

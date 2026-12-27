@@ -60,7 +60,7 @@ prompt (`--identity -`). The key stays in memory only.
 
 `drills/drills.log` on that computer records which public key opened the backup, so the
 record shows that both keys were tried. Before go-live, run the drill once with each key.
-CI's `ops` job proves the same with two keys it makes itself: both open the backup and
+CI's `docker` job proves the same with two keys it makes itself: both open the backup and
 restore it with matching row counts, and a third key cannot.
 
 A key is typed on a server only for a live restore the owner has approved

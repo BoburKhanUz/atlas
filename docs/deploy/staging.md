@@ -8,13 +8,14 @@ Files:
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.server.yml` | Overlay on `docker-compose.yml`: no port on the host at all, Lookly's Caddy named `lookly-caddy` on the network `edge-lookly` (labelled `edge.entrance=true`, so the entrance joins it), `TRUSTED_PROXIES=private_ranges`, `LOOKLY_ENV` required, `PUBLIC_BASE_URL` from the domain, restart policies, log rotation (5 × 10 MB per container) |
+| `deploy/compose.server.yml` | Overlay on `docker-compose.yml`: no port on the host at all, Lookly's Caddy named `lookly-caddy` on the network `edge-lookly` (labelled `edge.entrance=true`, so the entrance joins it), `TRUSTED_PROXIES=private_ranges`, `LOOKLY_ENV` required, `PUBLIC_BASE_URL` from the domain, restart policies, memory limits, log rotation (5 × 10 MB per container); no build: the images are the ones CI tested ([ADR 0022](../adr/0022-servers-run-the-images-ci-tested.md)) |
 | `deploy/caddy/Caddyfile` | Lookly's routing on plain http port 80, HSTS (the apps set their other security headers), and the visitor's address as the only `X-Forwarded-For` entry for the API; on a server it believes the entrance's header (`TRUSTED_PROXIES`). Its directory is mounted, not the file, so a changed file reaches the running Caddy, which each deployment reloads |
 | `deploy/edge/` | The server's shared entrance (Caddy on 80/443 for every project; [`server-layout.md`](server-layout.md)), copied to `/opt/edge` once |
 | `deploy/setup-server.sh`, `deploy/new-server-env.sh` | The one-script setup below |
-| `deploy/remote-deploy.sh` | The server's side of the Deploy workflow, installed as `/usr/local/sbin/lookly-deploy` |
+| `deploy/remote-deploy.sh`, `deploy/check-images.py`, `deploy/deploy-sudoers.sh` | The server's side of the Deploy workflow (load, deploy, rollback), installed as `/usr/local/sbin/lookly-deploy` with its helpers in `/usr/local/lib/lookly-deploy`; its sudo rule |
+| `deploy/github-deploy.sh` | The Deploy workflow's own steps, on GitHub's machine |
 | `deploy/server.env.example` | Settings template with the AI configuration (OpenAI only, owner decision 2026-11-27); copied to `deploy/server.env` (git-ignored) on the server |
-| `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production` and stamps the images with the checked-out commit (shown by `/api/health`) |
+| `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production`; it runs the images of the checked-out commit (its full id is their tag, and `/api/health` shows it) and sets each container's memory limit |
 | `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload, its signed image and its analysis by the worker, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
 | `deploy/check-web-api.js` | Run inside the website's container (CI's docker job): checks that the website reaches the API at `LOOKLY_API_INTERNAL_URL`, where the landing page reads its store links |
 | `deploy/backup.sh` | One backup now: database and images, checked by a full restore, encrypted to two age keys, copied to the off-site bucket (`deploy/backup/`, the Compose service `backup`; [`backups.md`](backups.md)) |
@@ -25,14 +26,14 @@ Files:
 
 | Item | Requirement |
 |---|---|
-| Server | Ubuntu 24.04 LTS (the setup script was written and tested for it), public IPv4, SSH key login. Estimate: 2 vCPU, 4 GB RAM (the images are built on the server), 40 GB disk |
+| Server | Ubuntu 24.04 LTS (the setup script was written and tested for it), public IPv4, SSH key login. Estimate: 2 vCPU, 4 GB RAM (the default memory limits are made for it; nothing is built on the server), 40 GB disk |
 | Domain | A host name such as `staging.<your domain>` with a DNS **A** record pointing at the server and no **AAAA** record (the server is reached over IPv4 only); with Cloudflare, the record stays "DNS only" (grey cloud), or the setup cannot see the domain point at the server. It serves the website and the API (`/api/*`), as `lookly.uz` will |
 | AI key | `OPENAI_API_KEY` (text and clothing photos) from a billing-enabled account with a spending limit or budget alert set at the provider. Production and staging refuse Gemini at start (owner decision 2026-11-27: its terms forbid apps likely to be used by people under 18) |
 | Data | Staging holds test accounts and test images only ([`docs/ai/staging.md`](../ai/staging.md)) |
 
 ## Quick setup: one script
 
-Steps 1 to 3 below, and the first Super Admin, are done by `deploy/setup-server.sh` on a fresh Ubuntu 24.04 server. Before it: point the domain's DNS **A** record at the server's public IPv4, allow TCP 22, TCP 80, TCP 443 and UDP 443 in the provider's firewall if the provider has one, and set a monthly spending limit in the OpenAI account (everyone who signs up on the server uses its AI). Log in as the server's sudo user, preferably over SSH, where the OpenAI key can be pasted (many web consoles cannot paste), then:
+Steps 1 to 3 below are done by `deploy/setup-server.sh` on a fresh Ubuntu 24.04 server, together with the first Deploy from GitHub, which brings the images and starts Lookly. Before it: point the domain's DNS **A** record at the server's public IPv4, allow TCP 22, TCP 80, TCP 443 and UDP 443 in the provider's firewall if the provider has one, and set a monthly spending limit in the OpenAI account (everyone who signs up on the server uses its AI). Log in as the server's sudo user, preferably over SSH, where the OpenAI key can be pasted (many web consoles cannot paste), then:
 
 ```bash
 sudo apt-get install -y git        # only if git is missing
@@ -43,16 +44,23 @@ sudo deploy/setup-server.sh <domain>
 
 The clone needs no key while the repository is public (a private repository needs a read-only deploy key on the server, which the script does not set up). The script refuses a domain that is not a lower-case host name, output that goes to a pipe or a file (it shows a key once), SSH settings that would refuse GitHub's key (`AllowUsers`, `AllowGroups`, `PubkeyAuthentication no`), and warns when the server has less than about 4 GB of memory or 20 GB of free disk. Then it:
 
-- clones the same branch and commit into `/opt/lookly`, owned by root, and continues from there: a deployment builds and runs as root, so only root may change its files. The clone it was started from is not used again and can be deleted;
+- clones the same branch and commit into `/opt/lookly`, owned by root, and continues from there: a deployment runs as root, so only root may change its files. The clone it was started from is not used again and can be deleted;
 - updates the system (waiting while cloud-init holds the package lock), installs Docker (refusing the snap package) and limits every container's logs (`/etc/docker/daemon.json`, 5 × 10 MB, when the file does not exist yet);
 - opens only SSH (port 22 and any other port sshd listens on), HTTP and HTTPS in ufw;
 - installs and starts the shared entrance in `/opt/edge` if the server has none (it refuses when another program already holds port 80 or 443);
 - writes `deploy/server.env` (`deploy/new-server-env.sh`): `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo (it shows only the key's length and last four characters), then the backup settings (the two age public keys, the bucket, its keys and the backup's healthchecks.io address; [`backups.md`](backups.md)), then the alert channels and the monitor's healthchecks.io address, each of which may be skipped on staging (the secrets and ping addresses typed without echo; [`monitoring.md`](monitoring.md));
 - waits up to 15 minutes until the domain points to the server's public IPv4, and refuses a domain with an IPv6 (AAAA) record: behind Docker's port forwarding every IPv6 visitor would arrive with the same address and share one rate limit. On a provider that puts the server behind NAT it asks for the public address; it can also be given as `sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh <domain>`;
-- builds and starts the stack, gives `/opt/edge/reload.sh` the site file `lookly.caddy` (the domain to `lookly-caddy:80`), which checks the whole configuration with the file before installing it in `/opt/edge/sites/` and leaves `sites/` unchanged when it is refused; waits up to 5 minutes for HTTPS; installs and starts the daily backup's timer (`lookly-backup.timer`, 03:15 Tashkent, and warns when the backup settings are empty) and the monitor's timer (`lookly-monitor.timer`, and warns when no alert channel is set); asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries);
+- on a server where a release runs already, starts it with the current settings; on a new one nothing is started, because the images come with the first Deploy; gives `/opt/edge/reload.sh` the site file `lookly.caddy` (the domain to `lookly-caddy:80`), which checks the whole configuration with the file before installing it in `/opt/edge/sites/` and leaves `sites/` unchanged when it is refused; installs and starts the daily backup's timer (`lookly-backup.timer`, 03:15 Tashkent, and warns when the backup settings are empty) and the monitor's timer (`lookly-monitor.timer`, and warns when no alert channel is set);
 - prepares the deployment from GitHub (below) and shows its two secrets once.
 
-Run again from `/opt/lookly` (`cd /opt/lookly && sudo deploy/setup-server.sh <domain>`), it keeps `deploy/server.env`, Docker and the entrance and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` of another environment than the one asked for (`--env`, staging by default), and does not run while a deployment runs. The stack runs as the Compose project `atlas` (`deploy/stack.sh`), the name its volumes `atlas_postgres-data` and `atlas_uploads` were made under; a production server is set up with `--env production` on a server of its own ([`production.md`](production.md)). Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`. Keep every edit a plain, unquoted `NAME=value` line, with one `LOOKLY_ENV` line and no `COMPOSE_*` setting: `compose.sh`, the deploy command and the restore refuse anything else and name the line ([`production.md`](production.md)). The file `new-server-env.sh` writes is already in that form; a hand edit made on the staging server before this rule should be checked once with `sudo deploy/server-env-check.sh deploy/server.env` before the first deployment after it.
+**Then, on a new server, in this order:**
+
+1. in GitHub, the environment and its two secrets ("Deploy from GitHub" below), then Actions > **Deploy** > Run workflow (action `deploy`, target `staging`) and the approval. The database is empty, so this first deployment alone takes no backup;
+2. on the server, `cd /opt/lookly && sudo deploy/setup-server.sh --first-admin <domain>`: it waits up to 5 minutes for HTTPS and asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries).
+
+Until step 1 is done the monitor reports that Lookly does not run, and a backup fails.
+
+Run again from `/opt/lookly` (`cd /opt/lookly && sudo deploy/setup-server.sh <domain>`), it keeps `deploy/server.env`, Docker, the entrance and the release that runs (once one has been deployed, only a deployment or a rollback moves `/opt/lookly`), installs the current deployment command (not while an older release runs after a rollback) and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` of another environment than the one asked for (`--env`, staging by default), and does not run while a deployment runs. **To take new versions from another branch** (such as `main` instead of a working branch), run the setup from a separate checkout of that branch (`git clone -b main https://github.com/BoburKhanUz/atlas.git && cd atlas && sudo deploy/setup-server.sh <domain>`): it asks for the branch's name to confirm, keeps the release that runs, and refuses a branch that does not contain it. Then select the new branch in GitHub too (Settings > Environments > `server` > Deployment branches). The stack runs as the Compose project `atlas` (`deploy/stack.sh`), the name its volumes `atlas_postgres-data` and `atlas_uploads` were made under; a production server is set up with `--env production` on a server of its own ([`production.md`](production.md)). Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`. Keep every edit a plain, unquoted `NAME=value` line, with one `LOOKLY_ENV` line and no `COMPOSE_*` setting: `compose.sh`, the deploy command and the restore refuse anything else and name the line ([`production.md`](production.md)). The file `new-server-env.sh` writes is already in that form; a hand edit made on the staging server before this rule should be checked once with `sudo deploy/server-env-check.sh deploy/server.env` before the first deployment after it.
 
 After a quick setup every command below runs in `/opt/lookly` with `sudo` (`compose.sh` says so when it cannot read the settings): `deploy/compose.sh`, `deploy/backup.sh` (the daily systemd timer runs it; [`backups.md`](backups.md)) and `git`. The log stream in step 4 runs as `ssh -t <server> 'cd /opt/lookly && sudo deploy/compose.sh logs ...'`. CI's docker job tests `deploy/new-server-env.sh`, `deploy/compose.sh`, the server overlay, the entrance's files and the deploy command's request check (`deploy/compose-test.sh`); the script as a whole ran on the staging server on 2026-12-07 (Ubuntu 24.04).
 
@@ -122,9 +130,13 @@ owner's approval too.
 
 ## 3. Start
 
+A server runs the images CI tested and builds nothing, so they must be there first: by the Deploy workflow (above), or by hand from the artifact `images-<commit>` of that commit's CI run (Actions > CI > the run > Artifacts; checked out here must be the same commit):
+
 ```bash
-deploy/compose.sh up -d --build
-deploy/compose.sh up -d --wait api web caddy   # until the API, the website and Caddy are healthy
+sha256sum -c images-<commit>.tar.gz.sha256
+docker load -i images-<commit>.tar.gz
+deploy/compose.sh up -d --no-build
+deploy/compose.sh up -d --no-build --wait api web caddy   # until the API, the website and Caddy are healthy
 deploy/compose.sh ps
 # The domain at the entrance (it also joins Lookly's network edge-lookly, made by the first command)
 printf '%s {\n\treverse_proxy lookly-caddy:80\n}\n' "<ATLAS_DOMAIN>" > /tmp/lookly.caddy
@@ -191,40 +203,87 @@ Without a local Android toolchain, GitHub builds the same APK: Actions > **Stagi
 
 ## Deploy from GitHub
 
-First one backup by hand ("6. Deploy a new version"). After a quick setup, a new version goes to the server with GitHub > Actions > **Deploy** > Run workflow on the branch the server was set up with and the target `staging`, then the owner's approval of the run (`.github/workflows/deploy.yml`). Only by hand: each deployment is the owner's decision, and on production one needs the owner's go-ahead (CLAUDE.md rule 8), which also covers the database migrations every deployment runs.
+After a quick setup, a new version goes to the server with GitHub > Actions > **Deploy** > Run workflow on the branch the server was set up with, action `deploy` and the target `staging`, then the owner's approval of the run (`.github/workflows/deploy.yml`, [ADR 0022](../adr/0022-servers-run-the-images-ci-tested.md)). Only by hand: each deployment is the owner's decision, and on production one needs the owner's go-ahead (CLAUDE.md rule 8), which also covers the database migrations and the backup every deployment makes.
 
 **Once, in GitHub** (the setup script shows these steps with the repository's link): Settings > Environments > New environment `server` (staging's; production has its own environment `production`, [`production.md`](production.md)); Required reviewers: the owner (each run waits for the owner's approval); Deployment branches and tags: the deployed branch only; then the two environment secrets `DEPLOY_SSH_KEY` and `DEPLOY_SERVER`. Environment secrets are given only to a job that names the environment, from an allowed branch, after the approval, so another workflow or branch cannot read the key, as it could read a repository secret.
 
 The workflow:
 
-1. refuses a commit whose latest CI run for a push to that branch did not pass;
-2. rebuilds the key from what lies between its BEGIN and END lines (copying from a terminal can join its lines or add spaces and carriage returns), checks it, and logs in as `lookly-deploy`, checking the server's host key from `DEPLOY_SERVER`, and asks `deploy <commit>`. `DEPLOY_SERVER` is one line, `lookly-deploy@<IP address>[:port] <domain> <key type> <key>`, such as `lookly-deploy@203.0.113.7 lookly.uz ssh-ed25519 AAAA...`: SSH goes to the IP address, so a Cloudflare proxy turned on later cannot break it, and the domain is used for the health check in step 4;
-3. on the server, `lookly-deploy` accepts only `check`, `deploy <40 hex digits>` (staging's request) and `deploy <40 hex digits> production` (production's), and refuses a request whose target is not its own `LOOKLY_ENV`. It fetches the branch from the GitHub address in `/etc/lookly-deploy.conf` and deploys only the branch's latest commit, and only if it contains the running version (an older commit, or the branch force-pushed back, would be a downgrade), refuses local changes in `/opt/lookly`, checks the commit out on the branch, runs the two `deploy/compose.sh up` commands of step 6, and removes unnamed images and build cache older than a week. One deployment runs at a time. It runs in its own session with its output in `/var/lib/lookly/deploy.log` (root's only), so a cancelled run or a dropped connection does not stop it half-way;
-4. waits until `https://<domain>/api/health` shows the commit's version.
+1. refuses a commit whose latest CI run for a push to that branch did not pass, and downloads the images that very run built and tested (the artifact `images-<commit>`, kept for 30 days; GitHub re-runs a CI run only in that time too, so for an older commit push a new one, wait for its green CI and deploy that), checking their sha256. If they are missing, it stops before it contacts the server;
+2. rebuilds the key from what lies between its BEGIN and END lines (copying from a terminal can join its lines or add spaces and carriage returns), checks it, and logs in as `lookly-deploy`, checking the server's host key from `DEPLOY_SERVER`. `DEPLOY_SERVER` is one line, `lookly-deploy@<IP address>[:port] <domain> <key type> <key>`, such as `lookly-deploy@203.0.113.7 lookly.uz ssh-ed25519 AAAA...`: SSH goes to the IP address, so a Cloudflare proxy turned on later cannot break it, and the domain is used for the health check in step 5;
+3. sends the images (`load <commit> <sha256>`): the server checks their size (also with every layer unpacked, against the free disk), their sha256 and that the archive holds exactly Lookly's three images of that commit, and only then gives it to Docker. Nothing that runs changes;
+4. asks `deploy <commit>`. The server fetches the branch from the GitHub address in `/etc/lookly-deploy.conf` and takes only the branch's latest commit, and only if it contains the running version (an older commit, or the branch force-pushed back, would be a downgrade); refuses local changes in `/opt/lookly` and incomplete settings; **makes a backup (`pre-deploy`)**; runs the database migrations alone; switches the API, the worker, the website and Caddy, without building anything; waits until all are healthy; writes the release to `/var/lib/lookly/releases`; removes Lookly's own images older than the last 5 releases. A step that fails stops the ones after it: until the switch the version before keeps running and `/opt/lookly` goes back to it;
+5. waits until `https://<domain>/api/health` shows the commit's version.
 
-How the server side is limited: `lookly-deploy` is a system user with no password; its only key, in a root-owned `/var/lib/lookly-deploy/.ssh/authorized_keys`, can run nothing but `/usr/local/sbin/lookly-deploy` (`restrict,command=...`: no shell, no forwarding, no terminal); `/etc/sudoers.d/lookly-deploy` lets it run that one command as root, with the arguments `check` or `deploy ...` only; root's script uses only root's files. Before showing the key, the setup logs in with it once (`check`), so a refused key is found on the server, not in GitHub.
+One request runs at a time. A deployment and a rollback run in their own session with their output in `/var/lib/lookly/deploy.log` (root's only), so a cancelled run or a dropped connection does not stop them half-way.
 
-Anyone who can push to the deployed branch decides what runs as root on the server once the owner approves a run. Keep that branch's push access to the owner (and Claude's session), and protect it in GitHub (Settings > Branches: no force-push, no deletion).
+The run's log on GitHub is public while the repository is. So it says only that the backup or the migrations failed; what they printed themselves (a database error can quote a user's data) is on the server, until the next deployment: `sudo cat /var/lib/lookly/deploy-details.log`. Do not copy that text into a chat or an issue before reading it.
 
-- **A new key** (the old one stops working): `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key <domain>` makes the key alone (no update, no rebuild, no restart; it shows the two secrets again). Or, as before, `cd /opt/lookly && sudo deploy/setup-server.sh <domain>` again (it updates the system and rebuilds; answer `n` at the admin question), answer `y` at the key question, then replace `DEPLOY_SSH_KEY` in the environment.
-- **A changed `deploy/remote-deploy.sh`** reaches the server only when the setup runs again (or `--rotate-deploy-key`), which installs it. Staging's request (`deploy <commit>`) is the same as before targets existed, so a staging server keeps deploying with an older script; the current one also refuses a request meant for production by its own `LOOKLY_ENV` ([`production.md`](production.md), "GitHub's `production` environment").
-- **A failed or interrupted deployment:** run Deploy again (the log of the last one: `sudo cat /var/lib/lookly/deploy.log`).
-- **Going back to an earlier version:** there is no button; revert the change on the branch (a new commit), let CI pass, and deploy that.
+**The backup settings must be filled in** (`LOOKLY_BACKUP_*` in `deploy/server.env`, [`backups.md`](backups.md)), on staging too: without a working backup there is no deployment.
 
-The deploy command was tested here on 2026-12-07 against a local sshd, with the user, key and sudo rule as the setup makes them and Docker replaced by a stub: `check` and `deploy` work over SSH and the deployment's exit status reaches the caller; a shell, other requests, an older commit, a branch force-pushed back to an older commit, local changes, a second deployment at the same time, a file in the clone not owned by root and a world-writable file are refused; the account cannot change its key or run the script's internal `run` step or anything else with sudo; the log is root's alone (mode 600 in a 750 directory); a deployment finishes when the SSH client is killed half-way, and the lock is free afterwards. On 2026-12-07 a Deploy run from GitHub, approved by the owner, updated the staging server to 25409be.
+### Going back to an earlier version
+
+Actions > Deploy > Run workflow with action `rollback`, the target, and in `commit` the full id of the release to go back to; then the approval. The end of each deployment's log lists the releases that can be chosen: up to 5, whose images are still on the server. A rollback starts that release's containers with its own compose files, runs no migration and never touches the database. Going forward again is the same: `rollback` with the newer commit, or a new deployment.
+
+If the database has a migration newer than that release knows, the server **refuses and changes nothing**, because older code on a newer schema can fail or damage data. Then either deploy a fix (usually better: nothing is lost), or, with the owner's approval, go back together with the database: the refusal names the backup made before the newer release and the command to restore it ([`backups.md`](backups.md), "Going back to an older release together with the database"). Everything users did since that backup is lost. The named backup may be gone (pre-deploy backups are deleted after `LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS`): then take the newest one from before that release.
+
+### After a security fix: retire the releases that have the hole
+
+A rollback starts an old release with everything that was wrong in it. So once a security fix is deployed, take away the way back to the releases without it, on the server:
+
+```bash
+sudo lookly-deploy check                                # lists the releases a rollback can go to
+sudo lookly-deploy retire <full commit id> <another>    # each one that has the hole: usually all but the newest
+```
+
+The server then never loads, deploys or goes back to these commits again, whoever asks, and removes their images. The running release cannot be retired: deploy the fix first. GitHub's key cannot ask for this. It is final, and with all older releases retired the way out of a bad deployment is the next fix, so do it when the fix has proved healthy, the same day.
+
+### How the server side is limited
+
+`lookly-deploy` is a system user with no password; its only key, in a root-owned `/var/lib/lookly-deploy/.ssh/authorized_keys`, can run nothing but `/usr/local/sbin/lookly-deploy` (`restrict,command=...`: no shell, no forwarding, no terminal); `/etc/sudoers.d/lookly-deploy` lets it run that one command as root, with the exact arguments of `check`, `load`, `deploy` and `rollback` only (every hex digit is spelled out in the rule, `deploy/deploy-sudoers.sh`); root's script uses only root's files. Before showing the key, the setup logs in with it once (`check`), so a refused key is found on the server, not in GitHub.
+
+Anyone who can push to the deployed branch decides what runs on the server once the owner approves a run. Keep that branch's push access to the owner (and Claude's session), and protect it in GitHub (Settings > Branches: no force-push, no deletion).
+
+**Whoever holds the key itself needs no approval.** The approval is GitHub's, and guards the key inside GitHub; the server checks the images' names and digests, not who built them. With a stolen key somebody can load images of their own under the id of the branch's latest commit, if that has not been deployed yet, and start them. They then run as Lookly: with the live database, the users' photos and every secret in `deploy/server.env` the containers get. They cannot open old backups (the private keys are not on the server), and are not root on the server itself by this alone.
+
+### If the key may be stolen
+
+At once, in this order, on the server (production: `--env production`, and [`production.md`](production.md), "Rotating keys and secrets"):
+
+1. **Make the old key useless and end its connections:** `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key <domain>`, then `sudo pkill -u lookly-deploy`. Put the two new secrets into the GitHub environment.
+2. **Look at what ran:** `sudo cat /var/lib/lookly/releases` (each start with its time, commit and the three images' ids). Every line must be a run you know from GitHub > Actions > Deploy. Then compare the images that run now, `sudo docker ps --no-trunc --format '{{.Names}} {{.Image}}'` and `sudo docker image inspect -f '{{.Id}}' lookly-api:<commit> lookly-web:<commit> lookly-backup:<commit>`, with the ones CI built: download the artifact `images-<commit>` of that commit's CI run on another computer, `docker load` it there and print the same ids. (Docker's two image stores name an image differently: compare on a computer with the same Docker version.)
+3. **A start you do not know, or an id that differs:** take it as a break-in. Users' data was open to somebody: tell the owner first. Stop the app (`sudo deploy/compose.sh stop api worker web`), keep `/var/lib/lookly` and the containers' logs as evidence, and set up a new server with a checked backup from before rather than clean this one.
+4. **Change every secret in `deploy/server.env`**, even when nothing was found: the database password, `JWT_SECRET`, `MEDIA_SIGNING_SECRET`, `SESSION_ENC_KEY`, the OpenAI key, the mail and SMS keys, the photo and backup buckets' tokens, the alert bot's token and the ping addresses ([`production.md`](production.md) shows how for each).
+5. **Retire** every release you do not know (above), then push a new commit and deploy it: its images come from CI again.
+
+- **A new key** (the old one stops working): `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key <domain>` makes the key alone (no update, no restart, and nothing else installed; it shows the two secrets again). Or, as before, `cd /opt/lookly && sudo deploy/setup-server.sh <domain>` again (it updates the system and applies the settings; answer `n` at the admin question), answer `y` at the key question, then replace `DEPLOY_SSH_KEY` in the environment.
+- **A changed `deploy/remote-deploy.sh`**, `stack.sh` or `check-images.py` reaches the server's installed copies only when the setup runs again (`cd /opt/lookly && sudo deploy/setup-server.sh <domain>`, after the deployment that brings it). A rollback never brings back older checks, nor does the setup run while an older release serves, nor a new key.
+- **A server set up before 2026-12-27** (staging) has a deployment command that knows no `load`; the workflow stops there with nothing changed. Once, before its first deployment with this version, in this order, so that a wrong backup setting shows while everything still works as before:
+  1. make the backup bucket and its lock rule ([`backups.md`](backups.md), "The bucket lock"), then fill in the `LOOKLY_BACKUP_*` values (add the lines from `deploy/server.env.example` if they are missing) in `/opt/lookly/deploy/server.env`;
+  2. `cd /opt/lookly && sudo deploy/backup.sh`, with the scripts that are there now. Go on only when it ends with "done": every deployment makes such a backup and stops without it. (If `ls deploy/backup/backup.sh` finds nothing, the server's version is from before ADR 0021: its `deploy/backup.sh`, if there is one, only writes a plain copy on the server and never reads these settings, so nothing can test them here: the first Deploy's own backup does, and when it fails nothing is migrated or switched; correct the setting and start Deploy again);
+  3. `sudo git pull && sudo deploy/setup-server.sh <domain>` (answer `n` at the key question). The running version is left as it is, and the script says so;
+  4. run Deploy **the same day**: from the `git pull` until that deployment, `deploy/compose.sh` and the nightly backup look for images that only the deployment brings.
+
+  This first deployment has no release to roll back to: the version from before was built on the server and is in no list. If it goes wrong, the way out is a fix in a new commit; the backup from before its migrations is there as well.
+- **A failed or interrupted deployment:** the run's log says what runs now and what to do (on the server: `sudo cat /var/lib/lookly/deploy.log`). Nothing is rolled back by itself. After a passing cause, run Deploy again.
+
+Tests: `deploy/remote-deploy-test.sh` (CI's ops job: requests, sudo's rule, hostile archives, the order of the steps, refusals, cleanup), `deploy/setup-server-test.sh` (the ops job: a new key alone, another branch, the setup after a rollback and over an older version, with fakes for Docker, SSH and the network), `deploy/github-deploy-test.sh` (the workflow's steps) and `deploy/rollback-test.sh` (CI's docker job: real images and a real database, a migration, a refused rollback, rollbacks, the restore). No server has run this version of the command yet.
+
+The first version of the deploy command was tested here on 2026-12-07 against a local sshd, with the user, key and sudo rule as the setup makes them and Docker replaced by a stub: `check` and `deploy` work over SSH and the deployment's exit status reaches the caller; a shell, other requests, an older commit, a branch force-pushed back to an older commit, local changes, a second deployment at the same time, a file in the clone not owned by root and a world-writable file are refused; the account cannot change its key or run the script's internal `run` step or anything else with sudo; the log is root's alone (mode 600 in a 750 directory); a deployment finishes when the SSH client is killed half-way, and the lock is free afterwards. On 2026-12-07 a Deploy run from GitHub, approved by the owner, updated the staging server to 25409be.
 
 ## 6. Deploy a new version
 
-**First, one backup by hand** (once the `LOOKLY_BACKUP_*` settings are filled in): `sudo deploy/backup.sh --reason pre-deploy`, and go on only when it ends without an error. A deployment runs the database migrations and does not take a backup itself until H1 Phase 2 (owner decision, 2026-12-25).
-
-With the quick setup: GitHub > Actions > Deploy (above). By hand, on the server:
+GitHub > Actions > Deploy ("Deploy from GitHub" above). It makes the backup itself. When GitHub Actions cannot be used, on the server, with the commit's images loaded as in step 3 and its id as `<commit>`:
 
 ```bash
 cd /opt/lookly
-sudo git pull
-sudo deploy/compose.sh up -d --build
-sudo deploy/compose.sh up -d --wait api web caddy
+sudo deploy/backup.sh --reason pre-deploy     # go on only when it ends without an error
+sudo git fetch && sudo git merge --ff-only <commit>
+sudo deploy/compose.sh up -d --no-build
+sudo deploy/compose.sh up -d --no-build --wait api web caddy
 ```
+
+A version started by hand is not in the list of releases a rollback can go to, and its migrations are not written there either: a later refusal of a rollback can then name an older backup than the one just made. Write down that backup's id (the last line `backup.sh` prints), and run Deploy when GitHub is back.
 
 `migrate` runs again before the API and the worker restart; each gets 25 s to finish what it is doing, and requests fail for the seconds the API restarts. Rate limits and the job queue are in PostgreSQL, so nothing is lost on a restart. Compose restarts the worker when it exits. Its health check, `lookly health --worker`, marks it unhealthy when its heartbeat in the database is missing or older than 120 s; healthy proves only that the worker process is alive and writes to the database, not that its jobs run (the admin panel's system status shows those). Compose does not restart an unhealthy container by itself; `deploy/compose.sh ps` shows the state, and its log shows failing jobs (`deploy/compose.sh logs worker`). The monitor restarts an unhealthy worker once and sends an alert when it is still unhealthy 5 minutes later; it also alerts when the job queue has no leader or a job waits more than 15 minutes ([`monitoring.md`](monitoring.md)).
 
