@@ -62,7 +62,7 @@ details=$log_dir/deploy-details.log
 releases=$log_dir/releases
 keep_releases=5
 # The three images together are about 300 MB sent; max_images is that archive and
-# its layers unpacked, about 1.4 GB.
+# its layers unpacked, about 1.1 GB.
 max_archive=1073741824
 max_images=3221225472
 receive_seconds=1800
