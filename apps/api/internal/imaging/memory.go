@@ -1,0 +1,189 @@
+package imaging
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"runtime"
+)
+
+// PictureMemory is the most the pictures in work hold at once, in bytes, by
+// memoryOf's estimate, and so the most one picture may need: one that needs
+// more is refused by its header, however few bytes its file has. It fits the
+// containers' limits (ADR 0022: 700 MB for the API, 900 MB for the worker)
+// beside what else the process holds.
+const PictureMemory = 450 << 20
+
+const (
+	// encodersMemory is what the display and thumbnail encoders and the
+	// small copies take beside a picture, whatever its size (measured).
+	encodersMemory = 80 << 20
+	// scaledPixel is Catmull-Rom's intermediate row pixel: four float64.
+	scaledPixel = 32
+	// bigPicture is the estimate from which a step's memory is given back
+	// before the next step asks for more.
+	bigPicture = 100 << 20
+)
+
+// memoryOf estimates, from the header alone, the most memory a picture's
+// work holds at once: the largest of decoding it, turning it upright, and
+// scaling it to side while its master is encoded. Formats differ by a
+// factor of ten for the same pixels: a baseline JPEG photo is 1.5 bytes a
+// pixel decoded, a progressive one keeps 4 bytes a sample besides, a 16-bit
+// PNG is 8 bytes a pixel.
+func memoryOf(h header, data []byte, side int) int64 {
+	pixels := float64(h.w) * float64(h.h)
+	var decoding, decoded, master float64 // bytes a pixel
+	halves := false                       // scaleTo halves it before it scales
+	switch h.format.Name {
+	case "jpeg":
+		decoding, decoded, halves = jpegBytes(data)
+	case "png":
+		decoded, halves = 4, true
+		switch h.cfg.ColorModel {
+		case color.NRGBA64Model, color.RGBA64Model, color.Gray16Model:
+			decoded, halves = 8, false
+		}
+		if _, palette := h.cfg.ColorModel.(color.Palette); palette {
+			decoded, halves = 1, false
+		}
+		decoding = decoded
+		if len(data) > 28 && data[28] != 0 { // IHDR's interlace method: each pass is a picture beside the whole
+			decoding += decoded / 2
+		}
+	default:
+		decoding, decoded, halves = 4, 4, false
+		if h.cfg.ColorModel == color.YCbCrModel { // its master is a JPEG
+			decoding, decoded, halves = 1.5, 1.5, true
+		} else {
+			master = 9 // a PNG of noise is near the pixels' own size, and its buffer grows by doubling
+		}
+	}
+	turning := 0.0
+	if h.orientation > 1 {
+		turning = decoded + 8 // the picture in RGBA, and turned
+		decoded, halves = 4, true
+	}
+	w, height := h.w, h.h
+	dw, dh := fitSize(w, height, side)
+	scaling := 0.0
+	if dw != w || dh != height {
+		if halves {
+			for w/2 >= dw && height/2 >= dh {
+				w, height = w/2, height/2
+			}
+			decoded += decoded / 3 // the halves
+		}
+		scaling = scaledPixel * float64(dw) * float64(height)
+	}
+	return int64(max(decoding*pixels, turning*pixels, (decoded+master)*pixels+scaling+encodersMemory))
+}
+
+// jpegBytes reads the segments up to the frame header as image/jpeg does:
+// how many bytes a pixel the picture takes while decoded and after, and
+// whether scaleTo halves its type. Anything it does not read the same way
+// for certain counts as the most a JPEG can take, so that no file can show
+// this one frame and the decoder another.
+func jpegBytes(b []byte) (decoding, decoded float64, halves bool) {
+	const mostDecoding, mostDecoded = 24, 4 // four full planes, progressive
+	var jfif, adobeRGB bool
+	for i := 2; i+4 <= len(b) && b[i] == 0xff; {
+		marker := b[i+1]
+		if marker == 0xff { // fill byte
+			i++
+			continue
+		}
+		end := i + 2 + int(binary.BigEndian.Uint16(b[i+2:]))
+		if end < i+4 || end > len(b) {
+			break
+		}
+		segment := b[i+4 : end]
+		i = end
+		switch {
+		case marker == 0xe0:
+			jfif = jfif || bytes.HasPrefix(segment, []byte("JFIF\x00"))
+		case marker == 0xee:
+			adobeRGB = adobeRGB || bytes.HasPrefix(segment, []byte("Adobe")) && len(segment) >= 12 && segment[11] == 0
+		case marker > 0xe0 && marker <= 0xef, marker == 0xfe, marker == 0xc4, marker == 0xdb, marker == 0xdd: // other APPs, a comment, tables
+		case marker >= 0xc0 && marker <= 0xc2:
+			return frameBytes(segment, marker == 0xc2, jfif, adobeRGB)
+		default:
+			return mostDecoding, mostDecoded, false
+		}
+	}
+	return mostDecoding, mostDecoded, false
+}
+
+// frameBytes is jpegBytes' answer from the frame header's segment, which
+// image/jpeg has accepted.
+func frameBytes(b []byte, progressive, jfif, adobeRGB bool) (decoding, decoded float64, halves bool) {
+	parts := (len(b) - 6) / 3
+	var h, v, samples float64
+	for c := range parts {
+		f := b[7+3*c]
+		ch, cv := float64(f>>4), float64(f&15)
+		h, v, samples = max(h, ch), max(v, cv), samples+ch*cv
+	}
+	samples /= h * v // a pixel
+	switch {
+	case parts == 1:
+		decoding, decoded, halves = 1, 1, true
+	case parts == 4: // the colours, the black, and the CMYK picture made of them
+		decoding, decoded = 8, 4
+	case h == 2 && v == 2 && samples == 1.5:
+		decoding, decoded, halves = 1.5, 1.5, true
+	default:
+		decoding, decoded = 3, 3
+	}
+	if parts == 3 && !jfif && (adobeRGB || b[6] == 'R' && b[9] == 'G' && b[12] == 'B') { // kept as RGBA, made beside the planes
+		decoding, decoded, halves = decoding+4, 4, true
+	}
+	if progressive {
+		decoding += 4 * samples // the coefficients, kept until the last scan
+	}
+	return decoding, decoded, halves
+}
+
+// admit waits within ctx for a slot and for the picture's share of the
+// memory; done gives both back.
+func (p *Processor) admit(ctx context.Context, memory int64) (done func(), err error) {
+	select {
+	case p.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
+	}
+	memory = min(memory, PictureMemory)
+	if err := p.memory.Acquire(ctx, memory); err != nil {
+		<-p.slots
+		return nil, fmt.Errorf("%w: %w", ErrBusy, err)
+	}
+	return func() {
+		p.memory.Release(memory)
+		<-p.slots
+	}, nil
+}
+
+// open decodes a picture inspect accepted and turns it upright. What each
+// step leaves behind is collected before the next one allocates: the
+// runtime would otherwise let a large picture's garbage and its successor
+// stand side by side, past the container's limit.
+func (d decoders) open(data []byte, h header, memory int64) (image.Image, error) {
+	src, err := guarded(func() (image.Image, error) { return d.pixels(h.format, data) })
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	if src.Bounds().Dx() != h.cfg.Width || src.Bounds().Dy() != h.cfg.Height {
+		return nil, ErrInvalid // the header and the pixels disagree
+	}
+	if memory >= bigPicture {
+		runtime.GC()
+	}
+	upright := orient(src, h.orientation)
+	if memory >= bigPicture && h.orientation > 1 {
+		runtime.GC()
+	}
+	return upright, nil
+}

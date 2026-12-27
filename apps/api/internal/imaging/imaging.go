@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"math"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/gen2brain/webp"
 	xwebp "golang.org/x/image/webp"
+	"golang.org/x/sync/semaphore"
 )
 
 // The refusals, each an error code of the contract.
@@ -84,11 +86,13 @@ type Variants struct {
 // SampleSide is the side of Variants.Sample, in pixels.
 const SampleSide = 32
 
-// Processor processes pictures, at most n at a time: a decoded picture can
-// take hundreds of megabytes.
+// Processor processes pictures, at most n at a time and never more at once
+// than fit in PictureMemory: a decoded picture can take hundreds of
+// megabytes.
 type Processor struct {
-	slots chan struct{}
-	d     decoders
+	slots  chan struct{}
+	memory *semaphore.Weighted
+	d      decoders
 }
 
 // decoders read a picture of a format we accept: its header, its pixels.
@@ -101,8 +105,9 @@ type decoders struct {
 var standard = decoders{config: decodeConfig, pixels: decode}
 
 // NewProcessor returns a Processor that works on at most n pictures at once.
+// A process has one: two would each fill PictureMemory.
 func NewProcessor(n int) *Processor {
-	return &Processor{slots: make(chan struct{}, max(n, 1)), d: standard}
+	return &Processor{slots: make(chan struct{}, max(n, 1)), memory: semaphore.NewWeighted(PictureMemory), d: standard}
 }
 
 // CheckEncoder fails when the WebP encoder would be a libwebp of the machine
@@ -125,13 +130,13 @@ func (p *Processor) Process(ctx context.Context, data []byte) (Variants, error) 
 	if err != nil {
 		return Variants{}, err
 	}
-	select {
-	case p.slots <- struct{}{}:
-	case <-ctx.Done():
-		return Variants{}, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
+	memory := memoryOf(h, data, DisplayMaxSide)
+	done, err := p.admit(ctx, memory)
+	if err != nil {
+		return Variants{}, err
 	}
-	defer func() { <-p.slots }()
-	return render(data, h, p.d)
+	defer done()
+	return render(data, h, memory, p.d)
 }
 
 // Hold takes a slot until the returned function is called: for tests of
@@ -187,7 +192,8 @@ func unreadable(err error) error {
 }
 
 // Inspect judges a picture by its header alone, as Process does before
-// anything else: the format, the dimensions, the pixel count. It is cheap
+// anything else: the format, the dimensions, the pixel count, the memory its
+// pixels would take. It is cheap
 // whatever the picture claims to be.
 func Inspect(data []byte) error {
 	_, err := inspect(data, standard)
@@ -212,20 +218,20 @@ func inspect(data []byte, d decoders) (header, error) {
 	if min(h.w, h.h) < MinSide || max(h.w, h.h) > MaxSide || h.w*h.h > MaxPixels {
 		return header{}, ErrDimensions
 	}
+	if memoryOf(h, data, DisplayMaxSide) > PictureMemory {
+		return header{}, ErrDimensions
+	}
 	return h, nil
 }
 
 // render decodes a picture inspect accepted and writes its variants.
-func render(data []byte, hd header, d decoders) (Variants, error) {
-	format, cfg, orientation, w, h := hd.format, hd.cfg, hd.orientation, hd.w, hd.h
-	src, err := guarded(func() (image.Image, error) { return d.pixels(format, data) })
+func render(data []byte, hd header, memory int64, d decoders) (Variants, error) {
+	w, h := hd.w, hd.h
+	upright, err := d.open(data, hd, memory)
 	if err != nil {
-		return Variants{}, unreadable(err)
+		return Variants{}, err
 	}
-	if src.Bounds().Dx() != cfg.Width || src.Bounds().Dy() != cfg.Height {
-		return Variants{}, ErrInvalid // the header and the pixels disagree
-	}
-	upright := orient(src, orientation)
+	format := masterFormat(hd)
 
 	// The master and the two WebP variants are independent: encoded at the
 	// same time, a picture is ready in about the time of the longest.
@@ -342,18 +348,30 @@ func decode(f Format, data []byte) (image.Image, error) {
 	}
 }
 
-// encodeMaster writes the upright picture in its own format. Re-encoding
-// keeps no metadata: the encoders write none.
+// masterFormat is the format a picture's master is kept in: its own, but a
+// WebP's is JPEG, or PNG when the file is lossless or has transparency.
+// libwebp's lossless encoder takes over 100 bytes a pixel: one 6-megapixel
+// photo took 800 MB, more than the server has (ADR 0009).
+func masterFormat(h header) Format {
+	switch {
+	case h.format != webpFormat:
+		return h.format
+	case h.cfg.ColorModel == color.YCbCrModel:
+		return jpegFormat
+	default:
+		return pngFormat
+	}
+}
+
+// encodeMaster writes the upright picture in its master's format.
+// Re-encoding keeps no metadata: the encoders write none.
 func encodeMaster(f Format, img image.Image) ([]byte, error) {
 	var buf bytes.Buffer
 	var err error
-	switch f.Name {
-	case "jpeg":
+	if f == jpegFormat {
 		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: masterJPEGQuality})
-	case "png":
+	} else {
 		err = png.Encode(&buf, img)
-	default:
-		err = webp.Encode(&buf, img, webp.Options{Lossless: true, Method: webp.DefaultMethod})
 	}
 	return buf.Bytes(), err
 }

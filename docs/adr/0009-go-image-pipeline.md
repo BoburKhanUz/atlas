@@ -32,7 +32,7 @@ bytes from any client. Go's standard library decodes JPEG and PNG and encodes th
   anyway, and `lookly` refuses to start if one is ever reported loaded, so the code that
   runs is the code that was reviewed and tested.
 - Masters are re-encoded in their own format: JPEG quality 92 (Go's encoder), PNG,
-  WebP lossless.
+  WebP lossless. *(A WebP's master is a JPEG or a PNG since 2026-12-27, below.)*
 
 ## Consequences
 
@@ -81,6 +81,37 @@ them, so there each takes between about 1.0 and 1.4 s. Not measured on the serve
 One picture now uses up to three cores for part of its time; at most two pictures are
 still processed at once per server. The thumbnails are slightly larger (the test's
 picture: 7.4 KB against 6.8 KB at effort 4).
+
+## Amendment (2026-12-27, H1 P1-C): the memory a picture may take
+
+Once the containers had memory limits (ADR 0022: 700 MB for the API, 900 MB for the
+worker), a small file could stop the server: the limits above count pixels, and formats
+differ by a factor of ten for the same pixels. Measured, the peak of one picture of 40
+megapixels: 203 MB for a baseline JPEG photo, 583 MB for a 16-bit PNG, 599 MB for a
+progressive JPEG of full colour, 1093 MB for a progressive CMYK one. A WebP was the worst:
+libwebp's lossless encoder took 817 MB for a photo of 6 megapixels, and a flat WebP of 40
+megapixels, a file of 34 bytes, was killed at 700 MB. The app sends none of these (JPEG up
+to 4096 px, PNG cut-outs of 2048 px); any signed-in client could.
+
+- **A WebP's master is no longer a WebP.** An opaque lossy one becomes a JPEG of quality
+  92, a lossless one or one with transparency a PNG. For the 6-megapixel photo: 29 MB of
+  memory and 0.2 s as a JPEG, 694 MB and 17.6 s as a lossless WebP. Masters stored before
+  stay as they are, and are still read.
+- **The memory is estimated from the header** (`memory.go`: the pixel type, a JPEG's
+  sampling and progressive scans, a PNG's interlacing, turning, scaling) before a pixel is
+  decoded. A picture that needs more than 450 MB is refused with `IMAGE_DIMENSIONS`, as one
+  of too many pixels is. Phone photos of 40 megapixels pass, turned or progressive ones
+  too; 16-bit PNG, sideways PNG and progressive 4:4:4 of that size, and CMYK, do not.
+  A header read in any doubt counts as the most a JPEG can take.
+- **Pictures in work share the same 450 MB**, beside the limit on their number: a large one
+  waits for another, small ones do not. The worker's two kinds of analysis share one
+  processor for this.
+- A large picture's garbage is collected between the steps, not left to stand beside the
+  next step's memory.
+
+Measured after, in containers without swap: two at once in 700 MB, each kind of picture
+that is accepted, highest peak 599 MB; four at once in 900 MB, highest peak 633 MB; none
+was killed.
 
 ## Alternatives considered
 

@@ -11,7 +11,8 @@ Code (Go, `apps/api`): `internal/storage` (the local and R2 drivers, key rules),
 ## Upload contract — `POST /api/v1/wardrobe/items` (multipart)
 
 - `file`: JPEG, PNG or WebP (declared type and decoded content both checked);
-  ≤ 8 MB; request ≤ 10 MB with `Content-Length`; ≤ 40 MP.
+  ≤ 8 MB; request ≤ 10 MB with `Content-Length`; ≤ 40 MP, and ≤ 450 MB of memory
+  by the header's estimate (ADR 0009, 2026-12-27).
 - Dimensions after EXIF orientation: shortest side ≥ 256 px, every side ≤ 8000 px.
 - Errors: 415 `UNSUPPORTED_IMAGE_FORMAT` (HEIC/HEIF/AVIF — detected by
   content even when mislabelled — GIF, wrong declared type), 422
@@ -23,7 +24,7 @@ Code (Go, `apps/api`): `internal/storage` (the local and R2 drivers, key rules),
 
 | Variant | Key | Format | Served |
 |---|---|---|---|
-| master | `users/<owner>/<uuid>.<jpg/png/webp>` | full resolution, orientation applied, EXIF/GPS/XMP stripped; JPEG q92, PNG and WebP lossless | never (AI pipeline, re-derivation) |
+| master | `users/<owner>/<uuid>.<jpg/png/webp>` | full resolution, orientation applied, EXIF/GPS/XMP stripped; JPEG q92 or PNG; a WebP becomes one of them (before 2026-12-27: lossless WebP) | never (AI pipeline, re-derivation) |
 | display | `…/<uuid>_display.webp` | longest side ≤ 1600 px, WebP q82 | `url` |
 | thumb | `…/<uuid>_thumb.webp` | longest side ≤ 400 px, WebP q75 (Phase 2 `_thumb.jpg` still read) | `thumbnailUrl` |
 

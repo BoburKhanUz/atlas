@@ -552,8 +552,10 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	}
 	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
 	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: subscriptions.New(pool, policy, log)}))
+	// One processor for both kinds of analysis: they share its memory.
+	pictures := imaging.NewProcessor(jobs.AnalysisWorkers)
 	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
-		Client: models, Quotas: workerQuotas, Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
+		Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
 		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
 	})
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
@@ -564,7 +566,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	checkAnalyses := wardrobe.NewCheckAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: images, Events: monitor, Log: log,
 		Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{
-			Client: models, Quotas: workerQuotas, Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
+			Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
 			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
 		})),
 	})
