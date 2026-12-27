@@ -18,7 +18,7 @@ part 'subscription_entitlement.g.dart';
 /// The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 ///
 /// Properties:
-/// * [paymentsEnabled] - The admin panel's payments switch is on: show the paywall.
+/// * [paymentsEnabled] - Payments are on for the caller (for everyone, or the caller is a test account while the audience is listed): show the paywall.
 /// * [tier]
 /// * [state]
 /// * [source_]
@@ -35,7 +35,7 @@ part 'subscription_entitlement.g.dart';
 /// * [storeProducts]
 @BuiltValue()
 abstract class SubscriptionEntitlement implements Built<SubscriptionEntitlement, SubscriptionEntitlementBuilder> {
-  /// The admin panel's payments switch is on: show the paywall.
+  /// Payments are on for the caller (for everyone, or the caller is a test account while the audience is listed): show the paywall.
   @BuiltValueField(wireName: r'paymentsEnabled')
   bool get paymentsEnabled;
 

@@ -443,6 +443,42 @@ void main() {
     });
   });
 
+  // The server says payments are on for the caller alone (a store's reviewer, ADR 0023): the app has no notion of a list.
+  testWidgets('an account put on the test accounts\' list: Premium appears with the next reading and is sold', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 10, 5, 10);
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
+    await app.start(overrides: [subscriptionClockProvider.overrideWithValue(() => now)]);
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(_key('profile.premium'), findsNothing);
+
+    now = now.add(SubscriptionController.staleAfter);
+    app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson(payments: true))]);
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    await app.reveal(_key('profile.premium.open'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(PaywallScreen), findsOneWidget);
+    expect(_key('paywall.notOnSale'), findsNothing);
+    await _scrollTo(tester, _key('paywall.buy'));
+    expect(_key('paywall.buy'), findsOneWidget);
+  });
+
   group('the paywall to a Premium user', () {
     testWidgets('the state with its end date; nothing to buy; restore stays', (tester) async {
       await _paywall(tester, subscription: premiumJson());

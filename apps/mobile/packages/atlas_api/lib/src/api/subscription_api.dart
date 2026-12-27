@@ -23,7 +23,7 @@ class SubscriptionApi {
   const SubscriptionApi(this._dio, this._serializers);
 
   /// The caller&#39;s Premium, limits and locked features
-  /// What the caller may use now and what Premium would add. While the payments switch is off nothing is locked for anyone; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server&#39;s own limits).
+  /// What the caller may use now and what Premium would add. While payments are off for the caller nothing is locked; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server&#39;s own limits).
   ///
   /// Parameters:
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
@@ -187,7 +187,7 @@ class SubscriptionApi {
   }
 
   /// Start the 7-day free trial
-  /// Once per account, while payments are on, for an account that is not Premium now. No body.
+  /// Once per account, while payments are on for it, for an account that is not Premium now. No body.
   ///
   /// Parameters:
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
@@ -260,7 +260,7 @@ class SubscriptionApi {
   }
 
   /// Verify an App Store subscription transaction and apply it
-  /// The server verifies the signed transaction (its certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment, the product and the account token) and records it. Idempotent; an older transaction than the one recorded changes nothing.
+  /// The server verifies the signed transaction (its certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment, the product and the account token) and records it. A transaction of Apple&#39;s Sandbox is taken only from a test account (PURCHASE_INVALID otherwise). Idempotent; an older transaction than the one recorded changes nothing.
   ///
   /// Parameters:
   /// * [applePurchaseRequest]
@@ -351,7 +351,7 @@ class SubscriptionApi {
   }
 
   /// Verify a Google Play subscription purchase and apply it
-  /// The server asks the Play Developer API for the purchase (purchases.subscriptionsv2), checks the package, the product and the account token, acknowledges it and records it. Idempotent.
+  /// The server asks the Play Developer API for the purchase (purchases.subscriptionsv2), checks the package, the product and the account token, acknowledges it and records it. A test purchase (by Google&#39;s own answer) is taken only from a test account (PURCHASE_INVALID otherwise). Idempotent.
   ///
   /// Parameters:
   /// * [googlePurchaseRequest]
