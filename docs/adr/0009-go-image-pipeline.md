@@ -32,7 +32,7 @@ bytes from any client. Go's standard library decodes JPEG and PNG and encodes th
   anyway, and `lookly` refuses to start if one is ever reported loaded, so the code that
   runs is the code that was reviewed and tested.
 - Masters are re-encoded in their own format: JPEG quality 92 (Go's encoder), PNG,
-  WebP lossless.
+  WebP lossless. *(A WebP's master is a JPEG or a PNG since 2026-12-27, below.)*
 
 ## Consequences
 
@@ -81,6 +81,62 @@ them, so there each takes between about 1.0 and 1.4 s. Not measured on the serve
 One picture now uses up to three cores for part of its time; at most two pictures are
 still processed at once per server. The thumbnails are slightly larger (the test's
 picture: 7.4 KB against 6.8 KB at effort 4).
+
+## Amendment (2026-12-27, H1 P1-C): the memory a picture may take
+
+Once the containers had memory limits (ADR 0022: 700 MB for the API, 900 MB for the
+worker), a small file could stop the server: the limits above count pixels, and formats
+differ by a factor of ten for the same pixels. Measured, the peak of one picture of 40
+megapixels: 203 MB for a baseline JPEG photo, 583 MB for a 16-bit PNG, 599 MB for a
+progressive JPEG of full colour, 1093 MB for a progressive CMYK one. A WebP was the worst:
+libwebp's lossless encoder took 817 MB for a photo of 6 megapixels, and a flat WebP of 40
+megapixels, a file of 34 bytes, was killed at 700 MB. The app sends none of these (JPEG up
+to 4096 px, PNG cut-outs of 2048 px); any signed-in client could.
+
+- **A WebP's master is no longer a WebP.** An opaque lossy one becomes a JPEG of quality
+  92, a lossless one or one with transparency a PNG. For the 6-megapixel photo: 29 MB of
+  memory and 0.2 s as a JPEG, 694 MB and 17.6 s as a lossless WebP. Masters stored before
+  stay as they are, and are still read.
+- **A master has at most 32 MB.** An interlaced PNG of repeated noise, 1.2 MB as uploaded,
+  became a master of 160 MB. Encoding stops at the cap and the picture is refused with
+  `IMAGE_DIMENSIONS`. Such a refusal comes after all the picture's work, so the attempt
+  stays counted against the day, as an unreadable picture's does.
+- **The memory is estimated from the header** (`memory.go`: the pixel type, a JPEG's
+  sampling and progressive scans, turning, scaling, the master) before a pixel is
+  decoded. A picture that needs more than 450 MB is refused with `IMAGE_DIMENSIONS`, as one
+  of too many pixels is. Phone photos of 40 megapixels pass, turned or progressive ones
+  too, and those a camera wrote as 4:2:2; 16-bit PNG, sideways PNG, CMYK JPEG and
+  progressive 4:4:4 JPEG of that size do not, nor does a baseline 4:4:4 JPEG when it is
+  nearly square.
+  A header read in any doubt counts as the most a JPEG can take, and a picture whose
+  pixels came out larger than its header said is refused (`INVALID_IMAGE`).
+- **Pictures in work share the same 450 MB**, beside the limit on their number: a large one
+  waits for another, two photos from the app do not. They are served in order, so a small
+  one that comes while a large one waits, waits behind it. The worker's two kinds of analysis share one
+  processor for this.
+- **Scaling comes before encoding.** Each takes much memory beside a large picture; at
+  the same time they took too much. The master and the two variants are still encoded at
+  once, except those of a picture with transparency.
+- **A picture with transparency is encoded step by step** where that is needed to fit:
+  its variants after its master, once the picture itself is let go. libwebp keeps transparency losslessly: a display variant of 1600×1600
+  takes about 30 MB when opaque, 210 MB for a garment cut out of its background, 340 MB
+  for noise. So cut-outs, which the app sends, are processed one at a time in a process;
+  an opaque picture that only might have been transparent gives its share back as soon
+  as that is known. A lossy WebP with transparency gets a PNG master of 8 bits a sample
+  (16 before, which the worker could then refuse).
+- **At most three uploads hold a picture's results at once** (`Keep`), from its
+  processing until its files are stored. The results outlive the picture's share of the
+  450 MB, and sixteen uploads may be in the server at a time.
+- A large picture's garbage is collected between the steps, not left to stand beside the
+  next step's memory.
+
+Measured after, in containers without swap, the image code alone, built with the Go
+version that ships: 42 files, two at once in 700 MB, among them files made to be costly or
+to deceive the estimate, and four of them again, four at once in 900 MB. Highest peak
+593 MB (a progressive JPEG that turns itself into RGBA after its frame, refused); 586 MB
+for a picture that is accepted. None was killed. The price, three runs each: a
+12-megapixel photo takes 1.11–1.14 s instead of 0.93–0.96 s, a cut-out of the app
+1.67–1.98 s instead of 1.53–1.79 s.
 
 ## Alternatives considered
 

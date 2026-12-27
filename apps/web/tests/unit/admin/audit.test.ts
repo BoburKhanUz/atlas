@@ -55,7 +55,7 @@ describe('a setting’s name in the Obyekt column', () => {
     expect(settingLabel('app.ios.minimumVersion')).toBe('iOS: minimal versiya')
     expect(settingLabel('maintenance.enabled')).toBe('Texnik tanaffus')
     // Every key Obuna va to‘lovlar saves (apps/api/internal/appsettings/billing.go) has its name.
-    for (const key of ['payments.enabled', 'payments.price.monthly', 'payments.price.yearly', 'tier.free.wardrobeItems', 'premium.only.calendar']) expect(settingLabel(key)).not.toBe(key)
+    for (const key of ['payments.audience', 'payments.testAccounts', 'payments.enabled', 'payments.price.monthly', 'payments.price.yearly', 'tier.free.wardrobeItems', 'premium.only.calendar']) expect(settingLabel(key)).not.toBe(key)
     for (const tier of ['free', 'premium'])
       for (const kind of ['stylist_chat', 'outfit_explanation', 'clothing_analysis', 'color_analysis']) expect(settingLabel(`tier.${tier}.${kind}`)).not.toBe(`tier.${tier}.${kind}`)
     for (const f of ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe', 'calendar']) expect(settingLabel(`premium.only.${f}`)).not.toBe(`premium.only.${f}`)

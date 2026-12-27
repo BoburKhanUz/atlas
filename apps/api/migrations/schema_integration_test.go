@@ -699,6 +699,14 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."WorkerHeartbeat"`:                                       `0`,
 		`table public."WorkerHeartbeat"`:                                      `r`,
 	})
+	// 00023_subscription_environment: where a grant's money came from, and
+	// a purchase known by it too (P1-D, docs/plan/H1-P1.md).
+	delete(want, `index public."Subscription_source_externalId_key"`)
+	maps.Copy(want, map[string]string{
+		`column public."Subscription".environment`:                          `text not null default 'production'::text`,
+		`constraint public."Subscription"."Subscription_environment_check"`: `CHECK (((environment = 'production'::text) OR ((environment = 'sandbox'::text) AND (source = ANY (ARRAY['google_play'::text, 'app_store'::text])))))`,
+		`index public."Subscription_source_environment_externalId_key"`:     `CREATE UNIQUE INDEX "Subscription_source_environment_externalId_key" ON public."Subscription" USING btree (source, environment, "externalId") WHERE ("externalId" IS NOT NULL)`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1963,5 +1971,75 @@ func TestTheWorkerHeartbeatMigrationKeepsOneRowAndRollsBack(t *testing.T) {
 	// And up again: the Up runs on the database it rolled back.
 	if _, err := p.UpTo(ctx, 22); err != nil {
 		t.Fatalf("migrate up to 22 again: %v", err)
+	}
+}
+
+// Every grant recorded before is a production one; only a store's purchase
+// can be a test one; a test purchase and a real one may have the same id;
+// rolling back removes the test grants, which would count as real ones.
+func TestTheSubscriptionEnvironmentMigrationKeepsTheGrantsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 22)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	grant := func(id, source, external, columns, values string) string {
+		product, plan := "'uz.lookly.premium.monthly'", "'monthly'"
+		if source == "trial" {
+			product, plan = "NULL", "NULL"
+		}
+		if external != "NULL" {
+			external = "'" + external + "'"
+		}
+		return `INSERT INTO "Subscription" (id, "userId", source, "externalId", "productId", plan, state, "startsAt", "endsAt", "createdAt", "updatedAt"` + columns + `)
+			VALUES ('` + id + `', 'u1', '` + source + `', ` + external + `, ` + product + `, ` + plan + `, 'active', now(), now() + interval '1 month', now(), now()` + values + `)`
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'u1@test.local', 'x', now())`)
+	exec(grant("s1", "app_store", "100", "", ""))
+	if _, err := p.UpTo(ctx, 23); err != nil {
+		t.Fatalf("migrate up to 23: %v", err)
+	}
+	var environment string
+	if err := pool.QueryRow(ctx, `SELECT environment FROM "Subscription" WHERE id = 's1'`).Scan(&environment); err != nil || environment != "production" {
+		t.Errorf("the grant from before: %q, %v", environment, err)
+	}
+	exec(grant("s2", "app_store", "100", ", environment", ", 'sandbox'"))
+	exec(grant("s3", "google_play", "token", ", environment", ", 'sandbox'"))
+	for name, sql := range map[string]string{
+		"a second real purchase of the id":  grant("x1", "app_store", "100", ", environment", ", 'production'"),
+		"a second test purchase of the id":  grant("x2", "app_store", "100", ", environment", ", 'sandbox'"),
+		"a test purchase of the website":    grant("x3", "click", "7", ", environment", ", 'sandbox'"),
+		"a test trial":                      grant("x4", "trial", "NULL", ", environment", ", 'sandbox'"),
+		"an unknown environment":            grant("x5", "app_store", "101", ", environment", ", 'Sandbox'"),
+		"an environment left empty":         grant("x6", "app_store", "102", ", environment", ", ''"),
+		"a real grant turned into a test's": `UPDATE "Subscription" SET environment = 'sandbox' WHERE id = 's1'`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+
+	if _, err := p.DownTo(ctx, 22); err != nil {
+		t.Fatalf("roll back to 00022: %v", err)
+	}
+	var left []string
+	if err := pool.QueryRow(ctx, `SELECT array_agg(id ORDER BY id) FROM "Subscription"`).Scan(&left); err != nil || !slices.Equal(left, []string{"s1"}) {
+		t.Errorf("the grants after the roll back: %v, %v; want the real one", left, err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 22))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	// And up again: the Up runs on the database it rolled back.
+	if _, err := p.UpTo(ctx, 23); err != nil {
+		t.Fatalf("migrate up to 23 again: %v", err)
 	}
 }

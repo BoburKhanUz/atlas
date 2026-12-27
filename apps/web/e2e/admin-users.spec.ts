@@ -439,11 +439,13 @@ test.describe('admin users', () => {
       endsAt: '2027-01-20T10:00:00Z',
       autoRenew: false,
       trialUsed: false,
-      events: [{ kind: 'purchased', source: 'click', endsAt: '2027-01-20T10:00:00Z', at: '2026-12-20T10:00:00Z' }],
+      test: false,
+      events: [{ kind: 'purchased', source: 'click', endsAt: '2027-01-20T10:00:00Z', at: '2026-12-20T10:00:00Z', test: false }],
     }
     await page.route(`**/api/admin/v1/users/${id}/subscription`, (route) => route.fulfill({ json: { subscription: paid }, headers: { 'cache-control': 'no-store' } }))
     await page.goto(`/admin/users/${id}`)
     const obuna = page.getByRole('region', { name: 'Obuna', exact: true })
+    await expect(obuna.getByText('Sinov xaridi')).toHaveCount(0) // paid, not a test purchase
     await obuna.getByRole('button', { name: 'Premiumni hozir tugatish' }).click()
     const dialog = page.getByRole('dialog', { name: 'Premiumni hozir tugatish' })
     await expect(dialog).toContainText('Google Play va App Store obunasini do‘kon o‘zi qaytaradi')
@@ -463,7 +465,7 @@ test.describe('admin users', () => {
     // The server's answer after an end updates the card.
     await page.route(`**/api/admin/v1/users/${id}/subscription/end`, (route) =>
       route.fulfill({
-        json: { subscription: { ...paid, premium: false, state: 'expired', events: [{ kind: 'revoked', source: 'click', endsAt: null, at: '2026-12-23T10:00:00Z' }, ...paid.events] } },
+        json: { subscription: { ...paid, premium: false, state: 'expired', events: [{ kind: 'revoked', source: 'click', endsAt: null, at: '2026-12-23T10:00:00Z', test: false }, ...paid.events] } },
         headers: { 'cache-control': 'no-store' },
       }),
     )
@@ -472,6 +474,28 @@ test.describe('admin users', () => {
     await dialog.getByRole('button', { name: 'Premiumni tugatish' }).click()
     await expect(page.getByRole('main').getByRole('status')).toHaveText('Premium tugatildi')
     await expect(obuna).toContainText('Bekor qilindi · Click')
+    await expect(obuna.getByRole('button', { name: 'Premiumni hozir tugatish' })).toHaveCount(0)
+  })
+
+  test('a store’s test purchase is marked on the card, in its state and its history, and has nothing to end', async ({ page }) => {
+    await signedInSuperAdmin(page, 'test-purchase')
+    const user = await registerViaApi(page.request, uniqueUser('test-purchase'))
+    const id = ((await (await page.request.get(`/api/admin/v1/users?search=${encodeURIComponent(user.email)}`)).json()) as List).users[0].id
+    const subscription = {
+      premium: true,
+      state: 'active',
+      source: 'google_play',
+      plan: 'monthly',
+      endsAt: '2027-01-20T10:00:00Z',
+      autoRenew: true,
+      trialUsed: false,
+      test: true,
+      events: [{ kind: 'purchased', source: 'google_play', endsAt: '2027-01-20T10:00:00Z', at: '2026-12-20T10:00:00Z', test: true }],
+    }
+    await page.route(`**/api/admin/v1/users/${id}/subscription`, (route) => route.fulfill({ json: { subscription }, headers: { 'cache-control': 'no-store' } }))
+    await page.goto(`/admin/users/${id}`)
+    const obuna = page.getByRole('region', { name: 'Obuna', exact: true })
+    await expect(obuna.getByText('Sinov xaridi')).toHaveCount(2)
     await expect(obuna.getByRole('button', { name: 'Premiumni hozir tugatish' })).toHaveCount(0)
   })
 

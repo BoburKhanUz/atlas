@@ -60,8 +60,9 @@ For both checkouts the scheme and host may differ in case and a trailing `/` is 
 any other host (a lookalike such as `checkout.paycom.uz.example.com`), plain `http`, a
 user part, another path or a port is refused (`TestProductionPinsEachCheckoutToTheLiveOrigin`).
 
-Google Play's test purchases are no setting: the server takes them only outside
-production, whatever the settings say (`TestNoSettingTurnsOnGoogleTestPurchasesInProduction`).
+Test purchases of Google Play and Apple are no setting of the server
+(`TestNoSettingTakesTestPurchases`): on every server they are taken only from a test
+account that payments are on for, which a Super Admin lists in the admin panel (ADR 0023).
 The mock AI, the demo weather and plain-http addresses are refused by staging and
 production alike.
 
@@ -89,12 +90,15 @@ staging is refused by the server after Google or Apple has taken the money. Goog
 it back by itself (an unacknowledged purchase, after about 3 days); for Apple no such
 refund is known: it would be asked of Apple by hand. So an app built for staging goes only
 to licence testers (Google) and TestFlight or sandbox testers (Apple), never to the public.
+Their Lookly accounts must also be in the admin panel's list of test accounts: a test
+purchase of any other account gives no Premium (ADR 0023).
 
 ## What a production start proves today
 
 **Until the lawyer's texts are in, production does not start** (D7,
 [`docs/release/legal-update.md`](../release/legal-update.md)): the API, the worker and the
-website stop with the legal message, so a production setup stops at its step 7.
+website stop with the legal message, so the first Deploy fails at its health wait, after
+the migrations, and says so.
 
 What CI's production stack (`deploy/stack-test.sh production`, docker job) boots, and no
 more: PostgreSQL, then `lookly migrate` on it; then it runs `lookly serve` and
@@ -122,8 +126,15 @@ healthchecks.io checks (backups and the monitor); UptimeRobot on
 `https://<domain>/api/health`. Then, on the new server:
 
 ```bash
+git clone -b main https://github.com/BoburKhanUz/atlas.git
+cd atlas
 sudo deploy/setup-server.sh --env production lookly.uz
 ```
+
+It builds and starts nothing: Lookly starts with the first Deploy from GitHub (target
+`production`), and then, in `/opt/lookly`, `sudo deploy/setup-server.sh --env production
+--first-admin lookly.uz` checks HTTPS and creates the first Super Admin
+([`staging.md`](staging.md), "Quick setup").
 
 Differences from staging:
 
@@ -145,18 +156,16 @@ Differences from staging:
   are met by the stack itself (`sslmode=disable` on the stack's private network, log
   level `info`); Apple's root fingerprint and app id are needed only once the App Store
   is turned on, with the owner's approval.
-- Run again on production, the setup rebuilds and restarts the live stack, which is a
-  deployment (CLAUDE.md rule 8): it asks for the domain to be typed first.
+- Run again on production, the setup updates the server and can restart the live stack
+  (CLAUDE.md rule 8): it asks for the domain to be typed first.
 - Payme's cabinet has a test key and a live key, and nothing in the key tells them apart:
   once payments are turned on, production's `LOOKLY_PAYME_KEY` is the **live** cabinet key
   only, never the test one. With the test key on production, real payments fail, and a test
   payment, made with no real money, could give real Premium: the server cannot see the
   mistake. After every change of this key the small real payment below is made again.
   Owner decision, 2026-12-25; the check before sales is below.
-- **Before every deployment, one backup by hand**: `sudo deploy/backup.sh --reason
-  pre-deploy`, and go on only when it ends without an error. The deployment does not take
-  one itself until H1 Phase 2 (P1-1), which the owner wants done before real users arrive
-  (decision of 2026-12-25).
+- **Every deployment makes its own backup** before the migrations and stops when it fails
+  ([ADR 0022](../adr/0022-servers-run-the-images-ci-tested.md)); none has to be made by hand.
 
 ## Before sales open: one small real payment
 
@@ -167,10 +176,10 @@ on, and the payment itself is a second approval. In order, each with the owner p
 2. The Google refund fix (merged on 2026-12-25, `docs/plan/H1.md`, R1) is in the version
    running in production. How it is proven there is still to be agreed with the owner:
    until it is, no Premium sale starts (owner, 2026-12-24).
-3. The owner approves turning payments on for the check. The payments audience (D6, H1
-   Phase 2, P1-3) must exist first, so that only the owner's account can buy; without it
-   the switch opens sales to everyone. The stack must also pass the payment settings to
-   the containers, which it does not yet.
+3. The owner approves turning payments on for the check. In the admin panel's settings the
+   owner's own account goes on the list of test accounts, and payments are turned on for
+   the listed accounts only, never for everyone (ADR 0023). The stack must also pass the
+   payment settings to the containers, which it does not yet.
 4. The owner enters the live Payme key on the server, never in a chat.
 5. One payment of the smallest plan from the owner's account, then its refund from Payme's
    cabinet: Premium starts after the payment and ends after the refund, and the amounts in
@@ -202,18 +211,12 @@ protection, and the run would get no approval step.
   repository secret stands in for a missing environment secret and would bypass the
   environment's protection.
 
-A deployment is started with the target `production`. The workflow then asks the server
-`deploy <commit> production`; staging's request stays `deploy <commit>`. Each server
-compares the request with its own `LOOKLY_ENV` (`deploy/remote-deploy.sh`,
-`stack_target_matches` in `deploy/stack.sh`) and refuses one meant for the other server,
-naming both, with nothing deployed: staging's key and address filed by mistake under
-`production` (or the reverse) cannot deploy to the wrong server. Staging's request keeps
-its old form, so the staging server deploys as before with the script it has; a staging
-server whose script predates targets refuses `deploy <commit> production` too, only with a
-less clear message ("not a full commit id"). To get the clear message there, install the
-current script once: `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key
-<domain>` (a new key; replace both secrets of the environment `server`) or the full setup
-re-run (staging.md, "Deploy from GitHub").
+A deployment, and a rollback, is started with the target `production`. The workflow then
+ends each of its requests to the server in `production` (`load`, `deploy`, `rollback`);
+staging's have no such word. Each server compares the request with its own `LOOKLY_ENV`
+(`deploy/remote-deploy.sh`, `stack_target_matches` in `deploy/stack.sh`) and refuses one
+meant for the other server, naming both, with nothing changed: staging's key and address
+filed by mistake under `production` (or the reverse) can do nothing on the wrong server.
 
 ## Rotating keys and secrets
 
@@ -222,10 +225,10 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
 
 - **GitHub's deployment key** (staging and production alike): `sudo deploy/setup-server.sh
   --env production --rotate-deploy-key <domain>` makes a new key, tests it, shows
-  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing is updated, rebuilt or
-  restarted. It also installs the current `deploy/remote-deploy.sh` and the sudo rule from
-  `/opt/lookly`, and rewrites `/etc/lookly-deploy.conf` with the same branch as before
-  (it refuses a server whose file names no branch: set that server up first). Replace both
+  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing else is installed, updated
+  or restarted (it refuses a server without the deployment command: set that server up
+  first). If the old key may be stolen, do not begin here:
+  [`staging.md`](staging.md), "If the key may be stolen", removes it first. Replace both
   secrets in the GitHub environment `production`; the old key no longer works. The old key
   is replaced before the new one is tested: if SSH refuses the new one, the setup removes
   it and stops, and GitHub cannot deploy until a key works; fix what it names, then run the

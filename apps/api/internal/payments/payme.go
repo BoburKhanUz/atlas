@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"lookly/internal/appsettings"
 	"lookly/internal/store"
 )
 
@@ -188,10 +189,10 @@ func orderIDOf(account json.RawMessage) (string, bool) {
 	return id, true
 }
 
-// checkOrder is CheckPerformTransaction's checks on a locked order; takes
-// is false while payments are off (no new payment starts; a transaction
+// checkOrder is CheckPerformTransaction's checks on a locked order: while
+// payments are off for its buyer, no new payment starts (a transaction
 // created before is still performed).
-func checkOrder(order store.LockPaymentOrderRow, amount int64, takes bool) *PaymeError {
+func checkOrder(order store.LockPaymentOrderRow, amount int64, billing appsettings.Billing) *PaymeError {
 	switch {
 	case order.Provider != Payme || order.UserId == nil:
 		return paymeError(paymeOrderNotFound, paymeAccountField)
@@ -199,7 +200,7 @@ func checkOrder(order store.LockPaymentOrderRow, amount int64, takes bool) *Paym
 		return paymeError(paymeWrongAmount, "")
 	case order.State == "paid":
 		return paymeError(paymeOrderBusy, paymeAccountField)
-	case order.State == "cancelled" || order.Expired || !takes:
+	case order.State == "cancelled" || order.Expired || !billing.OnFor(*order.UserId):
 		return paymeError(paymeOrderUnpayable, paymeAccountField)
 	}
 	return nil
@@ -230,7 +231,7 @@ func (s *Service) paymeCheckPerform(ctx context.Context, p paymeParams) (any, *P
 			perr = e
 			return err
 		}
-		if perr = checkOrder(order, amount, s.billing.Billing(ctx).Enabled); perr != nil {
+		if perr = checkOrder(order, amount, s.billing.Billing(ctx)); perr != nil {
 			return nil
 		}
 		if _, err := q.LivePaymentTransactionOfOrder(ctx, order.ID); err == nil {
@@ -301,7 +302,7 @@ func (s *Service) paymeCreate(ctx context.Context, p paymeParams) (any, *PaymeEr
 			perr = e
 			return nil
 		}
-		if perr = checkOrder(order, amount, s.billing.Billing(ctx).Enabled); perr != nil {
+		if perr = checkOrder(order, amount, s.billing.Billing(ctx)); perr != nil {
 			return nil
 		}
 		if _, err := q.LivePaymentTransactionOfOrder(ctx, order.ID); err == nil {

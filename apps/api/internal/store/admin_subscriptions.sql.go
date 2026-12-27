@@ -16,11 +16,12 @@ SELECT count(DISTINCT s."userId") FILTER (WHERE s.state = 'active' AND s."starts
        count(DISTINCT s."userId") FILTER (WHERE s.source = 'trial' AND s.state = 'active'
                                           AND s."endsAt" > (atlas_now() AT TIME ZONE 'UTC')
                                           AND NOT EXISTS (SELECT 1 FROM "Subscription" p
-                                                           WHERE p."userId" = s."userId" AND p.source <> 'trial' AND p.state = 'active'
+                                                           WHERE p."userId" = s."userId" AND p.source <> 'trial' AND p.state = 'active' AND p.environment = 'production'
                                                              AND p."startsAt" <= (atlas_now() AT TIME ZONE 'UTC')
                                                              AND p."endsAt" > (atlas_now() AT TIME ZONE 'UTC')))::int AS trial_users,
        count(*) FILTER (WHERE s.state = 'revoked')::int AS refunded
   FROM "Subscription" s
+ WHERE s.environment = 'production'
 `
 
 type AdminPremiumCountsRow struct {
@@ -31,6 +32,7 @@ type AdminPremiumCountsRow struct {
 
 // The users Premium holds for now, those in a trial among them (a user with
 // a paid grant is not counted as in a trial), and the grants taken back.
+// Test purchases' grants count nowhere (ADR 0023).
 func (q *Queries) AdminPremiumCounts(ctx context.Context) (AdminPremiumCountsRow, error) {
 	row := q.db.QueryRow(ctx, adminPremiumCounts)
 	var i AdminPremiumCountsRow
@@ -40,7 +42,7 @@ func (q *Queries) AdminPremiumCounts(ctx context.Context) (AdminPremiumCountsRow
 
 const adminSubscriptions = `-- name: AdminSubscriptions :many
 
-SELECT s.id, s."userId", u."email", u."phone", s.source, s.plan, s."startsAt", s."endsAt", s."autoRenew", s."updatedAt",
+SELECT s.id, s."userId", u."email", u."phone", s.source, s.plan, s."startsAt", s."endsAt", s."autoRenew", s."updatedAt", s.environment,
        (CASE WHEN s.state = 'revoked' THEN 'refunded'
              WHEN s."endsAt" <= (atlas_now() AT TIME ZONE 'UTC') THEN 'expired'
              WHEN s.source = 'trial' THEN 'trial'
@@ -64,17 +66,18 @@ type AdminSubscriptionsParams struct {
 }
 
 type AdminSubscriptionsRow struct {
-	ID         string
-	UserId     string
-	Email      *string
-	Phone      *string
-	Source     string
-	Plan       string
-	StartsAt   time.Time
-	EndsAt     time.Time
-	AutoRenew  bool
-	UpdatedAt  time.Time
-	ShownState string
+	ID          string
+	UserId      string
+	Email       *string
+	Phone       *string
+	Source      string
+	Plan        string
+	StartsAt    time.Time
+	EndsAt      time.Time
+	AutoRenew   bool
+	UpdatedAt   time.Time
+	Environment string
+	ShownState  string
 }
 
 // The admin panel's "Obuna va to‘lovlar" (B11, docs/plan/B11.md): the
@@ -106,8 +109,41 @@ func (q *Queries) AdminSubscriptions(ctx context.Context, arg AdminSubscriptions
 			&i.EndsAt,
 			&i.AutoRenew,
 			&i.UpdatedAt,
+			&i.Environment,
 			&i.ShownState,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminTestAccounts = `-- name: AdminTestAccounts :many
+SELECT "id", "email", "phone" FROM "User" WHERE "id" = ANY($1::text[])
+`
+
+type AdminTestAccountsRow struct {
+	ID    string
+	Email *string
+	Phone *string
+}
+
+// Which of the ids are users, with their contacts (the payments' test
+// accounts).
+func (q *Queries) AdminTestAccounts(ctx context.Context, ids []string) ([]AdminTestAccountsRow, error) {
+	rows, err := q.db.Query(ctx, adminTestAccounts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminTestAccountsRow
+	for rows.Next() {
+		var i AdminTestAccountsRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.Phone); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

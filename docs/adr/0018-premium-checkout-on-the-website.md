@@ -1,6 +1,6 @@
 # 0018. Premium is bought on the website with a user sign-in; the app sells through its store
 
-- Status: accepted
+- Status: accepted; amended by 0023 (payments are on for an audience; the plans depend on the signed-in account)
 - Date: 2026-12-23
 - Decided by: the owner (B11 decisions of 2026-12-23); recorded by the B11 work
 - Amends: ADR 0012 (the website gains one signed-in page)

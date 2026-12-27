@@ -30,7 +30,7 @@ var ErrInvalid = errors.New("stores: not a valid purchase")
 // ErrUnavailable: the store is not configured here or did not answer.
 var ErrUnavailable = errors.New("stores: the store is unavailable")
 
-// ErrPaymentsOff: the payments switch is off, so no purchase is taken (a
+// ErrPaymentsOff: payments are off for the user, so no purchase is taken (a
 // store's notification of a purchase already recorded is still applied).
 var ErrPaymentsOff = errors.New("stores: payments are off")
 
@@ -55,11 +55,21 @@ type AppleVerifier struct {
 	appID       int64
 }
 
-// NewAppleVerifier returns a verifier for the app's bundle id in the
-// environment (Production or Sandbox); appID is checked on production
-// notifications when set.
+// NewAppleVerifier returns a verifier for the app's bundle id that accepts
+// what Apple signed in the environment (Production or Sandbox) and, always,
+// in its Sandbox: Apple's reviewers and testers buy there with the app of
+// the store, and the service takes such a purchase from a test account
+// only. appID is checked on production notifications when set.
 func NewAppleVerifier(root *x509.Certificate, bundleID, environment string, appID int64) *AppleVerifier {
 	return &AppleVerifier{root: root, bundleID: bundleID, environment: environment, appID: appID}
+}
+
+// appleSandbox is Apple's name of its test environment.
+const appleSandbox = "Sandbox"
+
+// accepts says whether the server reads what Apple signed in environment.
+func (v *AppleVerifier) accepts(environment string) bool {
+	return environment == v.environment || environment == appleSandbox
 }
 
 // AppleTransaction is the part of a JWSTransactionDecodedPayload the server
@@ -110,8 +120,8 @@ type AppleNotification struct {
 // subscription.
 const appleSubscriptionType = "Auto-Renewable Subscription"
 
-// Transaction verifies a signed transaction of the app's environment and
-// bundle and returns it.
+// Transaction verifies a signed transaction of an environment the server
+// accepts and of the app's bundle, and returns it.
 func (v *AppleVerifier) Transaction(jws string) (AppleTransaction, error) {
 	var t AppleTransaction
 	if err := v.verify(jws, &t, func() int64 { return t.SignedDate }); err != nil {
@@ -120,7 +130,7 @@ func (v *AppleVerifier) Transaction(jws string) (AppleTransaction, error) {
 	switch {
 	case t.BundleID != v.bundleID:
 		return AppleTransaction{}, invalid("the transaction is of another app")
-	case t.Environment != v.environment:
+	case !v.accepts(t.Environment):
 		return AppleTransaction{}, invalid("the transaction is of the %s environment", t.Environment)
 	case t.Type != appleSubscriptionType:
 		return AppleTransaction{}, invalid("the transaction is not a subscription")
@@ -136,7 +146,7 @@ func (v *AppleVerifier) Renewal(jws string) (AppleRenewal, error) {
 	if err := v.verify(jws, &r, func() int64 { return r.SignedDate }); err != nil {
 		return AppleRenewal{}, err
 	}
-	if r.Environment != v.environment {
+	if !v.accepts(r.Environment) {
 		return AppleRenewal{}, invalid("the renewal information is of the %s environment", r.Environment)
 	}
 	return r, nil
@@ -152,10 +162,10 @@ func (v *AppleVerifier) Notification(jws string) (n AppleNotification, ours bool
 	if n.Data == nil {
 		return n, n.NotificationType != "", nil // e.g. a summary: nothing of a transaction
 	}
-	if n.Data.BundleID != v.bundleID || n.Data.Environment != v.environment {
+	if n.Data.BundleID != v.bundleID || !v.accepts(n.Data.Environment) {
 		return n, false, nil
 	}
-	if v.environment == "Production" && v.appID != 0 && n.Data.AppAppleID != v.appID {
+	if n.Data.Environment != appleSandbox && v.appID != 0 && n.Data.AppAppleID != v.appID {
 		return n, false, nil
 	}
 	return n, true, nil

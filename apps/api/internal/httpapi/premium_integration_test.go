@@ -37,7 +37,7 @@ import (
 	"lookly/internal/wardrobe"
 )
 
-// Premium (B11, docs/plan/B11.md): the payments switch, the trial, the
+// Premium (B11, docs/plan/B11.md): the payments audience, the trial, the
 // Premium-only features and limits, the website's checkout with Click and
 // Payme, the stores' purchases and notifications, and the admin panel's
 // page. Every request goes through the real router and gate, and every
@@ -76,7 +76,28 @@ func (a *api) adminPayments(token string) answer {
 func (a *api) paymentsOn(token string) {
 	a.t.Helper()
 	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": monthlyTiyin, "yearlyTiyin": yearlyTiyin}), http.StatusOK, "")
-	a.is(a.putPayments(token, "switch", map[string]any{"enabled": true}), http.StatusOK, "")
+	a.audience(token, "everyone")
+}
+
+// audience chooses whom payments are on for.
+func (a *api) audience(token, audience string) {
+	a.t.Helper()
+	a.is(a.putPayments(token, "audience", map[string]any{"audience": audience}), http.StatusOK, "")
+}
+
+// testAccounts saves the whole list of the test accounts.
+func (a *api) testAccounts(token string, users ...string) {
+	a.t.Helper()
+	a.is(a.putPayments(token, "test-accounts", map[string]any{"userIds": append([]string{}, users...)}), http.StatusOK, "")
+}
+
+// paymentsListed saves both prices and turns payments on for the test
+// accounts only.
+func (a *api) paymentsListed(token string, users ...string) {
+	a.t.Helper()
+	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": monthlyTiyin, "yearlyTiyin": yearlyTiyin}), http.StatusOK, "")
+	a.testAccounts(token, users...)
+	a.audience(token, "listed")
 }
 
 func (a *api) features(token string, colorProfile, insights, unlimited, calendar bool) {
@@ -249,7 +270,7 @@ func TestSwitchingPaymentsOffKeepsPaidPremiumToItsEnd(t *testing.T) {
 	notStarted := a.checkout(a.webOf(freeUser), "monthly", "click").body["order"].(map[string]any)["id"].(string)
 	paymeOrder := a.checkout(a.webOf(freeUser), "monthly", "payme").body["order"].(map[string]any)["id"].(string)
 
-	a.is(a.putPayments(token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
+	a.audience(token, "off")
 
 	for who, m := range map[string]mobileSession{"the paid user": paidUser, "the trial user": trialUser} {
 		e := a.entitlement(m)
@@ -379,20 +400,21 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 
 	got := a.adminPayments(token)
 	a.is(got, http.StatusOK, "")
-	want := `{"counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"enabled":false,"freeWardrobeItems":10,` +
+	want := `{"audience":"off","audienceStored":"off","counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"freeWardrobeItems":10,` +
 		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"purchaseCheck":3,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"purchaseCheck":20,"stylistChat":50}},` +
 		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"buyingAdvisor":true,"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
-		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"switchStored":false,"trialDays":7,"yearlyTiyin":null}`
+		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"testAccounts":[],"trialDays":7,"yearlyTiyin":null}`
 	if section(t, got, "payments") != want {
 		t.Errorf("payments\n got %s\nwant %s", section(t, got, "payments"), want)
 	}
 
 	// Not on without prices.
-	refused := a.putPayments(token, "switch", map[string]any{"enabled": true})
-	a.is(refused, http.StatusBadRequest, "VALIDATION_ERROR")
-	if !strings.Contains(string(refused.raw), `"enabled"`) {
-		t.Errorf("the refusal does not name the switch: %s", refused.raw)
+	for _, audience := range []string{"listed", "everyone"} {
+		a.refused(a.putPayments(token, "audience", map[string]any{"audience": audience}), "audience", "To‘lovlarni yoqishdan oldin oylik va yillik narxlarni saqlang.")
 	}
+	a.is(a.putPayments(token, "audience", map[string]any{"audience": "all"}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(a.putPayments(token, "audience", map[string]any{}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.audience(token, "off")
 	// Whole so‘m in range.
 	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": 4_900_050, "yearlyTiyin": yearlyTiyin}), http.StatusBadRequest, "VALIDATION_ERROR")
 	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": 50_000, "yearlyTiyin": yearlyTiyin}), http.StatusBadRequest, "VALIDATION_ERROR")
@@ -407,7 +429,7 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	saved := a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": true, "buyingAdvisor": true})
 	a.is(saved, http.StatusOK, "")
 	p := saved.body["payments"].(map[string]any)
-	if p["enabled"] != true || p["switchStored"] != true || p["monthlyTiyin"] != float64(monthlyTiyin) || p["freeWardrobeItems"] != 120.0 ||
+	if p["audience"] != "everyone" || p["audienceStored"] != "everyone" || p["monthlyTiyin"] != float64(monthlyTiyin) || p["freeWardrobeItems"] != 120.0 ||
 		p["limits"].(map[string]any)["premium"].(map[string]any)["stylistChat"] != 60.0 || p["premiumOnly"].(map[string]any)["calendar"] != true {
 		t.Errorf("after the saves: %s", saved.raw)
 	}
@@ -423,15 +445,15 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	for _, row := range audits {
 		seen[row[0].(string)] = true
 	}
-	for _, key := range []string{"payments.price.monthly", "payments.price.yearly", "payments.enabled", "tier.free.stylist_chat", "tier.premium.color_analysis", "tier.free.wardrobeItems", "premium.only.calendar"} {
+	for _, key := range []string{"payments.price.monthly", "payments.price.yearly", "payments.audience", "tier.free.stylist_chat", "tier.premium.color_analysis", "tier.free.wardrobeItems", "premium.only.calendar"} {
 		if !seen[key] {
 			t.Errorf("%s is not in the audit log: %v", key, audits)
 		}
 	}
 
 	// Off again: nothing is sold, the prices stay.
-	a.is(a.putPayments(token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
-	if got := a.adminPayments(token).body["payments"].(map[string]any); got["enabled"] != false || got["monthlyTiyin"] != float64(monthlyTiyin) {
+	a.audience(token, "off")
+	if got := a.adminPayments(token).body["payments"].(map[string]any); got["audience"] != "off" || got["monthlyTiyin"] != float64(monthlyTiyin) {
 		t.Errorf("after off: %v", got)
 	}
 }
@@ -764,6 +786,10 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		t.Fatalf("an upload on a pool of one connection: %v", err)
 	}
 	// More at a time than the API lets one user send: the use case itself.
+	// A deadline of their own: they wait for one another, and on a busy
+	// machine the first upload has used up part of its own.
+	together, cancelTogether := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancelTogether()
 	const n = 5
 	uploads := uploadsOn(n)
 	var wg sync.WaitGroup
@@ -772,7 +798,7 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := uploads.Create(single, upload)
+			_, err := uploads.Create(together, upload)
 			var limit *wardrobe.TierLimitError
 			switch {
 			case err == nil:
@@ -842,6 +868,22 @@ func TestTheDaysLimitsFollowTheTier(t *testing.T) {
 	if l := centreLimit(); l["limit"] != 10.0 || l["premiumLimit"] != nil {
 		t.Errorf("the AI centre's colour limit while payments are off: %v", l)
 	}
+
+	// On for the test accounts alone (ADR 0023): the AI centre's limits are
+	// the server's, and so is the limit of an account off the list; the
+	// tier's holds for one on it.
+	a.paymentsListed(token, a.userID(a.mobileRegister(nil).email))
+	if l := centreLimit(); l["limit"] != 10.0 || l["premiumLimit"] != nil {
+		t.Errorf("the AI centre's colour limit while payments are on for the test accounts: %v", l)
+	}
+	if got := colorLimit(); got != 10.0 {
+		t.Errorf("the card's colour limit of an account off the list: %v, want 10", got)
+	}
+	a.testAccounts(token, user)
+	if got := colorLimit(); got != 2.0 {
+		t.Errorf("the card's colour limit of a test account: %v, want 2", got)
+	}
+	a.is(selfie(), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
 
 	a.paymentsOn(token)
 	if l := centreLimit(); l["limit"] != 2.0 || l["premiumLimit"] != 4.0 {
@@ -1411,7 +1453,7 @@ func TestAppStorePurchases(t *testing.T) {
 	m := a.mobileRegister(nil)
 	account := a.entitlement(m)["storeAccountToken"].(string)
 	start := time.Now().Add(-time.Minute)
-	tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.yearly", "2000000111", account, start, start.AddDate(1, 0, 0))
+	tx := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.yearly", "2000000111", account, start, start.AddDate(1, 0, 0))
 	submit := func(s mobileSession, jws string) answer {
 		return a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: s.accessToken, body: map[string]any{"signedTransaction": jws}})
 	}
@@ -1421,7 +1463,7 @@ func TestAppStorePurchases(t *testing.T) {
 	a.is(submit(m, stranger.Sign(t, tx)), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
 	a.is(submit(m, "not.a.jws"), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
 	// Bought for another account: refused.
-	foreign := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.yearly", "2000000222", "6f1c1c5e-9b7a-4f4e-8d22-3b1f0a9c7e11", start, start.AddDate(1, 0, 0))
+	foreign := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.yearly", "2000000222", "6f1c1c5e-9b7a-4f4e-8d22-3b1f0a9c7e11", start, start.AddDate(1, 0, 0))
 	a.is(submit(m, chain.Sign(t, foreign)), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
 
 	got := submit(m, chain.Sign(t, tx))
@@ -1438,7 +1480,7 @@ func TestAppStorePurchases(t *testing.T) {
 	refunded["signedDate"] = time.Now().Add(time.Second).UnixMilli()
 	notification := map[string]any{
 		"notificationType": "REFUND", "notificationUUID": "0f3b1f0e-1111-4c4c-9e9e-0a0a0a0a0a0a", "signedDate": time.Now().UnixMilli(),
-		"data": map[string]any{"bundleId": testBundleID, "environment": "Sandbox", "signedTransactionInfo": chain.Sign(t, refunded)},
+		"data": map[string]any{"bundleId": testBundleID, "environment": "Production", "signedTransactionInfo": chain.Sign(t, refunded)},
 	}
 	body, err := json.Marshal(map[string]any{"signedPayload": chain.Sign(t, notification)})
 	if err != nil {
@@ -1479,14 +1521,14 @@ func TestAnAppleRefundReversedGivesPremiumBack(t *testing.T) {
 	user := a.userID(m.email)
 	account := a.entitlement(m)["storeAccountToken"].(string)
 	start := time.Now().Add(-time.Minute)
-	tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", "2000000333", account, start, start.AddDate(0, 1, 0))
+	tx := storestest.Transaction(testBundleID, "Production", "uz.lookly.premium.monthly", "2000000333", account, start, start.AddDate(0, 1, 0))
 	a.is(a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: m.accessToken, body: map[string]any{"signedTransaction": chain.Sign(t, tx)}}), http.StatusOK, "")
 	notify := func(kind string, transaction map[string]any, signed time.Time) {
 		t.Helper()
 		transaction["signedDate"] = signed.UnixMilli()
 		n := map[string]any{
 			"notificationType": kind, "notificationUUID": platformUUID(kind), "signedDate": signed.UnixMilli(),
-			"data": map[string]any{"bundleId": testBundleID, "environment": "Sandbox", "signedTransactionInfo": chain.Sign(t, transaction)},
+			"data": map[string]any{"bundleId": testBundleID, "environment": "Production", "signedTransactionInfo": chain.Sign(t, transaction)},
 		}
 		body, err := json.Marshal(map[string]any{"signedPayload": chain.Sign(t, n)})
 		if err != nil {

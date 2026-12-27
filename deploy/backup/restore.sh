@@ -10,7 +10,7 @@
 #       Nothing live is touched. The result is appended to drills.log in
 #       LOOKLY_BACKUP_DIR (on a server: deploy/backups/drills.log).
 #
-#   restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id>
+#   restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id> [--leave-stopped]
 #       Replaces the live database and images with the backup (CLAUDE.md rule
 #       8: only with the owner's go-ahead). Refuses without the flag. First
 #       runs every check that can refuse (the backup's environment against
@@ -23,7 +23,11 @@
 #       LOOKLY_RESTORE_LOCK_TIMEOUT (60s) for another session's locks (the
 #       backup's own SQL then sets no limit), and it ends with a check that its
 #       tables and row counts are exactly the backup's: all or nothing, and no
-#       table newer than the backup survives it.
+#       table newer than the backup survives it. Then the api and the worker
+#       start again, after the migrations of the version that ran. For a way
+#       back to an older release --leave-stopped leaves them stopped: the
+#       Deploy workflow's rollback starts that release on the restored database
+#       (docs/deploy/backups.md, ADR 0022).
 #
 # --identity - reads the key from the terminal without echo (or from standard
 # input); a file is read and left alone. The key stays in memory: never on a
@@ -47,12 +51,12 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() {
   cat >&2 <<'EOF'
 usage: restore.sh --drill --identity <key file|-> [--id <backup id>]
-       restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id>
+       restore.sh --live --i-have-owner-approval --identity <key file|-> --id <backup id> [--leave-stopped]
        (with --local: run the steps here; --source <folder> reads the backup from a folder;
         --check: a live restore's checks only, nothing changed)
 EOF
 }
-mode='' approved='' identity='' id='' local_run='' source_dir='' uploads_target='' check_only=''
+mode='' approved='' identity='' id='' local_run='' source_dir='' uploads_target='' check_only='' leave_stopped=''
 while (($#)); do
   case $1 in
     --drill | --live)
@@ -73,12 +77,14 @@ while (($#)); do
       ;;
     --local) local_run=1; shift ;;
     --check) check_only=1; shift ;;
+    --leave-stopped) leave_stopped=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
 done
 [[ -n $mode ]] || { usage; exit 2; }
 [[ -z $check_only || ($mode == live && -n $local_run) ]] || { usage; exit 2; }
+[[ -z $leave_stopped || ($mode == live && -z $local_run) ]] || { usage; exit 2; }
 if [[ $mode == live && -z $approved ]]; then
   echo "REFUSED: a restore into the live database replaces every account's data. It runs only with the owner's go-ahead, given as --i-have-owner-approval (CLAUDE.md rule 8). Nothing was changed. To check a backup without touching anything, use --drill." >&2
   exit 2
@@ -106,7 +112,7 @@ if [[ -z $local_run ]]; then
   pass=(--identity -)
   [[ -z $id ]] || pass+=(--id "$id")
   if [[ $mode == drill ]]; then
-    printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup restore.sh --local --drill "${pass[@]}"
+    printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T backup restore.sh --local --drill "${pass[@]}"
     exit
   fi
   # Not while a deployment or a backup runs, and none starts during the
@@ -116,27 +122,35 @@ if [[ -z $local_run ]]; then
   lock=${LOOKLY_DEPLOY_LOCK:-/run/lookly-deploy.lock}
   exec 9>"$lock" || die "cannot open the lock $lock (run this with sudo)"
   flock -n 9 || die "a deployment or a backup is running (it holds $lock); nothing was stopped or changed. Run this again when it has finished"
+  # As it is: with --no-deps in the runs below, Compose never recreates the live
+  # database for a changed setting.
+  "$compose" up -d --no-build --no-recreate --wait --wait-timeout 180 postgres ||
+    die "PostgreSQL is not running and did not start (above); nothing was stopped or changed"
   log "Live restore of $id: the checks first, with nothing stopped"
-  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build backup \
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T backup \
     restore.sh --local --live --i-have-owner-approval --check "${pass[@]}"; then
     die "the checks refused this restore (the reason is above); nothing was stopped or changed"
   fi
   log "Stopping the api and the worker"
   "$compose" stop api worker
   log "A fresh backup of the current data first (reason pre-restore)"
-  if ! "$compose" run --rm -T --build backup backup.sh --reason pre-restore; then
+  if ! "$compose" run --rm --no-deps -T backup backup.sh --reason pre-restore; then
     "$compose" up -d api worker || true
     die "the fresh backup failed, so nothing was restored; the api and the worker are started again"
   fi
   # The uploads volume of this environment's stack (deploy/stack.sh names its
   # project), writable for this run only.
-  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm -T --build -v "${project}_uploads:/restore-uploads" backup \
+  if ! printf '%s\n' "$IDENTITY" | "$compose" run --rm --no-deps -T -v "${project}_uploads:/restore-uploads" backup \
     restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads "${pass[@]}"; then
     log "ERROR: THE RESTORE FAILED (the reason is above). The app is STOPPED: the api and the worker are not running."
     log "If the lines above end before 'Database restored', the database is unchanged (the restore is one transaction); after it, the database is the backup's and the images may be incomplete."
     log "The data from before is also in the pre-restore backup made just now (its id is above)."
     log "To start the app again: sudo deploy/compose.sh up -d api worker (from /opt/lookly), or ask for help first."
     exit 1
+  fi
+  if [[ -n $leave_stopped ]]; then
+    log "Live restore of $id done. The app is STOPPED, as asked: start the older release now with GitHub > Actions > Deploy, action rollback (docs/deploy/backups.md)"
+    exit 0
   fi
   "$compose" up -d api worker
   log "Live restore of $id done; the api and the worker are started again"

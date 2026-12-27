@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/appsettings"
+	"lookly/internal/config"
 	"lookly/internal/contracttest"
 	"lookly/internal/dbtest"
 	"lookly/internal/httpapi"
@@ -25,7 +26,7 @@ import (
 func supportHandler(t *testing.T, pool *pgxpool.Pool) http.Handler {
 	t.Helper()
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	s := httpapi.NewServer(httpapi.Services{Settings: appsettings.New(pool, log)})
+	s := httpapi.NewServer(httpapi.Services{Settings: appsettings.New(pool, log, config.Test)})
 	return httpapi.New(s, log, &httpapi.Gate{})
 }
 

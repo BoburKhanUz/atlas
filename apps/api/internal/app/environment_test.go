@@ -52,8 +52,8 @@ type stagingOnly struct {
 	lines []string
 }
 
-// Google Play's test purchases are not a setting: the environment alone
-// decides them (config's TestNoSettingTurnsOnGoogleTestPurchasesInProduction).
+// Google Play's test purchases are not a setting: they are taken from the
+// admin panel's test accounts only (config's TestNoSettingTakesTestPurchases).
 func stagingOnlySettings() []stagingOnly {
 	final := func(t *testing.T) legal.Texts { return finalLegalTexts(t, "Fixture text.") }
 	none := func(*testing.T) map[string]string { return nil }

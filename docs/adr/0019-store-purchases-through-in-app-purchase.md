@@ -1,6 +1,6 @@
 # 0019. The app buys Premium through the official `in_app_purchase` plugin
 
-- Status: accepted
+- Status: accepted; amended by 0023 (test purchases are taken from test accounts, on production too)
 - Date: 2026-12-24
 - Decided by: the engineer (within the owner-approved B11 plan)
 

@@ -428,7 +428,7 @@ func TestUploadFileNamesAndDeclaredTypes(t *testing.T) {
 	}
 }
 
-func TestUploadKeepsEachFormatAndTurnsThePictureUpright(t *testing.T) {
+func TestUploadKeepsTheMastersFormatAndTurnsThePictureUpright(t *testing.T) {
 	t.Parallel()
 	w := newUploadWorld(t, apiOptions{})
 	for file, want := range map[string]struct {
@@ -438,7 +438,7 @@ func TestUploadKeepsEachFormatAndTurnsThePictureUpright(t *testing.T) {
 		"images/orientation-6.jpg":  {".jpg", "image/jpeg", 400, 300},
 		"images/orientation-1.jpg":  {".jpg", "image/jpeg", 300, 400},
 		"images/marked.png":         {".png", "image/png", 300, 400},
-		"vision/lossless-navy.webp": {".webp", "image/webp", 300, 300},
+		"vision/lossless-navy.webp": {".png", "image/png", 300, 300},
 	} {
 		got := w.do(uploadCall(t, w.m, "", filePart("x", "image/jpeg", picture(t, file))))
 		w.is(got, http.StatusAccepted, "")

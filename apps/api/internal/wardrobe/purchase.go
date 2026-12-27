@@ -286,12 +286,18 @@ func (c *Checks) create(ctx context.Context, up CheckUpload, claim *idempotency.
 	}
 	// What did not process the picture gives its attempt back.
 	undos = append(undos, func(ctx context.Context, cause error) {
-		if errors.Is(cause, imaging.ErrInvalid) {
+		if errors.Is(cause, imaging.ErrInvalid) || errors.Is(cause, imaging.ErrMasterTooLarge) {
 			return // it took a processing slot: counted
 		}
 		c.refundAttempt(ctx, up.UserID, today)
 	})
 
+	// Held from here to the end: the picture's variants.
+	leave, err := c.processor.Keep(ctx)
+	if err != nil {
+		return CreatedCheck{}, undo, err
+	}
+	defer leave()
 	variants, err := c.processor.Process(ctx, up.File)
 	if err != nil {
 		return CreatedCheck{}, undo, err

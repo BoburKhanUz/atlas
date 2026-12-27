@@ -11,14 +11,17 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"math"
+	"runtime"
 	"runtime/debug"
 	"sync"
 
 	"github.com/gen2brain/webp"
 	xwebp "golang.org/x/image/webp"
+	"golang.org/x/sync/semaphore"
 )
 
 // The refusals, each an error code of the contract.
@@ -84,11 +87,14 @@ type Variants struct {
 // SampleSide is the side of Variants.Sample, in pixels.
 const SampleSide = 32
 
-// Processor processes pictures, at most n at a time: a decoded picture can
-// take hundreds of megabytes.
+// Processor processes pictures, at most n at a time and never more at once
+// than fit in PictureMemory: a decoded picture can take hundreds of
+// megabytes.
 type Processor struct {
-	slots chan struct{}
-	d     decoders
+	slots   chan struct{}
+	memory  *semaphore.Weighted
+	results chan struct{}
+	d       decoders
 }
 
 // decoders read a picture of a format we accept: its header, its pixels.
@@ -101,8 +107,9 @@ type decoders struct {
 var standard = decoders{config: decodeConfig, pixels: decode}
 
 // NewProcessor returns a Processor that works on at most n pictures at once.
+// A process has one: two would each fill PictureMemory.
 func NewProcessor(n int) *Processor {
-	return &Processor{slots: make(chan struct{}, max(n, 1)), d: standard}
+	return &Processor{slots: make(chan struct{}, max(n, 1)), memory: semaphore.NewWeighted(PictureMemory), results: make(chan struct{}, ResultsAtOnce), d: standard}
 }
 
 // CheckEncoder fails when the WebP encoder would be a libwebp of the machine
@@ -125,13 +132,13 @@ func (p *Processor) Process(ctx context.Context, data []byte) (Variants, error) 
 	if err != nil {
 		return Variants{}, err
 	}
-	select {
-	case p.slots <- struct{}{}:
-	case <-ctx.Done():
-		return Variants{}, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
+	memory, _ := memoryToStore(h, data, h.mayBeTransparent(data))
+	share, err := p.admit(ctx, memory)
+	if err != nil {
+		return Variants{}, err
 	}
-	defer func() { <-p.slots }()
-	return render(data, h, p.d)
+	defer share.done()
+	return render(data, h, share, p.d)
 }
 
 // Hold takes a slot until the returned function is called: for tests of
@@ -146,7 +153,8 @@ type header struct {
 	format      Format
 	cfg         image.Config // as stored
 	orientation int
-	w, h        int // upright
+	w, h        int  // upright
+	lossy       bool // a WebP that is lossy and opaque
 }
 
 // DecoderPanic is a decoder that failed in an unforeseen way on a picture.
@@ -187,7 +195,8 @@ func unreadable(err error) error {
 }
 
 // Inspect judges a picture by its header alone, as Process does before
-// anything else: the format, the dimensions, the pixel count. It is cheap
+// anything else: the format, the dimensions, the pixel count, the memory its
+// pixels would take. It is cheap
 // whatever the picture claims to be.
 func Inspect(data []byte) error {
 	_, err := inspect(data, standard)
@@ -206,66 +215,105 @@ func inspect(data []byte, d decoders) (header, error) {
 		return header{}, unreadable(err)
 	}
 	h := header{format: format, cfg: cfg, orientation: orientationOf(format, data), w: cfg.Width, h: cfg.Height}
+	// A file with a VP8X chunk is said to be YCbCr even when it is lossless,
+	// and the decoder reads chunks that run past the file's end: only a
+	// lossy chunk that is found makes the picture lossy.
+	h.lossy = format == webpFormat && cfg.ColorModel == color.YCbCrModel &&
+		webpChunk(data, "VP8 ") != nil && webpChunk(data, "VP8L") == nil
 	if h.orientation >= 5 {
 		h.w, h.h = h.h, h.w
 	}
 	if min(h.w, h.h) < MinSide || max(h.w, h.h) > MaxSide || h.w*h.h > MaxPixels {
 		return header{}, ErrDimensions
 	}
+	if memory, _ := memoryToStore(h, data, h.mayBeTransparent(data)); memory > PictureMemory {
+		return header{}, ErrDimensions
+	}
 	return h, nil
 }
 
 // render decodes a picture inspect accepted and writes its variants.
-func render(data []byte, hd header, d decoders) (Variants, error) {
-	format, cfg, orientation, w, h := hd.format, hd.cfg, hd.orientation, hd.w, hd.h
-	src, err := guarded(func() (image.Image, error) { return d.pixels(format, data) })
+func render(data []byte, hd header, share *share, d decoders) (Variants, error) {
+	w, h := hd.w, hd.h
+	upright, err := d.open(data, hd, share.memory)
 	if err != nil {
-		return Variants{}, unreadable(err)
+		return Variants{}, err
 	}
-	if src.Bounds().Dx() != cfg.Width || src.Bounds().Dy() != cfg.Height {
-		return Variants{}, ErrInvalid // the header and the pixels disagree
+	format := masterFormat(hd)
+
+	// Scaled before the master is encoded: each takes much memory beside a
+	// large picture, and together they would take too much (memoryOf).
+	display := fitInside(upright, DisplayMaxSide)
+	if share.memory >= bigPicture {
+		runtime.GC()
 	}
-	upright := orient(src, orientation)
+	transparent := !opaque(display)
+	needed, together := memoryToStore(hd, data, transparent)
+	share.shrink(needed)
+	// The thumbnail has the size the picture itself gives (as the Next.js
+	// server sizes it), and is made from the display variant, which is
+	// already small.
+	thumbWidth, thumbHeight := fitSize(w, h, ThumbMaxSide)
+	thumb := scaleTo(display, thumbWidth, thumbHeight)
 
 	// The master and the two WebP variants are independent: encoded at the
-	// same time, a picture is ready in about the time of the longest.
+	// same time, a picture is ready in about the time of the longest. Those
+	// of a picture with transparency take much more memory: its variants are
+	// encoded one after the other, and after its master, the picture itself
+	// let go, where that is needed to fit.
 	var v Variants
-	err = inParallel(
-		func() (err error) {
-			if v.Master, err = encodeMaster(format, upright); err != nil {
-				return fmt.Errorf("imaging: encode the master: %w", err)
-			}
-			return nil
-		},
-		func() error {
-			display := fitInside(upright, DisplayMaxSide)
-			// The thumbnail has the size the picture itself gives (as the
-			// Next.js server sizes it), and is made from the display variant,
-			// which is already small.
-			thumbWidth, thumbHeight := fitSize(w, h, ThumbMaxSide)
-			thumb := scaleTo(display, thumbWidth, thumbHeight)
-			v.Sample = sample(display)
-			return inParallel(
-				func() (err error) {
-					if v.Display, err = encodeWebP(display, displayWebPQuality); err != nil {
-						return fmt.Errorf("imaging: encode the display variant: %w", err)
-					}
-					return nil
-				},
-				func() (err error) {
-					if v.Thumbnail, err = encodeWebP(thumb, thumbWebPQuality); err != nil {
-						return fmt.Errorf("imaging: encode the thumbnail: %w", err)
-					}
-					return nil
-				},
-			)
-		},
-	)
+	master := func() (err error) {
+		v.Master, err = encodeMaster(format, upright)
+		upright = nil
+		if err != nil {
+			return fmt.Errorf("imaging: encode the master: %w", err)
+		}
+		return nil
+	}
+	displayed := func() (err error) {
+		v.Sample = sample(display)
+		if v.Display, err = encodeWebP(display, displayWebPQuality); err != nil {
+			return fmt.Errorf("imaging: encode the display variant: %w", err)
+		}
+		return nil
+	}
+	thumbnail := func() (err error) {
+		if v.Thumbnail, err = encodeWebP(thumb, thumbWebPQuality); err != nil {
+			return fmt.Errorf("imaging: encode the thumbnail: %w", err)
+		}
+		return nil
+	}
+	switch {
+	case !transparent:
+		err = inParallel(master, displayed, thumbnail)
+	case together:
+		err = inParallel(master, func() error { return inTurn(displayed, thumbnail) })
+	default:
+		err = inTurn(master, displayed, thumbnail)
+	}
 	if err != nil {
 		return Variants{}, err
 	}
 	v.Width, v.Height, v.Ext, v.MIMEType = w, h, format.Ext, format.MIME
 	return v, nil
+}
+
+// inTurn runs the steps one after another, up to the first failure, and
+// gives back what each leaves behind before the next.
+func inTurn(steps ...func() error) error {
+	for _, step := range steps {
+		if err := inParallel(step); err != nil { // a panic ends as it does there
+			return err
+		}
+		runtime.GC()
+	}
+	return nil
+}
+
+// opaque tells whether a scaled picture has no transparency.
+func opaque(img image.Image) bool {
+	o, ok := img.(interface{ Opaque() bool })
+	return ok && o.Opaque()
 }
 
 // StepPanic is a panic in one of the steps a picture's work runs at once,
@@ -342,20 +390,32 @@ func decode(f Format, data []byte) (image.Image, error) {
 	}
 }
 
-// encodeMaster writes the upright picture in its own format. Re-encoding
-// keeps no metadata: the encoders write none.
-func encodeMaster(f Format, img image.Image) ([]byte, error) {
-	var buf bytes.Buffer
-	var err error
-	switch f.Name {
-	case "jpeg":
-		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: masterJPEGQuality})
-	case "png":
-		err = png.Encode(&buf, img)
+// masterFormat is the format a picture's master is kept in: its own, but a
+// WebP's is JPEG, or PNG when the file is lossless or has transparency.
+// libwebp's lossless encoder takes over 100 bytes a pixel: one 6-megapixel
+// photo took 800 MB, more than the server has (ADR 0009).
+func masterFormat(h header) Format {
+	switch {
+	case h.format != webpFormat:
+		return h.format
+	case h.lossy:
+		return jpegFormat
 	default:
-		err = webp.Encode(&buf, img, webp.Options{Lossless: true, Method: webp.DefaultMethod})
+		return pngFormat
 	}
-	return buf.Bytes(), err
+}
+
+// encodeMaster writes the upright picture in its master's format.
+// Re-encoding keeps no metadata: the encoders write none.
+func encodeMaster(f Format, img image.Image) ([]byte, error) {
+	var buf cappedBuffer
+	var err error
+	if f == jpegFormat {
+		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: masterJPEGQuality})
+	} else {
+		err = png.Encode(&buf, img)
+	}
+	return buf.b, err
 }
 
 // webpMethod is libwebp's effort (0 to 6; its default is 4). Measured on

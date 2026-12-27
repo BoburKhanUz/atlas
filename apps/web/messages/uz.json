@@ -369,6 +369,7 @@
       "back": "Foydalanuvchilar",
       "noName": "Ism kiritilmagan",
       "account": "Hisob",
+      "id": "ID",
       "joined": "Ro‘yxatdan o‘tgan",
       "lastActive": "Oxirgi faollik",
       "lastClient": "Oxirgi kirish usuli",
@@ -418,6 +419,7 @@
       "unblockedDone": "Foydalanuvchi blokdan chiqarildi",
       "subscription": "Obuna",
       "subscriptionState": "Holat",
+      "subscriptionTest": "Sinov xaridi",
       "subscriptionSource": "Manba",
       "subscriptionPlan": "Reja",
       "subscriptionEnds": "Tugash sanasi",
@@ -861,18 +863,40 @@
       "trialUsers": "Bepul sinovda",
       "refunded": "Pul qaytarilgan",
       "switchTitle": "To‘lovlar",
-      "on": "Yoqilgan",
-      "off": "O‘chirilgan",
-      "switchLabel": "To‘lovlarni yoqish",
-      "switchHint": "O‘chiq paytda yangi to‘lov va bepul sinov qabul qilinmaydi. Premiumni to‘lab olganlar uni muddati tugaguncha saqlaydi; qolganlarda barcha imkoniyatlar ochiq, limitlar oldingidek.",
+      "audienceState": {
+        "off": "O‘chirilgan",
+        "listed": "Faqat sinov hisoblari uchun",
+        "everyone": "Hamma uchun yoqilgan"
+      },
+      "audienceLegend": "To‘lovlar kim uchun yoqilsin?",
+      "audience": {
+        "off": "Hech kim",
+        "listed": "Faqat sinov hisoblari",
+        "everyone": "Hamma"
+      },
+      "audienceHint": {
+        "off": "Premium hech kimga sotilmaydi.",
+        "listed": "Premium faqat “Sinov hisoblari” ro‘yxatidagi hisoblarga ko‘rinadi va sotiladi.",
+        "everyone": "Premium barcha foydalanuvchilarga sotiladi."
+      },
+      "audienceHeldBack": "Saqlangan tanlov: “{audience}”, lekin u hozir kuchga kira olmaydi (sinov serveri yoki narxlar saqlanmagan). Kerakli tanlovni belgilab, qayta saqlang.",
+      "audienceSaved": {
+        "off": "To‘lovlar o‘chirildi",
+        "listed": "To‘lovlar sinov hisoblari uchun yoqildi",
+        "everyone": "To‘lovlar hamma uchun yoqildi"
+      },
+      "switchHint": "To‘lovlar o‘chiq bo‘lgan hisoblarda yangi to‘lov va bepul sinov qabul qilinmaydi. Premiumni to‘lab olganlar uni muddati tugaguncha saqlaydi; qolganlarda barcha imkoniyatlar ochiq, limitlar oldingidek.",
       "pricesFirst": "Avval oylik va yillik narxlarni saqlang.",
-      "confirmTitle": "To‘lovlarni yoqasizmi?",
+      "confirmListedTitle": "Sinov hisoblari uchun yoqasizmi?",
+      "confirmListedText": "Premium ro‘yxatdagi {count} ta hisobga ko‘rinadi. Sinov xaridi ularda pulsiz o‘tadi, haqiqiy to‘lovdan esa haqiqiy pul yechiladi. Boshqa foydalanuvchilarda hech narsa o‘zgarmaydi.",
+      "confirmNarrowTitle": "Sotuvni sinov hisoblari bilan cheklaysizmi?",
+      "confirmNarrowText": "Premium faqat ro‘yxatdagi {count} ta hisobga sotiladi. Boshqalarga sotuv to‘xtaydi: to‘laganlarda Premium muddati tugaguncha qoladi, qolganlarda barcha imkoniyatlar ochiladi, limitlar esa to‘lovlar yoqilishidan oldingidek bo‘ladi.",
+      "confirmNarrow": "Ha, cheklash",
+      "confirmTitle": "To‘lovlarni hamma uchun yoqasizmi?",
       "confirmText": "Yoqilgach, ilovada Premium ko‘rinadi, bepul foydalanuvchilar uchun tanlangan imkoniyatlar yopiladi va bepul limitlar ishlay boshlaydi.",
       "confirmOldApps": "Diqqat: Premium ekrani yo‘q eski ilova versiyalarida yopilgan imkoniyat oddiy “ruxsat yo‘q” xabarini ko‘rsatadi, sababini aytmaydi. Yoqishdan oldin Sozlamalarda minimal versiyani Premium ekrani bor versiyaga ko‘taring.",
       "confirm": "Ha, yoqish",
       "cancel": "Bekor qilish",
-      "switchedOn": "To‘lovlar yoqildi",
-      "switchedOff": "To‘lovlar o‘chirildi",
       "pricesTitle": "Narxlar",
       "monthly": "Oylik",
       "yearly": "Yillik",
@@ -925,7 +949,22 @@
         "autoRenew": "Avto-yangilash"
       },
       "yes": "Ha",
-      "no": "Yo‘q"
+      "no": "Yo‘q",
+      "test": "Sinov",
+      "testAccountsTitle": "Sinov hisoblari",
+      "testAccountsText": "Google va Apple tekshiruvchilari hamda sizning sinov hisoblaringiz. Do‘konlarning sinov xaridi (pulsiz) faqat shu hisoblardan qabul qilinadi va ular ro‘yxatda turgandagina Premium beradi.",
+      "testAccountsNone": "Hali sinov hisobi qo‘shilmagan.",
+      "testAccountGone": "Bu hisob o‘chirilgan, ro‘yxatdan olib tashlang",
+      "testAccountNoContact": "Aloqa ma’lumoti yo‘q",
+      "testAccountId": "Foydalanuvchi ID’si",
+      "testAccountIdHint": "ID foydalanuvchi kartasida, “Hisob” bo‘limida turadi. Ko‘pi bilan 20 ta hisob.",
+      "testAccountEmpty": "Foydalanuvchi ID’sini kiriting.",
+      "testAccountAdd": "Qo‘shish",
+      "testAccountAdded": "Sinov hisobi qo‘shildi",
+      "testAccountRemove": "Olib tashlash",
+      "testAccountRemoveLabel": "{account} hisobini ro‘yxatdan olib tashlash",
+      "testAccountRemoved": "Sinov hisobi olib tashlandi",
+      "testAccountsNote": "Saytda sinash uchun sinov hisobi shu saytning /premium?signin sahifasida kiradi: to‘lovlar hamma uchun yoqilmaguncha oddiy sahifada kirish oynasi ko‘rinmaydi."
     }
   },
   "premium": {
@@ -935,6 +974,7 @@
     "loading": "Yuklanmoqda…",
     "notOnSaleTitle": "Premium hozircha sotuvda emas",
     "notOnSaleText": "Barcha imkoniyatlar hozircha hamma uchun ochiq. Premium sotuvga chiqqanda shu sahifada ko‘rinadi.",
+    "signedInAs": "Siz {account} hisobiga kirgansiz.",
     "home": "Bosh sahifaga qaytish",
     "offerTitle": "Premium’da nimalar bor",
     "features": {

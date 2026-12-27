@@ -5,6 +5,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,11 +13,14 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"lookly/internal/ai"
 	"lookly/internal/config"
+	"lookly/internal/idempotency"
+	"lookly/internal/imaging"
 	"lookly/internal/storage"
 	"lookly/internal/wardrobe"
 )
@@ -620,5 +624,110 @@ func TestAnAccountsChecksGoWithItAndTheAdminPanelNeverShowsThem(t *testing.T) {
 	}
 	if len(args) != 1 || args[0]["userId"] != w.user {
 		t.Errorf("purge jobs %v", args)
+	}
+}
+
+// placed is a processor that counts the places taken for its results; a
+// refusal is what Keep, or Process, answers instead.
+type placed struct {
+	wardrobe.Processor
+	held                   atomic.Int32
+	noPlace, cannotProcess error
+}
+
+func (p *placed) Keep(ctx context.Context) (func(), error) {
+	if p.noPlace != nil {
+		return nil, p.noPlace
+	}
+	leave, err := p.Processor.Keep(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p.held.Add(1)
+	return func() { p.held.Add(-1); leave() }, nil
+}
+
+func (p *placed) Process(ctx context.Context, data []byte) (imaging.Variants, error) {
+	if p.cannotProcess != nil {
+		return imaging.Variants{}, p.cannotProcess
+	}
+	return p.Processor.Process(ctx, data)
+}
+
+// placedStore records how many places were taken while a file was stored.
+type placedStore struct {
+	storage.Store
+	p      *placed
+	stored atomic.Int32
+	min    atomic.Int32
+}
+
+func (s *placedStore) Put(ctx context.Context, key string, data []byte) error {
+	s.stored.Add(1)
+	s.min.Store(min(s.min.Load(), s.p.held.Load()))
+	return s.Store.Put(ctx, key, data)
+}
+
+// An upload and a purchase check hold a place for their picture's results
+// until these are stored, whatever becomes of them. A picture whose master
+// comes out too large took all of a picture's work: it stays counted
+// against the day, else it could be sent for ever. One that found no place
+// took none: it is given back.
+func TestAPicturesResultsHoldAPlaceUntilTheyAreStored(t *testing.T) {
+	t.Parallel()
+	w := newCheckWorld(t, apiOptions{}, true)
+	p := &placed{Processor: w.processor}
+	images := &placedStore{Store: w.images, p: p}
+	images.min.Store(99)
+	keys, log := idempotency.New(w.pool), slog.New(slog.DiscardHandler)
+	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
+		Pool: w.pool, Images: images, Processor: p, Analyzer: w.analyzer, Limiter: w.limiter, Keys: keys, Queue: w.analysisQueue, Log: log,
+	})
+	checks := wardrobe.NewChecks(wardrobe.ChecksConfig{
+		Pool: w.pool, Images: images, Processor: p, Analyzer: w.analyzer, Limiter: w.limiter, Keys: keys, Queue: w.analysisQueue.(wardrobe.CheckQueue), Log: log,
+	})
+	file := picture(t, whiteShirt)
+	for name, c := range map[string]struct {
+		send func() error
+		left func() int
+	}{
+		"an upload": {
+			func() error {
+				_, err := uploads.Create(context.Background(), wardrobe.Upload{UserID: w.user, File: file, FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}})
+				return err
+			},
+			func() int { return w.uploadsLeft(w.t0) },
+		},
+		"a purchase check": {
+			func() error {
+				_, err := checks.Create(context.Background(), wardrobe.CheckUpload{UserID: w.user, File: file, FileName: "shirt.png", HintName: "shirt.png"})
+				return err
+			},
+			w.attemptsLeft,
+		},
+	} {
+		before := c.left()
+		p.noPlace, p.cannotProcess = imaging.ErrBusy, nil
+		if err := c.send(); !errors.Is(err, imaging.ErrBusy) || c.left() != before {
+			t.Errorf("%s without a place: %v, %d left of %d", name, err, c.left(), before)
+		}
+		p.noPlace, p.cannotProcess = nil, imaging.ErrDimensions
+		if err := c.send(); !errors.Is(err, imaging.ErrDimensions) || c.left() != before {
+			t.Errorf("%s refused by its header: %v, %d left of %d", name, err, c.left(), before)
+		}
+		p.cannotProcess = imaging.ErrMasterTooLarge
+		if err := c.send(); !errors.Is(err, imaging.ErrMasterTooLarge) || c.left() != before-1 {
+			t.Errorf("%s with too large a master: %v, %d left of %d", name, err, c.left(), before)
+		}
+		p.cannotProcess = nil
+		if err := c.send(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if n := images.stored.Swap(0); n != 3 || images.min.Load() != 1 {
+			t.Errorf("%s: %d files stored with at least %d places taken, want 3 with 1", name, n, images.min.Load())
+		}
+		if n := p.held.Load(); n != 0 {
+			t.Errorf("%s: %d places still taken", name, n)
+		}
 	}
 }

@@ -251,8 +251,10 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 	if err != nil {
 		return AICentre{}, err
 	}
-	if b := policy.Billing; b.Enabled {
-		// The tiers' limits hold while payments are on (B11).
+	if b := policy.Billing; b.OnForEveryone() {
+		// The tiers' limits hold for everyone while payments are on for
+		// everyone (B11); while they are on for the test accounts only,
+		// the users' limits are the server's own.
 		limits := make([]AILimit, 0, len(s.settings.DailyLimits))
 		for _, l := range s.settings.DailyLimits {
 			premium := b.Limit(appsettings.TierPremium, string(l.Feature))

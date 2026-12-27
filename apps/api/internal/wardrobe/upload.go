@@ -110,6 +110,8 @@ type Created struct {
 // Processor checks and converts a picture (*imaging.Processor).
 type Processor interface {
 	Process(ctx context.Context, data []byte) (imaging.Variants, error)
+	// Keep waits for a place to hold Process's result in, until leave.
+	Keep(ctx context.Context) (leave func(), err error)
 }
 
 // Analyzer admits an uploaded garment for its analysis in the worker
@@ -229,8 +231,8 @@ func DailyUploadHit(userID string, now time.Time) ratelimit.Hit {
 // row and its analysis job, in one transaction. Nothing is left behind by a
 // failure: no row, no job, no file, no unit, no claim on the key. The
 // attempt is given back to the day too, with one exception: a picture whose
-// header passed and whose pixels did not decode stays counted, because it
-// took a processing slot (else a stream of such files would keep the slots
+// header passed and whose pixels did not decode, or whose master came out
+// too large, stays counted, because it took a processing slot (else a stream of such files would keep the slots
 // busy at no cost).
 //
 // One failure is of another kind: the row was written and the commit did
@@ -391,7 +393,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		return Created{}, undo, &DailyLimitError{RetryAfter: max(midnight.Sub(local), time.Second)}
 	}
 	undos = append(undos, func(ctx context.Context, cause error) {
-		if errors.Is(cause, imaging.ErrInvalid) {
+		if errors.Is(cause, imaging.ErrInvalid) || errors.Is(cause, imaging.ErrMasterTooLarge) {
 			return // it took a processing slot: counted
 		}
 		if err := u.limiter.Refund(ctx, today); err != nil {
@@ -399,6 +401,12 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		}
 	})
 
+	// Held from here to the end: the picture's variants.
+	leave, err := u.processor.Keep(ctx)
+	if err != nil {
+		return Created{}, undo, err
+	}
+	defer leave()
 	variants, err := u.processor.Process(ctx, up.File)
 	if err != nil {
 		return Created{}, undo, err

@@ -4,26 +4,79 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"lookly/internal/ai"
 	"lookly/internal/quota"
 )
 
 // Premium subscriptions (B11, docs/plan/B11.md; owner decisions of
-// 2026-12-23): the payments switch, the website's prices, the limits of
-// each tier and which features are Premium-only. They are read with the
+// 2026-12-23): whom payments are on for, the website's prices, the limits
+// of each tier and which features are Premium-only. They are read with the
 // app's policy (apppolicy keeps them in memory with it) and saved by a
 // Super Admin like every other setting (audited per value).
 //
-// The switch is off unless stored as "true" with both prices valid: while
-// it is off, nothing changes for anyone, so none of the other values is
-// used. A value that is not valid is ignored (its default is used) and
-// named in Policy.Invalid.
+// Payments are off unless the audience is stored as "listed" or "everyone"
+// with both prices valid (ADR 0023): for an account they are off for,
+// nothing changes, so none of the other values is used. A value that is not
+// valid is ignored (its default is used) and named in Policy.Invalid.
 const (
-	KeyPaymentsEnabled = "payments.enabled"
-	KeyPriceMonthly    = "payments.price.monthly"
-	KeyPriceYearly     = "payments.price.yearly"
+	KeyPaymentsAudience     = "payments.audience"
+	KeyPaymentsTestAccounts = "payments.testAccounts"
+	KeyPriceMonthly         = "payments.price.monthly"
+	KeyPriceYearly          = "payments.price.yearly"
 )
+
+// Audience is whom payments are on for.
+type Audience string
+
+const (
+	// AudienceOff: nobody. The default, and what any value that is not
+	// valid means.
+	AudienceOff Audience = "off"
+	// AudienceListed: the test accounts only.
+	AudienceListed Audience = "listed"
+	// AudienceEveryone: every account. Never on staging, which takes no
+	// real money (owner decision, 2026-12-25).
+	AudienceEveryone Audience = "everyone"
+)
+
+// Audiences are the values of KeyPaymentsAudience, in the panel's order.
+var Audiences = []Audience{AudienceOff, AudienceListed, AudienceEveryone}
+
+// MaxTestAccounts is how many test accounts there can be.
+const MaxTestAccounts = 20
+
+// accountID is a user's id as an id of the test accounts: letters and
+// digits (platform.NewID's and the ids of the server before it).
+var accountID = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
+
+// TestAccountsValue is the test accounts as they are stored: the ids with a
+// comma between them. ok is false for more than MaxTestAccounts, an id that
+// cannot be one, or the same id twice; none is not a value (the key is
+// cleared instead).
+func TestAccountsValue(ids []string) (value string, ok bool) {
+	if len(ids) == 0 || len(ids) > MaxTestAccounts {
+		return "", false
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !accountID.MatchString(id) || seen[id] {
+			return "", false
+		}
+		seen[id] = true
+	}
+	return strings.Join(ids, ","), true
+}
+
+// TestAccountsFrom reads the stored test accounts.
+func TestAccountsFrom(value string) (ids []string, ok bool) {
+	ids = strings.Split(value, ",")
+	if _, ok := TestAccountsValue(ids); !ok {
+		return nil, false
+	}
+	return ids, true
+}
 
 // Tier names a tier's limits in the settings' keys.
 type Tier string
@@ -122,8 +175,17 @@ const DefaultFreeWardrobeItems = 10
 
 // Billing is the payments' settings in force.
 type Billing struct {
-	// Enabled: the switch is on and both prices are valid.
-	Enabled bool
+	// Audience is whom payments are on for now: AudienceOff until both
+	// prices are valid, and where the stored audience cannot hold
+	// (everyone on staging). Zero means off.
+	Audience Audience
+	// AudienceStored is the audience as saved (the panel shows when it
+	// cannot take effect).
+	AudienceStored Audience
+	// TestAccounts are the ids of the accounts payments are on for while
+	// the audience is listed, and the only ones whose test purchases (Apple's
+	// Sandbox, Google's test purchases) are taken and count.
+	TestAccounts []string
 	// The website's prices in tiyin; nil when not set (or not valid).
 	MonthlyTiyin, YearlyTiyin *int64
 	// Limits is each tier's daily limit per AI kind.
@@ -132,10 +194,19 @@ type Billing struct {
 	FreeWardrobeItems int
 	// PremiumOnly says which of PremiumFeatureNames are Premium-only.
 	PremiumOnly map[string]bool
-	// SwitchStored: "payments.enabled" is stored as "true" (the panel
-	// shows when it cannot take effect).
-	SwitchStored bool
 }
+
+// OnFor says whether payments are on for the account.
+func (b Billing) OnFor(userID string) bool {
+	return b.OnForEveryone() || (b.Audience == AudienceListed && b.IsTestAccount(userID))
+}
+
+// OnForEveryone says whether payments are on for every account: what is
+// shown to nobody in particular (the website's plans) depends on it.
+func (b Billing) OnForEveryone() bool { return b.Audience == AudienceEveryone }
+
+// IsTestAccount says whether the account is one of the test accounts.
+func (b Billing) IsTestAccount(userID string) bool { return slices.Contains(b.TestAccounts, userID) }
 
 // Limit is a tier's daily limit of an AI kind.
 func (b Billing) Limit(t Tier, kind string) int {
@@ -155,7 +226,7 @@ func (b Billing) IsPremiumOnly(feature string) bool {
 
 // BillingKeys are the keys Billing is read from, sorted.
 func BillingKeys() []string {
-	keys := []string{KeyPaymentsEnabled, KeyPriceMonthly, KeyPriceYearly, KeyFreeWardrobeItems}
+	keys := []string{KeyPaymentsAudience, KeyPaymentsTestAccounts, KeyPriceMonthly, KeyPriceYearly, KeyFreeWardrobeItems}
 	for _, t := range []Tier{TierFree, TierPremium} {
 		for _, kind := range LimitKinds {
 			keys = append(keys, KeyTierLimit(t, kind))
@@ -193,8 +264,11 @@ func PriceFrom(value string) (int64, bool) {
 // any other key.
 func validBillingValue(key, value string) (valid, known bool) {
 	switch key {
-	case KeyPaymentsEnabled:
-		return value == "true" || value == "false", true
+	case KeyPaymentsAudience:
+		return slices.Contains(Audiences, Audience(value)), true
+	case KeyPaymentsTestAccounts:
+		_, ok := TestAccountsFrom(value)
+		return ok, true
 	case KeyPriceMonthly, KeyPriceYearly:
 		_, ok := PriceFrom(value)
 		return ok, true
@@ -230,9 +304,15 @@ func billingFrom(text func(key string) *string) Billing {
 		return nil
 	}
 	b.MonthlyTiyin, b.YearlyTiyin = price(KeyPriceMonthly), price(KeyPriceYearly)
-	if v := text(KeyPaymentsEnabled); v != nil && *v == "true" {
-		b.SwitchStored = true
-		b.Enabled = b.MonthlyTiyin != nil && b.YearlyTiyin != nil
+	b.Audience, b.AudienceStored = AudienceOff, AudienceOff
+	if v := text(KeyPaymentsAudience); v != nil {
+		b.AudienceStored = Audience(*v)
+		if b.MonthlyTiyin != nil && b.YearlyTiyin != nil {
+			b.Audience = b.AudienceStored
+		}
+	}
+	if v := text(KeyPaymentsTestAccounts); v != nil {
+		b.TestAccounts, _ = TestAccountsFrom(*v)
 	}
 	for _, t := range []Tier{TierFree, TierPremium} {
 		for _, kind := range LimitKinds {

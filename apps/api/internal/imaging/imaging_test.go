@@ -115,8 +115,15 @@ func TestImagesAreProcessedAsTheNextJSServerProcessesThem(t *testing.T) {
 	differences := map[string]string{
 		"animated.webp": "INVALID_IMAGE", // sharp takes the first frame
 	}
+	// A WebP's master is no longer a WebP (ADR 0009, 2026-12-27): a JPEG, or
+	// a PNG of a lossless one or one with transparency.
+	masters := map[string]string{"orientation-6.webp": "jpeg", "marked-lossless.webp": "png", "alpha.webp": "png"}
 	seen := 0
 	for _, f := range g.Fixtures {
+		if format, differs := masters[f.File]; differs {
+			f.Master.Format, f.MimeType = format, "image/"+format
+			f.Master.Ext = map[string]string{"jpeg": "jpg", "png": "png"}[format]
+		}
 		v, err := processor.Process(context.Background(), fixture(t, f.File))
 		if outcome, differs := differences[f.File]; differs {
 			seen++

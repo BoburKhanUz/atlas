@@ -308,23 +308,29 @@ func notApp(ctx context.Context) error {
 	return nil
 }
 
-// GetBillingPlans: what the website sells.
+// GetBillingPlans: what the website sells to the caller: to a test account
+// signed in there also while payments are on for the test accounts only.
 func (s *Server) GetBillingPlans(ctx context.Context, _ contract.GetBillingPlansRequestObject) (contract.GetBillingPlansResponseObject, error) {
 	if err := notApp(ctx); err != nil {
 		return nil, err
 	}
 	policy := s.s.Subscriptions.Policy(ctx)
 	b := policy.Billing
+	on := b.OnForEveryone()
+	if id, ok := identityFrom(ctx); ok {
+		on = b.OnFor(id.UserID)
+	}
 	body := contract.BillingPlansResponse{
-		Enabled: b.Enabled, TrialDays: subscriptions.TrialDays,
+		Enabled: on, TrialDays: subscriptions.TrialDays,
 		MonthlyTiyin: nullable.NewNullNullable[int](), YearlyTiyin: nullable.NewNullNullable[int](),
-		PremiumFeatures: featuresBody(subscriptions.PremiumFeatures(policy)), PremiumLimits: nullable.NewNullNullable[contract.SubscriptionLimits](),
+		PremiumFeatures: featuresBody(nil), PremiumLimits: nullable.NewNullNullable[contract.SubscriptionLimits](),
 		Providers: []contract.BillingPlansResponseProviders{},
 	}
-	if b.Enabled {
+	if on {
+		body.PremiumFeatures = featuresBody(subscriptions.PremiumFeatures(policy))
 		body.MonthlyTiyin = nullable.NewNullableWithValue(int(*b.MonthlyTiyin))
 		body.YearlyTiyin = nullable.NewNullableWithValue(int(*b.YearlyTiyin))
-		body.PremiumLimits = nullable.NewNullableWithValue(limitsBody(*subscriptions.PremiumLimits(b)))
+		body.PremiumLimits = nullable.NewNullableWithValue(limitsBody(subscriptions.PremiumLimits(b)))
 		for _, p := range s.s.Payments.Providers() {
 			body.Providers = append(body.Providers, contract.BillingPlansResponseProviders(p))
 		}
@@ -400,6 +406,10 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 		return contract.AdminPayments{}, err
 	}
 	b := all.Policy.Billing
+	accounts, err := s.s.AdminSettings.TestAccounts(ctx, b.TestAccounts)
+	if err != nil {
+		return contract.AdminPayments{}, err
+	}
 	tier := func(t appsettings.Tier) contract.AdminTierLimits {
 		return contract.AdminTierLimits{
 			StylistChat: b.Limit(t, appsettings.LimitStylistChat), OutfitExplanation: b.Limit(t, appsettings.LimitOutfitExplanation),
@@ -411,7 +421,8 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 		return nullableOf(p, func(v int64) int { return int(v) })
 	}
 	out := contract.AdminPayments{
-		Enabled: b.Enabled, SwitchStored: b.SwitchStored, MonthlyTiyin: price(b.MonthlyTiyin), YearlyTiyin: price(b.YearlyTiyin),
+		Audience: contract.PaymentsAudience(b.Audience), AudienceStored: contract.PaymentsAudience(b.AudienceStored),
+		TestAccounts: make([]contract.AdminPaymentsTestAccount, 0, len(accounts)), MonthlyTiyin: price(b.MonthlyTiyin), YearlyTiyin: price(b.YearlyTiyin),
 		TrialDays: subscriptions.TrialDays, FreeWardrobeItems: b.FreeWardrobeItems,
 		PremiumOnly: contract.AdminPremiumOnly{
 			ColorProfile: b.IsPremiumOnly(appsettings.PremiumColorProfile), WardrobeInsights: b.IsPremiumOnly(appsettings.PremiumWardrobeInsights),
@@ -419,6 +430,9 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 			BuyingAdvisor: b.IsPremiumOnly(appsettings.PremiumBuyingAdvisor),
 		},
 		Policy: contract.AdminPaymentsPolicy(s.appPolicy(ctx).State),
+	}
+	for _, a := range accounts {
+		out.TestAccounts = append(out.TestAccounts, contract.AdminPaymentsTestAccount{Id: a.ID, Contact: nullableOf(a.Contact, func(v string) string { return v })})
 	}
 	out.Limits.Free, out.Limits.Premium = tier(appsettings.TierFree), tier(appsettings.TierPremium)
 	out.Providers.Click, out.Providers.Payme = s.s.Payments.Configured(payments.Click), s.s.Payments.Configured(payments.Payme)
@@ -459,14 +473,33 @@ func (s *Server) savePayments(ctx context.Context, values map[string]*string) (c
 
 func text(v string) *string { return &v }
 
-// PutAdminPaymentsSwitch: payments on or off (on only with both prices
-// saved: the settings' service checks it under its lock).
-func (s *Server) PutAdminPaymentsSwitch(ctx context.Context, request contract.PutAdminPaymentsSwitchRequestObject) (contract.PutAdminPaymentsSwitchResponseObject, error) {
-	body, err := s.savePayments(ctx, map[string]*string{appsettings.KeyPaymentsEnabled: text(strconv.FormatBool(request.Body.Enabled))})
+// PutAdminPaymentsAudience: whom payments are on for (anybody only with
+// both prices saved, everyone never on staging: the settings' service
+// checks both under its lock).
+func (s *Server) PutAdminPaymentsAudience(ctx context.Context, request contract.PutAdminPaymentsAudienceRequestObject) (contract.PutAdminPaymentsAudienceResponseObject, error) {
+	body, err := s.savePayments(ctx, map[string]*string{appsettings.KeyPaymentsAudience: text(string(request.Body.Audience))})
 	if err != nil {
 		return nil, err
 	}
-	return contract.PutAdminPaymentsSwitch200JSONResponse(body), nil
+	return contract.PutAdminPaymentsAudience200JSONResponse(body), nil
+}
+
+// PutAdminPaymentsTestAccounts: the whole list of the test accounts; none
+// clears it.
+func (s *Server) PutAdminPaymentsTestAccounts(ctx context.Context, request contract.PutAdminPaymentsTestAccountsRequestObject) (contract.PutAdminPaymentsTestAccountsResponseObject, error) {
+	var stored *string
+	if ids := request.Body.UserIds; len(ids) > 0 {
+		value, ok := appsettings.TestAccountsValue(ids)
+		if !ok {
+			return nil, errors.New("test accounts: the gate's body rule let a wrong list through")
+		}
+		stored = &value
+	}
+	body, err := s.savePayments(ctx, map[string]*string{appsettings.KeyPaymentsTestAccounts: stored})
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminPaymentsTestAccounts200JSONResponse(body), nil
 }
 
 // PutAdminPaymentsPrices: the website's prices.
@@ -559,9 +592,9 @@ func (s *Server) ListAdminSubscriptions(ctx context.Context, request contract.Li
 		out.Subscriptions = append(out.Subscriptions, contract.AdminSubscriptionRow{
 			Id: r.ID, UserId: r.UserId, Source: contract.SubscriptionSource(r.Source), Plan: contract.SubscriptionPlan(r.Plan),
 			State: contract.AdminSubscriptionState(r.ShownState), StartsAt: r.StartsAt.UTC(), EndsAt: r.EndsAt.UTC(), AutoRenew: r.AutoRenew,
-			UpdatedAt: r.UpdatedAt.UTC(),
-			Email:     nullableOf(r.Email, func(v string) string { return v }),
-			Phone:     nullableOf(r.Phone, func(v string) string { return v }),
+			UpdatedAt: r.UpdatedAt.UTC(), Test: r.Environment == string(subscriptions.Sandbox),
+			Email: nullableOf(r.Email, func(v string) string { return v }),
+			Phone: nullableOf(r.Phone, func(v string) string { return v }),
 		})
 	}
 	return out, nil
@@ -612,7 +645,7 @@ func (s *Server) adminUserSubscription(ctx context.Context, userID string) (cont
 		return contract.AdminUserSubscription{}, err
 	}
 	body := contract.AdminUserSubscription{
-		Premium: st.Premium, State: contract.SubscriptionState(st.State), AutoRenew: st.AutoRenew, TrialUsed: st.TrialUsed,
+		Premium: st.Premium, State: contract.SubscriptionState(st.State), AutoRenew: st.AutoRenew, TrialUsed: st.TrialUsed, Test: st.Test,
 		Source: nullableOf(st.Source, func(v subscriptions.Source) contract.SubscriptionSource { return contract.SubscriptionSource(v) }),
 		Plan:   nullableOf(st.Plan, func(v subscriptions.Plan) contract.SubscriptionPlan { return contract.SubscriptionPlan(v) }),
 		EndsAt: nullableOf(st.EndsAt, func(v time.Time) time.Time { return v.UTC() }),
@@ -620,7 +653,7 @@ func (s *Server) adminUserSubscription(ctx context.Context, userID string) (cont
 	}
 	for _, e := range events {
 		body.Events = append(body.Events, contract.AdminSubscriptionEvent{
-			Kind: contract.AdminSubscriptionEventKind(e.Kind), Source: contract.SubscriptionSource(e.Source), At: e.At.UTC(),
+			Kind: contract.AdminSubscriptionEventKind(e.Kind), Source: contract.SubscriptionSource(e.Source), At: e.At.UTC(), Test: e.Test,
 			EndsAt: nullableOf(e.EndsAt, func(v time.Time) time.Time { return v.UTC() }),
 		})
 	}

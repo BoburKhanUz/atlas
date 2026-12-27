@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/appsettings"
+	"lookly/internal/config"
 	"lookly/internal/dbtest"
 	"lookly/migrations"
 )
@@ -37,7 +38,7 @@ func TestSupportReadsTheStoredContacts(t *testing.T) {
 	t.Parallel()
 	pool := database(t)
 	var log bytes.Buffer
-	svc := appsettings.New(pool, slog.New(slog.NewJSONHandler(&log, nil)))
+	svc := appsettings.New(pool, slog.New(slog.NewJSONHandler(&log, nil)), config.Test)
 	ctx := context.Background()
 
 	// As the migration seeds it: the website's address and FAQ, no Telegram.
@@ -103,7 +104,44 @@ func TestSupportWhenTheDatabaseFails(t *testing.T) {
 	pool := database(t)
 	pool.Close()
 	var log bytes.Buffer
-	if s, err := appsettings.New(pool, slog.New(slog.NewJSONHandler(&log, nil))).Support(context.Background()); err == nil {
+	if s, err := appsettings.New(pool, slog.New(slog.NewJSONHandler(&log, nil)), config.Test).Support(context.Background()); err == nil {
 		t.Fatalf("no error from a closed pool: %+v", s)
+	}
+}
+
+// Staging never has payments on for everyone (owner decision, 2026-12-25):
+// a stored "everyone" counts as off there, and holds elsewhere; the listed
+// test accounts are served on both.
+func TestStagingNeverSellsToEveryone(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	log := slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))
+	exec(t, pool, `INSERT INTO "AppSetting" (key, value) VALUES ('payments.price.monthly', '4900000'), ('payments.price.yearly', '49000000'),
+		('payments.audience', 'everyone'), ('payments.testAccounts', 'cuser1')`)
+	read := func(env config.Env) [2]appsettings.Billing {
+		t.Helper()
+		svc := appsettings.New(pool, log, env)
+		p, err := svc.Policy(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := svc.All(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return [2]appsettings.Billing{p.Billing, all.Policy.Billing}
+	}
+	for env, want := range map[config.Env]bool{config.Staging: false, config.Production: true, config.Development: true} {
+		for i, b := range read(env) {
+			if b.OnForEveryone() != want || b.OnFor("cuser1") != want || b.AudienceStored != appsettings.AudienceEveryone {
+				t.Errorf("%s, read %d: everyone %v, the listed %v, stored %q", env, i, b.OnForEveryone(), b.OnFor("cuser1"), b.AudienceStored)
+			}
+		}
+	}
+	exec(t, pool, `UPDATE "AppSetting" SET value = 'listed' WHERE key = 'payments.audience'`)
+	for i, b := range read(config.Staging) {
+		if !b.OnFor("cuser1") || b.OnFor("cuser2") || b.OnForEveryone() {
+			t.Errorf("staging, listed, read %d: %+v", i, b)
+		}
 	}
 }

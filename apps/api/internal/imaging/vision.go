@@ -61,20 +61,16 @@ func (p *Processor) PrepareVision(ctx context.Context, data []byte, maxSide int)
 	if err != nil {
 		return VisionInput{}, err
 	}
-	select {
-	case p.slots <- struct{}{}:
-	case <-ctx.Done():
-		return VisionInput{}, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
-	}
-	defer func() { <-p.slots }()
-	src, err := guarded(func() (image.Image, error) { return p.d.pixels(h.format, data) })
+	memory := memoryOf(h, data, maxSide)
+	share, err := p.admit(ctx, memory)
 	if err != nil {
-		return VisionInput{}, unreadable(err)
+		return VisionInput{}, err
 	}
-	if src.Bounds().Dx() != h.cfg.Width || src.Bounds().Dy() != h.cfg.Height {
-		return VisionInput{}, ErrInvalid
+	defer share.done()
+	upright, err := p.d.open(data, h, memory)
+	if err != nil {
+		return VisionInput{}, err
 	}
-	upright := orient(src, h.orientation)
 
 	sent := flatten(fitInside(upright, maxSide), visionBackground)
 	var buf bytes.Buffer
@@ -100,20 +96,17 @@ func (p *Processor) Canvas(ctx context.Context, data []byte) (rgb []byte, width,
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	select {
-	case p.slots <- struct{}{}:
-	case <-ctx.Done():
-		return nil, 0, 0, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
-	}
-	defer func() { <-p.slots }()
-	src, err := guarded(func() (image.Image, error) { return p.d.pixels(h.format, data) })
+	memory := memoryOf(h, data, canvasSide)
+	share, err := p.admit(ctx, memory)
 	if err != nil {
-		return nil, 0, 0, unreadable(err)
+		return nil, 0, 0, err
 	}
-	if src.Bounds().Dx() != h.cfg.Width || src.Bounds().Dy() != h.cfg.Height {
-		return nil, 0, 0, ErrInvalid
+	defer share.done()
+	upright, err := p.d.open(data, h, memory)
+	if err != nil {
+		return nil, 0, 0, err
 	}
-	canvas := flatten(fitInside(orient(src, h.orientation), canvasSide), canvasBackground)
+	canvas := flatten(fitInside(upright, canvasSide), canvasBackground)
 	return rgbOf(canvas), canvas.Rect.Dx(), canvas.Rect.Dy(), nil
 }
 

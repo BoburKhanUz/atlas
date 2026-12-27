@@ -289,7 +289,9 @@ func TestAnUploadWhoseOutcomeCannotBeToldKeepsItsFiles(t *testing.T) {
 }
 
 // panicking is a processor whose decoder fell over the picture.
-type panicking struct{}
+type panicking struct{ wardrobe.Processor }
+
+func (panicking) Keep(context.Context) (func(), error) { return func() {}, nil }
 
 func (panicking) Process(context.Context, []byte) (imaging.Variants, error) {
 	return imaging.Variants{}, &imaging.DecoderPanic{Value: "index out of range [3]", Stack: []byte("goroutine 7 [running]: image/png.decode")}

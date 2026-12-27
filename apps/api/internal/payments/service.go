@@ -122,7 +122,7 @@ func shownState(state string, expired bool) string {
 // with the provider's checkout address.
 func (s *Service) Checkout(ctx context.Context, userID, plan, provider string) (Order, string, error) {
 	b := s.billing.Billing(ctx)
-	if !b.Enabled || b.MonthlyTiyin == nil || b.YearlyTiyin == nil {
+	if !b.OnFor(userID) || b.MonthlyTiyin == nil || b.YearlyTiyin == nil {
 		return Order{}, "", apierr.New(apierr.FeatureDisabled)
 	}
 	if !s.Configured(provider) {

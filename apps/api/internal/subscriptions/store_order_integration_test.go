@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/apppolicy"
+	"lookly/internal/appsettings"
 	"lookly/internal/dbtest"
 	"lookly/internal/subscriptions"
 	"lookly/migrations"
@@ -32,7 +34,15 @@ func newStoreWorld(t *testing.T) (*pgxpool.Pool, *subscriptions.Service, string)
 	if _, err := pool.Exec(context.Background(), `INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ($1, $1 || '@test.local', 'x', now())`, user); err != nil {
 		t.Fatal(err)
 	}
-	return pool, subscriptions.New(pool, nil, slog.New(slog.DiscardHandler)), user
+	return pool, subscriptions.New(pool, unsetPolicy{}, slog.New(slog.DiscardHandler)), user
+}
+
+// unsetPolicy is the app's policy with nothing saved: payments off, no test
+// accounts.
+type unsetPolicy struct{}
+
+func (unsetPolicy) Current(context.Context) apppolicy.Snapshot {
+	return apppolicy.Snapshot{Policy: appsettings.PolicyFrom(nil)}
 }
 
 // googleWords are the app's word on a purchase Google has refunded
@@ -42,7 +52,7 @@ func newStoreWorld(t *testing.T) (*pgxpool.Pool, *subscriptions.Service, string)
 func googleWords(refundRead, appRead time.Time) (app, refund subscriptions.StoreWord) {
 	start := time.Now().Add(-time.Minute).Truncate(time.Second).UTC()
 	app = subscriptions.StoreWord{
-		Source: subscriptions.GooglePlay, ExternalID: "gp-order-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
+		Environment: subscriptions.Production, Source: subscriptions.GooglePlay, ExternalID: "gp-order-proof", ProductID: "premium:monthly", Plan: subscriptions.PlanMonthly,
 		StartsAt: start, EndsAt: start.AddDate(0, 1, 0), StoreState: "SUBSCRIPTION_STATE_CANCELED", SignedAt: appRead,
 	}
 	refund = app
@@ -97,5 +107,18 @@ func TestAGoogleRefundRecordedBeforeTheAppsLaterReadIsKept(t *testing.T) {
 	}
 	if state, premium := stateOf(t, pool, app.ExternalID); state != "revoked" || premium {
 		t.Errorf("after the app's submission: state %q, Premium %v; want revoked, no Premium", state, premium)
+	}
+}
+
+// A test purchase recorded for an account off the test list gives nothing,
+// and the store's service is told so.
+func TestATestPurchaseOffTheListIsNoPremium(t *testing.T) {
+	t.Parallel()
+	_, s, user := newStoreWorld(t)
+	now := time.Now().UTC()
+	app, _ := googleWords(now, now)
+	app.Environment = subscriptions.Sandbox
+	if premium, err := s.ApplyStoreWord(context.Background(), user, app, false); err != nil || premium {
+		t.Errorf("a test purchase off the list: premium %v, %v; want none", premium, err)
 	}
 }
