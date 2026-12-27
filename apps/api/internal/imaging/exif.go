@@ -17,7 +17,7 @@ func orientationOf(f Format, data []byte) int {
 	case "png":
 		tiff = pngEXIF(data)
 	default:
-		tiff = webpEXIF(data)
+		tiff = bytes.TrimPrefix(webpChunk(data, "EXIF"), exifHeader)
 	}
 	if o := tiffOrientation(tiff); o >= 1 && o <= 8 {
 		return o
@@ -79,16 +79,16 @@ func pngEXIF(b []byte) []byte {
 	return nil
 }
 
-// webpEXIF finds the EXIF chunk of a RIFF WEBP file.
-func webpEXIF(b []byte) []byte {
+// webpChunk finds a chunk of a RIFF WEBP file by its name.
+func webpChunk(b []byte, name string) []byte {
 	i := 12
 	for i+8 <= len(b) {
 		length := int(binary.LittleEndian.Uint32(b[i+4:]))
 		if length < 0 || length > len(b)-i-8 {
 			return nil
 		}
-		if string(b[i:i+4]) == "EXIF" {
-			return bytes.TrimPrefix(b[i+8:i+8+length], exifHeader)
+		if string(b[i:i+4]) == name {
+			return b[i+8 : i+8+length]
 		}
 		i += 8 + length + length%2 // chunks are padded to even sizes
 	}

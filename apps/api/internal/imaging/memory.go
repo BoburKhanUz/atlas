@@ -21,6 +21,10 @@ const (
 	// encodersMemory is what the display and thumbnail encoders and the
 	// small copies take beside a picture, whatever its size (measured).
 	encodersMemory = 80 << 20
+	// MaxMasterBytes is the most a stored master may have. A picture made
+	// to compress only as it was uploaded (an interlaced PNG of repeated
+	// noise: 1.5 MB) would otherwise become a file of the pixels' own size.
+	MaxMasterBytes = 32 << 20
 	// scaledPixel is Catmull-Rom's intermediate row pixel: four float64.
 	scaledPixel = 32
 	// bigPicture is the estimate from which a step's memory is given back
@@ -36,32 +40,14 @@ const (
 // PNG is 8 bytes a pixel.
 func memoryOf(h header, data []byte, side int) int64 {
 	pixels := float64(h.w) * float64(h.h)
-	var decoding, decoded, master float64 // bytes a pixel
-	halves := false                       // scaleTo halves it before it scales
-	switch h.format.Name {
-	case "jpeg":
-		decoding, decoded, halves = jpegBytes(data)
-	case "png":
-		decoded, halves = 4, true
-		switch h.cfg.ColorModel {
-		case color.NRGBA64Model, color.RGBA64Model, color.Gray16Model:
-			decoded, halves = 8, false
-		}
-		if _, palette := h.cfg.ColorModel.(color.Palette); palette {
-			decoded, halves = 1, false
-		}
-		decoding = decoded
-		if len(data) > 28 && data[28] != 0 { // IHDR's interlace method: each pass is a picture beside the whole
-			decoding += decoded / 2
-		}
-	default:
-		decoding, decoded, halves = 4, 4, false
-		if h.cfg.ColorModel == color.YCbCrModel { // its master is a JPEG
-			decoding, decoded, halves = 1.5, 1.5, true
-		} else {
-			master = 9 // a PNG of noise is near the pixels' own size, and its buffer grows by doubling
-		}
+	decoding, decoded, halves := h.pixels(data)
+	// The master is at most the pixels' own size, and half as much again
+	// stands beside it while its buffer grows (cappedBuffer).
+	master := decoded
+	if masterFormat(h) == jpegFormat {
+		master = 1.5
 	}
+	master = 1.5 * min(master*pixels, MaxMasterBytes)
 	turning := 0.0
 	if h.orientation > 1 {
 		turning = decoded + 8 // the picture in RGBA, and turned
@@ -79,14 +65,42 @@ func memoryOf(h header, data []byte, side int) int64 {
 		}
 		scaling = scaledPixel * float64(dw) * float64(height)
 	}
-	return int64(max(decoding*pixels, turning*pixels, (decoded+master)*pixels+scaling+encodersMemory))
+	return int64(max(decoding*pixels, turning*pixels, decoded*pixels+master+scaling+encodersMemory))
+}
+
+// pixels tells how many bytes a pixel the picture takes while it is decoded
+// and after, and whether scaleTo halves its type before it scales.
+func (h header) pixels(data []byte) (decoding, decoded float64, halves bool) {
+	switch h.format.Name {
+	case "jpeg":
+		decoding, decoded, halves = jpegBytes(data)
+	case "png":
+		decoded, halves = 4, true
+		switch h.cfg.ColorModel {
+		case color.NRGBA64Model, color.RGBA64Model, color.Gray16Model:
+			decoded, halves = 8, false
+		}
+		if _, palette := h.cfg.ColorModel.(color.Palette); palette {
+			decoded, halves = 1, false
+		}
+		// Interlaced, a pass of up to half the picture stands beside it: less
+		// than encoding it takes.
+		decoding = decoded
+	default:
+		decoding, decoded, halves = 4, 4, false
+		if h.lossy {
+			decoding, decoded, halves = 1.5, 1.5, true
+		}
+	}
+	return decoding, decoded, halves
 }
 
 // jpegBytes reads the segments up to the frame header as image/jpeg does:
 // how many bytes a pixel the picture takes while decoded and after, and
 // whether scaleTo halves its type. Anything it does not read the same way
-// for certain counts as the most a JPEG can take, so that no file can show
-// this one frame and the decoder another.
+// for certain counts as the most a JPEG can take. The decoder also heeds
+// segments after the frame, which can still turn the picture into RGBA:
+// open refuses a picture that came out larger than its header said.
 func jpegBytes(b []byte) (decoding, decoded float64, halves bool) {
 	const mostDecoding, mostDecoded = 24, 4 // four full planes, progressive
 	var jfif, adobeRGB bool
@@ -104,9 +118,13 @@ func jpegBytes(b []byte) (decoding, decoded float64, halves bool) {
 		i = end
 		switch {
 		case marker == 0xe0:
-			jfif = jfif || bytes.HasPrefix(segment, []byte("JFIF\x00"))
+			if len(segment) >= 5 { // the last one counts
+				jfif = bytes.HasPrefix(segment, []byte("JFIF\x00"))
+			}
 		case marker == 0xee:
-			adobeRGB = adobeRGB || bytes.HasPrefix(segment, []byte("Adobe")) && len(segment) >= 12 && segment[11] == 0
+			if len(segment) >= 12 && bytes.HasPrefix(segment, []byte("Adobe")) {
+				adobeRGB = segment[11] == 0
+			}
 		case marker > 0xe0 && marker <= 0xef, marker == 0xfe, marker == 0xc4, marker == 0xdb, marker == 0xdd: // other APPs, a comment, tables
 		case marker >= 0xc0 && marker <= 0xc2:
 			return frameBytes(segment, marker == 0xc2, jfif, adobeRGB)
@@ -133,7 +151,7 @@ func frameBytes(b []byte, progressive, jfif, adobeRGB bool) (decoding, decoded f
 		decoding, decoded, halves = 1, 1, true
 	case parts == 4: // the colours, the black, and the CMYK picture made of them
 		decoding, decoded = 8, 4
-	case h == 2 && v == 2 && samples == 1.5:
+	case b[7] == 0x22 && b[10] == 0x11 && b[13] == 0x11: // 4:2:0
 		decoding, decoded, halves = 1.5, 1.5, true
 	default:
 		decoding, decoded = 3, 3
@@ -145,6 +163,50 @@ func frameBytes(b []byte, progressive, jfif, adobeRGB bool) (decoding, decoded f
 		decoding += 4 * samples // the coefficients, kept until the last scan
 	}
 	return decoding, decoded, halves
+}
+
+// pixelBytesOf is how many bytes a pixel the header says the decoded
+// picture has.
+func pixelBytesOf(h header, data []byte) float64 {
+	_, decoded, _ := h.pixels(data)
+	return decoded
+}
+
+// pixelBytes is how many bytes a pixel a decoded picture has.
+func pixelBytes(img image.Image) float64 {
+	switch img := img.(type) {
+	case *image.Gray, *image.Paletted:
+		return 1
+	case *image.Gray16:
+		return 2
+	case *image.YCbCr:
+		if img.SubsampleRatio == image.YCbCrSubsampleRatio420 {
+			return 1.5
+		}
+		return 3
+	case *image.RGBA64, *image.NRGBA64:
+		return 8
+	default:
+		return 4
+	}
+}
+
+// cappedBuffer keeps what an encoder writes, up to MaxMasterBytes. It
+// doubles, but never past the cap: a bytes.Buffer would.
+type cappedBuffer struct{ b []byte }
+
+func (c *cappedBuffer) Write(p []byte) (int, error) {
+	need := len(c.b) + len(p)
+	if need > MaxMasterBytes {
+		return 0, fmt.Errorf("%w: its master would have over %d bytes", ErrDimensions, MaxMasterBytes)
+	}
+	if need > cap(c.b) {
+		grown := make([]byte, len(c.b), min(max(need, 2*cap(c.b), 1<<20), MaxMasterBytes))
+		copy(grown, c.b)
+		c.b = grown
+	}
+	c.b = append(c.b, p...)
+	return len(p), nil
 }
 
 // admit waits within ctx for a slot and for the picture's share of the
@@ -177,6 +239,9 @@ func (d decoders) open(data []byte, h header, memory int64) (image.Image, error)
 	}
 	if src.Bounds().Dx() != h.cfg.Width || src.Bounds().Dy() != h.cfg.Height {
 		return nil, ErrInvalid // the header and the pixels disagree
+	}
+	if pixelBytes(src) > pixelBytesOf(h, data) {
+		return nil, ErrInvalid // so do they here, and the memory was judged by the header
 	}
 	if memory >= bigPicture {
 		runtime.GC()

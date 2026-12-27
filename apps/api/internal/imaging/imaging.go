@@ -151,7 +151,8 @@ type header struct {
 	format      Format
 	cfg         image.Config // as stored
 	orientation int
-	w, h        int // upright
+	w, h        int  // upright
+	lossy       bool // a WebP that is lossy and opaque
 }
 
 // DecoderPanic is a decoder that failed in an unforeseen way on a picture.
@@ -212,6 +213,8 @@ func inspect(data []byte, d decoders) (header, error) {
 		return header{}, unreadable(err)
 	}
 	h := header{format: format, cfg: cfg, orientation: orientationOf(format, data), w: cfg.Width, h: cfg.Height}
+	// A file with a VP8X chunk is said to be YCbCr even when it is lossless.
+	h.lossy = format == webpFormat && cfg.ColorModel == color.YCbCrModel && webpChunk(data, "VP8L") == nil
 	if h.orientation >= 5 {
 		h.w, h.h = h.h, h.w
 	}
@@ -356,7 +359,7 @@ func masterFormat(h header) Format {
 	switch {
 	case h.format != webpFormat:
 		return h.format
-	case h.cfg.ColorModel == color.YCbCrModel:
+	case h.lossy:
 		return jpegFormat
 	default:
 		return pngFormat
@@ -366,14 +369,14 @@ func masterFormat(h header) Format {
 // encodeMaster writes the upright picture in its master's format.
 // Re-encoding keeps no metadata: the encoders write none.
 func encodeMaster(f Format, img image.Image) ([]byte, error) {
-	var buf bytes.Buffer
+	var buf cappedBuffer
 	var err error
 	if f == jpegFormat {
 		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: masterJPEGQuality})
 	} else {
 		err = png.Encode(&buf, img)
 	}
-	return buf.Bytes(), err
+	return buf.b, err
 }
 
 // webpMethod is libwebp's effort (0 to 6; its default is 4). Measured on

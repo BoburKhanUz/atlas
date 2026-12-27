@@ -97,21 +97,26 @@ to 4096 px, PNG cut-outs of 2048 px); any signed-in client could.
   92, a lossless one or one with transparency a PNG. For the 6-megapixel photo: 29 MB of
   memory and 0.2 s as a JPEG, 694 MB and 17.6 s as a lossless WebP. Masters stored before
   stay as they are, and are still read.
+- **A master has at most 32 MB.** An interlaced PNG of repeated noise, 1.2 MB as uploaded,
+  became a master of 160 MB. Encoding stops at the cap and the picture is refused with
+  `IMAGE_DIMENSIONS`.
 - **The memory is estimated from the header** (`memory.go`: the pixel type, a JPEG's
-  sampling and progressive scans, a PNG's interlacing, turning, scaling) before a pixel is
+  sampling and progressive scans, turning, scaling, the master) before a pixel is
   decoded. A picture that needs more than 450 MB is refused with `IMAGE_DIMENSIONS`, as one
   of too many pixels is. Phone photos of 40 megapixels pass, turned or progressive ones
-  too; 16-bit PNG, sideways PNG and progressive 4:4:4 of that size, and CMYK, do not.
-  A header read in any doubt counts as the most a JPEG can take.
+  too; 16-bit PNG, sideways PNG, lossless WebP, 4:4:4 and CMYK JPEG of that size do not.
+  A header read in any doubt counts as the most a JPEG can take, and a picture whose
+  pixels came out larger than its header said is refused (`INVALID_IMAGE`).
 - **Pictures in work share the same 450 MB**, beside the limit on their number: a large one
-  waits for another, small ones do not. The worker's two kinds of analysis share one
+  waits for another, two photos from the app do not. They are served in order, so a small
+  one that comes while a large one waits, waits behind it. The worker's two kinds of analysis share one
   processor for this.
 - A large picture's garbage is collected between the steps, not left to stand beside the
   next step's memory.
 
-Measured after, in containers without swap: two at once in 700 MB, each kind of picture
-that is accepted, highest peak 599 MB; four at once in 900 MB, highest peak 633 MB; none
-was killed.
+Measured after, in containers without swap, the image code alone: two at once in 700 MB,
+seven kinds of accepted picture and nine files made to be costly or to deceive the
+estimate, highest peak 607 MB; none was killed.
 
 ## Alternatives considered
 
