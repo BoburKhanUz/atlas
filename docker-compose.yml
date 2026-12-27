@@ -4,7 +4,9 @@
 #   cp .env.example .env   # then fill in the secrets
 #   docker compose up --build
 #   open http://localhost:3000
-# On a server, deploy/compose.server.yml adds HTTPS and restarts (docs/deploy/staging.md).
+# On a server, deploy/compose.server.yml adds HTTPS, restarts and memory limits, and
+# takes the builds away: it runs the images CI tested, tagged with the full commit
+# id (LOOKLY_VERSION; docs/deploy/staging.md, ADR 0022). Locally the tag is "dev".
 
 x-lookly-env: &lookly-env
   LOOKLY_ENV: ${LOOKLY_ENV:-development}
@@ -113,7 +115,7 @@ services:
       context: ./apps/api
       args:
         VERSION: ${LOOKLY_VERSION:-dev}
-    image: lookly-api
+    image: lookly-api:${LOOKLY_VERSION:-dev}
     command: ["migrate"]
     environment:
       LOOKLY_ENV: ${LOOKLY_ENV:-development}
@@ -126,7 +128,7 @@ services:
 
   api:
     build: *api-build
-    image: lookly-api
+    image: lookly-api:${LOOKLY_VERSION:-dev}
     command: ["serve"]
     environment:
       <<: *lookly-env
@@ -143,7 +145,7 @@ services:
   # the hourly cleanup and storage sweep. It serves no HTTP.
   worker:
     build: *api-build
-    image: lookly-api
+    image: lookly-api:${LOOKLY_VERSION:-dev}
     command: ["worker"]
     environment: *lookly-env
     stop_grace_period: 25s
@@ -165,6 +167,7 @@ services:
   web:
     build:
       context: ./apps/web
+    image: lookly-web:${LOOKLY_VERSION:-dev}
     environment:
       LOOKLY_API_INTERNAL_URL: http://api:8080
       # The API's environment: a production website refuses to start while
@@ -192,14 +195,14 @@ services:
         condition: service_healthy
 
   # Backups (docs/deploy/backups.md, ADR 0021): never started by `up`; run as
-  # `deploy/compose.sh run --rm -T --build backup backup.sh` by deploy/backup.sh
+  # `deploy/compose.sh run --rm -T backup backup.sh` by deploy/backup.sh
   # and the daily systemd timer, and for prune.sh and restore.sh. It reads the
   # database over the network and the images read-only; the encrypted copies
   # are kept 2 days in deploy/backups and sent to LOOKLY_BACKUP_REMOTE.
   backup:
     build:
       context: ./deploy/backup
-    image: lookly-backup
+    image: lookly-backup:${LOOKLY_VERSION:-dev}
     profiles: ["ops"]
     environment:
       LOOKLY_ENV: ${LOOKLY_ENV:-development}

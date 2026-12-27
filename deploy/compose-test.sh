@@ -7,6 +7,7 @@
 # shellcheck disable=SC2016
 set -eu
 cd "$(dirname "$0")/.."
+unset LOOKLY_VERSION # CI sets it for its other steps; compose.sh would take it
 if [ -e deploy/server.env ]; then
   echo "compose-test: deploy/server.env exists; run this in a checkout without server settings" >&2
   exit 1
@@ -61,7 +62,7 @@ printf '#!/bin/sh\nenv | cut -d= -f1 | sort\n' > "$shim/docker"
 chmod +x "$shim/docker"
 names=$(PATH="$shim:$PATH" SOME_SECRET=x ADMIN_PASSWORD=secret-pass DEMO_EMAIL='' deploy/compose.sh config)
 rm -rf "$shim"
-check "only docker's own variables, the version, the project and the passwords reach docker" sh -c '! printf "%s\n" "$1" | grep -vxE "PATH|HOME|PWD|OLDPWD|SHLVL|_|LOOKLY_VERSION|LOOKLY_COMPOSE_PROJECT|ADMIN_PASSWORD|DOCKER_[A-Z_]+"' sh "$names"
+check "only docker's own variables, the version, the project and the passwords reach docker" sh -c '! printf "%s\n" "$1" | grep -vxE "PATH|HOME|PWD|OLDPWD|SHLVL|_|LOOKLY_VERSION|LOOKLY_COMPOSE_PROJECT|LOOKLY_(MEM|MEMRES|GOMEMLIMIT)_[A-Z]+|ADMIN_PASSWORD|DOCKER_[A-Z_]+"' sh "$names"
 check "an empty credential is dropped" sh -c '! printf "%s\n" "$1" | grep -qx DEMO_EMAIL && printf "%s\n" "$1" | grep -qx ADMIN_PASSWORD' sh "$names"
 
 # deploy/new-server-env.sh (called by deploy/setup-server.sh) writes a settings
@@ -277,6 +278,78 @@ assert c[\"environment\"][\"SITE_ADDRESS\"] == \":80\"
 assert any(v[\"target\"] == \"/etc/caddy\" and v[\"type\"] == \"bind\" for v in c[\"volumes\"])
 "' sh "$server_config"
 check "the entrance's compose file is valid" docker compose -f deploy/edge/compose.yml config --quiet
+
+# A server builds nothing (P1-A, ADR 0022): it runs the three images CI tested,
+# named after the full commit id, and never asks a registry for them.
+version=$(printf 'c%.0s' $(seq 40))
+images=$(LOOKLY_VERSION=$version deploy/compose.sh --profile ops config --format json)
+check "a server runs Lookly's images of one version, with nothing to build or pull" sh -c 'printf "%s" "$1" | python3 -I -c "
+import json, sys
+s = json.load(sys.stdin)[\"services\"]
+v = sys.argv[1]
+want = {\"migrate\": \"api\", \"api\": \"api\", \"worker\": \"api\", \"web\": \"web\", \"backup\": \"backup\"}
+assert {n: c[\"image\"] for n, c in s.items() if n in want} == {n: f\"lookly-{i}:{v}\" for n, i in want.items()}
+assert not [n for n, c in s.items() if c.get(\"build\")]
+assert all(s[n][\"pull_policy\"] == \"never\" for n in want)
+assert set(s) == set(want) | {\"postgres\", \"caddy\"}
+" "$2"' sh "$images" "$version"
+check "without LOOKLY_VERSION the images are the checked-out commit's, by its full id" sh -c \
+  'deploy/compose.sh --profile ops config --images | grep "^lookly-" | sort -u | tr "\n" " " | grep -qx "lookly-api:$1 lookly-backup:$1 lookly-web:$1 "' sh "$(git rev-parse HEAD)"
+check "local development still builds the images" sh -c 'docker compose --env-file deploy/server.env --profile ops config --format json | python3 -I -c "
+import json, sys
+s = json.load(sys.stdin)[\"services\"]
+assert sorted(n for n, c in s.items() if c.get(\"build\")) == [\"api\", \"backup\", \"migrate\", \"web\", \"worker\"]
+assert s[\"api\"][\"image\"] == \"lookly-api:dev\" and s[\"web\"][\"image\"] == \"lookly-web:dev\" and s[\"backup\"][\"image\"] == \"lookly-backup:dev\"
+"'
+check "no server script asks Docker to build" sh -c '! grep -nE -- "^[^#]*(--build|docker build|compose[^#]* build)" deploy/setup-server.sh deploy/remote-deploy.sh deploy/backup.sh deploy/backup/restore.sh deploy/compose.sh'
+
+# Memory (P1-C): each container has a limit and a reservation, so one that
+# grows is stopped alone instead of taking the server with it, and Go starts
+# collecting before its limit (GOMEMLIMIT, 85 % of it).
+limits() { # limits <rendered json>: service limit reservation GOMEMLIMIT, in MiB
+  printf '%s' "$1" | python3 -I -c '
+import json, sys
+for n, c in sorted(json.load(sys.stdin)["services"].items()):
+    print(n, int(c["mem_limit"]) // 2**20, int(c["mem_reservation"]) // 2**20, c.get("environment", {}).get("GOMEMLIMIT", "-"))'
+}
+settings staging
+check "the default memory limits are those of a 4 GB server" test "$(limits "$(deploy/compose.sh --profile ops config --format json)")" = "api 700 350 595MiB
+backup 512 256 -
+caddy 128 64 -
+migrate 256 128 217MiB
+postgres 1200 600 -
+web 350 175 -
+worker 900 450 765MiB"
+{
+  echo LOOKLY_MEM_POSTGRES=3g
+  echo LOOKLY_MEM_API=1000m
+  echo LOOKLY_MEM_WORKER=2g
+  echo LOOKLY_MEM_WEB=400m
+  echo LOOKLY_MEM_CADDY=200m
+  echo LOOKLY_MEM_MIGRATE=300m
+  echo LOOKLY_MEM_BACKUP=
+} >>deploy/server.env
+check "server.env sets each limit, and an empty value is the default" test "$(limits "$(deploy/compose.sh --profile ops config --format json)")" = "api 1000 500 850MiB
+backup 512 256 -
+caddy 200 100 -
+migrate 300 150 255MiB
+postgres 3072 1536 -
+web 400 200 -
+worker 2048 1024 1740MiB"
+check "server-env-check takes those sizes" sh -c 'deploy/server-env-check.sh deploy/server.env >/dev/null'
+settings staging
+check "the shell's memory limit does not win over server.env" test "$(limits "$(LOOKLY_MEM_API=9g LOOKLY_GOMEMLIMIT_API=1 deploy/compose.sh config --format json)" | grep '^api ')" = "api 700 350 595MiB"
+for size in 700 700mb 0.5g 0m -1g 63m 1000000m "700 m" lots '$(id)' 1t; do
+  settings staging
+  printf 'LOOKLY_MEM_WORKER=%s\n' "$size" >>deploy/server.env
+  check "a memory limit of '$size': the setup check refuses it, naming the setting" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
+    printf "%s" "$out" | grep -qF LOOKLY_MEM_WORKER'
+  check "a memory limit of '$size': refused by compose.sh" refused
+done
+settings staging
+printf 'LOOKLY_MEM_WORKER=900m\nLOOKLY_MEM_WORKER=2g\n' >>deploy/server.env
+check "of two lines of one limit the last wins, as in Compose" test "$(limits "$(deploy/compose.sh config --format json)" | grep '^worker ')" = "worker 2048 1024 1740MiB"
+settings staging
 
 # deploy/remote-deploy.sh as GitHub's key reaches it (not root): only "check"
 # and "deploy <40 hex digits>" go on to sudo, with nothing else attached.

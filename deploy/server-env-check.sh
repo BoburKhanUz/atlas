@@ -6,7 +6,8 @@
 #   line and no COMPOSE_* setting (deploy/stack.sh); LOOKLY_ENV is staging or
 #   production; a backup destination that is set ends in /<LOOKLY_ENV> (each
 #   environment its own bucket and path); a backup lock period that is set is
-#   at least 7 days (owner decision, 2026-12-25).
+#   at least 7 days (owner decision, 2026-12-25); a memory limit that is set
+#   (LOOKLY_MEM_*) is a size.
 #   Production also needs its backups and alerts: the two age public keys, the
 #   backup bucket's address and token, the backup's ping address, the Telegram
 #   bot and chat (owner decision D4) and the monitor's ping address.
@@ -46,6 +47,8 @@ case "$env" in
     exit 1
     ;;
 esac
+# The containers' memory limits (deploy/stack.sh), each named when malformed.
+stack_memory "$file" >/dev/null || exit 1
 remote=$(setting LOOKLY_BACKUP_REMOTE)
 if [ -n "$remote" ]; then
   case "${remote%/}" in

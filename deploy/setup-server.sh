@@ -15,18 +15,24 @@
 # Then it installs Docker, opens only SSH, HTTP and HTTPS in the firewall,
 # starts the entrance, writes deploy/server.env (deploy/new-server-env.sh:
 # generated secrets and the OpenAI key, asked without echo), checks that the
-# domain points here, starts Lookly, adds its site to the entrance, waits for
-# HTTPS, creates the first Super Admin (password asked without echo) and prepares
-# the Deploy workflow: the user lookly-deploy with a key that can only run
-# deploy/remote-deploy.sh, whose two GitHub secrets it shows once.
+# domain points here, adds Lookly's site to the entrance, installs the backup and
+# monitor timers and prepares the Deploy workflow: the user lookly-deploy with a
+# key that can only run deploy/remote-deploy.sh, whose two GitHub secrets it
+# shows once.
+# A server builds nothing (ADR 0022): it runs the images CI tested, which only the
+# Deploy workflow brings. So a new server starts Lookly with its first Deploy
+# from GitHub, and then this checks HTTPS and creates the first Super Admin
+# (password asked without echo), from /opt/lookly:
+#   sudo deploy/setup-server.sh --env <staging|production> --first-admin <domain>
 # On a NAT network: sudo LOOKLY_PUBLIC_IP=<public IPv4> deploy/setup-server.sh <domain>.
 # SSH reachable from outside on another port than sshd's first: LOOKLY_SSH_PORT=<port>.
 # Run again, it keeps deploy/server.env, Docker and the entrance and repeats the
-# other steps, which are safe to repeat. It refuses a server.env of another
-# environment than --env; on production a run again rebuilds and restarts the
-# live stack, so it asks for the domain to be typed first (CLAUDE.md rule 8).
-# A new GitHub deployment key alone, with nothing rebuilt or restarted (staging
-# and production), from /opt/lookly:
+# other steps, which are safe to repeat; it also installs the current
+# deploy/remote-deploy.sh. It refuses a server.env of another environment than
+# --env; on production a run again can restart the live stack, so it asks for the
+# domain to be typed first (CLAUDE.md rule 8).
+# A new GitHub deployment key alone, with nothing restarted (staging and
+# production), from /opt/lookly:
 #   sudo deploy/setup-server.sh --env <staging|production> --rotate-deploy-key <domain>
 # Runbooks: docs/deploy/staging.md, docs/deploy/production.md.
 set -eu
@@ -58,9 +64,10 @@ is_branch() { printf '%s\n' "$1" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._/-]*'; }
 is_github() { printf '%s\n' "$1" | grep -Eqx 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git'; }
 apt_get() { apt-get -y -q -o DPkg::Lock::Timeout=600 "$@"; } # waits for cloud-init's apt
 
-usage="usage: sudo deploy/setup-server.sh [--env staging|production] [--rotate-deploy-key] <domain>   (host name only, lower case, e.g. lookly.uz)"
+usage="usage: sudo deploy/setup-server.sh [--env staging|production] [--rotate-deploy-key | --first-admin] <domain>   (host name only, lower case, e.g. lookly.uz)"
 env=staging
 rotate=''
+first_admin=''
 while [ "$#" -gt 1 ]; do
   case "$1" in
     --env)
@@ -71,16 +78,22 @@ while [ "$#" -gt 1 ]; do
       rotate=y
       shift
       ;;
+    --first-admin)
+      first_admin=y
+      shift
+      ;;
     *) fail "$usage" ;;
   esac
 done
 case "$env" in staging | production) ;; *) fail "$usage" ;; esac
+[ -z "$rotate" ] || [ -z "$first_admin" ] || fail "$usage"
 domain=${1:-}
 case "$domain" in *"
 "*) domain= ;; esac
 printf '%s\n' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}' || fail "$usage"
 options="--env $env"
 [ -z "$rotate" ] || options="$options --rotate-deploy-key"
+[ -z "$first_admin" ] || options="$options --first-admin"
 [ "$(id -u)" -eq 0 ] || fail "run it with sudo: sudo deploy/setup-server.sh $options $domain"
 # Both ends must be the terminal: it asks for secrets, and at the end it shows
 # the deployment key, which must not land in a pipe or a log file.
@@ -114,6 +127,13 @@ if [ -d "$target" ]; then target_real=$(cd "$target" && pwd -P); fi
 if [ -n "$rotate" ] && [ "$here" != "$target_real" ]; then
   fail "a new deployment key is made from $target: cd $target && sudo deploy/setup-server.sh $options $domain"
 fi
+if [ -n "$first_admin" ] && [ "$here" != "$target_real" ]; then
+  fail "the first admin is made from $target: cd $target && sudo deploy/setup-server.sh $options $domain"
+fi
+# has_release: whether a release has been deployed here (deploy/remote-deploy.sh).
+# From then on only deployments and rollbacks move $target: its checkout is the
+# release that serves.
+has_release() { grep -Eq '^[^	]+	(deployed|rolled-back)	' /var/lib/lookly/releases 2>/dev/null; }
 if [ "$here" != "$target_real" ]; then
   command -v git >/dev/null 2>&1 || { apt_get update && apt_get install git; }
   in_here() { git -c safe.directory="$here" -C "$here" "$@"; }
@@ -139,7 +159,9 @@ if [ "$here" != "$target_real" ]; then
     fail "$target has local changes (sudo git -C $target status); remove them and run again"
   # Forward only: a deployment from GitHub may have moved $target past this
   # checkout, and an older version must not run against a newer database.
-  if git -C "$target" merge-base --is-ancestor HEAD "$commit"; then
+  if has_release; then
+    echo "$target stays at the release that runs ($(git -C "$target" rev-parse --short HEAD)); only a deployment moves it."
+  elif git -C "$target" merge-base --is-ancestor HEAD "$commit"; then
     git -C "$target" checkout --quiet -B "$branch" "$commit"
   else
     echo "$target already has a newer version ($(git -C "$target" rev-parse --short HEAD)) than this checkout; it is kept."
@@ -167,8 +189,60 @@ if [ -e deploy/server.env ]; then
     fail "deploy/server.env is for '$configured', not '$domain'; fix ATLAS_DOMAIN there or pass that domain"
   # Production's backups and alerts are complete before anything changes.
   deploy/server-env-check.sh deploy/server.env || fail "fill in deploy/server.env (above), then run this again"
-elif [ -n "$rotate" ]; then
-  fail "deploy/server.env is missing: a new deployment key is for a server set up already"
+elif [ -n "$rotate$first_admin" ]; then
+  fail "deploy/server.env is missing: --rotate-deploy-key and --first-admin are for a server set up already"
+fi
+
+# wait_for_https: until the API answers over HTTPS through the entrance.
+wait_for_https() {
+  health=
+  tries=0
+  while [ "$tries" -lt 30 ]; do
+    if health=$(curl -fsS --max-time 10 "https://$domain/api/health" 2>/dev/null); then break; fi
+    health=
+    tries=$((tries + 1))
+    sleep 10
+  done
+  if [ -z "$health" ]; then
+    fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo docker compose -f /opt/edge/compose.yml logs caddy"
+  fi
+  echo "https://$domain/api/health: $health"
+}
+# create_admin: a Super Admin of the admin panel, in the running API image.
+create_admin() {
+  admin_email='' admin_name='' again='' # set by ask and ask_secret
+  ask "Admin e-mail: " admin_email
+  ask "Admin name: " admin_name
+  attempt=1
+  while :; do
+    ask_secret "Admin password (12 to 72 characters with a letter and a digit; hidden): " ADMIN_PASSWORD
+    ask_secret "The same password again: " again
+    if [ "$ADMIN_PASSWORD" != "$again" ]; then
+      echo "The two passwords differ; try again." >&2
+      continue
+    fi
+    export ADMIN_PASSWORD
+    # The password reaches the command through the environment only
+    # (deploy/compose.sh passes ADMIN_PASSWORD on by name).
+    if deploy/compose.sh run --rm --no-deps -e ADMIN_PASSWORD api admin create --email "$admin_email" --name "$admin_name"; then
+      echo "Admin created: sign in at https://$domain/admin/login and connect an authenticator app (the page shows a QR code)."
+      break
+    fi
+    attempt=$((attempt + 1))
+    if [ "$attempt" -gt 3 ]; then
+      echo "The admin was not created (the reason is above). docs/deploy/staging.md, \"The first Super Admin\", shows the command to try again." >&2
+      break
+    fi
+    echo "The admin was not created (the reason is above); try another password." >&2
+  done
+  unset ADMIN_PASSWORD again
+}
+
+if [ -n "$first_admin" ]; then
+  has_release || fail "no release runs here yet: start it from GitHub first (Actions > Deploy > Run workflow, target $env), then run this again"
+  wait_for_https
+  create_admin
+  exit 0
 fi
 if [ -n "$rotate" ]; then
   # A new key deploys the branch the server deploys now, whatever $target has
@@ -178,13 +252,13 @@ if [ -n "$rotate" ]; then
     fail "/etc/lookly-deploy.conf names no branch: this server has no GitHub deployment set up yet; run sudo deploy/setup-server.sh --env $env $domain"
 fi
 if [ "$env" = production ] && [ -n "$rerun" ] && [ -z "$rotate" ]; then
-  # Run again, this rebuilds and restarts the live stack: a deployment, which
-  # needs the owner's go-ahead (CLAUDE.md rule 8).
-  printf 'This rebuilds and restarts production at %s (the owner'"'"'s go-ahead first: CLAUDE.md rule 8).\nType the domain to go on: ' "$domain" >&2
+  # Run again, this updates the system and applies changed settings to the live
+  # stack, which can restart it: the owner's go-ahead first (CLAUDE.md rule 8).
+  printf 'This updates the server and can restart production at %s (the owner'"'"'s go-ahead first: CLAUDE.md rule 8).\nType the domain to go on: ' "$domain" >&2
   IFS= read -r confirm || confirm=
   [ "$confirm" = "$domain" ] || fail "not confirmed; nothing was changed"
 fi
-# GitHub's key logs in as lookly-deploy: refuse now rather than after the build.
+# GitHub's key logs in as lookly-deploy: refuse now rather than at the end.
 sshd_settings=$(sshd -T 2>/dev/null || true)
 [ -n "$sshd_settings" ] ||
   echo "WARNING: could not read sshd's settings (sshd -T); the SSH checks are skipped, the key is still tested at the end" >&2
@@ -202,10 +276,11 @@ local_ssh_port=$(printf '%s\n' "$sshd_settings" | awk '$1 == "port" { print $2; 
 local_ssh_port=${local_ssh_port:-22}
 ssh_port=${LOOKLY_SSH_PORT:-$local_ssh_port}
 case "$ssh_port" in '' | *[!0-9]*) fail "LOOKLY_SSH_PORT is not a port number: $ssh_port" ;; esac
-# The images are built here: about 4 GB of memory and 20 GB of free disk are needed.
+# The containers' memory limits together (deploy/stack.sh) are made for 4 GB of
+# memory; the images of 5 releases, the photos and the backups need the disk.
 mem_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
 disk_gb=$(df -Pk . | awk 'NR == 2 { print int($4 / 1048576) }')
-[ "$mem_mb" -ge 3500 ] || echo "WARNING: ${mem_mb} MB of memory; building the images needs about 4 GB" >&2
+[ "$mem_mb" -ge 3500 ] || echo "WARNING: ${mem_mb} MB of memory; the default memory limits are made for 4 GB (LOOKLY_MEM_* in deploy/server.env, docs/deploy/server-layout.md)" >&2
 [ "$disk_gb" -ge 20 ] || echo "WARNING: ${disk_gb} GB of free disk; the images and photos need 20 GB or more" >&2
 
 # find_public_ip: sets public_ip, this server's public IPv4 (asked behind NAT).
@@ -251,7 +326,7 @@ if [ "$env" = production ] && [ -z "$rerun" ]; then
 fi
 
 if [ -n "$rotate" ]; then
-  # Only step 8: no update, no build, no restart, no admin question.
+  # Only step 8: no update, no restart, no admin question.
   step "A new GitHub deployment key for $env ($domain)"
   find_public_ip
 else
@@ -260,7 +335,7 @@ step "1/8 System updates"
 export DEBIAN_FRONTEND=noninteractive
 apt_get update
 apt_get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --with-new-pkgs upgrade
-apt_get install ca-certificates curl git openssh-client openssl ufw
+apt_get install ca-certificates curl git openssh-client openssl python3 ufw
 
 step "2/8 Docker"
 if [ -x /snap/bin/docker ] || snap list docker >/dev/null 2>&1; then
@@ -342,11 +417,16 @@ v6=$(getent ahostsv6 "$domain" 2>/dev/null | awk '$1 !~ /^::ffff:/ { print $1 }'
 # and shares that one limit with every other such client.
 [ -z "$v6" ] || fail "$domain has an IPv6 (AAAA) record ($v6); delete it in the DNS (this server is reached over IPv4 only) and run this again"
 
-step "7/8 Starting Lookly (the first build takes 5 to 15 minutes)"
-LOOKLY_VERSION=$(git rev-parse --short HEAD)
-export LOOKLY_VERSION
-deploy/compose.sh up -d --build
-deploy/compose.sh up -d --wait api web caddy
+step "7/8 Lookly's site, backups and monitoring"
+running=''
+if has_release; then
+  # The release that runs, with the settings as they are now; nothing is built.
+  running=y
+  deploy/compose.sh up -d --no-build
+  deploy/compose.sh up -d --no-build --wait api web caddy
+else
+  echo "No release has been deployed here yet: the first Deploy from GitHub starts Lookly (what already runs is left as it is)."
+fi
 # Lookly's site at the entrance: the domain goes to Lookly's Caddy
 # (lookly-caddy, on Lookly's network edge-lookly, which reload.sh connects the
 # entrance to). A file that does not validate is taken back.
@@ -357,18 +437,7 @@ if ! /opt/edge/reload.sh "$site_dir/lookly.caddy"; then
   fail "the entrance refused Lookly's site (above; for example another file in /opt/edge/sites already uses $domain)"
 fi
 rm -rf "$site_dir"
-health=
-tries=0
-while [ "$tries" -lt 30 ]; do
-  if health=$(curl -fsS --max-time 10 "https://$domain/api/health" 2>/dev/null); then break; fi
-  health=
-  tries=$((tries + 1))
-  sleep 10
-done
-if [ -z "$health" ]; then
-  fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo docker compose -f /opt/edge/compose.yml logs caddy"
-fi
-echo "https://$domain/api/health: $health"
+[ -z "$running" ] || wait_for_https
 # The daily backup at 03:15 Tashkent time (docs/deploy/backups.md). Until the
 # LOOKLY_BACKUP_* settings are filled in, each run fails and says what is missing.
 install -o root -g root -m 644 deploy/systemd/lookly-backup.service deploy/systemd/lookly-backup.timer /etc/systemd/system/
@@ -387,56 +456,26 @@ systemctl enable --now lookly-monitor.timer >/dev/null
 grep -Eq '^LOOKLY_ALERT_(TELEGRAM_TOKEN|EMAIL_TO)=.' deploy/server.env ||
   echo "WARNING: no alert channel in deploy/server.env: the monitor runs but can tell nobody (docs/deploy/monitoring.md)" >&2
 
-if [ -n "$rerun" ]; then
-  printf '\nCreate a Super Admin now (the first one was probably made in the first run)? [y/N] ' >&2
+if [ -n "$running" ]; then
+  printf '\nCreate a Super Admin now (the first one was probably made before)? [y/N] ' >&2
   IFS= read -r answer || answer=n
-  case "$answer" in [Yy]*) answer=y ;; *) answer=n ;; esac
-else
-  printf '\nCreate the first Super Admin of the admin panel now? [Y/n] ' >&2
-  IFS= read -r answer || answer=n
+  case "$answer" in [Yy]*) create_admin ;; esac
 fi
-case "$answer" in
-  [Nn]*) echo "Skipped. docs/deploy/staging.md, \"The first Super Admin\", shows the command." ;;
-  *)
-    admin_email='' admin_name='' again='' # set by ask and ask_secret
-    ask "Admin e-mail: " admin_email
-    ask "Admin name: " admin_name
-    attempt=1
-    while :; do
-      ask_secret "Admin password (12 to 72 characters with a letter and a digit; hidden): " ADMIN_PASSWORD
-      ask_secret "The same password again: " again
-      if [ "$ADMIN_PASSWORD" != "$again" ]; then
-        echo "The two passwords differ; try again." >&2
-        continue
-      fi
-      export ADMIN_PASSWORD
-      # The password reaches the command through the environment only
-      # (deploy/compose.sh passes ADMIN_PASSWORD on by name).
-      if deploy/compose.sh run --rm --no-deps -e ADMIN_PASSWORD api admin create --email "$admin_email" --name "$admin_name"; then
-        echo "Admin created: sign in at https://$domain/admin/login and connect an authenticator app (the page shows a QR code)."
-        break
-      fi
-      attempt=$((attempt + 1))
-      if [ "$attempt" -gt 3 ]; then
-        echo "The admin was not created (the reason is above). docs/deploy/staging.md, \"The first Super Admin\", shows the command to try again." >&2
-        break
-      fi
-      echo "The admin was not created (the reason is above); try another password." >&2
-    done
-    unset ADMIN_PASSWORD again
-    ;;
-esac
 
 fi # the steps a new deployment key skips
 
 step "8/8 GitHub deployment access"
 # The Deploy workflow (.github/workflows/deploy.yml) logs in as lookly-deploy,
 # a user with no password and no other use, whose one key can only run
-# /usr/local/sbin/lookly-deploy (deploy/remote-deploy.sh): the latest commit of
-# the branch from GitHub, nothing else. Its authorized_keys is root's, so the
-# key cannot be changed from that account.
+# /usr/local/sbin/lookly-deploy (deploy/remote-deploy.sh): the images of a commit
+# loaded, the branch's latest commit deployed, a release that ran here gone back
+# to, nothing else. Its authorized_keys is root's, so the key cannot be changed
+# from that account. The command and its two helpers are copies outside
+# $target: a rollback, which moves $target back, leaves them current.
 deployer=lookly-deploy
 deployer_home=/var/lib/lookly-deploy
+install -d -o root -g root -m 755 /usr/local/lib/lookly-deploy
+install -o root -g root -m 644 deploy/stack.sh deploy/check-images.py /usr/local/lib/lookly-deploy/
 install -o root -g root -m 755 deploy/remote-deploy.sh /usr/local/sbin/lookly-deploy
 printf 'DIR=%s\nBRANCH=%s\nREPO=%s\n' "$target" "$branch" "$url" >/etc/lookly-deploy.conf
 chmod 644 /etc/lookly-deploy.conf
@@ -448,7 +487,7 @@ fi
 usermod -p '*' "$deployer"
 install -d -o root -g root -m 755 "$deployer_home" "$deployer_home/.ssh"
 rule=$(mktemp)
-printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/lookly-deploy check, /usr/local/sbin/lookly-deploy deploy *\n' "$deployer" >"$rule"
+deploy/deploy-sudoers.sh "$deployer" >"$rule"
 visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $deployer"; }
 install -o root -g root -m 440 "$rule" /etc/sudoers.d/lookly-deploy
 rm -f "$rule"
@@ -520,7 +559,18 @@ case "$make_key" in
   *) echo "The existing deployment key is kept." ;;
 esac
 
-cat <<EOF
+if [ -z "$rotate" ] && [ -z "$running" ]; then
+  cat <<EOF
+
+The server is ready; Lookly is not deployed on it yet. Now, in this order:
+1) GitHub > Actions > Deploy > Run workflow: branch $branch, action deploy, target $env; then approve it.
+   (Its CI must be green: Deploy sends the images CI tested.)
+2) Here: cd $target && sudo deploy/setup-server.sh --env $env --first-admin $domain
+   (checks https://$domain and creates the first Super Admin of the admin panel)
+Until step 1 is done, the monitor reports that Lookly does not run, and a backup fails.
+EOF
+else
+  cat <<EOF
 
 Done. Lookly runs at:
   Website:      https://$domain
@@ -529,6 +579,7 @@ Done. Lookly runs at:
 New version: GitHub > Actions > Deploy > Run workflow with target $env (then approve it)
 Commands here: cd $target, then sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
 EOF
+fi
 if [ -e /var/run/reboot-required ]; then
   echo "The system updates need a restart: sudo reboot (Lookly starts again by itself)."
 fi

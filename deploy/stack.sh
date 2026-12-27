@@ -65,3 +65,31 @@ stack_target_matches() {
     *) return 1 ;;
   esac
 }
+
+# stack_memory <server.env>: each service's memory limit in MiB, one "NAME MiB"
+# line per service, from its LOOKLY_MEM_<NAME> line (such as 700m or 2g) or the
+# default for a 4 GB server (P1-C, docs/deploy/server-layout.md). The last line
+# of a name wins, as in Compose. Fails, naming the setting and never its value,
+# when one is not a size from 64m up. deploy/compose.sh gives the limits to
+# Compose; deploy/server-env-check.sh refuses a malformed one before that.
+stack_memory() {
+  stack_memory_bad=''
+  for stack_default in POSTGRES:1200 API:700 WORKER:900 WEB:350 CADDY:128 MIGRATE:256 BACKUP:512; do
+    stack_name=${stack_default%%:*}
+    stack_size=$(sed -n "s/^LOOKLY_MEM_$stack_name=//p" "$1" | tail -n 1)
+    stack_size=${stack_size:-${stack_default#*:}m}
+    stack_mib=0
+    if printf '%s\n' "$stack_size" | grep -Eqx '[1-9][0-9]{0,5}m'; then
+      stack_mib=${stack_size%m}
+    elif printf '%s\n' "$stack_size" | grep -Eqx '[1-9][0-9]{0,2}g'; then
+      stack_mib=$((${stack_size%g} * 1024))
+    fi
+    if [ "$stack_mib" -ge 64 ]; then
+      echo "$stack_name $stack_mib"
+    else
+      echo "$1: LOOKLY_MEM_$stack_name must be a memory size of at least 64m, in whole megabytes or gigabytes, such as 700m or 2g" >&2
+      stack_memory_bad=y
+    fi
+  done
+  [ -z "$stack_memory_bad" ]
+}

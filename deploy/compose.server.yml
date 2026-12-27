@@ -3,7 +3,13 @@
 # domain and reaches Lookly's Caddy, lookly-caddy, over Lookly's own network
 # edge-lookly; docs/deploy/server-layout.md), restart policies, bounded logs. Runbook: docs/deploy/staging.md. Always run it through
 # deploy/compose.sh, which adds the base file, this file and deploy/server.env:
-#   deploy/compose.sh up -d --build
+#   deploy/compose.sh up -d --no-build
+# Nothing is built or pulled for Lookly's own images (`build: !reset`,
+# `pull_policy: never`): they are the ones CI tested, loaded by the Deploy
+# workflow (ADR 0022); a missing one is an error, never a build.
+# Memory: each container has a limit and a reservation (LOOKLY_MEM_* in
+# deploy/server.env, defaults in deploy/stack.sh, computed by deploy/compose.sh),
+# so one that grows is stopped and restarted alone instead of taking the server.
 
 # The environment's own project (deploy/stack.sh: staging "atlas", production
 # "lookly-production"), set by deploy/compose.sh: the overlay used without it
@@ -18,19 +24,31 @@ x-logging: &logging
 
 services:
   postgres:
+    mem_limit: ${LOOKLY_MEM_POSTGRES:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_POSTGRES:?Run the server stack through deploy/compose.sh}
     ports: !reset []
     restart: unless-stopped
     logging: *logging
 
   migrate:
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${LOOKLY_MEM_MIGRATE:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_MIGRATE:?Run the server stack through deploy/compose.sh}
     logging: *logging
     environment:
+      GOMEMLIMIT: ${LOOKLY_GOMEMLIMIT_MIGRATE:?Run the server stack through deploy/compose.sh}
       LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
 
   api:
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${LOOKLY_MEM_API:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_API:?Run the server stack through deploy/compose.sh}
     restart: unless-stopped
     logging: *logging
     environment:
+      GOMEMLIMIT: ${LOOKLY_GOMEMLIMIT_API:?Run the server stack through deploy/compose.sh}
       # staging or production (deploy/server.env); deploy/compose.sh refuses
       # any other value.
       LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
@@ -40,14 +58,23 @@ services:
       AI_ALLOW_MOCK_IN_PRODUCTION: ""
 
   worker:
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${LOOKLY_MEM_WORKER:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_WORKER:?Run the server stack through deploy/compose.sh}
     restart: unless-stopped
     logging: *logging
     environment:
+      GOMEMLIMIT: ${LOOKLY_GOMEMLIMIT_WORKER:?Run the server stack through deploy/compose.sh}
       LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
       PUBLIC_BASE_URL: https://${ATLAS_DOMAIN:?Set ATLAS_DOMAIN in deploy/server.env}
       AI_ALLOW_MOCK_IN_PRODUCTION: ""
 
   web:
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${LOOKLY_MEM_WEB:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_WEB:?Run the server stack through deploy/compose.sh}
     restart: unless-stopped
     logging: *logging
     environment:
@@ -57,11 +84,17 @@ services:
 
   # One run at a time (deploy/backup.sh, docs/deploy/backups.md): no restart.
   backup:
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${LOOKLY_MEM_BACKUP:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_BACKUP:?Run the server stack through deploy/compose.sh}
     logging: *logging
     environment:
       LOOKLY_ENV: ${LOOKLY_ENV:?Set LOOKLY_ENV in deploy/server.env (staging or production)}
 
   caddy:
+    mem_limit: ${LOOKLY_MEM_CADDY:?Run the server stack through deploy/compose.sh}
+    mem_reservation: ${LOOKLY_MEMRES_CADDY:?Run the server stack through deploy/compose.sh}
     restart: unless-stopped
     logging: *logging
     environment:

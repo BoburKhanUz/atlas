@@ -12,5 +12,5 @@ cd "$(dirname "$0")/.."
 # The local copies (encrypted, kept 2 days) are readable by root only.
 mkdir -p deploy/backups
 chmod 700 deploy/backups
-# --build: the image follows the checked-out scripts after every deployment.
-exec deploy/compose.sh run --rm -T --build backup backup.sh "$@"
+# The backup image is the running release's, loaded with it (ADR 0022).
+exec deploy/compose.sh run --rm -T backup backup.sh "$@"

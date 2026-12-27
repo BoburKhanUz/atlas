@@ -796,7 +796,7 @@ host_restore() { # host_restore <log> [VAR=value...] -- <restore.sh arguments>
 printf 'ATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' >"$tmp/server-staging.env"
 printf 'ATLAS_DOMAIN=lookly.example.com\nLOOKLY_ENV=production\n' >"$tmp/server-production.env"
 printf 'LOOKLY_ENV=development\n' >"$tmp/server-development.env"
-check_run="run --rm -T --build backup restore.sh --local --live --i-have-owner-approval --check --identity - --id $id"
+check_run="run --rm -T backup restore.sh --local --live --i-have-owner-approval --check --identity - --id $id"
 host_restore "$tmp/l1.log" -- --live --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "live restore without --i-have-owner-approval: refused (exit 2)" sh -c "[ $rc = 2 ] && grep -qF 'REFUSED' '$tmp/l1.log'"
 check "the refusal changed nothing: no service stopped, no Compose call" test ! -e "$tmp/compose.log"
@@ -805,23 +805,31 @@ check "the same refusal with --local" sh -c "[ $rc = 2 ] && grep -qF 'REFUSED' '
 host_restore "$tmp/l3.log" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" && rc=0 || rc=$?
 check "a live restore needs --id (never 'the newest', which is the fresh backup)" sh -c "[ $rc != 0 ] && grep -qF 'needs --id' '$tmp/l3.log' && [ ! -e '$tmp/compose.log' ]"
 host_restore "$tmp/l4.log" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
-printf '%s\n' "$check_run" "stop api worker" "run --rm -T --build backup backup.sh --reason pre-restore" \
-  "run --rm -T --build -v atlas_uploads:/restore-uploads backup restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads --identity - --id $id" \
+printf '%s\n' "$check_run" "stop api worker" "run --rm -T backup backup.sh --reason pre-restore" \
+  "run --rm -T -v atlas_uploads:/restore-uploads backup restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads --identity - --id $id" \
   "up -d api worker" >"$tmp/compose.expected"
 check "approved: check, stop api and worker, fresh backup, restore, start again, in this order" sh -c "[ $rc = 0 ] && diff '$tmp/compose.expected' '$tmp/compose.log'"
 check "the key reaches the check and the restore through standard input only" sh -c \
   "[ \"\$(cat '$tmp/compose.log.stdin.1')\" = '$secret1' ] && [ \"\$(cat '$tmp/compose.log.stdin.4')\" = '$secret1' ] && ! grep -qF '$secret1' '$tmp/compose.log'"
+# Going back to an older release (ADR 0022): starting the app here would run the
+# newer release's migrations again, so the rollback starts it.
+host_restore "$tmp/l17.log" -- --live --i-have-owner-approval --leave-stopped --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
+head -n 4 "$tmp/compose.expected" >"$tmp/compose.expected.stopped"
+check "--leave-stopped: the same steps without the start, saying that the app is stopped and what starts it" sh -c \
+  "[ $rc = 0 ] && diff '$tmp/compose.expected.stopped' '$tmp/compose.log' && grep -qF 'The app is STOPPED' '$tmp/l17.log' && grep -qF 'action rollback' '$tmp/l17.log'"
+host_restore "$tmp/l18.log" -- --drill --leave-stopped --identity "$tmp/keys/k1" && rc=0 || rc=$?
+check "--leave-stopped goes with a live restore only" sh -c "[ $rc = 2 ] && [ ! -e '$tmp/compose.log' ]"
 host_restore "$tmp/l8.log" COMPOSE_FAIL_CHECK=1 -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "a refused check (wrong environment, key, checksum) stops nothing" sh -c "[ $rc != 0 ] && [ \"\$(cat '$tmp/compose.log')\" = '$check_run' ]"
 host_restore "$tmp/l5.log" COMPOSE_FAIL_BACKUP=1 -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
-printf '%s\n' "$check_run" "stop api worker" "run --rm -T --build backup backup.sh --reason pre-restore" "up -d api worker" >"$tmp/compose.expected"
+printf '%s\n' "$check_run" "stop api worker" "run --rm -T backup backup.sh --reason pre-restore" "up -d api worker" >"$tmp/compose.expected"
 check "approved but the fresh backup fails: nothing restored, services started again" sh -c "[ $rc != 0 ] && diff '$tmp/compose.expected' '$tmp/compose.log'"
 host_restore "$tmp/l9.log" COMPOSE_FAIL_RESTORE=1 -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "a failed restore says the app is down and how to start it" sh -c \
   "[ $rc != 0 ] && grep -qF 'STOPPED' '$tmp/l9.log' && grep -qF 'sudo deploy/compose.sh up -d api worker' '$tmp/l9.log' && ! grep -qx 'up -d api worker' '$tmp/compose.log'"
 host_restore "$tmp/l10.log" LOOKLY_SERVER_ENV="$tmp/server-production.env" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
 check "in production the images go back into production's uploads volume" sh -c \
-  "[ $rc = 0 ] && grep -qxF 'run --rm -T --build -v lookly-production_uploads:/restore-uploads backup restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads --identity - --id $id' '$tmp/compose.log' && ! grep -qF atlas_uploads '$tmp/compose.log'"
+  "[ $rc = 0 ] && grep -qxF 'run --rm -T -v lookly-production_uploads:/restore-uploads backup restore.sh --local --live --i-have-owner-approval --uploads-dir /restore-uploads --identity - --id $id' '$tmp/compose.log' && ! grep -qF atlas_uploads '$tmp/compose.log'"
 for bad in development missing; do
   host_restore "$tmp/l11.log" LOOKLY_SERVER_ENV="$tmp/server-$bad.env" -- --live --i-have-owner-approval --identity "$tmp/keys/k1" --id "$id" && rc=0 || rc=$?
   check "server settings that name no server environment ($bad): refused, nothing stopped" sh -c "[ $rc != 0 ] && [ ! -e '$tmp/compose.log' ]"

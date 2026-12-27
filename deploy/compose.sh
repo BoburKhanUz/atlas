@@ -1,6 +1,8 @@
 #!/bin/sh
 # docker compose with the base file, the server overlay and deploy/server.env.
-# Usage (from any directory): deploy/compose.sh up -d --build | up -d --wait api web caddy | ps | logs -f api
+# Usage (from any directory): deploy/compose.sh up -d --no-build | up -d --no-build --wait api web caddy | ps | logs -f api
+# It builds nothing (ADR 0022): the images are the ones CI tested, which the
+# Deploy workflow loads (deploy/remote-deploy.sh).
 # The Compose project is the environment's (deploy/stack.sh).
 set -eu
 cd "$(dirname "$0")/.."
@@ -21,8 +23,10 @@ project=$(stack_project "$env") || {
   echo "deploy/server.env: LOOKLY_ENV must be staging or production, not '$env'" >&2
   exit 1
 }
-# The build's version, shown by GET /api/health: the checked-out commit.
-LOOKLY_VERSION="${LOOKLY_VERSION:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+memory=$(stack_memory deploy/server.env) || exit 1
+# The images' tag and the version GET /api/health shows: the checked-out
+# commit, by its full id (the checkout is the release that runs, ADR 0022).
+LOOKLY_VERSION="${LOOKLY_VERSION:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 export LOOKLY_VERSION
 # Compose lets a variable of the calling shell win over --env-file, so a stray
 # `export LOOKLY_ENV=development` (or COOKIE_SECURE=0, an AI key...) would reach
@@ -57,4 +61,12 @@ set +f
 # LOOKLY_COMPOSE_PROJECT, so the overlay used without this script is refused.
 LOOKLY_COMPOSE_PROJECT=$project
 export LOOKLY_COMPOSE_PROJECT
+# Each container's memory limit (deploy/stack.sh), half of it as its
+# reservation (what the kernel leaves it when the server runs short), and
+# GOMEMLIMIT at 85 %: Go collects harder before the container is stopped.
+while read -r name mib; do
+  export "LOOKLY_MEM_$name=${mib}m" "LOOKLY_MEMRES_$name=$((mib / 2))m" "LOOKLY_GOMEMLIMIT_$name=$((mib * 85 / 100))MiB"
+done <<EOF
+$memory
+EOF
 exec docker compose -p "$project" -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
