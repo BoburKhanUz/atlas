@@ -293,7 +293,7 @@ def layers_size(blobs, manifest):
     return max(sum(blobs[name] for name in names if isinstance(blobs[name], int)) for names in (classic, containerd))
 
 
-def check(metadata, commit):
+def check(metadata, blobs, commit):
     wanted = [f"{name}:{commit}" for name in NAMES]
     if "manifest.json" not in metadata:
         raise Refused("the archive has no manifest.json: it is not docker save's")
@@ -319,6 +319,10 @@ def check(metadata, commit):
             notes = image.get("annotations") if isinstance(image, dict) else None
             if not isinstance(notes, dict):
                 raise Refused("index.json has an image without a name")
+            digest = image.get("digest")
+            # Docker would take one the archive lacks from what the server has.
+            if not isinstance(digest, str) or "blobs/" + digest.replace(":", "/", 1) not in blobs:
+                raise Refused("index.json names an image that is not in the archive")
             full.append(notes.get("io.containerd.image.name"))
             short.append(notes.get("org.opencontainers.image.ref.name"))
         only(full, [f"docker.io/library/{name}" for name in wanted], "index.json")
@@ -339,7 +343,7 @@ def main(argv):
             copy = Copy(source, sys.stdout.buffer, Budget(int(argv[1])))
             metadata, blobs = unpack(copy)
         total = Budget(int(argv[1]))
-        total.spend(copy.size + layers_size(blobs, check(metadata, argv[0])))
+        total.spend(copy.size + layers_size(blobs, check(metadata, blobs, argv[0])))
         sys.stdout.buffer.flush()
         print(f"check-images: total {total.spent}", file=sys.stderr)
     except Refused as why:

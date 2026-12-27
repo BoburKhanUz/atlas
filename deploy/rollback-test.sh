@@ -230,6 +230,10 @@ check "then the rollback to A works" server rollback "$A"
 check "... and A serves" serving "$A"
 check "... on A's schema" test "$(schema)" = "$newest"
 check "... with the accounts of that time" test "$(accounts)" = rollback-1@example.test
+before=$(state)
+check "forward to C by a rollback is refused: the database is older than C needs" refused rollback "$C"
+check "... and changes nothing" test "$(state)" = "$before"
+check "... A still serves" serving "$A"
 
 echo
 echo "rollback-test: $passed passed, $failed failed"

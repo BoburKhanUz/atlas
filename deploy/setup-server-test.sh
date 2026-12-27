@@ -149,6 +149,9 @@ check "... and shown, with the server's address" says "lookly-deploy@203.0.113.5
 check "... it is the only one that works" sh -c "grep -q NEWKEY '$s/var-lib/lookly-deploy/.ssh/authorized_keys' && ! grep -q OLDKEY '$s/var-lib/lookly-deploy/.ssh/authorized_keys'"
 check "... and nothing else changed: the command, its helpers, its settings, the sudo rule, the checkout" test "$(installed)" = "$before"
 check "... nor did anything run in Docker" fails grep -E '^(docker|apt-get|systemctl|ufw) ' "$tmp/calls"
+rm "$s/var-lib/lookly-deploy/.ssh/authorized_keys"
+check "after a stolen key was removed by hand (docs/deploy/staging.md), a new one is made" setup /opt/lookly '\n' --rotate-deploy-key
+check "... and it works" key_is NEWKEY
 rm "$s/etc/sudoers.d/lookly-deploy"
 check "a server whose deployment command is not set up: refused" fails setup /opt/lookly '\n' --rotate-deploy-key
 check "... with what to run" says "run sudo deploy/setup-server.sh --env staging lookly.example.com"

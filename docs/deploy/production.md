@@ -227,8 +227,8 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
   --env production --rotate-deploy-key <domain>` makes a new key, tests it, shows
   `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing else is installed, updated
   or restarted (it refuses a server without the deployment command: set that server up
-  first). If the old key may be stolen, this is only the first step:
-  [`staging.md`](staging.md), "If the key may be stolen". Replace both
+  first). If the old key may be stolen, do not begin here:
+  [`staging.md`](staging.md), "If the key may be stolen", removes it first. Replace both
   secrets in the GitHub environment `production`; the old key no longer works. The old key
   is replaced before the new one is tested: if SSH refuses the new one, the setup removes
   it and stops, and GitHub cannot deploy until a key works; fix what it names, then run the

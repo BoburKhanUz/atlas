@@ -486,10 +486,10 @@ if [ "$action" = rollback ]; then
   git cat-file -e "$commit^{commit}" || fail "$commit is not in $dir; nothing was changed"
   start_database
   if [ "$db_schema" -gt "$schema" ] || [ "$db_river" -gt "$river" ]; then
-    # The newest backup made before a deployment while the database was still
-    # one this release knows.
+    # The newest backup made before a deployment while the database was at this
+    # release's own schema: a rollback runs no migration.
     restore_id=$(awk -F '\t' -v s="$schema" -v r="$river" '
-      $2 == "migrating" && $4 <= s && $5 <= r && $9 != "-" { id = $9 } END { print id }' "$releases")
+      $2 == "migrating" && $4 == s && $5 == r && $9 != "-" { id = $9 } END { print id }' "$releases")
     cat >&2 <<EOM
 lookly-deploy: REFUSED: the database is at migration $db_schema (job queue $db_river), and $commit knows only up to $schema (job queue $river). Its code would run on a schema it does not know. Nothing was changed: $previous still runs.
 The better way is usually forward: a fix in a new commit, deployed as always.
@@ -499,6 +499,10 @@ Going back means that the database goes back too, to the backup below (if it sti
 Then start this rollback again: the app stays stopped until it has run (docs/deploy/backups.md).
 EOM
     exit 1
+  fi
+  # After a restore the database can be older than a release that ran before it.
+  if [ "$db_schema" -lt "$schema" ] || [ "$db_river" -lt "$river" ]; then
+    fail "the database is at migration $db_schema (job queue $db_river), and $commit needs $schema (job queue $river): a rollback runs no migration, so its code would miss tables. Nothing was changed. To go forward again, start Deploy with action deploy: it makes a backup and migrates. (After a restore, a rollback goes only to the release the backup was made under.)"
   fi
   echo "Going from $previous to $commit; the database stays as it is (migration $db_schema)"
   stage=before-switch
@@ -516,7 +520,9 @@ fi
 images=$(image_ids "$commit") ||
   fail "the images of $commit are not on this server; nothing was changed. Start Deploy again on GitHub: it sends them first"
 echo "Fetching $branch from $repo"
-git fetch --quiet "$repo" "+refs/heads/$branch:refs/remotes/origin/$branch"
+# With an end, so that a connection that hangs does not hold the lock for ever.
+timeout -k 10 300 git -c maintenance.auto=false -c gc.auto=0 fetch --quiet "$repo" "+refs/heads/$branch:refs/remotes/origin/$branch" 8>&- 9>&- ||
+  fail "$branch could not be fetched from GitHub; nothing was changed"
 latest=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}") ||
   fail "$branch is not on GitHub"
 [ "$commit" = "$latest" ] ||

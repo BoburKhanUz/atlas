@@ -229,7 +229,8 @@ if kind == "absent-oci": oci[0]["layers"].append({"digest": "sha256:" + "c" * 64
 if kind == "odd-oci": oci[0]["layers"] = ["x"]
 if kind == "case-oci": oci[0]["LAYERS"] = oci[0].pop("layers") * 300
 note = lambda n: {"io.containerd.image.name": "docker.io/library/" + n, "org.opencontainers.image.ref.name": n.split(":")[-1]}
-index = {"schemaVersion": 2, "manifests": [{"digest": "sha256:x", "size": 1, "annotations": note(n)} for n in names]}
+index = {"schemaVersion": 2, "manifests": [{"digest": blob(n + "m").replace("blobs/sha256/", "sha256:"), "size": 1, "annotations": note(n)} for n in names]}
+if kind == "index-absent": index["manifests"][0]["digest"] = "sha256:" + "c" * 64
 if kind == "two-names": manifest[0]["RepoTags"].append("postgres:16-alpine")
 if kind == "unnamed": manifest[0]["RepoTags"] = None
 if kind == "outside": manifest[0]["Config"] = "../../etc/shadow"
@@ -341,7 +342,7 @@ Z=$(printf 'f%.0s' {1..40})
 Y=$(printf 'd%.0s' {1..40})
 check "a wrong digest: refused" load_refused "$Z" good "$sum0"
 check "... before anything else looks at the archive" says "the sha256 of the"
-for kind in missing foreign other-commit twice option two-names unnamed outside index-foreign index-extra index-registry case-key fold-key \
+for kind in missing foreign other-commit twice option two-names unnamed outside index-foreign index-extra index-registry index-absent case-key fold-key \
   not-json no-manifest layout-only repositories pax duplicate link path trailing hidden cut plain; do
   check "an archive with the fault '$kind': refused" load_refused "$Z" "$kind"
 done
@@ -507,7 +508,13 @@ check "forward again to C works" server rollback "$C"
 check "... the checkout is C's" test "$(serving)" = "$C"
 echo 7 >"$tmp/state/river"
 check "a newer job queue schema refuses a rollback too" unchanged rollback "$B"
+echo 5 >"$tmp/state/river"
+check "an older job queue schema, as after a restore, refuses it as well" unchanged rollback "$B"
 echo 6 >"$tmp/state/river"
+echo "$newest" >"$tmp/state/schema"
+check "an older database, as after a restore: refused, a rollback does not migrate" unchanged rollback "$B"
+check "... saying what does" says "To go forward again, start Deploy with action deploy"
+echo "$((newest + 1))" >"$tmp/state/schema"
 sed -i "s/^\(lookly-web:$B\) .*/\1 sha256:other/" "$tmp/state/images"
 check "images that are not the ones that ran: refused" unchanged rollback "$B"
 check "... and Deploy may send them again" load "$B" good

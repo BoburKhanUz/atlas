@@ -73,7 +73,8 @@ wrong GitHub environment changes nothing on the other server.
    ones that ran (by id). It never migrates and never touches the database. If the database
    holds a migration newer than that release's newest, it is refused and nothing changes;
    the message names the backup made before the newer migration and the restore command.
-   Going forward again is the same request.
+   Going forward again is the same request between releases of one schema. A database older
+   than the release needs, as after a restore, is refused too: only a deployment migrates.
    **A rollback also brings back that release's security holes**: any of the last 5 can be
    started again by whoever may start a rollback, or holds the key. So after each security
    fix root retires the releases that have the hole (`sudo lookly-deploy retire <commit>...`
