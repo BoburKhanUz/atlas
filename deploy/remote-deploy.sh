@@ -455,7 +455,7 @@ ended() {
         echo "See why: cd $dir && sudo deploy/compose.sh logs --tail 100 api worker web caddy"
         echo "Then either start the same request again (after a passing cause, such as a full disk), deploy a fix, or go back:"
         if [ -n "$(recent)" ]; then
-          echo "GitHub > Actions > Deploy, action rollback, with one of these commits (it is refused, changing nothing, when the database is too new for it):"
+          echo "GitHub > Actions > Deploy, action rollback, with one of these commits (it is refused, changing nothing, when the database does not fit it):"
           list_releases
         else
           echo "no release is recorded on this server yet, so there is none to go back to."

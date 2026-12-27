@@ -215,8 +215,11 @@ func inspect(data []byte, d decoders) (header, error) {
 		return header{}, unreadable(err)
 	}
 	h := header{format: format, cfg: cfg, orientation: orientationOf(format, data), w: cfg.Width, h: cfg.Height}
-	// A file with a VP8X chunk is said to be YCbCr even when it is lossless.
-	h.lossy = format == webpFormat && cfg.ColorModel == color.YCbCrModel && webpChunk(data, "VP8L") == nil
+	// A file with a VP8X chunk is said to be YCbCr even when it is lossless,
+	// and the decoder reads chunks that run past the file's end: only a
+	// lossy chunk that is found makes the picture lossy.
+	h.lossy = format == webpFormat && cfg.ColorModel == color.YCbCrModel &&
+		webpChunk(data, "VP8 ") != nil && webpChunk(data, "VP8L") == nil
 	if h.orientation >= 5 {
 		h.w, h.h = h.h, h.w
 	}

@@ -137,11 +137,14 @@ wrong GitHub environment changes nothing on the other server.
     | A cut-out of 2048×2048 with noisy transparency, PNG | 156 MB | 567 MB |
     | 40 megapixels on its side, JPEG, the heaviest kind measured that the API takes | 375 MB | 609 MB |
     | Interlaced PNG of 1.2 MB made to cost memory: refused | not reached | 609 MB |
+    | Sixteen uploads of 8 MB at once, the most the API lets in | not measured | 623 MB |
 
-    Each figure is the highest of two runs, of the process alone; with the kernel's file
-    cache, which it gives back when memory is short, the API's container reached 682 MB.
-    Nothing was killed. The API's figure holds because a picture's memory is estimated from its header and
-    limited before it is decoded (ADR 0009, amendment of 2026-12-27).
+    Each figure is the highest of the runs, of the process alone. Its container also holds
+    the kernel's file cache, which gives way when memory is short: with the sixteen uploads
+    it stood at the limit, and nothing was killed. Tried once more with sixteen pictures
+    made to cost the most (transparency of noise, 40 megapixels and 2048×2048): 610 MB. The
+    figure holds because a picture's memory is estimated from its header and limited before
+    it is decoded (ADR 0009, amendment of 2026-12-27).
 
     The limits of the containers that always run add up to 3278 MB, and to 3790 MB while a
     backup runs. On a server with 4 GB that is tight: the system, Docker and the shared

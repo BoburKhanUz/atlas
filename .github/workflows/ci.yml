@@ -85,7 +85,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Build (standalone)
         run: bun run build
-      # The runner's Go switches itself to the toolchain pinned in go.mod.
+      # The runner's Go switches itself to go.mod's toolchain, unless it is newer.
       - name: Build the Go server
         working-directory: apps/api
         run: CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
@@ -442,8 +442,10 @@ jobs:
       # the image is built with.
       - name: Toolchain
         run: |
-          echo "GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)" >> "$GITHUB_ENV"
-          GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod) go version
+          version=$(sed -n 's/^toolchain //p' go.mod)
+          grep -q "^FROM golang:${version#go}-" Dockerfile || { echo "go.mod's toolchain ($version) is not the Dockerfile's Go"; exit 1; }
+          echo "GOTOOLCHAIN=$version" >> "$GITHUB_ENV"
+          GOTOOLCHAIN=$version go version
       - name: Generated code matches docs/api/openapi.json
         run: scripts/generate.sh --check
       - name: Format
@@ -703,7 +705,7 @@ jobs:
           flutter-version: 3.47.6
           cache: true
       - name: Build the Go server
-        # The runner's Go switches itself to the toolchain pinned in go.mod.
+        # The runner's Go switches itself to go.mod's toolchain, unless it is newer.
         working-directory: apps/api
         run: CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
       - name: Start the journey server

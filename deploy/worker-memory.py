@@ -6,6 +6,9 @@
       access token
   worker-memory.py refuse <API address>               uploads four pictures made to cost
       memory, two at a time; the API must refuse each and go on
+  worker-memory.py crowd <API address> <access tokens>  the most uploads the API lets
+      in at once (httpapi.MaxUploadsInFlight): two from each token's account and from new
+      accounts up to eight, of the heaviest kind; each is taken, or answered "busy"
   worker-memory.py wait <API address> <access token>  waits until the worker has
       made an item of each of the four
 
@@ -32,6 +35,7 @@ import zlib
 
 PHONE, CUTOUT, LARGE = (4000, 3000), (2048, 2048), (8000, 5000)
 PHOTOS = 4
+IN_FLIGHT, PER_USER = 16, 2
 MOBILE = {"X-Atlas-Client": "mobile"}
 
 
@@ -138,23 +142,32 @@ def expect(status, want, what, answer):
         sys.exit(f"{what}: {status}, not {want}: {answer!r}")
 
 
-def send_all(base, make, mime, want):
-    """Uploads PHOTOS pictures, two at a time, from a new account; returns its token."""
+def sign_up(base):
+    """Registers an account; returns its access token."""
     status, legal = request("GET", base + "/api/v1/legal", {})
     expect(status, 200, "the legal version", legal)
     account = {"name": "Memory", "email": f"memory-{uuid.uuid4().hex[:12]}@example.test", "password": "memory-Check-Passw0rd!",
                "acceptedLegalVersion": legal["version"], "ageConfirmed": True}
     status, answer = request("POST", base + "/api/v1/auth/register", {"Content-Type": "application/json"}, json.dumps(account).encode())
     expect(status, 201, "sign-up", answer)
-    token = answer["accessToken"]
+    return answer["accessToken"]
+
+
+def post_photo(base, token, photo, mime):
+    boundary = uuid.uuid4().hex
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="photo"\r\nContent-Type: {mime}\r\n\r\n'.encode()
+            + photo + f"\r\n--{boundary}--\r\n".encode())
+    return request("POST", base + "/api/v1/wardrobe/items",
+                   {"Authorization": f"Bearer {token}", "Content-Type": f"multipart/form-data; boundary={boundary}"}, body)
+
+
+def send_all(base, make, mime, want):
+    """Uploads PHOTOS pictures, two at a time, from a new account; returns its token."""
+    token = sign_up(base)
 
     def send(n):
         photo = make(random.Random(n))
-        boundary = uuid.uuid4().hex
-        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{n}"\r\nContent-Type: {mime}\r\n\r\n'.encode()
-                + photo + f"\r\n--{boundary}--\r\n".encode())
-        status, answer = request("POST", base + "/api/v1/wardrobe/items",
-                                 {"Authorization": f"Bearer {token}", "Content-Type": f"multipart/form-data; boundary={boundary}"}, body)
+        status, answer = post_photo(base, token, photo, mime)
         expect(status, want, f"photo {n} ({len(photo)} bytes)", answer)
         return len(photo)
 
@@ -171,6 +184,22 @@ def upload(base, kind):
 
 def refuse(base):
     send_all(base, costly, "image/png", 422)
+
+
+def crowd(base, *tokens):
+    tokens = [*tokens, *(sign_up(base) for _ in range(IN_FLIGHT // PER_USER - len(tokens)))]
+    # As large as the API takes: what follows a JPEG's end is not looked at.
+    photo = large(random.Random(0))
+    photo += bytes(8 * 1024 * 1024 - len(photo))
+    with concurrent.futures.ThreadPoolExecutor(IN_FLIGHT) as pool:
+        answers = list(pool.map(lambda token: post_photo(base, token, photo, "image/jpeg"), tokens * PER_USER))
+    taken = sum(status == 202 for status, _ in answers)
+    for status, answer in answers:
+        if status != 202:
+            expect(status, 503, "an upload in the crowd", answer)
+    if not taken:
+        sys.exit("no upload of the crowd was taken")
+    print(f"{len(answers)} uploads of 8 MB at once: {taken} taken, {len(answers) - taken} answered busy", file=sys.stderr)
 
 
 def wait(base, token):
@@ -195,7 +224,7 @@ def wait(base, token):
 
 
 if __name__ == "__main__":
-    commands = {"upload": (upload, 4), "refuse": (refuse, 3), "wait": (wait, 4)}
+    commands = {"upload": (upload, 4), "refuse": (refuse, 3), "crowd": (crowd, 7), "wait": (wait, 4)}
     command, words = commands.get(sys.argv[1] if len(sys.argv) > 1 else "", (None, 0))
     if len(sys.argv) != words:
         sys.exit(__doc__)

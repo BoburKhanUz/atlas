@@ -7,7 +7,7 @@ name: Deploy
 #                    here or on the server), are sent to the server, which
 #                    backs up, migrates and switches
 #   action rollback  a release the server has run before (commit: its full id);
-#                    the server refuses it when the database is too new for it
+#                    the server refuses it when the database does not fit it
 # The steps are deploy/github-deploy.sh (tests: deploy/github-deploy-test.sh); the
 # server's half is deploy/remote-deploy.sh; ADR 0022.
 # Each server was prepared once by deploy/setup-server.sh, which showed the two

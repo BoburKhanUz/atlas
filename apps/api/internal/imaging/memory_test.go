@@ -56,6 +56,14 @@ func vp8lFile(w, h uint32, extended bool) []byte {
 	return b
 }
 
+// overlong claims a longer image chunk than the file holds, which the
+// decoder reads all the same.
+func overlong(webp []byte) []byte {
+	webp = bytes.Replace(webp, []byte("VP8L\x05"), []byte("VP8L\x7f"), 1)
+	webp[4] += 0x7f
+	return webp
+}
+
 // vp8File is a lossy WebP that ends after its frame header.
 func vp8File(w, h uint16) []byte {
 	b := []byte("RIFF\x16\x00\x00\x00WEBPVP8 \x0a\x00\x00\x00\x10\x00\x00\x9d\x01\x2a")
@@ -265,6 +273,7 @@ func TestPicturesInWorkShareTheMemory(t *testing.T) {
 		"cut-outs":                         {pngHeader(2048, 2048, 8, 6, 0), false},
 		"PNGs that declare a colour clear": {append(pngHeader(2048, 2048, 8, 2, 0), "\x00\x00\x00\x06tRNS"...), false},
 		"lossless WebPs said to be lossy":  {vp8lFile(2048, 2048, true), false},
+		"and of a length past the end":     {overlong(vp8lFile(2048, 2048, true)), false},
 		"opaque PNGs":                      {pngHeader(2048, 2048, 8, 2, 0), true},
 	} {
 		decoding, finish := make(chan struct{}, 2), make(chan struct{})
