@@ -133,7 +133,7 @@ wrong GitHub environment changes nothing on the other server.
     | Four photos of | Worker's peak (limit 900) | API's peak so far (limit 700) |
     |---|---|---|
     | 12 megapixels, JPEG as a phone makes it | 303 MB | 278 MB |
-    | 12 megapixels, PNG | 303 MB | 386 MB |
+    | 12 megapixels, PNG | 382 MB | 386 MB |
     | A cut-out of 2048×2048 with noisy transparency, PNG | 156 MB | 567 MB |
     | 40 megapixels on its side, JPEG, the heaviest kind measured that the API takes | 375 MB | 609 MB |
     | Interlaced PNG of 1.2 MB made to cost memory: refused | not reached | 609 MB |

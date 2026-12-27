@@ -133,7 +133,7 @@ done
 python3 -I -B deploy/worker-memory.py refuse "$base" || { api_runs; exit 1; }
 api_runs
 echo "PEAK api (16 uploads and 4 refused, two at a time): process $(peaks api | cut -d' ' -f1) MiB"
-python3 -I -B deploy/worker-memory.py crowd "$base" "${tokens[@]}" || { api_runs; exit 1; }
+python3 -I -B deploy/worker-memory.py crowd "$base" "${tokens[@]:1}" || { api_runs; exit 1; }
 api_runs
 read -r process container <<<"$(peaks api)"
 echo "PEAK api (then as many uploads at once as it lets in): process $process MiB, its container $container MiB; limit $(($(jq -r '.services.api.mem_limit' "$tmp/stack.json") / 1048576)) MiB"

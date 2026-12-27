@@ -8,7 +8,8 @@
       memory, two at a time; the API must refuse each and go on
   worker-memory.py crowd <API address> <access tokens>  the most uploads the API lets
       in at once (httpapi.MaxUploadsInFlight): two from each token's account and from new
-      accounts up to eight, of the heaviest kind; each is taken, or answered "busy"
+      accounts up to eight (an address may register ten in an hour), of the heaviest
+      kind; each is taken, or answered "busy"
   worker-memory.py wait <API address> <access token>  waits until the worker has
       made an item of each of the four
 
@@ -224,7 +225,7 @@ def wait(base, token):
 
 
 if __name__ == "__main__":
-    commands = {"upload": (upload, 4), "refuse": (refuse, 3), "crowd": (crowd, 7), "wait": (wait, 4)}
+    commands = {"upload": (upload, 4), "refuse": (refuse, 3), "crowd": (crowd, 6), "wait": (wait, 4)}
     command, words = commands.get(sys.argv[1] if len(sys.argv) > 1 else "", (None, 0))
     if len(sys.argv) != words:
         sys.exit(__doc__)

@@ -14,6 +14,10 @@
 # and Lookly's names on the host, so it refuses to run where either exists.
 # ROLLBACK_TEST_BUILD_OPTIONS: more words for B's docker build (such as a build
 # context with a proxy's certificate).
+# Not in CI, whose machine is new each time: Docker keeps the build record of an image
+# it loaded, and adds it to the archive of an image with the same content built later,
+# which the server's check then refuses ("index.json does not name exactly ..."). After
+# a run here, remove Lookly's images before building them again.
 set -euo pipefail
 umask 022
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
