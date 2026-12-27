@@ -72,12 +72,15 @@ confidence=$(grep -h '^var ConfidenceKeys = ' apps/api/internal/vision/*.go | gr
 [[ -n $confidence ]] || { echo "worker-memory-test: the confidence keys were not found" >&2; exit 1; }
 # The server's configuration, with this test's network and stand-in. The limits
 # are what deploy/compose.sh gave the server's containers.
+# The stand-in has a health check because `up --wait` of older Compose versions (2.38,
+# CI's) fails for a container whose check is off.
+listens='require("node:net").connect(443, "127.0.0.1", () => process.exit(0)).on("error", () => process.exit(1))'
 deploy/compose.sh config --format json |
-  jq --arg tmp "$tmp" --arg confidence "$confidence" '
+  jq --arg listens "$listens" --arg tmp "$tmp" --arg confidence "$confidence" '
     .name = "lookly-memory"
     | .services |= {postgres, migrate, api, worker, "api.openai.com": {
         image: .web.image, pull_policy: "never", entrypoint: ["node", "/ai/ai.js"], environment: {CONFIDENCE: $confidence},
-        healthcheck: {disable: true}, volumes: ["\($tmp):/ai:ro"]}}
+        healthcheck: {test: ["CMD", "node", "-e", $listens], interval: "1s", retries: 60}, volumes: ["\($tmp):/ai:ro"]}}
     | .services[] |= (del(.networks) | .restart = "no")
     | .services.worker.environment.SSL_CERT_FILE = "/ai-cert.pem"
     | .services.worker.environment.AI_VISION_TIMEOUT_MS = "55000"
@@ -87,7 +90,8 @@ deploy/compose.sh config --format json |
 limit=$(jq -r '.services.worker.mem_limit' "$tmp/stack.json")
 gomemlimit=$(jq -r '.services.worker.environment.GOMEMLIMIT' "$tmp/stack.json")
 
-stack up -d --wait --wait-timeout 180 api worker api.openai.com >/dev/null 2>&1 || { stack ps -a >&2; exit 1; }
+stack up -d --wait --wait-timeout 180 api worker api.openai.com >"$tmp/up.log" 2>&1 ||
+  { cat "$tmp/up.log" >&2; stack ps -a >&2; exit 1; }
 address() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(stack ps -q api)"; }
 base=http://$(address):8080
 
