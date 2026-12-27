@@ -879,6 +879,7 @@
         "listed": "Premium faqat “Sinov hisoblari” ro‘yxatidagi hisoblarga ko‘rinadi va sotiladi.",
         "everyone": "Premium barcha foydalanuvchilarga sotiladi."
       },
+      "audienceHeldBack": "Saqlangan tanlov: “{audience}”, lekin u hozir kuchga kira olmaydi (sinov serveri yoki narxlar saqlanmagan). Kerakli tanlovni belgilab, qayta saqlang.",
       "audienceSaved": {
         "off": "To‘lovlar o‘chirildi",
         "listed": "To‘lovlar sinov hisoblari uchun yoqildi",
@@ -888,6 +889,9 @@
       "pricesFirst": "Avval oylik va yillik narxlarni saqlang.",
       "confirmListedTitle": "Sinov hisoblari uchun yoqasizmi?",
       "confirmListedText": "Premium ro‘yxatdagi {count} ta hisobga ko‘rinadi. Sinov xaridi ularda pulsiz o‘tadi, haqiqiy to‘lovdan esa haqiqiy pul yechiladi. Boshqa foydalanuvchilarda hech narsa o‘zgarmaydi.",
+      "confirmNarrowTitle": "Sotuvni sinov hisoblari bilan cheklaysizmi?",
+      "confirmNarrowText": "Premium faqat ro‘yxatdagi {count} ta hisobga sotiladi. Boshqalarga sotuv to‘xtaydi: to‘laganlarda Premium muddati tugaguncha qoladi, qolganlarda barcha imkoniyatlar ochiladi, limitlar esa to‘lovlar yoqilishidan oldingidek bo‘ladi.",
+      "confirmNarrow": "Ha, cheklash",
       "confirmTitle": "To‘lovlarni hamma uchun yoqasizmi?",
       "confirmText": "Yoqilgach, ilovada Premium ko‘rinadi, bepul foydalanuvchilar uchun tanlangan imkoniyatlar yopiladi va bepul limitlar ishlay boshlaydi.",
       "confirmOldApps": "Diqqat: Premium ekrani yo‘q eski ilova versiyalarida yopilgan imkoniyat oddiy “ruxsat yo‘q” xabarini ko‘rsatadi, sababini aytmaydi. Yoqishdan oldin Sozlamalarda minimal versiyani Premium ekrani bor versiyaga ko‘taring.",
@@ -960,7 +964,7 @@
       "testAccountRemove": "Olib tashlash",
       "testAccountRemoveLabel": "{account} hisobini ro‘yxatdan olib tashlash",
       "testAccountRemoved": "Sinov hisobi olib tashlandi",
-      "testAccountsNote": "Saytda sinash uchun sinov hisobi lookly.uz/premium?signin manzilida kiradi: to‘lovlar hamma uchun yoqilmaguncha oddiy sahifada kirish oynasi ko‘rinmaydi."
+      "testAccountsNote": "Saytda sinash uchun sinov hisobi shu saytning /premium?signin sahifasida kiradi: to‘lovlar hamma uchun yoqilmaguncha oddiy sahifada kirish oynasi ko‘rinmaydi."
     }
   },
   "premium": {

@@ -15,7 +15,7 @@ import 'package:built_value/serializer.dart';
 
 part 'subscription_entitlement.g.dart';
 
-/// The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
+/// The caller's Premium (B11). While paymentsEnabled is false nothing is sold to the caller and nothing is locked for them; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and without either the caller is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 ///
 /// Properties:
 /// * [paymentsEnabled] - Payments are on for the caller (for everyone, or the caller is a test account while the audience is listed): show the paywall.

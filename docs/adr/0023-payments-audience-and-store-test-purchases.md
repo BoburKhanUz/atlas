@@ -19,7 +19,7 @@ switch had two positions: nobody or everybody.
 
 - `payments.audience` replaces the on/off setting: `off` (the default, and the meaning of
   any unknown or unreadable value), `listed` (the test accounts) or `everyone`. Staging
-  refuses to save `everyone`, and counts a stored one as `off`.
+  refuses to save `everyone`, and counts a stored one as `off` (the panel says so).
 - `payments.testAccounts` lists up to 20 user ids. A Super Admin saves both settings;
   each change is in the audit log, without contact details.
 - **One question decides everywhere:** are payments on for this account? Prices, locks,
@@ -46,7 +46,9 @@ switch had two positions: nobody or everybody.
   payment, before anyone else sees a price.
 - A test account gets Premium free of charge as often as it likes. The list is therefore
   the thing to guard: a Super Admin only, 20 accounts, audited, and leaving the list ends
-  the test Premium at once.
+  the Premium of a test purchase: at once in the process that saved it, within 15 seconds
+  in the others, and while the settings cannot be read the last list read still holds.
+  A trial the account started is its own and runs to its end, as for anyone.
 - Before each review somebody must check that the reviewers' account is listed
   (`docs/release/mobile-release-readiness.md`).
 - `GET /api/v1/billing/plans` now depends on who is signed in, so the website asks for the

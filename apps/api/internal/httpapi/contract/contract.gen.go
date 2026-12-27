@@ -4384,10 +4384,10 @@ type AdminAiLatencyFeature string
 type AdminAiLimit struct {
 	Feature AdminAiLimitFeature `json:"feature"`
 
-	// Limit The server's own limit; while payments are on (B11), the free tier's.
+	// Limit The server's own limit; while payments are on for everyone (B11), the free tier's.
 	Limit int `json:"limit"`
 
-	// PremiumLimit Premium's limit; present only while payments are on (B11).
+	// PremiumLimit Premium's limit; present only while payments are on for everyone (B11).
 	PremiumLimit *int `json:"premiumLimit,omitempty"`
 }
 
@@ -7337,7 +7337,7 @@ type RestorePurchasesResponse struct {
 	// Skipped Purchases skipped: not valid, another Lookly account's, or recorded but giving no Premium (a refunded or ended one; the entitlement says what the account has).
 	Skipped int `json:"skipped"`
 
-	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold to the caller and nothing is locked for them; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and without either the caller is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 	Subscription SubscriptionEntitlement `json:"subscription"`
 }
 
@@ -7454,7 +7454,7 @@ type StylistUserMessage struct {
 	ReplyState StylistReplyState `json:"replyState"`
 }
 
-// SubscriptionEntitlement The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
+// SubscriptionEntitlement The caller's Premium (B11). While paymentsEnabled is false nothing is sold to the caller and nothing is locked for them; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and without either the caller is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 type SubscriptionEntitlement struct {
 	// AutoRenew A store subscription that will renew by itself.
 	AutoRenew bool `json:"autoRenew"`
@@ -7519,7 +7519,7 @@ type SubscriptionPlan string
 
 // SubscriptionResponse defines model for SubscriptionResponse.
 type SubscriptionResponse struct {
-	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold to the caller and nothing is locked for them; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and without either the caller is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 	Subscription SubscriptionEntitlement `json:"subscription"`
 }
 

@@ -90,21 +90,24 @@ func billingRefusal(stored map[string]string, values map[string]*string, publicS
 	return apierr.Validation(details[0].Message, details...)
 }
 
-// testAccountsRefusal refuses a list of test accounts that names an id no
-// user has: payments would never be on for it, and nobody would see why.
-func testAccountsRefusal(ctx context.Context, q *store.Queries, values map[string]*string) (*apierr.Error, error) {
+// testAccountsRefusal refuses adding a test account that no user has:
+// payments would never be on for it, and nobody would see why. An account
+// already on the stored list may stay: the panel saves the whole list, and
+// one deleted since must not keep the others from being taken off.
+func testAccountsRefusal(ctx context.Context, q *store.Queries, stored map[string]string, values map[string]*string) (*apierr.Error, error) {
 	v := values[appsettings.KeyPaymentsTestAccounts]
 	if v == nil {
 		return nil, nil
 	}
 	ids, _ := appsettings.TestAccountsFrom(*v) // valid: save checked it
+	listed, _ := appsettings.TestAccountsFrom(stored[appsettings.KeyPaymentsTestAccounts])
 	users, err := q.AdminTestAccounts(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("read the test accounts: %w", err)
 	}
 	var details []apierr.Detail
 	for i, id := range ids {
-		if !slices.ContainsFunc(users, func(u store.AdminTestAccountsRow) bool { return u.ID == id }) {
+		if !slices.Contains(listed, id) && !slices.ContainsFunc(users, func(u store.AdminTestAccountsRow) bool { return u.ID == id }) {
 			details = append(details, apierr.Detail{Path: "userIds." + strconv.Itoa(i), Message: MsgNoSuchAccount})
 		}
 	}

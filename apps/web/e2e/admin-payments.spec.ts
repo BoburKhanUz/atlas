@@ -77,11 +77,42 @@ test.describe('admin: subscriptions and payments', () => {
     await save.click()
     await page.getByRole('dialog', { name: 'To‘lovlarni hamma uchun yoqasizmi?' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card.getByTestId('payments-state')).toHaveText('Hamma uchun yoqilgan')
+    // Back to the test accounts alone stops the sales for the rest, and says so.
+    await card.getByRole('radio', { name: /^Faqat sinov hisoblari/ }).check()
+    await save.click()
+    const narrowed = page.getByRole('dialog', { name: 'Sotuvni sinov hisoblari bilan cheklaysizmi?' })
+    await expect(narrowed).toContainText('Boshqalarga sotuv to‘xtaydi')
+    await expect(narrowed).not.toContainText('hech narsa o‘zgarmaydi')
+    await narrowed.getByRole('button', { name: 'Ha, cheklash' }).click()
+    await expect(card.getByTestId('payments-state')).toHaveText('Faqat sinov hisoblari uchun')
     // Turning off is at once.
     await card.getByRole('radio', { name: /^Hech kim/ }).check()
     await save.click()
     await expect(main(page).getByRole('status').filter({ hasText: 'To‘lovlar o‘chirildi' })).toBeVisible()
-    expect(sent).toEqual([{ audience: 'listed' }, { audience: 'everyone' }, { audience: 'off' }])
+    expect(sent).toEqual([{ audience: 'listed' }, { audience: 'everyone' }, { audience: 'listed' }, { audience: 'off' }])
+
+    // A saved "Hamma" that cannot hold (a staging server) is said, and can be cleared.
+    await page.route('**/api/admin/v1/payments', async (route) => {
+      const real = (await (await route.fetch()).json()) as { payments: Record<string, unknown> }
+      await route.fulfill({ json: { payments: { ...real.payments, audience: 'off', audienceStored: 'everyone' } }, headers })
+    })
+    await page.reload()
+    await expect(card.getByText('Saqlangan tanlov: “Hamma”')).toBeVisible()
+    await expect(card.getByTestId('payments-state')).toHaveText('O‘chirilgan')
+    await save.click()
+    await expect(card.getByText('Saqlangan tanlov')).toHaveCount(0)
+    expect(sent.at(-1)).toEqual({ audience: 'off' })
+    expect(sent).toHaveLength(5)
+
+    // Another card's save brings what another admin chose since: the form follows it.
+    await page.route('**/api/admin/v1/payments/prices', async (route) => {
+      const real = (await (await route.fetch()).json()) as { payments: Record<string, unknown> }
+      await route.fulfill({ json: { payments: { ...real.payments, audience: 'listed', audienceStored: 'listed' } }, headers })
+    })
+    await prices.getByRole('button', { name: 'Saqlash' }).click()
+    await expect(card.getByTestId('payments-state')).toHaveText('Faqat sinov hisoblari uchun')
+    await expect(card.getByRole('radio', { name: /^Faqat sinov hisoblari/ })).toBeChecked()
+    await expect(save).toBeDisabled()
   })
 
   test('the test accounts: added by the ID from the user card, refused when unknown, removed', async ({ page, request }) => {
@@ -98,6 +129,7 @@ test.describe('admin: subscriptions and payments', () => {
     await expect(card.getByText('Hali sinov hisobi qo‘shilmagan.')).toBeVisible()
     await card.getByRole('button', { name: 'Qo‘shish' }).click()
     await expect(card.getByRole('alert')).toHaveText('Foydalanuvchi ID’sini kiriting.')
+    await expect(card.getByLabel('Foydalanuvchi ID’si')).toHaveAttribute('aria-invalid', 'true')
     await card.getByLabel('Foydalanuvchi ID’si').fill('cnobody00000000000000000')
     await card.getByRole('button', { name: 'Qo‘shish' }).click()
     await expect(card.getByRole('alert')).toHaveText('Bunday foydalanuvchi topilmadi. ID’ni tekshiring.')
@@ -113,6 +145,22 @@ test.describe('admin: subscriptions and payments', () => {
       await page.setViewportSize({ width, height: 900 })
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, `axe at ${width}`).toEqual([])
     }
+
+    // Taken off in another tab: this one, still showing it, does not put it back with the next account.
+    const other = await page.context().newPage()
+    await other.goto('/admin/payments')
+    const otherCard = region(other, 'Sinov hisoblari')
+    await otherCard.getByRole('button', { name: /hisobini ro‘yxatdan olib tashlash$/ }).click()
+    await expect(otherCard.getByText('Hali sinov hisobi qo‘shilmagan.')).toBeVisible()
+    await other.close()
+    const next = await registerViaApi(request, uniqueUser('test-account-next'))
+    const nextFound = (await (await page.request.get(`/api/admin/v1/users?search=${encodeURIComponent(next.email)}`)).json()) as { users: { id: string }[] }
+    await expect(row).toContainText(id)
+    await card.getByLabel('Foydalanuvchi ID’si').fill(nextFound.users[0].id)
+    await card.getByRole('button', { name: 'Qo‘shish' }).click()
+    await expect(row).toContainText(nextFound.users[0].id)
+    await expect(card.getByText(id, { exact: true })).toHaveCount(0)
+
     await row.getByRole('button', { name: /hisobini ro‘yxatdan olib tashlash$/ }).click()
     await expect(main(page).getByRole('status').filter({ hasText: 'Sinov hisobi olib tashlandi' })).toBeVisible()
     await expect(card.getByText('Hali sinov hisobi qo‘shilmagan.')).toBeVisible()
@@ -170,6 +218,8 @@ test.describe('admin: subscriptions and payments', () => {
     await list.getByLabel('Holat').selectOption('active')
     await expect(list.getByRole('row', { name: /tester@example\.test/ }).getByText('Sinov', { exact: true })).toBeVisible()
     await expect(list.getByRole('row', { name: /payer@example\.test/ }).getByText('Sinov', { exact: true })).toHaveCount(0)
+    // Next.js takes the title off and puts it back when the address changes.
+    await expect(page).toHaveTitle('Obuna va to‘lovlar — Lookly Admin')
 
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 })

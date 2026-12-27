@@ -37,7 +37,7 @@ import (
 	"lookly/internal/wardrobe"
 )
 
-// Premium (B11, docs/plan/B11.md): the payments switch, the trial, the
+// Premium (B11, docs/plan/B11.md): the payments audience, the trial, the
 // Premium-only features and limits, the website's checkout with Click and
 // Payme, the stores' purchases and notifications, and the admin panel's
 // page. Every request goes through the real router and gate, and every
@@ -864,6 +864,22 @@ func TestTheDaysLimitsFollowTheTier(t *testing.T) {
 	if l := centreLimit(); l["limit"] != 10.0 || l["premiumLimit"] != nil {
 		t.Errorf("the AI centre's colour limit while payments are off: %v", l)
 	}
+
+	// On for the test accounts alone (ADR 0023): the AI centre's limits are
+	// the server's, and so is the limit of an account off the list; the
+	// tier's holds for one on it.
+	a.paymentsListed(token, a.userID(a.mobileRegister(nil).email))
+	if l := centreLimit(); l["limit"] != 10.0 || l["premiumLimit"] != nil {
+		t.Errorf("the AI centre's colour limit while payments are on for the test accounts: %v", l)
+	}
+	if got := colorLimit(); got != 10.0 {
+		t.Errorf("the card's colour limit of an account off the list: %v, want 10", got)
+	}
+	a.testAccounts(token, user)
+	if got := colorLimit(); got != 2.0 {
+		t.Errorf("the card's colour limit of a test account: %v, want 2", got)
+	}
+	a.is(selfie(), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
 
 	a.paymentsOn(token)
 	if l := centreLimit(); l["limit"] != 2.0 || l["premiumLimit"] != 4.0 {

@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"lookly/internal/apierr"
 	"lookly/internal/config"
 	"lookly/internal/httpapi"
 	"lookly/internal/stores/storestest"
@@ -86,8 +88,17 @@ func TestTheAdminKeepsTheTestAccounts(t *testing.T) {
 	if got := shown(); got != want {
 		t.Errorf("after an account was deleted\n got %s\nwant %s", got, want)
 	}
-	a.refused(save(secondID, firstID), "userIds.0", msgNoSuchAccount)
-	a.is(save(firstID), http.StatusOK, "")
+	// Accounts deleted since never keep another from being added or taken
+	// off (the panel sends the whole list each time); a deleted one that is
+	// not on the list is refused like any unknown id.
+	third, fourth := a.mobileRegister(nil), a.mobileRegister(nil)
+	thirdID, fourthID := a.userID(third.email), a.userID(fourth.email)
+	a.is(save(secondID, firstID, thirdID), http.StatusOK, "")
+	a.exec(`DELETE FROM "User" WHERE id = ANY($1)`, []string{thirdID, fourthID})
+	a.is(save(secondID, thirdID), http.StatusOK, "")
+	a.refused(save(secondID, thirdID, fourthID), "userIds.2", msgNoSuchAccount)
+	a.is(save(thirdID), http.StatusOK, "")
+	a.refused(save(thirdID, secondID), "userIds.1", msgNoSuchAccount)
 	a.is(save(), http.StatusOK, "")
 	if got := shown(); got != "[]" {
 		t.Errorf("after the list was cleared: %s", got)
@@ -95,9 +106,99 @@ func TestTheAdminKeepsTheTestAccounts(t *testing.T) {
 
 	sameAudits(t, a.settingAudits(), [][3]any{
 		{"payments.testAccounts", nil, secondID + "," + firstID},
-		{"payments.testAccounts", secondID + "," + firstID, firstID},
-		{"payments.testAccounts", firstID, nil},
+		{"payments.testAccounts", secondID + "," + firstID, secondID + "," + firstID + "," + thirdID},
+		{"payments.testAccounts", secondID + "," + firstID + "," + thirdID, secondID + "," + thirdID},
+		{"payments.testAccounts", secondID + "," + thirdID, thirdID},
+		{"payments.testAccounts", thirdID, nil},
 	})
+}
+
+// Whom payments are on for is a Super Admin's to choose.
+func TestAnAdminChoosesNeitherTheAudienceNorTheTestAccounts(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	id := a.userID(a.mobileRegister(nil).email)
+	a.newAdminWithRole("helper@lookly.uz")
+	helper, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
+	a.is(a.putPayments(helper, "audience", map[string]any{"audience": "listed"}), http.StatusForbidden, "FORBIDDEN")
+	a.is(a.putPayments(helper, "test-accounts", map[string]any{"userIds": []string{id}}), http.StatusForbidden, "FORBIDDEN")
+	if p := a.paymentsBody(token); p["audienceStored"] != "off" || len(p["testAccounts"].([]any)) != 0 {
+		t.Errorf("an Admin's save was kept: %v, %v", p["audienceStored"], p["testAccounts"])
+	}
+}
+
+// The locks and limits themselves, not only what the entitlement says of
+// them: while payments are on for the test accounts, nobody else is locked
+// or limited; a test purchase opens them for a test account, and off the
+// list opens nothing, nor does it use up the account's trial.
+func TestTheLocksAndLimitsFollowTheAudience(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{env: config.Production, google: google})
+	token := a.premiumAdmin()
+	tester, other := a.mobileRegister(nil), a.mobileRegister(nil)
+	testerID, otherID := a.userID(tester.email), a.userID(other.email)
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 10), "premium": tierLimits(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
+	a.paymentsListed(token, testerID)
+	a.fill(testerID, 10)
+	a.fill(otherID, 10)
+	shirt := picture(t, whiteShirt)
+	is := func(when string, m mobileSession, open bool) {
+		t.Helper()
+		colour, upload := http.StatusOK, http.StatusAccepted
+		var colourCode, uploadCode apierr.Code
+		if !open {
+			colour, colourCode, upload, uploadCode = http.StatusForbidden, "PREMIUM_REQUIRED", http.StatusForbidden, "WARDROBE_LIMIT_REACHED"
+		}
+		t.Log(when)
+		a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), colour, colourCode)
+		a.is(a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", shirt))), upload, uploadCode)
+	}
+	is("a free test account", tester, false)
+	is("another account", other, true)
+
+	start, end := period(1)
+	account := a.entitlement(tester)["storeAccountToken"].(string)
+	google.SetSubscription(testBundleID, "gp-test", testPurchase(storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, start, end, true)))
+	a.is(a.googleSubmit(tester, "gp-test"), http.StatusOK, "")
+	is("a test account with a test purchase", tester, true)
+
+	a.testAccounts(token)
+	a.audience(token, "everyone")
+	is("off the list, payments on for everyone", tester, false)
+
+	// Its trial is still its own, and counts as one: the test purchase
+	// beside it is no payment.
+	a.is(a.startTrial(tester), http.StatusCreated, "")
+	if c := a.paymentsBody(token)["counts"].(map[string]any); c["premiumUsers"] != 1.0 || c["trialUsers"] != 1.0 {
+		t.Errorf("counts %v, want one user, in a trial", c)
+	}
+}
+
+// A period paid on the website starts at once: it never waits for a test
+// purchase to end.
+func TestAWebsitePaymentDoesNotWaitForATestPurchase(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{env: config.Production, google: google})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	m, user, account := a.storeUser()
+	a.testAccounts(token, user)
+	start, end := period(6)
+	google.SetSubscription(testBundleID, "gp-test", testPurchase(storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, start, end, true)))
+	a.is(a.googleSubmit(m, "gp-test"), http.StatusOK, "")
+
+	order := a.checkout(a.webOf(m), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+	prepared := a.click(clickPrepare, clickForm("0", "7001", order, "", "49000.00", "0", testClickSecret))
+	clickError(t, prepared, 0)
+	prepareID := strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64)
+	clickError(t, a.click(clickDone, clickForm("1", "7001", order, prepareID, "49000.00", "0", testClickSecret)), 0)
+	if !query[bool](a, `SELECT "startsAt" <= now() AT TIME ZONE 'UTC' AND "endsAt" < now() AT TIME ZONE 'UTC' + interval '2 months'
+		FROM "Subscription" WHERE "userId" = $1 AND source = 'click'`, user) {
+		t.Error("the month paid for waits for the test purchase to end")
+	}
 }
 
 // A staging server never sells to everyone: the save is refused, and a

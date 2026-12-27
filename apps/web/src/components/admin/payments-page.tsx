@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { BadgeCheck, CreditCard, Crown, FlaskConical, Gauge, ListChecks, Users, Wallet } from 'lucide-react'
-import { adminSend, errorText } from '@/lib/admin/api'
+import { adminGet, adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, tashkentDate } from '@/lib/admin/format'
 import { GRANT_STATE_LABELS, POLICY_STATE_LABELS, PREMIUM_FEATURE_LABELS, SUBSCRIPTION_PLAN_LABELS, SUBSCRIPTION_SOURCE_LABELS, type GrantState, type PremiumFeature, type SubscriptionSource } from '@/lib/admin/labels'
 import { LIMIT_KINDS, limitsDraft, limitsRequest, somToTiyin, tiyinToSomText, type LimitsDraft } from '@/lib/admin/payments'
@@ -51,18 +51,24 @@ type CardProps = { payments: AdminPayments; editable: boolean; onSaved: (p: Admi
 /** Whom payments are on for: nobody, the test accounts, everyone. Turning them on, for anybody, asks first. */
 function AudienceCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
-  const [choice, setChoice] = useState<PaymentsAudience>(payments.audience)
+  // Picked and not saved yet; without it the form follows what is in force, whichever card's save brought it.
+  const [draft, setDraft] = useState<PaymentsAudience | null>(null)
+  const choice = draft ?? payments.audience
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pricesSaved = payments.monthlyTiyin !== null && payments.yearlyTiyin !== null
+  // What was saved but cannot hold: everyone on a staging server, or a price that is gone.
+  const heldBack = payments.audienceStored !== payments.audience
+  // From everyone to the test accounts sales stop for the rest: that is not turning payments on.
+  const narrowing = payments.audience === 'everyone' && choice === 'listed'
   const send = async () => {
     setBusy(true)
     setError(null)
     try {
       const answer = await adminSend<AdminPaymentsResponse>('PUT', '/payments/audience', { audience: choice })
       setAsking(false)
-      setChoice(answer.payments.audience)
+      setDraft(null)
       onSaved(answer.payments, t(`audienceSaved.${choice}`))
     } catch (err) {
       setError(errorText(err))
@@ -83,6 +89,7 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
         </Pill>
         {payments.policy !== 'ok' && <Pill tone="warning">{POLICY_STATE_LABELS[payments.policy]}</Pill>}
       </div>
+      {heldBack && <Note>{t('audienceHeldBack', { audience: t(`audience.${payments.audienceStored}`) })}</Note>}
       {editable && (
         <form onSubmit={submit} className="flex flex-col gap-4">
           <fieldset className="flex flex-col gap-2">
@@ -95,7 +102,7 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
                   value={a}
                   checked={choice === a}
                   disabled={busy || (a !== 'off' && !pricesSaved)}
-                  onChange={() => setChoice(a)}
+                  onChange={() => setDraft(a)}
                   className="mt-1 size-4 shrink-0 accent-primary"
                 />
                 <span className="flex flex-col">
@@ -108,16 +115,16 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
           {!pricesSaved && <Note>{t('pricesFirst')}</Note>}
           {!asking && <FormError message={error} />}
           <div>
-            <PrimaryButton type="submit" disabled={busy || choice === payments.audience}>
+            <PrimaryButton type="submit" disabled={busy || (choice === payments.audience && !heldBack)}>
               {t('save')}
             </PrimaryButton>
           </div>
         </form>
       )}
       <Note>{t('switchHint')}</Note>
-      <Dialog open={asking} title={choice === 'everyone' ? t('confirmTitle') : t('confirmListedTitle')} busy={busy} onClose={() => setAsking(false)}>
+      <Dialog open={asking} title={t(narrowing ? 'confirmNarrowTitle' : choice === 'everyone' ? 'confirmTitle' : 'confirmListedTitle')} busy={busy} onClose={() => setAsking(false)}>
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] text-muted-foreground">{choice === 'everyone' ? t('confirmText') : t('confirmListedText', { count: payments.testAccounts.length })}</p>
+          <p className="text-[15px] text-muted-foreground">{choice === 'everyone' ? t('confirmText') : t(narrowing ? 'confirmNarrowText' : 'confirmListedText', { count: payments.testAccounts.length })}</p>
           {choice === 'everyone' && <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-sm font-medium text-warning">{t('confirmOldApps')}</p>}
           <FormError message={error} />
           <div className="flex justify-end gap-2">
@@ -125,7 +132,7 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
               {t('cancel')}
             </PrimaryButton>
             <PrimaryButton type="button" onClick={send} disabled={busy}>
-              {t('confirm')}
+              {t(narrowing ? 'confirmNarrow' : 'confirm')}
             </PrimaryButton>
           </div>
         </div>
@@ -134,17 +141,20 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
   )
 }
 
-/** The test accounts: the stores' reviewers and the owner's own. The API takes the whole list, so adding and removing both send it. */
+/** The test accounts: the stores' reviewers and the owner's own. The API takes the whole list, so a change is made to the list as it is now: another admin may have changed it since this page was opened. */
 function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
+  const errorId = useId()
   const [id, setId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const accounts = payments.testAccounts
-  const save = async (userIds: string[], text: string) => {
+  const save = async (change: (ids: string[]) => string[], text: string) => {
     setBusy(true)
     setError(null)
     try {
+      const now = await adminGet<AdminPaymentsResponse>('/payments')
+      const userIds = change(now.payments.testAccounts.map((a) => a.id))
       const answer = await adminSend<AdminPaymentsResponse>('PUT', '/payments/test-accounts', { userIds })
       setId('')
       onSaved(answer.payments, text)
@@ -156,7 +166,7 @@ function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
   const add = (e: FormEvent) => {
     e.preventDefault()
     const value = id.trim()
-    if (value) void save([...accounts.map((a) => a.id), value], t('testAccountAdded'))
+    if (value) void save((ids) => [...ids, value], t('testAccountAdded'))
     else setError(t('testAccountEmpty'))
   }
   return (
@@ -186,7 +196,7 @@ function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
                   aria-label={t('testAccountRemoveLabel', { account: a.contact || a.id })}
                   onClick={() =>
                     save(
-                      accounts.filter((x) => x.id !== a.id).map((x) => x.id),
+                      (ids) => ids.filter((x) => x !== a.id),
                       t('testAccountRemoved'),
                     )
                   }
@@ -200,7 +210,7 @@ function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
       )}
       {editable && (
         <form onSubmit={add} className="flex flex-col gap-3" noValidate>
-          <Field label={t('testAccountId')} hint={t('testAccountIdHint')} autoComplete="off" autoCapitalize="none" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} />
+          <Field label={t('testAccountId')} hint={t('testAccountIdHint')} autoComplete="off" autoCapitalize="none" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} aria-invalid={error !== null} aria-describedby={error ? errorId : undefined} />
           <div>
             <PrimaryButton type="submit" disabled={busy}>
               {t('testAccountAdd')}
@@ -208,7 +218,7 @@ function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
           </div>
         </form>
       )}
-      <FormError message={error} />
+      <FormError message={error} id={errorId} />
       <Note>{t('testAccountsNote')}</Note>
     </Card>
   )

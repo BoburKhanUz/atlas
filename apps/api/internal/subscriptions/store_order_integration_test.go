@@ -109,3 +109,16 @@ func TestAGoogleRefundRecordedBeforeTheAppsLaterReadIsKept(t *testing.T) {
 		t.Errorf("after the app's submission: state %q, Premium %v; want revoked, no Premium", state, premium)
 	}
 }
+
+// A test purchase recorded for an account off the test list gives nothing,
+// and the store's service is told so.
+func TestATestPurchaseOffTheListIsNoPremium(t *testing.T) {
+	t.Parallel()
+	_, s, user := newStoreWorld(t)
+	now := time.Now().UTC()
+	app, _ := googleWords(now, now)
+	app.Environment = subscriptions.Sandbox
+	if premium, err := s.ApplyStoreWord(context.Background(), user, app, false); err != nil || premium {
+		t.Errorf("a test purchase off the list: premium %v, %v; want none", premium, err)
+	}
+}
