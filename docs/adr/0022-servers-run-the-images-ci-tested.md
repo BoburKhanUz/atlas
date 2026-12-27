@@ -24,6 +24,7 @@ GitHub reaches a server with one SSH key that can run one command
    with the full commit id (`LOOKLY_VERSION`). `docker-compose.yml` keeps its `build:` for
    local work (tag `dev`); the server overlay takes it away (`build: !reset null`,
    `pull_policy: never`), so on a server a missing image is an error, never a build or a pull.
+   This replaces the `--build` of ADR 0021, item 1: the backup image is the release's own.
 2. **Built once, in CI's docker job**, tested there, and on a push kept as the artifact
    `images-<commit>` (`docker save`, gzip, with its sha256) for 30 days. A pull request
    keeps none.
