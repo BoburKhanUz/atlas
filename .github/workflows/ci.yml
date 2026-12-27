@@ -154,9 +154,29 @@ jobs:
           sh -c "dart pub get && dart run build_runner build --delete-conflicting-outputs && dart analyze --no-fatal-warnings"
 
   docker:
+    # The images built here are the ones a server runs (ADR 0022): they are
+    # tagged with the commit, tested below, and on a push kept as the artifact
+    # images-<commit>, which the Deploy workflow sends to the server.
     name: docker (images, the stack through Caddy, compose config)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
+    env:
+      LOOKLY_VERSION: ${{ github.sha }}
+    services:
+      # For the backup tests, which run inside the backup image built here.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lookly_ops
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d lookly_ops"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -171,14 +191,14 @@ jobs:
             echo "SESSION_ENC_KEY=$(openssl rand -base64 32)"
             echo "WEATHER_PROVIDER=mock"
           } > "$RUNNER_TEMP/ci.env"
-      - name: Build the images (API and website)
-        run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" build
+      - name: Build the images (API, website, backup)
+        run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" --profile ops build
       # The built website image stops at start-up in production while the legal
       # texts are drafts (D7, docs/release/legal-update.md). No network.
       - name: The website image refuses draft legal texts in production
         run: |
           set +e
-          out=$(timeout 120 docker run --rm --network none -e LOOKLY_ENV=production ci-web 2>&1)
+          out=$(timeout 120 docker run --rm --network none -e LOOKLY_ENV=production "lookly-web:$LOOKLY_VERSION" 2>&1)
           code=$?
           set -e
           printf '%s\n' "$out"
@@ -245,11 +265,28 @@ jobs:
       # its backups and alerts (docs/deploy/production.md).
       - name: The server script's guards
         run: deploy/compose-test.sh
+      # Backups (deploy/backup, ADR 0021): test.sh inside the image a server
+      # runs, against PostgreSQL 16 and a local directory as the off-site remote:
+      # a backup checked by a full restore, encrypted to two keys and decrypted
+      # with each, a wrong key, a changed file, a failed upload and its failure
+      # ping (no personal data in it), refused settings, prune with fixed dates,
+      # the live restore's refusals, order of steps and a restore over tables
+      # newer than the backup. No network service and no real key: the test makes
+      # its own keys and deletes them.
+      - name: The backup image's tools
+        run: docker run --rm "lookly-backup:$LOOKLY_VERSION" sh -c 'age --version && rclone version | head -n 1 && curl --version | head -n 1 && pg_dump --version'
+      - name: Backup, restore and prune tests, inside the image
+        run: >-
+          docker run --rm --network host -v "$PWD:/repo:ro"
+          -e PGHOST=127.0.0.1 -e PGPORT=55433 -e PGUSER=ci -e PGPASSWORD=ci
+          "lookly-backup:$LOOKLY_VERSION" /repo/deploy/backup/test.sh
       - name: shellcheck (the server setup and stack scripts)
         run: >-
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0
           deploy/compose.sh deploy/stack.sh deploy/server-env-check.sh deploy/stack-test.sh
-          deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh
+          deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh deploy/deploy-sudoers.sh
+          deploy/remote-deploy-test.sh deploy/rollback-test.sh deploy/worker-memory-test.sh
+          deploy/github-deploy.sh deploy/github-deploy-test.sh
       # The API image built above, run as deploy/compose.sh runs it on a server,
       # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
       # PostgreSQL, lookly migrate, the API and the worker start and turn healthy
@@ -266,8 +303,9 @@ jobs:
       - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance
         run: |
           # Same throwaway values plus a server's settings; nothing is stored.
-          { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > "$RUNNER_TEMP/server.env"
-          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
+          { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > deploy/server.env
+          deploy/compose.sh --profile ops config --quiet
+          rm deploy/server.env
           # Lookly's Caddy as on a server (behind the entrance, believing its X-Forwarded-For).
           docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -281,35 +319,52 @@ jobs:
           printf 'staging.example.com {\n\treverse_proxy lookly-caddy:80\n}\n' > "$RUNNER_TEMP/edge/sites/lookly.caddy"
           docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      # The worker analyses four photos of 12 megapixels at once under the limit
+      # a server gives it (deploy/stack.sh); the peaks are in this step's log.
+      # The AI is a stand-in inside the stack, which has no way to the network.
+      - name: The worker's peak memory under its limit
+        run: deploy/worker-memory-test.sh
+      # Releases with real images and a real database, through the server's own
+      # deployment command (ADR 0022): a migration, a refused rollback, rollbacks
+      # between releases of one schema, a release that does not start, the
+      # restore. Only the release with one more migration is built here.
+      - name: Deploy, roll back and restore between releases
+        run: sudo env "LOOKLY_VERSION=$LOOKLY_VERSION" deploy/rollback-test.sh
+      # The images tested above, for the Deploy workflow. The server's own check
+      # of an archive passes on this very file.
+      - name: Save the images
+        if: github.event_name == 'push'
+        run: |
+          mkdir "$RUNNER_TEMP/images"
+          cd "$RUNNER_TEMP/images"
+          docker save "lookly-api:$LOOKLY_VERSION" "lookly-web:$LOOKLY_VERSION" "lookly-backup:$LOOKLY_VERSION" -o ../images.tar
+          gzip -c ../images.tar > "images-$LOOKLY_VERSION.tar.gz"
+          rm ../images.tar
+          sha256sum "images-$LOOKLY_VERSION.tar.gz" | tee "images-$LOOKLY_VERSION.tar.gz.sha256"
+          ls -l
+          python3 -I -B "$GITHUB_WORKSPACE/deploy/check-images.py" "$LOOKLY_VERSION" 3221225472 < "images-$LOOKLY_VERSION.tar.gz" > /dev/null
+      - name: Keep the images for the Deploy workflow
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}/images/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0 # compressed already
+          overwrite: true # a job run again replaces them
 
   ops:
-    # Backups (deploy/backup, ADR 0021): the backup image is built and
-    # deploy/backup/test.sh runs inside it, against PostgreSQL 16 and a local
-    # directory as the off-site remote: a backup checked by a full restore,
-    # encrypted to two keys and decrypted with each, a wrong key, a changed
-    # file, a failed upload and its failure ping (no personal data in it),
-    # refused settings, prune with fixed dates, the live restore's refusals,
-    # order of steps and a restore over tables newer than the backup. No network
-    # service and no real key: the test makes its own keys and deletes them.
-    name: ops (backup image, backup, restore, prune)
+    # The server's side of deployments and backups, without building anything:
+    # the deployment command's requests, archives, order of steps, refusals and
+    # cleanup with a fake docker, and the Deploy workflow's own steps with fake
+    # gh and ssh (ADR 0022). The backup image is built and tested in the docker
+    # job, which keeps it for the servers.
+    name: ops (deployment command, backup scripts)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: lookly_ops
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ci -d lookly_ops"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -324,19 +379,15 @@ jobs:
       - name: The backup service in Compose (profile ops), alone and with the server overlay
         run: |
           # Throwaway values; nothing is stored.
-          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\nATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' > "$RUNNER_TEMP/ops.env"
-          docker compose --env-file "$RUNNER_TEMP/ops.env" --profile ops config --quiet
-          LOOKLY_COMPOSE_PROJECT=atlas docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/ops.env" --profile ops config --format json > "$RUNNER_TEMP/ops.json"
+          printf 'POSTGRES_PASSWORD=x\nJWT_SECRET=x\nMEDIA_SIGNING_SECRET=x\nSESSION_ENC_KEY=x\nATLAS_DOMAIN=staging.example.com\nLOOKLY_ENV=staging\n' > deploy/server.env
+          docker compose --env-file deploy/server.env --profile ops config --quiet
+          deploy/compose.sh --profile ops config --format json > "$RUNNER_TEMP/ops.json"
+          rm deploy/server.env
           jq -e '.services.backup.environment.LOOKLY_ENV == "staging"' "$RUNNER_TEMP/ops.json"
-      - name: Build the backup image
-        run: docker build -t lookly-backup:ci deploy/backup
-      - name: The image's tools
-        run: docker run --rm lookly-backup:ci sh -c 'age --version && rclone version | head -n 1 && curl --version | head -n 1 && pg_dump --version'
-      - name: Backup, restore and prune tests, inside the image
-        run: >-
-          docker run --rm --network host -v "$PWD:/repo:ro"
-          -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER=ci -e PGPASSWORD=ci
-          lookly-backup:ci /repo/deploy/backup/test.sh
+      - name: The server's deployment command (requests, archives, order, refusals, cleanup)
+        run: sudo deploy/remote-deploy-test.sh
+      - name: The Deploy workflow's steps
+        run: deploy/github-deploy-test.sh
 
   secret-scan:
     name: secret-scan (gitleaks)
