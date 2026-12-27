@@ -89,6 +89,11 @@ function SubscriptionCard({ userId, onNotice }: { userId: string; onNotice: (n: 
               <Pill tone={result.data.subscription.premium ? 'success' : result.data.subscription.state === 'refunded' ? 'danger' : 'muted'}>
                 {SUBSCRIPTION_STATE_LABELS[result.data.subscription.state]}
               </Pill>
+              {result.data.subscription.test && (
+                <Pill tone="warning" className="ml-1.5">
+                  {t('subscriptionTest')}
+                </Pill>
+              )}
             </Line>
             {result.data.subscription.source && <Line label={t('subscriptionSource')}>{SUBSCRIPTION_SOURCE_LABELS[result.data.subscription.source]}</Line>}
             {result.data.subscription.plan && <Line label={t('subscriptionPlan')}>{SUBSCRIPTION_PLAN_LABELS[result.data.subscription.plan]}</Line>}
@@ -105,6 +110,11 @@ function SubscriptionCard({ userId, onNotice }: { userId: string; onNotice: (n: 
                 <li key={`${e.at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/70 py-2 last:border-0">
                   <span className="font-medium">
                     {SUBSCRIPTION_EVENT_LABELS[e.kind]} · {SUBSCRIPTION_SOURCE_LABELS[e.source]}
+                    {e.test && (
+                      <Pill tone="warning" className="ml-1.5">
+                        {t('subscriptionTest')}
+                      </Pill>
+                    )}
                   </span>
                   <span className="text-sm text-muted-foreground tabular-nums">{tashkentDateTime(e.at)}</span>
                 </li>
@@ -487,6 +497,9 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_3fr]">
         <Card title={t('account')} icon={UserRound}>
           <dl>
+            <Line label={t('id')}>
+              <span className="select-all [overflow-wrap:anywhere]">{user.id}</span>
+            </Line>
             <Line label={t('joined')}>{tashkentDateTime(user.createdAt)}</Line>
             <Line label={t('lastActive')}>{user.lastActiveAt ? tashkentDateTime(user.lastActiveAt) : unknown}</Line>
             <Line label={t('lastClient')}>{user.lastClient ? CLIENT_LABELS[user.lastClient] : unknown}</Line>

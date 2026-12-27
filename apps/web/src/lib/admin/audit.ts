@@ -79,7 +79,9 @@ const SETTING_LABELS: Record<string, string> = {
   'features.emailVerification': 'Emailni kod bilan tasdiqlash',
   'features.buyingAdvisor': 'Xarid maslahati',
   // Obuna va to‘lovlar (B11).
-  'payments.enabled': 'To‘lovlar',
+  'payments.audience': 'To‘lovlar kim uchun',
+  'payments.testAccounts': 'Sinov hisoblari',
+  'payments.enabled': 'To‘lovlar', // the on/off switch before the audience; its entries stay in the log
   'payments.price.monthly': 'Oylik narx (tiyin)',
   'payments.price.yearly': 'Yillik narx (tiyin)',
   'tier.free.stylist_chat': 'Bepul: stilist suhbati',

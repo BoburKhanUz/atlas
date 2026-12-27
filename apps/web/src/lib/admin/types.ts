@@ -317,10 +317,17 @@ export type AdminAiReportReviewResponse = { report: AdminAiReportRow; review: Ad
 export type AdminTierLimits = { stylistChat: number; outfitExplanation: number; clothingAnalysis: number; colorAnalysis: number; purchaseCheck: number }
 export type AdminPremiumOnly = { colorProfile: boolean; wardrobeInsights: boolean; unlimitedWardrobe: boolean; calendar: boolean; buyingAdvisor: boolean }
 
+/** Whom payments are on for: nobody, the test accounts, everyone (ADR 0023). */
+export type PaymentsAudience = 'off' | 'listed' | 'everyone'
+/** contact is masked; null: the account no longer exists. */
+export type AdminPaymentsTestAccount = { id: string; contact: string | null }
+
 /** GET /payments: the payments' settings as saved, the payment ways the server has keys for, the counts. */
 export type AdminPayments = {
-  enabled: boolean
-  switchStored: boolean
+  /** Whom payments are on for now; audienceStored is what was saved (staging never sells to everyone). */
+  audience: PaymentsAudience
+  audienceStored: PaymentsAudience
+  testAccounts: AdminPaymentsTestAccount[]
   monthlyTiyin: number | null
   yearlyTiyin: number | null
   trialDays: number
@@ -344,6 +351,8 @@ export type AdminSubscriptionRow = {
   startsAt: string
   endsAt: string
   autoRenew: boolean
+  /** A store's test purchase: no money was paid. */
+  test: boolean
   updatedAt: string
 }
 export type AdminSubscriptionList = { subscriptions: AdminSubscriptionRow[]; page: number; pageSize: number; total: number }
@@ -357,5 +366,6 @@ export type AdminUserSubscription = {
   endsAt: string | null
   autoRenew: boolean
   trialUsed: boolean
-  events: { kind: SubscriptionEventKind; source: SubscriptionSource; endsAt: string | null; at: string }[]
+  test: boolean
+  events: { kind: SubscriptionEventKind; source: SubscriptionSource; endsAt: string | null; at: string; test: boolean }[]
 }

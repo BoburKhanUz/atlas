@@ -4,13 +4,13 @@ import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { BadgeCheck, CreditCard, Crown, Gauge, ListChecks, Users, Wallet } from 'lucide-react'
+import { BadgeCheck, CreditCard, Crown, FlaskConical, Gauge, ListChecks, Users, Wallet } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, tashkentDate } from '@/lib/admin/format'
 import { GRANT_STATE_LABELS, POLICY_STATE_LABELS, PREMIUM_FEATURE_LABELS, SUBSCRIPTION_PLAN_LABELS, SUBSCRIPTION_SOURCE_LABELS, type GrantState, type PremiumFeature, type SubscriptionSource } from '@/lib/admin/labels'
 import { LIMIT_KINDS, limitsDraft, limitsRequest, somToTiyin, tiyinToSomText, type LimitsDraft } from '@/lib/admin/payments'
 import { formatSom } from '@/lib/format'
-import type { AdminPayments, AdminPaymentsResponse, AdminPremiumOnly, AdminSubscriptionList } from '@/lib/admin/types'
+import type { AdminPayments, AdminPaymentsResponse, AdminPremiumOnly, AdminSubscriptionList, PaymentsAudience } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
 import { FilterSelect, Nobody, Pager, pageOf, pick, useListAddress } from './list'
@@ -20,18 +20,20 @@ import { CARD, Card, Field, FormError, LoadError, Notice, Note, Pill, PrimaryBut
 import { useAdminData } from './use-admin-data'
 
 /**
- * Obuna va to‘lovlar (docs/plan/B11.md): the payments switch, the website's
- * prices, the daily limits of each tier, which features are Premium-only,
+ * Obuna va to‘lovlar (docs/plan/B11.md): whom payments are on for, the
+ * test accounts, the website's prices, the daily limits of each tier, which features are Premium-only,
  * the payment ways the server has keys for, and the list of subscriptions.
  * Each card is saved on its own (a PUT the API checks and audits); an Admin
  * sees the values, a Super Admin changes them. Turning payments on asks
- * first: from then on the app shows Premium to every user.
+ * first: from then on the app shows Premium to the accounts chosen.
  */
 
 const FEATURES = Object.keys(PREMIUM_FEATURE_LABELS) as PremiumFeature[]
 const STATES = ['all', ...(Object.keys(GRANT_STATE_LABELS) as GrantState[])] as const
 const SOURCES = ['all', ...(Object.keys(SUBSCRIPTION_SOURCE_LABELS) as SubscriptionSource[])] as const
 const PAGE_SIZE = 25
+const AUDIENCES: PaymentsAudience[] = ['off', 'listed', 'everyone']
+const AUDIENCE_TONES = { off: 'muted', listed: 'warning', everyone: 'success' } as const
 
 type Notice = { tone: 'done' | 'refused'; text: string } | null
 
@@ -44,54 +46,85 @@ function Tile({ label, value }: { label: string; value: number }) {
   )
 }
 
-function SwitchCard({ payments, editable, onSaved }: { payments: AdminPayments; editable: boolean; onSaved: (p: AdminPayments, text: string) => void }) {
+type CardProps = { payments: AdminPayments; editable: boolean; onSaved: (p: AdminPayments, text: string) => void }
+
+/** Whom payments are on for: nobody, the test accounts, everyone. Turning them on, for anybody, asks first. */
+function AudienceCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
+  const [choice, setChoice] = useState<PaymentsAudience>(payments.audience)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pricesSaved = payments.monthlyTiyin !== null && payments.yearlyTiyin !== null
-  const send = async (enabled: boolean) => {
+  const send = async () => {
     setBusy(true)
     setError(null)
     try {
-      const answer = await adminSend<AdminPaymentsResponse>('PUT', '/payments/switch', { enabled })
+      const answer = await adminSend<AdminPaymentsResponse>('PUT', '/payments/audience', { audience: choice })
       setAsking(false)
-      onSaved(answer.payments, enabled ? t('switchedOn') : t('switchedOff'))
+      setChoice(answer.payments.audience)
+      onSaved(answer.payments, t(`audienceSaved.${choice}`))
     } catch (err) {
       setError(errorText(err))
     }
     setBusy(false)
   }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (choice === 'off') void send()
+    else setAsking(true)
+  }
   return (
     <Card title={t('switchTitle')} icon={CreditCard}>
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={payments.enabled ? 'success' : 'muted'} testId="payments-state">
-          {payments.enabled ? t('on') : t('off')}
+        <Pill tone={AUDIENCE_TONES[payments.audience]} testId="payments-state">
+          {t(`audienceState.${payments.audience}`)}
         </Pill>
         {payments.policy !== 'ok' && <Pill tone="warning">{POLICY_STATE_LABELS[payments.policy]}</Pill>}
       </div>
-      {editable ? (
-        <Switch
-          label={t('switchLabel')}
-          hint={pricesSaved ? t('switchHint') : t('pricesFirst')}
-          checked={payments.enabled}
-          disabled={busy || (!payments.enabled && !pricesSaved)}
-          onChange={(on) => (on ? setAsking(true) : send(false))}
-        />
-      ) : (
-        <Note>{t('switchHint')}</Note>
+      {editable && (
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">{t('audienceLegend')}</legend>
+            {AUDIENCES.map((a) => (
+              <label key={a} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 has-checked:border-primary has-checked:bg-secondary has-disabled:cursor-not-allowed has-disabled:opacity-60">
+                <input
+                  type="radio"
+                  name="payments-audience"
+                  value={a}
+                  checked={choice === a}
+                  disabled={busy || (a !== 'off' && !pricesSaved)}
+                  onChange={() => setChoice(a)}
+                  className="mt-1 size-4 shrink-0 accent-primary"
+                />
+                <span className="flex flex-col">
+                  <span className="text-[15px] font-medium">{t(`audience.${a}`)}</span>
+                  <span className="text-sm text-muted-foreground">{t(`audienceHint.${a}`)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {!pricesSaved && <Note>{t('pricesFirst')}</Note>}
+          {!asking && <FormError message={error} />}
+          <div>
+            <PrimaryButton type="submit" disabled={busy || choice === payments.audience}>
+              {t('save')}
+            </PrimaryButton>
+          </div>
+        </form>
       )}
-      {!asking && <FormError message={error} />}
-      <Dialog open={asking} title={t('confirmTitle')} busy={busy} onClose={() => setAsking(false)}>
+      <Note>{t('switchHint')}</Note>
+      <Dialog open={asking} title={choice === 'everyone' ? t('confirmTitle') : t('confirmListedTitle')} busy={busy} onClose={() => setAsking(false)}>
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] text-muted-foreground">{t('confirmText')}</p>
-          <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-sm font-medium text-warning">{t('confirmOldApps')}</p>
+          <p className="text-[15px] text-muted-foreground">{choice === 'everyone' ? t('confirmText') : t('confirmListedText', { count: payments.testAccounts.length })}</p>
+          {choice === 'everyone' && <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-sm font-medium text-warning">{t('confirmOldApps')}</p>}
           <FormError message={error} />
           <div className="flex justify-end gap-2">
             <PrimaryButton variant="outline" type="button" onClick={() => setAsking(false)} disabled={busy}>
               {t('cancel')}
             </PrimaryButton>
-            <PrimaryButton type="button" onClick={() => send(true)} disabled={busy}>
+            <PrimaryButton type="button" onClick={send} disabled={busy}>
               {t('confirm')}
             </PrimaryButton>
           </div>
@@ -101,7 +134,87 @@ function SwitchCard({ payments, editable, onSaved }: { payments: AdminPayments; 
   )
 }
 
-function PricesCard({ payments, editable, onSaved }: { payments: AdminPayments; editable: boolean; onSaved: (p: AdminPayments, text: string) => void }) {
+/** The test accounts: the stores' reviewers and the owner's own. The API takes the whole list, so adding and removing both send it. */
+function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
+  const t = useTranslations('admin.payments')
+  const [id, setId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const accounts = payments.testAccounts
+  const save = async (userIds: string[], text: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const answer = await adminSend<AdminPaymentsResponse>('PUT', '/payments/test-accounts', { userIds })
+      setId('')
+      onSaved(answer.payments, text)
+    } catch (err) {
+      setError(errorText(err))
+    }
+    setBusy(false)
+  }
+  const add = (e: FormEvent) => {
+    e.preventDefault()
+    const value = id.trim()
+    if (value) void save([...accounts.map((a) => a.id), value], t('testAccountAdded'))
+    else setError(t('testAccountEmpty'))
+  }
+  return (
+    <Card title={t('testAccountsTitle')} icon={FlaskConical}>
+      <p className="text-sm text-muted-foreground">{t('testAccountsText')}</p>
+      {accounts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('testAccountsNone')}</p>
+      ) : (
+        <ul aria-label={t('testAccountsTitle')} className="flex flex-col">
+          {accounts.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 border-b border-border/70 py-2 last:border-0">
+              <div className="flex min-w-0 flex-col">
+                {a.contact === null ? (
+                  <span className="font-semibold text-destructive">{t('testAccountGone')}</span>
+                ) : (
+                  <Link href={`/admin/users/${encodeURIComponent(a.id)}`} className="font-semibold text-primary [overflow-wrap:anywhere] hover:underline">
+                    {a.contact || t('testAccountNoContact')}
+                  </Link>
+                )}
+                <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{a.id}</span>
+              </div>
+              {editable && (
+                <PrimaryButton
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  aria-label={t('testAccountRemoveLabel', { account: a.contact || a.id })}
+                  onClick={() =>
+                    save(
+                      accounts.filter((x) => x.id !== a.id).map((x) => x.id),
+                      t('testAccountRemoved'),
+                    )
+                  }
+                >
+                  {t('testAccountRemove')}
+                </PrimaryButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <form onSubmit={add} className="flex flex-col gap-3" noValidate>
+          <Field label={t('testAccountId')} hint={t('testAccountIdHint')} autoComplete="off" autoCapitalize="none" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} />
+          <div>
+            <PrimaryButton type="submit" disabled={busy}>
+              {t('testAccountAdd')}
+            </PrimaryButton>
+          </div>
+        </form>
+      )}
+      <FormError message={error} />
+      <Note>{t('testAccountsNote')}</Note>
+    </Card>
+  )
+}
+
+function PricesCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
   const [monthly, setMonthly] = useState(tiyinToSomText(payments.monthlyTiyin))
   const [yearly, setYearly] = useState(tiyinToSomText(payments.yearlyTiyin))
@@ -153,7 +266,7 @@ function PricesCard({ payments, editable, onSaved }: { payments: AdminPayments; 
   )
 }
 
-function LimitsCard({ payments, editable, onSaved }: { payments: AdminPayments; editable: boolean; onSaved: (p: AdminPayments, text: string) => void }) {
+function LimitsCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
   const [draft, setDraft] = useState<LimitsDraft>(() => limitsDraft(payments.limits, payments.freeWardrobeItems))
   const [wrong, setWrong] = useState<string[]>([])
@@ -250,7 +363,7 @@ function LimitsCard({ payments, editable, onSaved }: { payments: AdminPayments; 
   )
 }
 
-function FeaturesCard({ payments, editable, onSaved }: { payments: AdminPayments; editable: boolean; onSaved: (p: AdminPayments, text: string) => void }) {
+function FeaturesCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
   const [draft, setDraft] = useState<AdminPremiumOnly>(payments.premiumOnly)
   const [busy, setBusy] = useState(false)
@@ -371,6 +484,11 @@ function Subscriptions() {
                   <td className="px-3 py-3">{SUBSCRIPTION_PLAN_LABELS[s.plan]}</td>
                   <td className="px-3 py-3">
                     <Pill tone={s.state === 'active' || s.state === 'trial' ? 'success' : s.state === 'refunded' ? 'danger' : 'muted'}>{GRANT_STATE_LABELS[s.state]}</Pill>
+                    {s.test && (
+                      <Pill tone="warning" className="ml-1.5">
+                        {t('test')}
+                      </Pill>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">{tashkentDate(s.startsAt)}</td>
                   <td className="whitespace-nowrap px-3 py-3">{tashkentDate(s.endsAt)}</td>
@@ -409,7 +527,8 @@ function Body({ payments, update }: { payments: AdminPayments; update: (p: Admin
         </dl>
       </Card>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <SwitchCard payments={payments} editable={editable} onSaved={saved} />
+        <AudienceCard payments={payments} editable={editable} onSaved={saved} />
+        <TestAccountsCard payments={payments} editable={editable} onSaved={saved} />
         <PricesCard payments={payments} editable={editable} onSaved={saved} />
         <LimitsCard payments={payments} editable={editable} onSaved={saved} />
         <div className="flex flex-col gap-4">

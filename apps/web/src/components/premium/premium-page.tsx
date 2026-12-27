@@ -29,7 +29,10 @@ import { cn } from '@/lib/utils'
  * lookly.uz/premium (docs/plan/B11.md, ADR 0018): Premium bought on the
  * website with Click or Payme by a user signed in with e-mail and password.
  * The phone app never links here: it sells through its store. While
- * payments are off the page says Premium is not on sale yet.
+ * payments are off the page says Premium is not on sale yet; while they are
+ * on for the test accounts only (ADR 0023) it says so to everyone but them,
+ * and /premium?signin has the sign-in form for them. The plans depend on who
+ * is signed in, so they are asked again after signing in or out.
  */
 
 type Loaded = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; plans: BillingPlans; user: SignedInUser | null }
@@ -60,7 +63,7 @@ function Alert({ children }: { children: ReactNode }) {
   )
 }
 
-function SignInForm({ onSignedIn }: { onSignedIn: (user: SignedInUser | null) => void }) {
+function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   const t = useTranslations('premium')
   const tErrors = useTranslations('errors')
   const [email, setEmail] = useState('')
@@ -74,7 +77,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: SignedInUser | null) =>
     setError(null)
     try {
       await signIn(email.trim(), password)
-      onSignedIn(await currentUser())
+      onSignedIn()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : tErrors('network'))
     }
@@ -102,6 +105,56 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: SignedInUser | null) =>
       </form>
       <p className="text-sm text-muted-foreground">{t('phoneNote')}</p>
     </section>
+  )
+}
+
+function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser; onError: (message: string | null) => void; onSignedOut: () => void }) {
+  const t = useTranslations('premium')
+  const tErrors = useTranslations('errors')
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        onError(null)
+        try {
+          await signOut()
+          onSignedOut()
+        } catch (err) {
+          onError(err instanceof ApiError ? err.message : tErrors('network'))
+        }
+      }}
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
+    >
+      <LogOut aria-hidden className="size-4" />
+      {t('signOut', { account: accountOf(user) })}
+    </button>
+  )
+}
+
+const accountOf = (user: SignedInUser) => user.email ?? user.phone ?? ''
+
+/** While Premium is not on sale to the caller; signInAsked: opened as /premium?signin, by a test account. */
+function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null; signInAsked: boolean; onChanged: () => void }) {
+  const t = useTranslations('premium')
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <section className="surface-card flex flex-col gap-3 p-6">
+        <h2 className="text-xl font-bold">{t('notOnSaleTitle')}</h2>
+        <p className="text-muted-foreground">{t('notOnSaleText')}</p>
+        {signInAsked && user && (
+          <div className="flex flex-wrap items-center gap-x-4">
+            <p>{t('signedInAs', { account: accountOf(user) })}</p>
+            <SignOutButton user={user} onError={setError} onSignedOut={onChanged} />
+          </div>
+        )}
+        {error && <Alert>{error}</Alert>}
+        <Link href={routes.home()} className="font-semibold text-primary hover:underline">
+          {t('home')}
+        </Link>
+      </section>
+      {signInAsked && !user && <SignInForm onSignedIn={onChanged} />}
+    </>
   )
 }
 
@@ -136,22 +189,7 @@ function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: Sig
         <h2 id="checkout-title" className="text-xl font-bold">
           {t('checkoutTitle')}
         </h2>
-        <button
-          type="button"
-          onClick={async () => {
-            setError(null)
-            try {
-              await signOut()
-              onSignedOut()
-            } catch (err) {
-              setError(err instanceof ApiError ? err.message : tErrors('network'))
-            }
-          }}
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
-        >
-          <LogOut aria-hidden className="size-4" />
-          {t('signOut', { account: user.email ?? user.phone ?? '' })}
-        </button>
+        <SignOutButton user={user} onError={setError} onSignedOut={onSignedOut} />
       </div>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-semibold">{t('planLegend')}</legend>
@@ -226,16 +264,29 @@ export function PremiumPage() {
   const t = useTranslations('premium')
   const tErrors = useTranslations('errors')
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
+  const [signInAsked, setSignInAsked] = useState(false)
+  // Raised after signing in or out: the user and the plans are asked again.
+  const [round, setRound] = useState(0)
+  const reload = () => setRound((n) => n + 1)
   useEffect(() => {
     let alive = true
-    Promise.all([fetchPlans(), currentUser()]).then(
-      ([plans, user]) => alive && setLoaded({ state: 'ready', plans, user }),
-      (err) => alive && setLoaded({ state: 'error', message: err instanceof ApiError ? err.message : tErrors('network') }),
-    )
+    const load = async () => {
+      try {
+        // The user first: that call renews an ended session, and the plans are answered for the signed-in user.
+        const user = await currentUser()
+        const plans = await fetchPlans()
+        if (!alive) return
+        setSignInAsked(new URLSearchParams(window.location.search).has('signin'))
+        setLoaded({ state: 'ready', plans, user })
+      } catch (err) {
+        if (alive) setLoaded({ state: 'error', message: err instanceof ApiError ? err.message : tErrors('network') })
+      }
+    }
+    void load()
     return () => {
       alive = false
     }
-  }, [tErrors])
+  }, [tErrors, round])
   return (
     <PremiumShell>
       <div className="flex flex-col gap-2 pt-4">
@@ -248,23 +299,11 @@ export function PremiumPage() {
         </p>
       )}
       {loaded.state === 'error' && <Alert>{loaded.message}</Alert>}
-      {loaded.state === 'ready' && !loaded.plans.enabled && (
-        <section className="surface-card flex flex-col gap-3 p-6">
-          <h2 className="text-xl font-bold">{t('notOnSaleTitle')}</h2>
-          <p className="text-muted-foreground">{t('notOnSaleText')}</p>
-          <Link href={routes.home()} className="font-semibold text-primary hover:underline">
-            {t('home')}
-          </Link>
-        </section>
-      )}
+      {loaded.state === 'ready' && !loaded.plans.enabled && <NotOnSale user={loaded.user} signInAsked={signInAsked} onChanged={reload} />}
       {loaded.state === 'ready' && loaded.plans.enabled && (
         <>
           <Offer plans={loaded.plans} />
-          {loaded.user ? (
-            <Checkout plans={loaded.plans} user={loaded.user} onSignedOut={() => setLoaded({ ...loaded, user: null })} />
-          ) : (
-            <SignInForm onSignedIn={(user) => setLoaded({ ...loaded, user })} />
-          )}
+          {loaded.user ? <Checkout plans={loaded.plans} user={loaded.user} onSignedOut={reload} /> : <SignInForm onSignedIn={reload} />}
         </>
       )}
     </PremiumShell>

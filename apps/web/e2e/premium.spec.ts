@@ -46,6 +46,42 @@ test.describe('the website’s Premium', () => {
     await axe(page)
   })
 
+  test('on sale to the test accounts only: the sign-in is at /premium?signin; the plans are asked again for the account', async ({ page, request }) => {
+    const user = await registerViaApi(request, uniqueUser('premium-test-account'))
+    // The server's answer for a test account, given here to the signed-in browser alone.
+    let listed = true
+    await page.route('**/api/v1/billing/plans', async (route) => {
+      const signedIn = (await page.request.get('/api/v1/auth/me')).ok()
+      await route.fulfill({ json: signedIn && listed ? PLANS : { ...PLANS, enabled: false, monthlyTiyin: null, yearlyTiyin: null, premiumFeatures: [], premiumLimits: null, providers: [] }, headers })
+    })
+    await page.goto('/premium')
+    await expect(page.getByRole('heading', { name: 'Premium hozircha sotuvda emas' })).toBeVisible()
+    await expect(page.getByLabel('E-mail')).toHaveCount(0)
+
+    await page.goto('/premium?signin')
+    await expect(page.getByRole('heading', { name: 'Premium hozircha sotuvda emas' })).toBeVisible()
+    await axe(page)
+    const signIn = async () => {
+      await page.getByLabel('E-mail').fill(user.email)
+      await page.getByLabel('Parol').fill(user.password)
+      await page.getByRole('button', { name: 'Kirish' }).click()
+    }
+    await signIn()
+    await expect(page.getByRole('heading', { name: 'Rejani tanlang' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Premium hozircha sotuvda emas' })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Chiqish/ }).click()
+    await expect(page.getByRole('heading', { name: 'Premium hozircha sotuvda emas' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Rejani tanlang' })).toHaveCount(0)
+
+    // An account that is not on the list: nothing on sale, and it can sign out again.
+    listed = false
+    await signIn()
+    await expect(page.getByText(`Siz ${user.email} hisobiga kirgansiz.`)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Premium hozircha sotuvda emas' })).toBeVisible()
+    await page.getByRole('button', { name: /^Chiqish/ }).click()
+    await expect(page.getByLabel('E-mail')).toBeVisible()
+  })
+
   test('on sale: the user signs in, picks a plan and a way, and is sent to the provider’s page', async ({ page, request }) => {
     const user = await registerViaApi(request, uniqueUser('premium'))
     const sent: unknown[] = []
