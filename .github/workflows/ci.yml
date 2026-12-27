@@ -319,10 +319,11 @@ jobs:
           printf 'staging.example.com {\n\treverse_proxy lookly-caddy:80\n}\n' > "$RUNNER_TEMP/edge/sites/lookly.caddy"
           docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      # The worker analyses four photos of 12 megapixels at once under the limit
-      # a server gives it (deploy/stack.sh); the peaks are in this step's log.
+      # The worker analyses four photos at once, of 12 and of 40 megapixels, and the
+      # API takes them and refuses costly ones, under the limits a server gives
+      # them (deploy/stack.sh); the peaks are in this step's log.
       # The AI is a stand-in inside the stack, which has no way to the network.
-      - name: The worker's peak memory under its limit
+      - name: The worker's and the API's peak memory under their limits
         run: deploy/worker-memory-test.sh
       # Releases with real images and a real database, through the server's own
       # deployment command (ADR 0022): a migration, a refused rollback, rollbacks

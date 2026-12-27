@@ -60,8 +60,9 @@ For both checkouts the scheme and host may differ in case and a trailing `/` is 
 any other host (a lookalike such as `checkout.paycom.uz.example.com`), plain `http`, a
 user part, another path or a port is refused (`TestProductionPinsEachCheckoutToTheLiveOrigin`).
 
-Google Play's test purchases are no setting: the server takes them only outside
-production, whatever the settings say (`TestNoSettingTurnsOnGoogleTestPurchasesInProduction`).
+Test purchases of Google Play and Apple are no setting of the server
+(`TestNoSettingTakesTestPurchases`): on every server they are taken only from a test
+account that payments are on for, which a Super Admin lists in the admin panel (ADR 0023).
 The mock AI, the demo weather and plain-http addresses are refused by staging and
 production alike.
 
@@ -89,6 +90,8 @@ staging is refused by the server after Google or Apple has taken the money. Goog
 it back by itself (an unacknowledged purchase, after about 3 days); for Apple no such
 refund is known: it would be asked of Apple by hand. So an app built for staging goes only
 to licence testers (Google) and TestFlight or sandbox testers (Apple), never to the public.
+Their Lookly accounts must also be in the admin panel's list of test accounts: a test
+purchase of any other account gives no Premium (ADR 0023).
 
 ## What a production start proves today
 
@@ -173,10 +176,10 @@ on, and the payment itself is a second approval. In order, each with the owner p
 2. The Google refund fix (merged on 2026-12-25, `docs/plan/H1.md`, R1) is in the version
    running in production. How it is proven there is still to be agreed with the owner:
    until it is, no Premium sale starts (owner, 2026-12-24).
-3. The owner approves turning payments on for the check. The payments audience (D6, H1
-   Phase 2, P1-3) must exist first, so that only the owner's account can buy; without it
-   the switch opens sales to everyone. The stack must also pass the payment settings to
-   the containers, which it does not yet.
+3. The owner approves turning payments on for the check. In the admin panel's settings the
+   owner's own account goes on the list of test accounts, and payments are turned on for
+   the listed accounts only, never for everyone (ADR 0023). The stack must also pass the
+   payment settings to the containers, which it does not yet.
 4. The owner enters the live Payme key on the server, never in a chat.
 5. One payment of the smallest plan from the owner's account, then its refund from Payme's
    cabinet: Premium starts after the payment and ends after the refund, and the amounts in

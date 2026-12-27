@@ -127,13 +127,17 @@ wrong GitHub environment changes nothing on the other server.
     | caddy | 128 MB |
 
     Measured on 2026-12-27 in a cloud container (4 cores, `deploy/worker-memory-test.sh`),
-    the worker analysing four photos at once:
+    the worker analysing four photos at once, the API taking them two at a time:
 
-    | Four photos of | Worker's peak (limit 900) | API's peak (limit 700; two at a time) |
+    | Four photos of | Worker's peak (limit 900) | API's peak so far (limit 700) |
     |---|---|---|
-    | 12 megapixels, JPEG as a phone makes it | 383 MB | |
-    | 12 megapixels, PNG | 579 MB | 586 MB over both kinds |
-    | 40 megapixels, the most the API takes, PNG (by hand, not in CI) | 820 MB | 609 MB |
+    | 12 megapixels, JPEG as a phone makes it | 238 MB | 302 MB |
+    | 12 megapixels, PNG | 243 MB | 318 MB |
+    | 40 megapixels on its side, JPEG, the heaviest kind measured that the API takes | 285 MB | 610 MB |
+    | Interlaced PNG of 1.2 MB made to cost memory: refused | not reached | 610 MB |
+
+    The API's figure holds because a picture's memory is estimated from its header and
+    limited before it is decoded (ADR 0009, amendment of 2026-12-27).
 
     The limits of the containers that always run add up to 3278 MB, and to 3790 MB while a
     backup runs. On a server with 4 GB that is tight: the system, Docker and the shared

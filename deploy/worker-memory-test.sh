@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Measures the worker's peak memory while it analyses four 12-megapixel photos at
-# once (jobs.AnalysisWorkers), under the limit a server gives it (deploy/stack.sh;
-# ADR 0022): it must make an item of each, and the kernel must stop nothing. Two
-# rounds, a phone's JPEG and a PNG; it prints the peak of each.
+# Measures the worker's peak memory while it analyses four photos at once
+# (jobs.AnalysisWorkers), and the API's while it takes them two at a time, under the
+# limits a server gives them (deploy/stack.sh; ADR 0022): the worker must make an item
+# of each, and the kernel must stop nothing. Three rounds: a phone's JPEG and a PNG of
+# 12 megapixels, and a JPEG of 40 megapixels on its side; it prints the peak of each.
+# Then the API must refuse pictures made to cost memory (ADR 0009), and still run.
 #
 # The stack is the server's own (deploy/compose.sh's rendered configuration with
 # throwaway settings), because the mock AI of development never decodes a photo in
@@ -101,22 +103,31 @@ peaks() {
   fi
   echo "$(($(awk '/^VmHWM:/ { print $2 }' "/proc/$pid/status") / 1024)) $(($(<"$file") / 1048576))"
 }
-for kind in jpeg png; do
+# api_runs: the API's container was never stopped or started again.
+api_runs() {
+  [[ $(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}} {{.State.Running}}' "$(stack ps -q api)") == "false 0 true" ]] ||
+    { echo "worker-memory-test: the API was stopped (out of memory?)" >&2; exit 1; }
+}
+round=0
+for kind in jpeg png large; do
+  round=$((round + 1))
   # The photos wait for a worker that has just started: it takes four at once,
   # and its peak is this round's.
   stack stop worker >/dev/null 2>&1
-  token=$(python3 -I -B deploy/worker-memory.py upload "$base" "$kind")
+  token=$(python3 -I -B deploy/worker-memory.py upload "$base" "$kind") || { api_runs; exit 1; }
   stack start worker >/dev/null 2>&1
   python3 -I -B deploy/worker-memory.py wait "$base" "$token"
   read -r process container <<<"$(peaks worker)"
   worker=$(stack ps -q worker)
   [[ $(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}} {{.State.Running}}' "$worker") == "false 0 true" ]] ||
     { echo "worker-memory-test: the worker was stopped (out of memory?)" >&2; exit 1; }
-  [[ $(stack logs --no-color --no-log-prefix api.openai.com | grep -c '^together 4$') == $([[ $kind == jpeg ]] && echo 1 || echo 2) ]] ||
+  [[ $(stack logs --no-color --no-log-prefix api.openai.com | grep -c '^together 4$') == "$round" ]] ||
     { echo "worker-memory-test: the four photos were not in work at once" >&2; exit 1; }
-  echo "PEAK $kind: worker process $process MiB, its container $container MiB with file cache; limit $((limit / 1048576)) MiB, GOMEMLIMIT $gomemlimit"
+  api_runs
+  echo "PEAK $kind: worker process $process MiB, its container $container MiB with file cache; limit $((limit / 1048576)) MiB, GOMEMLIMIT $gomemlimit; the API so far: process $(peaks api | cut -d' ' -f1) MiB"
 done
+python3 -I -B deploy/worker-memory.py refuse "$base" || { api_runs; exit 1; }
+api_runs
 read -r process container <<<"$(peaks api)"
-echo "PEAK api (it took the 8 uploads, two at a time): process $process MiB, its container $container MiB; limit $(($(jq -r '.services.api.mem_limit' "$tmp/stack.json") / 1048576)) MiB"
-[[ $(docker inspect -f '{{.State.OOMKilled}}' "$(stack ps -q api)") == false ]]
+echo "PEAK api (12 uploads and 4 refused, two at a time): process $process MiB, its container $container MiB; limit $(($(jq -r '.services.api.mem_limit' "$tmp/stack.json") / 1048576)) MiB"
 echo "worker-memory-test passed"
