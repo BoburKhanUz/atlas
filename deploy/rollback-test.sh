@@ -162,12 +162,14 @@ docker build --quiet ${ROLLBACK_TEST_BUILD_OPTIONS:-} --build-arg "VERSION=$B" -
 images_of "$B" "lookly-api:$B"
 check "B's images are loaded" send "$B"
 check "... while A serves" serving "$A"
-setting LOOKLY_BACKUP_REMOTE /backups/missing/production
+# A place that passes the settings' check and takes no file.
+setting LOOKLY_BACKUP_REMOTE /dev/null/staging
 # A setting of the database's container changed too, as with a release that brings
 # new limits: Compose would make it anew as soon as a run starts what it depends on.
 echo LOOKLY_MEM_POSTGRES=1100m >>"$tmp/opt/deploy/server.env"
 postgres=$(compose ps -q postgres)
 check "a failed backup stops the deployment" refused deploy "$B"
+check "... after it ran" says "the backup failed (exit "
 check "... with the database's container as it was, although its memory limit changed" test "$(compose ps -q postgres)" = "$postgres"
 check "... with A serving and the database as it was" sh -c "[ $(schema) = $newest ]"
 check "... (A)" serving "$A"
