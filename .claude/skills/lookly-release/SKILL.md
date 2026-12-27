@@ -52,6 +52,10 @@ audit (report-only) runs first; then this checklist.
      backup and then the rollback (`docs/deploy/backups.md`, "Going back to an older release
      together with the database"). Tell the owner this before the go-ahead.
    - There is no automatic rollback and no down migration in production.
+   - The first Deploy to a server set up before ADR 0022 has no release to go back to.
+7. A release that fixes a security hole: once it has proved healthy, the same day, root
+   retires every kept release that has the hole (`sudo lookly-deploy retire <commit>...`,
+   `docs/deploy/staging.md`, "After a security fix"). Until then a rollback brings it back.
 
 ## Android (Google Play)
 
@@ -106,4 +110,5 @@ audit (report-only) runs first; then this checklist.
 ## After release
 
 - Watch crash reports, server errors, AI cost and quota events daily for the first week.
-- A regression that affects users gets a rollback first, a fix second.
+- A regression that affects users gets a rollback first, a fix second (never to a release
+  with a known security hole).

@@ -123,6 +123,8 @@ healthchecks.io checks (backups and the monitor); UptimeRobot on
 `https://<domain>/api/health`. Then, on the new server:
 
 ```bash
+git clone -b main https://github.com/BoburKhanUz/atlas.git
+cd atlas
 sudo deploy/setup-server.sh --env production lookly.uz
 ```
 
@@ -220,10 +222,10 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
 
 - **GitHub's deployment key** (staging and production alike): `sudo deploy/setup-server.sh
   --env production --rotate-deploy-key <domain>` makes a new key, tests it, shows
-  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing is updated or
-  restarted. It also installs the current `deploy/remote-deploy.sh`, its helpers and the sudo rule from
-  `/opt/lookly`, and rewrites `/etc/lookly-deploy.conf` with the same branch as before
-  (it refuses a server whose file names no branch: set that server up first). Replace both
+  `DEPLOY_SSH_KEY` and `DEPLOY_SERVER` once and stops; nothing else is installed, updated
+  or restarted (it refuses a server without the deployment command: set that server up
+  first). If the old key may be stolen, this is only the first step:
+  [`staging.md`](staging.md), "If the key may be stolen". Replace both
   secrets in the GitHub environment `production`; the old key no longer works. The old key
   is replaced before the new one is tested: if SSH refuses the new one, the setup removes
   it and stops, and GitHub cannot deploy until a key works; fix what it names, then run the
