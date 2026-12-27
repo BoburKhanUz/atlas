@@ -1,6 +1,6 @@
 # Backups and the restore drill
 
-Status: the scripts, the backup image and the CI job `ops` are built and tested (task
+Status: the scripts, the backup image and their CI tests (the `docker` job) are built and tested (task
 P0-B of [`docs/plan/H1-P0.md`](../plan/H1-P0.md)). **Not yet done on a real server:** the
 upload to the real bucket and the owner's drill with the offline key. Those two steps
 need the owner's bucket and keys (decisions D1 and D3) and are done together (step V
