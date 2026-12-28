@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,22 +109,41 @@ class _ConsentForm extends ConsumerStatefulWidget {
   ConsumerState<_ConsentForm> createState() => _ConsentFormState();
 }
 
-class _ConsentFormState extends ConsumerState<_ConsentForm> {
+class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePause {
   final _form = GlobalKey<FormState>();
   final _consent = GlobalKey<FormFieldState<bool>>();
   final _underAgeKey = GlobalKey();
+  final _birthDateKey = GlobalKey();
   final _aiConsents = AiConsentBoxes.keys();
   DateTime? _birthDate;
 
   /// "Qabul qilaman" was tapped without a birth date: the field asks for it.
   bool _birthDateAsked = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // New texts end the AI consents given to the old ones: what is offered
+    // here follows the server's word now, not what was read before.
+    // After this build: the screen below may still be listening to it.
+    unawaited(
+      Future.microtask(() {
+        if (mounted) ref.invalidate(aiConsentsProvider);
+      }),
+    );
+  }
+
   Future<void> _accept({bool ageConfirmed = false}) async {
     if (ref.read(consentControllerProvider).busy) return;
     final birthDate = widget.birthDateMissing ? _birthDate : null;
     final incomplete = widget.birthDateMissing && birthDate == null;
     setState(() => _birthDateAsked = incomplete);
-    if (!(_form.currentState?.validate() ?? false) || incomplete) return;
+    final valid = _form.currentState?.validate() ?? false;
+    if (!valid || incomplete) {
+      // The first of what is missing: the date stands above the boxes.
+      await _show(incomplete ? _birthDateKey : _consent);
+      return;
+    }
     final outcome = await ref
         .read(consentControllerProvider.notifier)
         .accept(birthDate: birthDate, ageConfirmed: ageConfirmed, consents: AiConsentBoxes.ticked(_aiConsents));
@@ -135,10 +156,15 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
       case ConsentOutcome.tooYoung:
         // Who Lookly is for stands above the form once it is drawn.
         await WidgetsBinding.instance.endOfFrame;
-        final notice = _underAgeKey.currentContext;
-        if (!mounted || notice == null || !notice.mounted) return;
-        await Scrollable.ensureVisible(notice, duration: AtlasMotion.of(context, AtlasMotion.normal));
+        if (mounted) await _show(_underAgeKey);
     }
+  }
+
+  /// Brings what stopped the form into view (it may be scrolled away).
+  Future<void> _show(GlobalKey key) async {
+    final target = key.currentContext;
+    if (target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(target, duration: AtlasMotion.of(context, AtlasMotion.normal));
   }
 
   @override
@@ -176,16 +202,19 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (missing) ...[
-                BirthDateField(
-                  keyPrefix: 'consent',
-                  neutral: true,
-                  value: _birthDate,
-                  enabled: !busy && !paused,
-                  errorText: _birthDateAsked ? context.l10n.birthRequired : null,
-                  onChanged: (v) => setState(() {
-                    _birthDate = v;
-                    _birthDateAsked = false;
-                  }),
+                KeyedSubtree(
+                  key: _birthDateKey,
+                  child: BirthDateField(
+                    keyPrefix: 'consent',
+                    neutral: true,
+                    value: _birthDate,
+                    enabled: !busy && !paused,
+                    errorText: _birthDateAsked ? context.l10n.birthRequired : null,
+                    onChanged: (v) => setState(() {
+                      _birthDate = v;
+                      _birthDateAsked = false;
+                    }),
+                  ),
                 ),
                 const SizedBox(height: AtlasSpacing.md),
               ],

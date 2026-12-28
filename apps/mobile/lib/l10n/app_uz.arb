@@ -2030,9 +2030,9 @@
   "birthConfirmYes": "Ha, to‘g‘ri",
   "consentAgeTitle": "Yana bir qadam",
   "consentAgeSubtitle": "Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.",
-  "consentUnderAgeTitle": "Lookly 18 yoshdan kattalar uchun",
+  "consentUnderAgeTitle": "Lookly 18 yoshga to‘lganlar uchun",
   "consentUnderAgeSubtitle": "Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.",
-  "aiConsentProcessing": "Kiyim suratlarim va stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.",
+  "aiConsentProcessing": "Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.",
   "aiConsentCrossBorder": "Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.",
   "aiConsentOptional": "Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.",
   "aiConsentSheetTitle": "Sun’iy intellekt uchun rozilik",
@@ -2042,7 +2042,7 @@
   "aiConsentTickAll": "Davom etish uchun belgilang.",
   "errorAiConsentRequired": "Buning uchun sun’iy intellekt roziligi kerak. Uni Profil → Roziliklar bo‘limida berasiz.",
   "consentsTitle": "Roziliklar",
-  "consentsIntro": "Har birini alohida berasiz va istalgan payt qaytarib olasiz. Ikkalasi bo‘lmasa, kiyim qo‘shish va stilist ishlamaydi.",
+  "consentsIntro": "Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.",
   "consentsProcessingName": "Sun’iy intellektda qayta ishlash",
   "consentsCrossBorderName": "Xorijga yuborish",
   "consentsGiven": "{date} berilgan",
@@ -2063,6 +2063,6 @@
   },
   "consentsNotGiven": "Berilmagan",
   "consentsWithdrawTitle": "Rozilikni qaytarib olasizmi?",
-  "consentsWithdrawMessage": "Kiyim qo‘shish va stilist ishlamay qoladi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.",
+  "consentsWithdrawMessage": "Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.",
   "consentsWithdraw": "Qaytarib olish"
 }

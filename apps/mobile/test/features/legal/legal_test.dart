@@ -33,7 +33,7 @@ class LegalApp {
   final List<Override> overrides;
 
   /// The birth date's clock: 3 December 2026 in Tashkent unless given.
-  final DateTime now;
+  DateTime now;
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
   String get location => router.routerDelegate.currentConfiguration.uri.toString();

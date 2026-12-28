@@ -11,6 +11,7 @@ import '../widgets/lookly_pill_button.dart';
 import 'ai_consents.dart';
 import 'consent_checkbox_field.dart';
 import 'legal_document_kind.dart';
+import 'legal_version.dart';
 import 'providers.dart';
 
 /// Before something that sends the user's data to the AI service: whether to
@@ -46,12 +47,21 @@ class _AiConsentSheetState extends ConsumerState<_AiConsentSheet> {
   String? _error;
 
   Future<void> _agree() async {
-    if (!(_form.currentState?.validate() ?? false)) return;
+    final form = _form.currentState;
+    if (form == null) return;
+    final unticked = form.validateGranularly().firstOrNull;
+    if (unticked != null) {
+      // At large text the box may be scrolled away from the button.
+      await Scrollable.ensureVisible(unticked.context, duration: AtlasMotion.of(context, AtlasMotion.normal));
+      return;
+    }
     setState(() => _error = null);
     final missing = ref.read(aiConsentsProvider).consents?.missing ?? const [];
     final failure = await ref.read(aiConsentsProvider.notifier).give(missing);
     if (!mounted) return;
     if (failure != null) {
+      // The texts changed after they were loaded: the new ones are agreed to anew.
+      if (legalTextsChanged(failure)) form.reset();
       setState(() => _error = failure.userMessage);
       return;
     }

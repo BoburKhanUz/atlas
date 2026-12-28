@@ -3403,7 +3403,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiConsentProcessing =>
-      'I agree that my clothing photos and my messages to the stylist are processed by an AI service.';
+      'I agree that my clothing photos, my wardrobe and style details and my messages to the stylist are processed by an AI service.';
 
   @override
   String get aiConsentCrossBorder => 'I agree that this data is transferred outside Uzbekistan, to servers abroad.';
@@ -3435,7 +3435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentsIntro =>
-      'You give each one separately and can withdraw it at any time. Without both, adding clothes and the stylist don’t work.';
+      'You give each one separately and can withdraw it at any time. If either one is missing, adding clothes and the stylist don’t work.';
 
   @override
   String get consentsProcessingName => 'Processing by AI';
@@ -3461,7 +3461,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentsWithdrawMessage =>
-      'Adding clothes and the stylist will stop working. Your wardrobe and saved outfits stay.';
+      'Adding clothes and the stylist will stop working, and outfits will be chosen without AI. Your wardrobe and saved outfits stay.';
 
   @override
   String get consentsWithdraw => 'Withdraw';

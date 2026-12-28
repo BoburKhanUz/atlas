@@ -3289,7 +3289,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get consentAgeSubtitle => 'Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.';
 
   @override
-  String get consentUnderAgeTitle => 'Lookly 18 yoshdan kattalar uchun';
+  String get consentUnderAgeTitle => 'Lookly 18 yoshga to‘lganlar uchun';
 
   @override
   String get consentUnderAgeSubtitle =>
@@ -3297,7 +3297,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get aiConsentProcessing =>
-      'Kiyim suratlarim va stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.';
+      'Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.';
 
   @override
   String get aiConsentCrossBorder =>
@@ -3332,7 +3332,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get consentsIntro =>
-      'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Ikkalasi bo‘lmasa, kiyim qo‘shish va stilist ishlamaydi.';
+      'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.';
 
   @override
   String get consentsProcessingName => 'Sun’iy intellektda qayta ishlash';
@@ -3358,7 +3358,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get consentsWithdrawMessage =>
-      'Kiyim qo‘shish va stilist ishlamay qoladi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.';
+      'Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.';
 
   @override
   String get consentsWithdraw => 'Qaytarib olish';

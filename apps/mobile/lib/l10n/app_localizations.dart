@@ -6156,7 +6156,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentUnderAgeTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Lookly 18 yoshdan kattalar uchun'**
+  /// **'Lookly 18 yoshga to‘lganlar uchun'**
   String get consentUnderAgeTitle;
 
   /// No description provided for @consentUnderAgeSubtitle.
@@ -6168,7 +6168,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiConsentProcessing.
   ///
   /// In uz, this message translates to:
-  /// **'Kiyim suratlarim va stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.'**
+  /// **'Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.'**
   String get aiConsentProcessing;
 
   /// No description provided for @aiConsentCrossBorder.
@@ -6228,7 +6228,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentsIntro.
   ///
   /// In uz, this message translates to:
-  /// **'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Ikkalasi bo‘lmasa, kiyim qo‘shish va stilist ishlamaydi.'**
+  /// **'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.'**
   String get consentsIntro;
 
   /// No description provided for @consentsProcessingName.
@@ -6270,7 +6270,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentsWithdrawMessage.
   ///
   /// In uz, this message translates to:
-  /// **'Kiyim qo‘shish va stilist ishlamay qoladi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.'**
+  /// **'Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.'**
   String get consentsWithdrawMessage;
 
   /// No description provided for @consentsWithdraw.

@@ -1,3 +1,5 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/profile/birth_date_rules.dart';
@@ -229,6 +231,8 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final app = await filledByAMinor(tester);
+    app.container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true));
+    await app.settle();
     await app.tap(find.byKey(const Key('register.submit')));
     await app.tap(find.byKey(const Key('birthDate.confirm')));
     final notice = find.byKey(const Key('register.underAge'));
@@ -236,11 +240,66 @@ void main() {
     expect(tester.getRect(notice).top, greaterThanOrEqualTo(0), reason: 'scrolled back to it');
     expect(app.h.backend.calls(P.register), 0);
 
+    // Nor is an account made with a phone number instead.
+    await app.tap(find.byKey(const Key('register.phone')));
+    expect(app.location, AtlasRoutes.register);
+
     // The date cannot be changed to an older one, nor the form sent.
     await app.tap(find.byKey(const Key('register.birthDate')));
     expect(find.byKey(const Key('birthDate.sheet')), findsNothing);
     await app.tap(find.byKey(const Key('register.submit')));
     expect(app.h.backend.calls(P.register), 0);
+  });
+
+  testWidgets('24 hours later the form opens again: on coming back to the app, and on opening the screen', (
+    tester,
+  ) async {
+    final notice = find.byKey(const Key('register.underAge'));
+    void background() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void foreground() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    Future<void> refuse(LegalApp app) async {
+      await app.tap(find.byKey(const Key('register.submit')));
+      await app.tap(find.byKey(const Key('birthDate.confirm')));
+      expect(notice, findsOneWidget);
+    }
+
+    final app = await filledByAMinor(tester);
+    await refuse(app);
+    app.now = app.now.add(const Duration(hours: 23, minutes: 59));
+    background();
+    foreground();
+    await app.settle();
+    expect(notice, findsOneWidget);
+    app.now = app.now.add(const Duration(minutes: 1));
+    background();
+    foreground();
+    await app.settle();
+    expect(notice, findsNothing);
+
+    // Again, and this time the app stays in front: 18 since the day before,
+    // so a date one day later is picked first.
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'day', 1); // 5 December 2008
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    await refuse(app);
+    app.router.go(AtlasRoutes.login);
+    await app.settle();
+    app.now = app.now.add(const Duration(hours: 24));
+    app.router.go(AtlasRoutes.register);
+    await app.settle();
+    expect(notice, findsNothing);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    expect(find.byKey(const Key('birthDate.sheet')), findsOneWidget);
   });
 
   testWidgets('day and month wheels loop: before the 1st comes the 31st, before yanvar dekabr', (tester) async {

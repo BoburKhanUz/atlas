@@ -26,11 +26,26 @@ import '../../../core/widgets/state_views.dart';
 /// "Roziliklar" (Profile): the two AI consents, each with its own switch,
 /// the words agreed to and when it was given or withdrawn
 /// (docs/plan/A1-adults-and-consents.md).
-class ConsentsScreen extends ConsumerWidget {
+class ConsentsScreen extends ConsumerStatefulWidget {
   const ConsentsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConsentsScreen> createState() => _ConsentsScreenState();
+}
+
+class _ConsentsScreenState extends ConsumerState<ConsentsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Read before, perhaps changed on another device since: asked again. The
+    // first read of all starts by itself.
+    if (ref.read(aiConsentsProvider).consents != null) {
+      unawaited(Future.microtask(ref.read(aiConsentsProvider.notifier).refresh));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(aiConsentsProvider);
     ref.watch(legalDocumentsProvider); // the version a consent is given to
     final c = ref.read(aiConsentsProvider.notifier);

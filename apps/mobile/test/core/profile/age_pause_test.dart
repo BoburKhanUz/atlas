@@ -13,6 +13,11 @@ class _BrokenStore extends MemorySecureStore {
   Future<void> write(String key, String value) async => throw StateError('no keychain');
 }
 
+class _ReadOnlyStore extends MemorySecureStore {
+  @override
+  Future<void> write(String key, String value) async => throw StateError('full');
+}
+
 /// After a confirmed birth date under 18 this phone takes no other for 24 hours.
 void main() {
   late DateTime now;
@@ -43,6 +48,14 @@ void main() {
     now = now.add(const Duration(minutes: 1));
     expect(await again.read(agePauseProvider.notifier).active(), isFalse);
     expect(again.read(agePauseProvider).value, isFalse, reason: 'an open screen is let go');
+  });
+
+  test('a new refusal that cannot be saved holds over an old one still in storage', () async {
+    final store = _ReadOnlyStore()..values['atlas.age.refused.v1'] = '2026-12-01T04:00:00.000Z';
+    final c = start(store);
+    expect(await c.read(agePauseProvider.future), isFalse);
+    await c.read(agePauseProvider.notifier).begin();
+    expect(await c.read(agePauseProvider.notifier).active(), isTrue);
   });
 
   test('only the time is kept, nothing about the person', () async {

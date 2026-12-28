@@ -97,8 +97,9 @@ class Device {
   SessionTokens? get stored => kv.stored;
 
   /// Registers with consent to the backend's current legal documents, read
-  /// through the app's own repository (as the register screen does).
-  Future<void> register({required String email, required String password, String? name}) async {
+  /// through the app's own repository (as the register screen does), and
+  /// with both optional AI consents unless [aiConsents] is false.
+  Future<void> register({required String email, required String password, String? name, bool aiConsents = true}) async {
     final legal = await LegalRepository(client).get();
     await session.register(
       email: email,
@@ -106,6 +107,8 @@ class Device {
       name: name,
       acceptedLegalVersion: legal.version,
       birthDate: DateTime(1998, 3, 15),
+      aiProcessingConsent: aiConsents,
+      crossBorderConsent: aiConsents,
     );
   }
 

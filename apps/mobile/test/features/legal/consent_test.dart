@@ -241,8 +241,68 @@ void main() {
     h.backend.script(P.conversations, [JsonReply(403, errorBody('CONSENT_REQUIRED'))]);
     await tap(tester, find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Stilist')));
     expect(path(c), AtlasRoutes.consent);
-    expect(find.text('Lookly 18 yoshdan kattalar uchun'), findsOneWidget);
+    expect(find.text('Lookly 18 yoshga to‘lganlar uchun'), findsOneWidget);
     expect(find.byKey(const Key('consent.accept')), findsNothing);
+  });
+
+  testWidgets('a small phone: accepting without a birth date brings the empty field into view', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final (h, _) = await pumpSignedIn(
+      tester,
+      consentRequired: true,
+      ageStatus: 'missing',
+      consents: consentsJson(ai: false, abroad: false),
+    );
+    await tickConsent(tester);
+    await tap(tester, find.byKey(const Key('consent.accept')));
+    await settle(tester);
+    final field = tester.getRect(find.byKey(const Key('consent.birthDate')));
+    expect(field.top, greaterThanOrEqualTo(0));
+    expect(field.bottom, lessThanOrEqualTo(568));
+    expect(h.backend.calls(P.legalConsent), 0);
+  });
+
+  testWidgets('new texts ended the AI consents too: they are offered again, whatever the app read before', (
+    tester,
+  ) async {
+    final (h, c) = await pumpSignedIn(tester, consentRequired: false, consents: consentsJson());
+    // Reads the consents: both in force. Opened and left as the app does it.
+    unawaited(c.read(routerProvider).push(AtlasRoutes.wardrobeAdd));
+    await settle(tester);
+    expect(h.backend.calls(P.consents), 1);
+    c.read(routerProvider).pop();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1)); // the page's way out is over
+    h.backend.script(P.consents, [JsonReply(200, consentsJson(ai: false, abroad: false))]);
+    h.backend.script(P.conversations, [JsonReply(403, errorBody('CONSENT_REQUIRED'))]);
+    await tap(tester, find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Stilist')));
+    expect(path(c), AtlasRoutes.consent);
+    expect(find.byKey(const Key('consent.aiProcessing')), findsOneWidget);
+    expect(find.byKey(const Key('consent.crossBorder')), findsOneWidget);
+  });
+
+  testWidgets('refused for a birth date the app did not know was missing: the date is asked for', (tester) async {
+    final (h, c) = await pumpSignedIn(tester, consentRequired: true, ageStatus: null);
+    expect(find.byKey(const Key('consent.birthDate')), findsNothing);
+    h.backend.script(P.me, [JsonReply(200, meJson(consentRequired: true, ageStatus: 'missing'))]);
+    h.backend.script(P.legalConsent, [
+      JsonReply(
+        400,
+        errorBody(
+          'VALIDATION_ERROR',
+          details: [
+            {'path': 'birthDate', 'message': 'Tug‘ilgan sanangizni kiriting.'},
+          ],
+        ),
+      ),
+    ]);
+    await tickConsent(tester);
+    await tap(tester, find.byKey(const Key('consent.accept')));
+    expect(path(c), AtlasRoutes.consent);
+    expect(find.byKey(const Key('consent.error')), findsOneWidget);
+    expect(find.byKey(const Key('consent.birthDate')), findsOneWidget);
   });
 
   testWidgets('no birth date in the account: it is asked for and sent with the acceptance and the consents', (
@@ -301,7 +361,7 @@ void main() {
   testWidgets('an account of someone under 18: only signing out and deleting it are offered', (tester) async {
     final (h, c) = await pumpSignedIn(tester, consentRequired: true, ageStatus: 'under_age');
     expect(path(c), AtlasRoutes.consent);
-    expect(find.text('Lookly 18 yoshdan kattalar uchun'), findsOneWidget);
+    expect(find.text('Lookly 18 yoshga to‘lganlar uchun'), findsOneWidget);
     expect(find.byKey(const Key('consent.accept')), findsNothing);
     expect(find.byKey(const Key('consent.birthDate')), findsNothing, reason: 'the date cannot be replaced here');
     expect(find.byKey(const Key('consent.delete')), findsOneWidget);
@@ -323,6 +383,7 @@ void main() {
     (390.0, 844.0, 47.0, 34.0, 1.6),
     (320.0, 568.0, 20.0, 0.0, 1.0),
     (320.0, 568.0, 20.0, 0.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 2.0),
   ]) {
     testWidgets('$w×$h at text $scale: nothing cut, every action reachable and ≥ 48 pt', (tester) async {
       tester.view.physicalSize = Size(w * 3, h * 3);

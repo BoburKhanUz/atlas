@@ -3511,7 +3511,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiConsentProcessing =>
-      'Я согласен(-на), чтобы фото моей одежды и мои сообщения стилисту обрабатывал ИИ-сервис.';
+      'Я согласен(-на), чтобы фото моей одежды, данные о моём гардеробе и стиле и мои сообщения стилисту обрабатывал ИИ-сервис.';
 
   @override
   String get aiConsentCrossBorder =>
@@ -3545,7 +3545,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get consentsIntro =>
-      'Каждое согласие даётся отдельно, и отозвать его можно в любой момент. Без обоих добавление одежды и стилист не работают.';
+      'Каждое согласие даётся отдельно, и отозвать его можно в любой момент. Если нет хотя бы одного, добавление одежды и стилист не работают.';
 
   @override
   String get consentsProcessingName => 'Обработка с помощью ИИ';
@@ -3571,7 +3571,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get consentsWithdrawMessage =>
-      'Добавление одежды и стилист перестанут работать. Гардероб и сохранённые образы останутся.';
+      'Добавление одежды и стилист перестанут работать, а образы будут подбираться без ИИ. Гардероб и сохранённые образы останутся.';
 
   @override
   String get consentsWithdraw => 'Отозвать';

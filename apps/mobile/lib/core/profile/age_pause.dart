@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show AppLifecycleListener, mustCallSuper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logging/app_log.dart';
@@ -19,13 +22,14 @@ class AgePause extends AsyncNotifier<bool> {
   SecureKeyValueStore get _store => ref.read(secureKeyValueStoreProvider);
   DateTime _now() => ref.read(birthDateClockProvider)().toUtc();
 
-  /// Set when a refusal could not be saved: it still holds in this run.
+  /// The refusal of this run: it holds even when it could not be saved.
   DateTime? _refusedAt;
 
   @override
   Future<bool> build() => _read();
 
-  /// Whether the pause runs now (read again: it ends while a screen is open).
+  /// Whether the pause runs now, by the clock: the screens that wait for its
+  /// end ask again ([RechecksAgePause]).
   Future<bool> active() async {
     final on = await _read();
     if (ref.mounted) state = AsyncData(on);
@@ -36,7 +40,8 @@ class AgePause extends AsyncNotifier<bool> {
     var at = _refusedAt;
     try {
       final raw = await _store.read(_key).timeout(const Duration(seconds: 5));
-      at = DateTime.tryParse(raw ?? '') ?? at;
+      final saved = DateTime.tryParse(raw ?? '');
+      if (saved != null && (at == null || saved.isAfter(at))) at = saved;
     } on Object catch (e) {
       AppLog.warn('age pause unreadable (${e.runtimeType})');
     }
@@ -60,3 +65,28 @@ class AgePause extends AsyncNotifier<bool> {
 }
 
 final agePauseProvider = AsyncNotifierProvider<AgePause, bool>(AgePause.new);
+
+/// For a screen the pause closes: it looks again when it opens and when the
+/// app comes back to the front, so the pause ends there after its 24 hours.
+mixin RechecksAgePause<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  late final AppLifecycleListener _resumes;
+
+  @override
+  @mustCallSuper
+  void initState() {
+    super.initState();
+    _resumes = AppLifecycleListener(onResume: _recheck);
+    unawaited(Future.microtask(_recheck));
+  }
+
+  void _recheck() {
+    if (mounted) unawaited(ref.read(agePauseProvider.notifier).active());
+  }
+
+  @override
+  @mustCallSuper
+  void dispose() {
+    _resumes.dispose();
+    super.dispose();
+  }
+}

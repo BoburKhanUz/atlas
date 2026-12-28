@@ -39,7 +39,9 @@ request. Decision record: [ADR 0024](../adr/0024-adults-only-and-purpose-consent
    it. No identity document is asked for and no admin sees the birth date. The app adds a
    neutral date field, one question whether a date under 18 is right, and a pause of 24
    hours on that phone after it is confirmed. The pause is a brake, not a check: clearing
-   the app's data ends it, and the server keeps no record of refused dates.
+   the app's data ends it, and the server keeps no record of refused dates. A phone
+   sign-in with a new number still makes an account before the date is asked for; without
+   an adult's date it stays at the consent step, where it can only be left or deleted.
 
 ### Consents
 
@@ -102,3 +104,17 @@ provider that counts its calls; the migration against a database at 00023.
 
 Every gate in `CLAUDE.md` for the server, the web and the app is green; both review axes
 and the security gate have no open blocking finding; CI is green on the pull request.
+
+## Where the work stands (2026-12-28, paused by the owner)
+
+Done: every slice, two reviews of the server part and two of the app part (0 blocking;
+the confirmed findings are fixed with tests), the five device journeys on a desktop build
+against the Go server (5 of 5), and the real-server app tests (62 of 64; the two
+"lost answer" stylist tests time out the same way without this change).
+
+Left, in this order:
+
+1. One complete run of the app suite on the last commit.
+2. Fresh runs of the Go suites (unit and integration, `-race -timeout 50m`) and the web
+   suites; the last ones passed at `54e3b95b`, and the server has not changed since.
+3. The pull request to `main` (no merge), its CI, and the report to the owner.

@@ -38,7 +38,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+class _RegisterScreenState extends ConsumerState<RegisterScreen> with RechecksAgePause {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -218,7 +218,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             filled: false,
             large: true,
             expand: true,
-            onPressed: busy ? null : () => context.go(AtlasRoutes.phoneSignIn),
+            // A new number makes an account at once, so it waits out the pause too.
+            onPressed: busy || paused ? null : () => context.go(AtlasRoutes.phoneSignIn),
           ),
         ],
         const SizedBox(height: AtlasSpacing.sm),

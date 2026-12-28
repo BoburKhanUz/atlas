@@ -42,6 +42,21 @@ void main() {
     expect(status(tester, 'crossBorder'), '2026-yil 20-dekabr qaytarib olingan');
   });
 
+  testWidgets('withdrawn on another device since it was read: opening the page shows it', (tester) async {
+    final app = await open(tester, [
+      JsonReply(200, consentsJson()),
+      JsonReply(200, consentsJson(ai: false, withdrawnAt: '2026-12-28T07:00:00.000Z')),
+    ]);
+    expect(app.h.backend.calls(P.consents), 1);
+    expect(on(tester, 'aiProcessing'), isTrue);
+    app.router.go(AtlasRoutes.profile);
+    await app.settle();
+    app.router.go(AtlasRoutes.profileConsents);
+    await app.settle();
+    expect(app.h.backend.calls(P.consents), 2);
+    expect(on(tester, 'aiProcessing'), isFalse);
+  });
+
   testWidgets('withdrawing asks first; "Bekor qilish" sends nothing', (tester) async {
     final app = await open(tester, [JsonReply(200, consentsJson())]);
     app.h.backend.script(P.consent('ai_processing'), [

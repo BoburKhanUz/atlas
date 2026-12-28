@@ -2,6 +2,7 @@ import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import 'app_harness.dart';
@@ -9,6 +10,8 @@ import 'app_harness.dart';
 /// A photo goes to the AI service only with both AI consents: they are asked
 /// for before the photo is taken, and again when the server says one is gone.
 void main() {
+  setUpAll(loadAppFonts);
+
   Finder key(String k) => find.byKey(Key(k));
   final sheet = key('aiConsent.sheet');
   Future<void> tick(App app, String name) =>
@@ -78,6 +81,55 @@ void main() {
     expect(key('aiConsent.error'), findsOneWidget);
     expect(sheet, findsOneWidget);
     expect(key('add.upload'), findsNothing);
+  });
+
+  testWidgets('the texts changed after they were loaded: the box is ticked again for the new ones', (tester) async {
+    final app = await openAdd(tester, consentsJson(abroad: false));
+    app.h.backend.script(P.consent('cross_border'), [
+      JsonReply(
+        400,
+        errorBody(
+          'VALIDATION_ERROR',
+          details: [
+            {'path': 'acceptedLegalVersion', 'message': 'Hujjatlar yangilandi.'},
+          ],
+        ),
+      ),
+      JsonReply(200, consentsJson()),
+    ]);
+    await app.tap(key('add.gallery'));
+    await tick(app, 'crossBorder');
+    await app.tap(key('aiConsent.agree'));
+    expect(key('aiConsent.error'), findsOneWidget);
+    await app.tap(key('aiConsent.agree'));
+    expect(app.h.backend.calls(P.consent('cross_border')), 1, reason: 'the old tick does not cover the new texts');
+    await tick(app, 'crossBorder');
+    await app.tap(key('aiConsent.agree'));
+    expect(app.h.backend.calls(P.consent('cross_border')), 2);
+  });
+
+  testWidgets('the sheet at 320×568 and text 2.0: every action reachable and ≥ 48 pt, a missed box shown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await openAdd(tester, consentsJson(ai: false, abroad: false));
+    await app.tap(key('add.gallery'));
+    expect(tester.takeException(), isNull);
+    for (final name in ['aiProcessing', 'crossBorder', 'privacy', 'agree', 'notNow']) {
+      final f = key('aiConsent.$name');
+      await tester.ensureVisible(f);
+      await tester.pump();
+      expect(tester.getRect(f).height, greaterThanOrEqualTo(48), reason: name);
+      expect(tester.getRect(f).bottom, lessThanOrEqualTo(568), reason: '$name ${tester.getRect(f)}');
+    }
+    await app.tap(key('aiConsent.agree'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Davom etish uchun belgilang.'), findsNWidgets(2));
+    expect(tester.getRect(key('aiConsent.aiProcessing')).top, inInclusiveRange(0, 568 - 48));
   });
 
   testWidgets('withdrawn on another device: the server refuses, the photo is kept, "Qayta urinish" asks first', (
