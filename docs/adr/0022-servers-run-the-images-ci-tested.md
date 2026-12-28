@@ -34,6 +34,13 @@ GitHub reaches a server with one SSH key that can run one command
    branch ended with success, downloads the artifact of that very run by its id, compares
    the sha256, and only then opens SSH. Its steps are a script with tests
    (`deploy/github-deploy.sh`).
+   One failed run is accepted too (2026-12-28, approved by the owner): the one where GitHub
+   had no Mac for an iOS job, which it reports as a failed run with that job cancelled, no
+   runner and no step. The two iOS jobs test the iPhone app, not the server's images. All
+   other jobs must be green, the list must be exactly CI's, and an iOS job that started and
+   did not pass still stops the deployment, also when a re-run of it then found no Mac.
+   The run's log warns that the iPhone app of that commit is not tested: an app release
+   needs its own green iOS jobs (`lookly-release`).
 
 ### The server's requests
 

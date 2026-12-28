@@ -2,8 +2,9 @@
 # The steps of the Deploy workflow (.github/workflows/deploy.yml), on GitHub's
 # runner; the server's half is deploy/remote-deploy.sh (ADR 0022).
 #   github-deploy.sh request   the run's inputs are valid
-#   github-deploy.sh images    CI passed on this commit; the images that very run
-#                              tested, downloaded and checked
+#   github-deploy.sh images    CI passed on this commit (but for an iOS job GitHub
+#                              had no Mac for); the images that very run tested,
+#                              downloaded and checked
 #   github-deploy.sh server    over SSH: load and deploy, or rollback
 #   github-deploy.sh health    the server answers with the expected version
 # Environment: ACTION (deploy, rollback), COMMIT (a rollback's), TARGET (staging,
@@ -40,6 +41,60 @@ archive_sum() {
   got=${got%% *}
   [[ $want == "$got" && $name == "${archive##*/}" ]] || return 1
   printf '%s\n' "$got"
+}
+
+# CI's jobs by the names GitHub shows, .github/workflows/ci.yml's own
+# (github-deploy-test.sh compares them), and the two that need a Mac.
+ci_jobs='web (lint, typecheck, test, build)
+e2e (playwright)
+dart client from OpenAPI (non-blocking)
+docker (images, the stack through Caddy, compose config)
+ops (deployment command, backup scripts)
+secret-scan (gitleaks)
+api (Go: generate, vet, staticcheck, test, integration, vulncheck)
+repo-rules (workflow lint, zizmor, skills)
+monitor (shellcheck, tests)
+mobile (format, analyze, test, debug APK, API client drift)
+ios (simulator build, native tests)
+journeys-android (emulator, five journeys against Go)
+journeys-ios (simulator, five journeys against Go)'
+mac_jobs='ios (simulator build, native tests)
+journeys-ios (simulator, five journeys against Go)'
+
+# only_macs_missing <run> <attempt>: the run failed only because GitHub found no
+# Mac for an iOS job. GitHub reports such a job as cancelled, with no runner and
+# no step, and its run as failed. Nothing of iOS is in the server's images, so
+# they may be deployed. Everything else is refused: an iOS job that started and
+# did not pass (in an earlier attempt too: a re-run that finds no Mac must not
+# hide it), any other job that is not green, a job missing, unknown or there
+# twice, and an answer that does not hold all this.
+only_macs_missing() {
+  local jobs verdict
+  jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?filter=all&per_page=100") ||
+    fail "CI on $commit did not pass, and GitHub did not list its jobs; run Deploy again."
+  verdict=$(jq -r --argjson run "$1" --argjson attempt "$2" --arg sha "$commit" --arg all "$ci_jobs" --arg macs "$mac_jobs" '
+    ($all | split("\n") | sort) as $all | ($macs | split("\n")) as $macs
+    | def green: .status == "completed" and .conclusion == "success";
+      def unstarted: .status == "completed" and .conclusion == "cancelled" and .steps == [] and .runner_id == 0
+        and (.name | IN($macs[]));
+      def names: map(.name) | unique | join("; ");
+    if (.jobs | type) != "array" or .total_count != (.jobs | length)
+      or any(.jobs[]; .run_id != $run or .head_sha != $sha or (.run_attempt | IN(range(1; $attempt + 1)) | not))
+    then "GitHub did not list all its jobs"
+    else (.jobs | map(select(.run_attempt == $attempt))) as $last
+    | ($last | map(select(green | not))) as $missing
+    | (.jobs | map(select((.name | IN($missing[].name)) and (green or unstarted | not)))) as $failed
+    | if ($last | map(.name) | sort) != $all then "its jobs are not the ones CI has"
+      elif any($missing[]; unstarted | not) then "not green: " + ($missing | map(select(unstarted | not)) | names)
+      elif $failed != [] then "failed in an earlier attempt: " + ($failed | names)
+      elif $missing == [] then "every job is green, but the run is not"
+      else "no Mac: " + ($missing | names) end
+    end' <<<"$jobs") ||
+    fail "CI on $commit did not pass, and GitHub's list of its jobs could not be read; run Deploy again."
+  # One line: an answer of two parts must not pass by its first.
+  [[ $verdict == "no Mac: "* && $verdict != *$'\n'* ]] ||
+    fail "CI on $commit ($GITHUB_REF_NAME) did not pass (${verdict//$'\n'/; }); deploy a commit with green CI."
+  echo "::warning::GitHub had no Mac for: ${verdict#no Mac: }. Every other CI job passed on $commit, so the server can be deployed; the iPhone app of this commit is NOT tested."
 }
 
 no_secrets() {
@@ -116,15 +171,21 @@ case ${1:-} in
         elif .head_sha != $sha or .head_branch != $branch or .event != "push" then "none"
         elif .status != "completed" then "running"
         elif .conclusion == "success" then "success \(.id)"
+        elif .conclusion == "failure" then "failure \(.id) \(.run_attempt)"
         else .conclusion end' <<<"$answer")
     case $run in
       "success "*) run=${run#success } ;;
+      "failure "*)
+        read -r _ run attempt <<<"$run"
+        [[ $run =~ ^[0-9]+$ && $attempt =~ ^[0-9]+$ ]] || fail "GitHub gave no usable id of the CI run on $commit."
+        only_macs_missing "$run" "$attempt"
+        ;;
       running) fail "CI is still running on $commit; wait until it is green, then run Deploy again." ;;
       none) fail "CI has not run on $commit ($GITHUB_REF_NAME)." ;;
       *) fail "CI on $commit ($GITHUB_REF_NAME) ended '$run', not success; deploy a commit with green CI." ;;
     esac
     [[ $run =~ ^[0-9]+$ ]] || fail "GitHub named no CI run for $commit."
-    echo "CI passed on $commit (run $run)"
+    echo "The images are those of CI run $run on $commit"
     # By the id of the run just checked, so no other run's images can come.
     gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "images-$commit" --dir "$RUNNER_TEMP/images" ||
       fail "The images of $commit are not in CI run $run (they are kept for 30 days). Push a new commit to the branch, wait until its CI is green, then run Deploy. (Only for a run younger than 30 days can GitHub also do Re-run all jobs.) Nothing was sent to the server."

@@ -20,12 +20,18 @@ check() {
   fi
 }
 mkdir "$tmp/fake"
-# run.json is the API's answer; artifact/ is what the download gives.
+# run.json and jobs.json are the API's answers (the commit's CI run, that run's
+# jobs); artifact/ is what the download gives.
 cat >"$tmp/fake/gh" <<'EOF2'
 #!/usr/bin/env bash
 echo "gh $*" >>"$T/calls"
 case "$1" in
-  api) [[ ! -e $T/api-fails ]] && cat "$T/run.json" ;;
+  api)
+    case "$2" in
+      */actions/runs/4242/jobs\?filter=all\&per_page=100) [[ ! -e $T/jobs-fail ]] && cat "$T/jobs.json" ;;
+      */actions/workflows/ci.yml/runs\?*) [[ ! -e $T/api-fails ]] && cat "$T/run.json" ;;
+      *) exit 1 ;;
+    esac ;;
   run)
     while [[ $1 != --dir ]]; do shift; done
     [[ -d $T/artifact ]] || { echo "no valid artifacts found to download" >&2; exit 1; }
@@ -67,7 +73,29 @@ calls() { diff <(printf '%s\n' "$@") <(grep -v '^gh api\|^curl' "$tmp/calls"); }
 no_ssh() { ! grep -q '^ssh' "$tmp/calls"; }
 ci_run() { # ci_run <status> <conclusion> [<head_sha>] [<branch>] [<event>]
   jq -n --arg s "$1" --arg c "$2" --arg h "${3:-$sha}" --arg b "${4:-main}" --arg e "${5:-push}" \
-    '{workflow_runs: [{id: 4242, status: $s, conclusion: $c, head_sha: $h, head_branch: $b, event: $e}]}' >"$tmp/run.json"
+    '{workflow_runs: [{id: 4242, run_attempt: 3, status: $s, conclusion: $c, head_sha: $h, head_branch: $b, event: $e}]}' >"$tmp/run.json"
+}
+# The jobs of .github/workflows/ci.yml, by the names GitHub shows.
+ci_jobs=$(sed -n '/^jobs:/,$p' "$here/../.github/workflows/ci.yml" | sed -nE 's/^    name: "?([^"]*)"?$/\1/p')
+ios='ios (simulator build, native tests)'
+journeys_ios='journeys-ios (simulator, five journeys against Go)'
+# jobs [<jq filter>]: the jobs of that run's last attempt, every one green, then
+# changed by the filter. job("<name>"), ios and journeys_ios are one of them;
+# unstarted is what GitHub answers for a job it found no runner for (runs
+# 52122432864, 52130114785); before(<name>; <change>) adds the attempt before the
+# last, where only that job was not green (GitHub lists every job of each attempt).
+jobs() {
+  jq -R . <<<"$ci_jobs" | jq -s --arg sha "$sha" --arg ios "$ios" --arg journeys_ios "$journeys_ios" '
+    def job(name): .jobs[] | select(.name == name);
+    def ios_name: $ios;
+    def ios: job($ios);
+    def journeys_ios: job($journeys_ios);
+    def unstarted: .conclusion = "cancelled" | .steps = [] | .runner_id = 0 | .runner_name = "";
+    def before(name; change): .jobs += [.jobs[] | . + {run_attempt: 2, conclusion: "success", runner_id: 7,
+      steps: [{name: "Set up job"}]} | if .name == name then change else . end] | .total_count = (.jobs | length);
+    {total_count: length, jobs: map({name: ., run_id: 4242, run_attempt: 3, head_sha: $sha, status: "completed", conclusion: "success",
+      runner_id: 7, runner_name: "GitHub Actions 7", steps: [{name: "Set up job", conclusion: "success"}]})}
+    | '"${1:-.}" >"$tmp/jobs.json"
 }
 artifact() {
   rm -rf "$tmp/artifact" "$tmp/runner"
@@ -95,6 +123,7 @@ artifact
 check "a green run: its images are downloaded and verified" step images
 check "... by that run's id and the commit's name" calls "gh run download 4242 --repo example/lookly --name images-$sha --dir $tmp/runner/images"
 check "... asking for the last push run of this commit on this branch" grep -qF "head_sha=$sha&event=push&branch=main&per_page=1" "$tmp/calls"
+jobs '(job("web (lint, typecheck, test, build)") | .conclusion) = "failure"'
 for state in "completed failure" "completed cancelled" "in_progress null"; do
   # shellcheck disable=SC2086
   ci_run $state
@@ -102,6 +131,75 @@ for state in "completed failure" "completed cancelled" "in_progress null"; do
   check "CI is '$state': stopped before any download" stops images
   check "... nothing downloaded" sh -c "! grep '^gh run' '$tmp/calls'"
 done
+
+echo "== a run that failed only because GitHub had no Mac for an iOS job"
+check "the script knows every job of ci.yml, by its name" diff <(sort <<<"$ci_jobs") \
+  <(sed -n "/^ci_jobs='/,/'\$/p" "$here/github-deploy.sh" | sed "s/^ci_jobs='//; s/'\$//" | sort)
+ci_run completed failure
+for both in ios journeys_ios 'ios, journeys_ios'; do
+  jobs "($both) |= unstarted"
+  artifact
+  check "$both never started, the other jobs green: accepted" step images
+  check "... with that run's own images" calls "gh run download 4242 --repo example/lookly --name images-$sha --dir $tmp/runner/images"
+  check "... and a warning that iOS was not checked" grep -q '^::warning::.*ios (sim\|^::warning::.*journeys-ios (sim' "$tmp/out"
+done
+check "... which names both jobs" sh -c "grep '^::warning::' '$tmp/out' | grep -F '$ios' | grep -qF '$journeys_ios'"
+jobs 'ios |= unstarted | before(ios_name; unstarted)'
+artifact
+check "no Mac in the attempt before either: accepted" step images
+jobs 'ios |= unstarted | before("mobile (format, analyze, test, debug APK, API client drift)"; .conclusion = "failure")'
+artifact
+check "a server job that failed before and is green now: accepted" step images
+refused() { # refused <what> <jq filter on the jobs>
+  jobs "$2"
+  artifact
+  check "$1: stopped" stops images
+  check "... nothing downloaded" sh -c "! grep '^gh run' '$tmp/calls'"
+}
+refused "iOS failed" '(ios | .conclusion) = "failure"'
+check "... naming the job" says "(not green: $ios)"
+refused "one iOS job never started, the other failed" 'journeys_ios |= unstarted | (ios | .conclusion) = "failure"'
+refused "iOS failed, and its re-run found no Mac" 'ios |= unstarted | before(ios_name; .conclusion = "failure")'
+check "... saying so" says "failed in an earlier attempt: $ios"
+refused "iOS was cancelled at work, and its re-run found no Mac" 'ios |= unstarted | before(ios_name; .conclusion = "cancelled")'
+refused "a re-run started meanwhile" 'ios |= unstarted | before(ios_name; .) | .jobs[-1].run_attempt = 4'
+refused "iOS cancelled after it had started" '(ios | .conclusion) = "cancelled"'
+refused "iOS cancelled with a runner but no steps" 'ios |= (unstarted | .runner_id = 7)'
+refused "iOS cancelled, its steps not told" 'ios |= (unstarted | del(.steps))'
+refused "iOS cancelled, its runner not told" 'ios |= (unstarted | del(.runner_id))'
+refused "iOS timed out" 'ios |= (unstarted | .conclusion = "timed_out")'
+refused "iOS skipped" 'ios |= (unstarted | .conclusion = "skipped")'
+refused "iOS queued again" 'ios |= (unstarted | .status = "queued")'
+refused "a server job running again" 'ios |= unstarted | (job("e2e (playwright)") | .status) = "in_progress"'
+refused "iOS running again" 'ios |= (.status = "in_progress" | .conclusion = null)'
+while IFS= read -r name; do
+  [[ $name != "$ios" && $name != "$journeys_ios" ]] || continue
+  refused "no Mac, and '$name' failed" "ios |= unstarted | (job(\"$name\") | .conclusion) = \"failure\""
+  refused "'$name' itself never started" "job(\"$name\") |= unstarted"
+done <<<"$ci_jobs"
+refused "a job is missing" 'ios |= unstarted | .jobs |= map(select(.name | startswith("api") | not)) | .total_count = (.jobs | length)'
+refused "a job nobody knows" 'ios |= unstarted | .jobs += [.jobs[0] | .name = "new"] | .total_count = (.jobs | length)'
+refused "a job twice, once failed" 'ios |= unstarted | .jobs += [.jobs[0] | .conclusion = "failure"] | .total_count = (.jobs | length)'
+refused "a job twice, both green" 'ios |= unstarted | .jobs += [.jobs[0]] | .total_count = (.jobs | length)'
+refused "two answers in one" '(ios |= unstarted), (.jobs[0].conclusion = "failure")'
+refused "not all jobs listed" 'ios |= unstarted | .total_count += 1'
+refused "jobs of another commit" 'ios |= unstarted | .jobs[0].head_sha = "x"'
+refused "jobs of another run" 'ios |= unstarted | .jobs[0].run_id = 1'
+refused "every job green in a run that failed" .
+refused "no jobs" '{total_count: 0, jobs: []}'
+refused "an answer that is not the jobs" '{message: "x"}'
+echo 'not JSON' >"$tmp/jobs.json"
+check "an answer that is not JSON: stopped" stops images
+jobs 'ios |= unstarted'
+touch "$tmp/jobs-fail"
+check "GitHub does not list the jobs: stopped" stops images
+rm "$tmp/jobs-fail"
+ci_run completed cancelled
+check "a run somebody cancelled is refused, whatever its jobs say" stops images
+ci_run completed timed_out
+check "... and one that timed out" stops images
+
+echo "== no run to take the images from"
 echo '{"workflow_runs": []}' >"$tmp/run.json"
 check "no CI run: stopped" stops images
 ci_run completed success "$old"

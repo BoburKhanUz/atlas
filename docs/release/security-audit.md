@@ -99,7 +99,7 @@ is left as it is (owner decision A1).
 |---|---|---|---|
 | No secret in the repository, logs or artifacts | yes | committed config is `development.json` (refused in release) and examples with empty secrets; the deploy key is never printed | gitleaks in CI (`ci.yml:217-231`) |
 | Least-privilege permissions, pinned actions, no `pull_request_target` | yes | every workflow; actions pinned by SHA; `persist-credentials: false` | actionlint v1.7.7 and zizmor: 0 findings |
-| Deploy environment protection | partly verified | manual start only, green CI on the exact commit, host key pinned, forced command on the server; the GitHub environment's reviewers could not be read through the proxy | the owner checks the `server` environment in GitHub settings |
+| Deploy environment protection | partly verified | manual start only, green CI on the exact commit (but for an iOS job GitHub had no Mac for: ADR 0022), host key pinned, forced command on the server; the GitHub environment's reviewers could not be read through the proxy | the owner checks the `server` environment in GitHub settings |
 
 ## Release gates
 
