@@ -117,7 +117,7 @@ void main() {
     expect(_key('color.disabled'), findsOneWidget);
   });
 
-  testWidgets('switched off or on while the delete runs: its outcome is said only when it is known', (tester) async {
+  testWidgets('switched off while the delete runs: its outcome is said only when it is known', (tester) async {
     for (final fails in [false, true]) {
       final t = _App(tester);
       final gate = Completer<void>();

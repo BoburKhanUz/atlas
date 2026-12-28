@@ -42,7 +42,7 @@ Future<void> main() async {
   // Crashes outside Dart that ended an earlier run.
   if (Platform.isAndroid) unawaited(crashes.reportAndroidCrashes(const MethodChannelAndroidCrashRecords()));
   // A selfie Android kept when it stopped the app over the camera.
-  unawaited(PlatformPhotoPicker().discardLostSelfie());
+  unawaited(PlatformPhotoPicker().discardLostSelfieAtStart());
   AppLog.info('Lookly starting (${config.environment.name})');
   // The look chosen in the profile, read before the first frame (bounded):
   // the app opens in it instead of flashing the phone's look first.

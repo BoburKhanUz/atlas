@@ -40,8 +40,10 @@ measures are not a claim of legal compliance.
   consent) does not exist before stage B.
 - The admin's switch counts only when stored as on; unknown is off, and so is a policy
   that cannot be read (an earlier good read does not keep it on). Where the flag is 0 it
-  is stored and shown as off, whatever is sent, and the panel says why: one left on from
-  before does not come back when the flag is set.
+  is stored and shown as off, whatever is sent, and the panel says why. A stored "on" from
+  before stage A stays in the database until the switches are next saved, so it would count
+  again if the flag were set first; stage B deletes it before any deployed server can set
+  the flag.
 - Off means: the analysis and the read answer `FEATURE_DISABLED` before the body is read;
   the profile's colour fields read as null and cannot be set; outfits, the buying advisor
   and new reports do not use a saved profile. Deleting always works.

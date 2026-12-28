@@ -247,6 +247,33 @@ void main() {
       expect(exists(shirt), isTrue);
     });
 
+    test('at the start: handed over late, it is deleted by the second try; one being taken is left alone', () async {
+      final platform = PlatformPhotoPicker(picker, true, mark);
+      const again = Duration(milliseconds: 20);
+      mark.on = true;
+      final kept = copy('late.jpg', 5);
+      final start = platform.discardLostSelfieAtStart(again: again);
+      await pumpEventQueue();
+      expect(mark.on, isTrue);
+      picker.lost = LostDataResponse(file: kept, type: RetrieveType.image);
+      await start;
+      expect(exists(kept), isFalse);
+      expect(mark.on, isFalse);
+
+      picker.lost = LostDataResponse.empty();
+      final live = copy('live.jpg', 6);
+      final other = PlatformPhotoPicker(picker, true, mark);
+      final second = other.discardLostSelfieAtStart(again: again);
+      await pumpEventQueue();
+      picker.open = (_, _) async {
+        picker.lost = LostDataResponse(file: live, type: RetrieveType.image);
+        await second;
+        expect(exists(live), isTrue, reason: 'being taken now');
+        return live;
+      };
+      expect((await platform.pick(PhotoSource.camera, selfie: true))?.bytes, [6, 6, 6]);
+    });
+
     test('a mark that cannot be kept: no selfie is taken; a lost photo counts as one', () async {
       mark.broken = true;
       final platform = PlatformPhotoPicker(picker, true, mark);

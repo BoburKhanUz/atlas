@@ -81,6 +81,7 @@ class PlatformPhotoPicker implements PhotoPicker {
     await _mark(selfie: selfie);
     final XFile? file;
     try {
+      if (selfie) _takingSelfie = true;
       file = await _picker.pickImage(
         source: source == PhotoSource.camera ? ImageSource.camera : ImageSource.gallery,
         preferredCameraDevice: selfie ? CameraDevice.front : CameraDevice.rear,
@@ -91,10 +92,26 @@ class PlatformPhotoPicker implements PhotoPicker {
       rethrow;
     } finally {
       // Answered in this run: nothing is left to recover.
-      if (selfie) await _unmark();
+      if (selfie) {
+        _takingSelfie = false;
+        await _unmark();
+      }
     }
     if (file == null) return null;
     return _read(file);
+  }
+
+  /// Whether a selfie is being taken in this run (its page has its own
+  /// [PlatformPhotoPicker]): that one is not lost.
+  static bool _takingSelfie = false;
+
+  /// [discardLostSelfie] at the start of the app, and once more [again]
+  /// later: Android hands a camera photo over only after it has looked it
+  /// through, which may be after the first try.
+  Future<void> discardLostSelfieAtStart({Duration again = const Duration(seconds: 5)}) async {
+    await discardLostSelfie();
+    await Future<void>.delayed(again);
+    if (!_takingSelfie) await discardLostSelfie();
   }
 
   /// Deletes, unread, a selfie Android kept from an earlier run: at the
@@ -107,10 +124,11 @@ class PlatformPhotoPicker implements PhotoPicker {
       final lost = await _picker.retrieveLostData();
       final files = lost.files ?? [?lost.file];
       if (files.isEmpty) return;
+      var deleted = true;
       for (final file in files) {
-        await _delete(file);
+        deleted = await _delete(file) && deleted;
       }
-      AppLog.info('a lost selfie was deleted');
+      if (deleted) AppLog.info('a lost selfie was deleted');
       await _unmark();
     } on Object catch (e) {
       AppLog.warn('no lost selfie looked for (${e.runtimeType})');
@@ -203,11 +221,14 @@ Future<PickedPhoto> _readAndDelete(XFile file) async {
   }
 }
 
-Future<void> _delete(XFile file) async {
+/// False when the file could not be deleted (logged).
+Future<bool> _delete(XFile file) async {
   try {
     await File(file.path).delete();
+    return true;
   } on Object catch (e) {
-    AppLog.info('picker temp file not deleted (${e.runtimeType})');
+    AppLog.warn('picker temp file not deleted (${e.runtimeType})');
+    return false;
   }
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
@@ -8,6 +9,7 @@ import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
@@ -15,6 +17,7 @@ import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
+import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
 import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
@@ -54,6 +57,15 @@ class ScalingCompressor implements ImageCompressor {
     }
     return withDeviceMetadata(withFrameSize(fixtureBytes('plain_landscape.jpg'), w, h));
   }
+}
+
+/// Deletes once [answer] is in, whatever happens to the session meanwhile.
+class _DeletesWhen extends ColorProfileRepository {
+  _DeletesWhen(this.answer, super._client);
+  final Future<void> answer;
+
+  @override
+  Future<void> delete() => answer;
 }
 
 class Profile {
@@ -854,6 +866,126 @@ void main() {
         expect(now().status, ColorProfileStatus.ready);
       },
     );
+
+    group('while the delete runs', () {
+      const on = AppFeatures(colorProfile: true);
+
+      /// The colour profile open, its delete sent and waiting for [answer].
+      Future<(Profile, Future<void>)> deleting(
+        Future<JsonReply> Function() answer, {
+        required bool colorProfile,
+        List<Override> extra = const [],
+      }) async {
+        final p = Profile(colorProfile: colorProfile, extra: extra);
+        p.h.backend.handlers[P.colorProfile] = (r) async =>
+            r.method == 'GET' ? JsonReply(200, analysedJson()) : await answer();
+        await p.start();
+        p.c.listen(colorProfileProvider, (_, _) {});
+        for (var i = 0; i < 20 && p.c.read(colorProfileProvider).status != ColorProfileStatus.ready; i++) {
+          await pumpEventQueue();
+        }
+        final done = p.c.read(colorProfileProvider.notifier).delete();
+        await pumpEventQueue();
+        expect(p.c.read(colorProfileProvider).deleting, isTrue);
+        return (p, done);
+      }
+
+      test(
+        'switched on: still being deleted; then "not analysed", or on a failure an error whose retry reads it',
+        () async {
+          for (final fails in [false, true]) {
+            final gate = Completer<JsonReply>();
+            final (p, done) = await deleting(() => gate.future, colorProfile: false);
+            p.c.read(featureSwitchesProvider.notifier).apply(on);
+            await pumpEventQueue();
+            expect(p.c.read(colorProfileProvider).deleting, isTrue, reason: 'the server has not answered');
+            gate.complete(fails ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, {'ok': true}));
+            await done;
+            final s = p.c.read(colorProfileProvider);
+            expect(s.deleting, isFalse);
+            expect(p.h.backend.to(P.colorProfile).map((r) => r.method), ['DELETE']);
+            if (!fails) {
+              expect(s.status, ColorProfileStatus.ready);
+              expect(s.current, isA<NotAnalysed>());
+              continue;
+            }
+            expect(s.status, ColorProfileStatus.failed);
+            expect(s.failure, isNotNull);
+            await p.c.read(colorProfileProvider.notifier).refresh();
+            expect(p.c.read(colorProfileProvider).current, isA<Analysed>());
+          }
+        },
+      );
+
+      test('another account signs in: the outcome of the first one\'s delete is not shown to it', () async {
+        for (final fails in [false, true]) {
+          // The answer arrives although the sign-out cancels requests.
+          final gate = Completer<void>();
+          final (p, done) = await deleting(
+            () async => JsonReply(200, {'ok': true}),
+            colorProfile: true,
+            extra: [
+              colorProfileRepositoryProvider.overrideWith(
+                (ref) => _DeletesWhen(gate.future, ref.watch(atlasApiClientProvider)),
+              ),
+            ],
+          );
+          p.h.backend.script(P.logout, [
+            JsonReply(200, {'ok': true}),
+          ]);
+          p.h.backend.script(P.login, [
+            JsonReply(200, {
+              ...pairJson(2),
+              'user': {...sessionUserJson(), 'id': 'u2'},
+            }),
+          ]);
+          await p.h.session.logout();
+          await p.h.session.login(email: 'b@test.local', password: 'password123');
+          for (var i = 0; i < 20 && p.c.read(colorProfileProvider).current is! Analysed; i++) {
+            await pumpEventQueue();
+          }
+          fails ? gate.completeError(StateError('late')) : gate.complete();
+          await done;
+          await pumpEventQueue();
+          final s = p.c.read(colorProfileProvider);
+          expect(s.current, isA<Analysed>(), reason: 'its own profile');
+          expect(s.failure, isNull);
+          expect(s.deleting, isFalse);
+        }
+      });
+    });
+
+    test('a read that began before the delete does not bring the profile back', () async {
+      final p = Profile();
+      final slow = Completer<JsonReply>();
+      var reads = 0;
+      p.h.backend.handlers[P.colorProfile] = (r) async => switch (r.method) {
+        'GET' => ++reads == 1 ? await slow.future : JsonReply(200, analysedJson()),
+        _ => JsonReply(200, {'ok': true}),
+      };
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      ColorProfileViewState now() => p.c.read(colorProfileProvider);
+      final switches = p.c.read(featureSwitchesProvider.notifier);
+      for (var i = 0; i < 20 && reads == 0; i++) {
+        await pumpEventQueue();
+      }
+      switches.apply(AppFeatures.defaults);
+      await pumpEventQueue();
+      expect(now().status, ColorProfileStatus.ready);
+      await p.c.read(colorProfileProvider.notifier).delete();
+      switches.apply(const AppFeatures(colorProfile: true));
+      for (var i = 0; i < 20 && reads < 2; i++) {
+        await pumpEventQueue();
+      }
+      p.h.backend.handlers[P.colorProfile] = (_) => JsonReply(200, notAnalysedJson());
+      await pumpEventQueue();
+      await p.c.read(colorProfileProvider.notifier).refresh();
+      expect(now().current, isA<NotAnalysed>());
+      slow.complete(JsonReply(200, analysedJson()));
+      await pumpEventQueue();
+      expect(now().current, isA<NotAnalysed>());
+    });
 
     test('a read refused FEATURE_DISABLED switches the section off: no error, nothing asked again', () async {
       final p = Profile();

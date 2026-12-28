@@ -52,8 +52,13 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   /// [build] runs again meanwhile (switched off or on).
   String? _deletingFor;
 
+  /// Goes up whenever what is being read no longer counts (a new [build],
+  /// a delete): a read that began before it must not show its answer.
+  int _generation = 0;
+
   @override
   ColorProfileViewState build() {
+    _generation++;
     final user = ref.watch(authStateProvider.select((s) => s.user?.id));
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     // A profile refused as Premium-only is read again once Premium is on (B11).
@@ -102,6 +107,7 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
     final user = ref.read(authStateProvider).user?.id;
     final wasOn = _on;
     _deletingFor = user;
+    _generation++;
     state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before, deleting: true, lock: lock);
     try {
       await ref.read(colorProfileRepositoryProvider).delete();
@@ -163,14 +169,15 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   };
 
   Future<void> _load() async {
+    if (!ref.mounted || !_on || _deletingFor != null) return; // changed before the read began
+    final generation = _generation;
     try {
-      if (!ref.mounted || !_on) return; // switched off before the read began
       final c = await ref.read(colorProfileRepositoryProvider).current();
-      if (!ref.mounted || !_on) return;
+      if (!ref.mounted || !_on || generation != _generation) return;
       state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(c));
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted || !_on) return;
+      if (!ref.mounted || !_on || generation != _generation) return;
       AppLog.info('colour profile not loaded: ${f.describe()}');
       if (f case ApiHttpFailure(code: ApiErrorCode.featureDisabled)) {
         // Switched off since the app last asked: [build] runs again.

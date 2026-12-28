@@ -5,8 +5,10 @@
 //
 // It fails open: when the settings cannot be read, the last good snapshot
 // stays in force (stale); when none was ever read, nothing is refused and
-// maintenance is off (unavailable). Both states are shown in the admin
-// panel and logged once per change, never once per request.
+// maintenance is off (unavailable). The colour profile alone fails closed:
+// it is on only in a snapshot that was read (docs/ai/color-profile.md). Both
+// states are shown in the admin panel and logged once per change, never once
+// per request.
 package apppolicy
 
 import (
@@ -39,7 +41,8 @@ type State string
 const (
 	// OK: the last read succeeded.
 	OK State = "ok"
-	// Stale: the last read failed; the last good policy is in force.
+	// Stale: the last read failed; the last good policy is in force, with
+	// the colour profile off.
 	Stale State = "stale"
 	// Unavailable: no read has succeeded since the start; nothing is
 	// refused and maintenance is off.
