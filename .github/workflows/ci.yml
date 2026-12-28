@@ -542,22 +542,32 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          # Gradle's downloads (plugins, Kotlin, AndroidX) are cached: Maven
-          # Central rate-limits runners (HTTP 429 failed this build twice on
-          # 2026-11-25 with no code change). The key includes pubspec.lock:
-          # a Flutter plugin brings its own Gradle build (url_launcher's Kotlin
-          # plugin), and a cache that is hit is never saved again, so without
-          # it every run downloaded those again (HTTP 429 on 2026-12-03).
-          cache: gradle
-          cache-dependency-path: |
-            apps/mobile/android/**/*.gradle*
-            apps/mobile/android/**/gradle-wrapper.properties
-            apps/mobile/pubspec.lock
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        id: flutter
         with:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+      - name: Gradle's cache
+        # Maven Central rate-limits runners (HTTP 429 failed this job on 2026-11-25,
+        # 2026-12-03 and 2026-12-27 with no code change), so its files are kept.
+        # A cache that was found is never saved again: the key names all that
+        # decides what Gradle downloads (Flutter's version, its plugins in
+        # pubspec.lock, the Gradle files), and after a change the newest cache
+        # there is (or setup-java's, used until 2026-12-28) is the start.
+        # Only this job saves: its APK holds every processor type. journeys-android
+        # downloads less and is done first, so with one key for both its smaller
+        # cache was the one kept. The paths are written out because setup-java
+        # wrote them so, and a cache is found by its paths too.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('apps/mobile/android/**/*.gradle*', 'apps/mobile/android/**/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-apk-
+            setup-java-Linux-x64-gradle-
       - name: Toolchain
         run: flutter --version
       - name: Install dependencies (lockfile enforced)
@@ -579,24 +589,11 @@ jobs:
           if [ -n "$bad" ]; then echo "tracked files that must not be committed:"; echo "$bad"; exit 1; fi
           grep -q 'cleartextTrafficPermitted="false"' android/app/src/main/res/xml/network_security_config.xml
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+      - name: The build's second try after a refused download (its tests)
+        run: tool/gradle_retry_test.sh
       - name: Build debug APK (development config)
-        # Retried only when Gradle could not download from the registries
-        # (rate limit, network); any other failure fails at once.
-        run: |
-          set -o pipefail
-          for attempt in 1 2 3; do
-            if flutter build apk --debug --dart-define-from-file=config/development.json 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
-              exit 0
-            fi
-            if ! grep -qE "Too Many Requests|error while downloading artifacts from the network" "$RUNNER_TEMP/apk-build.log"; then
-              exit 1
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "::warning::Gradle could not download dependencies (attempt $attempt of 3); retrying in $((attempt * 45)) s"
-              sleep "$((attempt * 45))"
-            fi
-          done
-          exit 1
+        # Again only when Gradle could not download (tool/gradle_retry.sh).
+        run: tool/gradle_retry.sh flutter build apk --debug --dart-define-from-file=config/development.json
       - name: Release signing guard fails closed
         run: tool/check_release_signing_guard.sh
       - name: Generated API client matches docs/api/openapi.json
@@ -693,17 +690,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          # As in the mobile job: Maven Central rate-limits runners.
-          cache: gradle
-          cache-dependency-path: |
-            apps/mobile/android/**/*.gradle*
-            apps/mobile/android/**/gradle-wrapper.properties
-            apps/mobile/pubspec.lock
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        id: flutter
         with:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+      - name: Gradle's cache (only read)
+        # What the mobile job kept; that job says why only it saves.
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('apps/mobile/android/**/*.gradle*', 'apps/mobile/android/**/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-apk-
+            setup-java-Linux-x64-gradle-
       - name: Build the Go server
         # The runner's Go switches itself to go.mod's toolchain, unless it is newer.
         working-directory: apps/api
@@ -773,25 +776,11 @@ jobs:
       - name: The five journeys
         # The emulator reaches the runner's port 8080 at 10.0.2.2.
         working-directory: apps/mobile
-        # Retried, as the mobile job's APK build, only when Gradle could not
-        # download from the registries; a journey that fails fails at once.
-        run: |
-          set -o pipefail
-          for attempt in 1 2 3; do
-            if flutter test integration_test/journeys_test.dart -d emulator-5554 \
-              --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://10.0.2.2:8080 \
-              2>&1 | tee "$RUNNER_TEMP/journeys.log"; then
-              exit 0
-            fi
-            if ! grep -qE "Too Many Requests|error while downloading artifacts from the network" "$RUNNER_TEMP/journeys.log"; then
-              exit 1
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "::warning::Gradle could not download dependencies (attempt $attempt of 3); retrying in $((attempt * 45)) s"
-              sleep "$((attempt * 45))"
-            fi
-          done
-          exit 1
+        # Again only when Gradle could not download, as the mobile job's APK
+        # build; a journey that fails fails at once.
+        run: >-
+          tool/gradle_retry.sh flutter test integration_test/journeys_test.dart -d emulator-5554
+          --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://10.0.2.2:8080
       - name: Server and emulator logs on failure
         if: failure()
         run: |
