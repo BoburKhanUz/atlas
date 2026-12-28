@@ -91,14 +91,16 @@ refuses 'a key that ends too early for Google Play' 'ends before 23 October 2033
 refuses 'a key that is not RSA' 'takes an RSA upload key' with "$T/ec.p12" upload "$(fingerprint "$T/ec.p12" upload)" "$build" build api.example.com
 for domain in https://lookly.uz lookly.uz/api localhost 10.0.2.2 backend.local 'lookly.uz --debug' ''; do
   refuses "the server '$domain'" 'is not a public domain name' with "$T/key.p12" upload "$print" "$build" build "$domain"
+  refuses "the server '$domain', in the check before the build" 'is not a public domain name' \
+    with "$T/key.p12" upload "$print" "$build" check "$domain"
 done
 
-with "$T/key.p12" upload "$print" "$build" key >"$T/out" 2>&1 && held=0 || held=1
+with "$T/key.p12" upload "$print" "$build" check api.example.com >"$T/out" 2>&1 && held=0 || held=1
 grep -qF "$print" "$T/out" && [[ ! -e $key_properties ]] || held=1
 report 'the right key passes, whatever characters its password has' "$held"
 # The fingerprint as Google Play shows it, or as other tools print it.
 plain=${print//:/}
-with "$T/key.p12" upload "${plain,,}" "$build" key >"$T/out" 2>&1 && held=0 || held=1
+with "$T/key.p12" upload "${plain,,}" "$build" check api.example.com >"$T/out" 2>&1 && held=0 || held=1
 report 'the fingerprint without colons and in small letters' "$held"
 
 echo 'storeFile=mine' >"$key_properties"
@@ -113,6 +115,12 @@ finish() {
   exit
 }
 [[ ${1:-} != refusals ]] || finish
+
+# One download for the build and every check of a bundle below.
+if [[ -z ${BUNDLETOOL_JAR:-} ]]; then
+  export BUNDLETOOL_JAR=$T/bundletool.jar
+  python3 -I "$here/verify_aab.py" --fetch-bundletool "$BUNDLETOOL_JAR"
+fi
 
 # --- One real build ---------------------------------------------------------
 mkdir "$T/out-dir"
@@ -159,6 +167,8 @@ change "$T/changed.aab" 'files["base/assets/flutter_assets/AssetManifest.bin"] +
 finds 'a file changed after the signing' 'every file in the bundle is signed' "$T/changed.aab"
 change "$T/added.aab" 'files["base/assets/added.txt"] = b"x"'
 finds 'a file added after the signing' 'every file in the bundle is signed' "$T/added.aab"
+change "$T/removed.aab" 'del files["base/assets/flutter_assets/AssetManifest.bin"]'
+finds 'a file taken out after the signing' 'no signed file was taken out; gone: base/assets/flutter_assets/AssetManifest.bin' "$T/removed.aab"
 change "$T/unsigned.aab" 'unsigned()'
 finds 'a bundle that is not signed' 'every file in the bundle is signed' "$T/unsigned.aab"
 cp "$T/unsigned.aab" "$T/other.aab"
@@ -168,6 +178,22 @@ finds 'a bundle signed again by another key' 'signed once, by the key' "$T/other
 change "$T/abi.aab" 'unsigned(); [files.pop(n) for n in list(files) if n.startswith("base/lib/arm64-v8a/")]'
 sign "$T/abi.aab"
 finds 'a bundle without the code for most phones' 'native code for' "$T/abi.aab"
+# A network rule that allows plain http, as aapt2 would compile it.
+change "$T/http.aab" 'unsigned()
+part = lambda field, data: bytes([field << 3 | 2, len(data)]) + data
+rule = part(4, part(2, b"cleartextTrafficPermitted") + part(3, b"true"))
+base = part(5, part(1, part(3, b"base-config") + rule))
+files["base/res/xml/network_security_config.xml"] = part(1, part(3, b"network-security-config") + base)'
+sign "$T/http.aab"
+finds 'an app that may use plain http' 'no plain http' "$T/http.aab"
+# Names of the same length, so that the compiled manifest stays readable.
+change "$T/manifest.aab" 'unsigned()
+name = "base/manifest/AndroidManifest.xml"
+files[name] = files[name].replace(b"android.permission.VIBRATE", b"android.permission.CAMERA2")
+del files["BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"]'
+sign "$T/manifest.aab"
+finds 'a new permission' 'exactly the 8 known permissions; new: android.permission.CAMERA2; gone: android.permission.VIBRATE' "$T/manifest.aab"
+finds 'a bundle that R8 did not shrink' 'R8 shrank the code' "$T/manifest.aab"
 # The first loaded part's alignment (a program header of type 1), set to 4 KB.
 change "$T/pages.aab" 'unsigned()
 import struct

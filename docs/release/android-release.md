@@ -29,10 +29,11 @@ updates do not stop.
 |---|---|---|
 | `ANDROID_UPLOAD_KEYSTORE_BASE64` | secret | the keystore file in base64 |
 | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | secret | its password (the key has the same one, as PKCS12 keystores do) |
-| `ANDROID_UPLOAD_KEY_ALIAS` | secret | `upload` |
+| `ANDROID_UPLOAD_KEY_ALIAS` | variable | `upload` (as a secret GitHub would blot the word out of every log) |
 | `ANDROID_UPLOAD_CERT_SHA256` | variable | the certificate's SHA-256 fingerprint; it is public, and the Play Console shows it under App signing |
+| `ANDROID_PRODUCTION_DOMAIN` | variable | the production server's domain, without `https://`. Set once and not typed at each run: users' passwords go to it. Never staging's (`docs/deploy/staging.md`) |
 
-All four belong to the GitHub **environment** `android-release`, never to the repository's own
+All five belong to the GitHub **environment** `android-release`, never to the repository's own
 secrets: those can be read by a workflow on any branch.
 
 How the key is kept safe during a run:
@@ -45,13 +46,15 @@ How the key is kept safe during a run:
 - the certificate must be the pinned one, RSA of 2048 bits or more, valid past 22 October
   2033 (Google Play's rules) and not Android's debug key;
 - the release job restores no cache, so no earlier run can put a file into the store's app;
-- while Gradle runs, its plugins could read the key. They are pinned: Gradle by sha256,
-  Flutter's version, `pubspec.lock`. Maven artifacts are pinned by version, not by checksum.
+- **accepted risk:** the tools of the build run next to the key and could read it. Flutter, Gradle
+  and bundletool are pinned by sha256 and Dart packages by `pubspec.lock`. Android libraries, Gradle
+  plugins and the engine files Flutter downloads are pinned by version only. If one of them
+  is ever found to be hostile, replace the upload key in the Play Console.
 
 ### Once, before the first release (the owner)
 
-1. On the owner's own computer (never in a chat, never in the repository), make the key and
-   choose a strong password when asked:
+1. On the owner's own computer, in a folder outside the repository (which is public) and never
+   in a chat, make the key and choose a strong password when asked:
 
    ```bash
    keytool -genkeypair -storetype PKCS12 -keystore lookly-upload.p12 -alias upload \
@@ -63,9 +66,10 @@ How the key is kept safe during a run:
 2. Keep `lookly-upload.p12` and its password in a password manager, with a second copy
    somewhere else. Delete `lookly-upload.b64` after step 4.
 3. GitHub > Settings > Environments > New environment `android-release`: Required reviewers =
-   the owner; Deployment branches and tags = Selected, `main` only. **Before** the first run:
+   the owner; "Allow administrators to bypass" off; Deployment branches and tags = Selected,
+   `main` only. **Before** the first run:
    a run of the workflow makes a missing environment with no protection.
-4. In that environment add the three secrets and the variable of the table above.
+4. In that environment add the two secrets and the three variables of the table above.
 5. Play Console: create the app and accept Play App Signing (Google makes the app signing key).
 
 GitHub shows a workflow's "Run workflow" button only when its file is on the repository's
@@ -77,8 +81,8 @@ owner changes it under Settings > General > Default branch before the first run.
 1. Raise `version` in `apps/mobile/pubspec.yaml` and `lib/core/config/build_info.dart` (a test
    keeps them equal). Google Play never takes the same number after `+` twice.
 2. Merge to `main`; wait for green CI.
-3. Actions > **Release Android** > Run workflow, branch `main`, the production server's domain.
-   Approve the run.
+3. Actions > **Release Android** > Run workflow, branch `main`. Before approving the run, check
+   that its commit is the one meant: the approval is the last gate before the key is used.
 4. The artifact `lookly-android-<commit>` holds `lookly-<version>.aab`, its `.sha256`, and R8's
    `mapping.txt`, which is needed to read this version's Java crash reports: keep both. The
    repository is public, so anyone signed in to GitHub can download the artifact while it is
@@ -117,6 +121,14 @@ signature: a phone holds one of the two, and changing between them means uninsta
 | NDK | 28.2.13676358 | Flutter's own choice | follows the pinned Flutter; makes 16 KB pages |
 | `desugar_jdk_libs` | 2.1.4 | 2.1.5 | kept |
 | ML Kit subject segmentation | 16.0.0-beta1 | 16.0.0-beta1 | Google has published no stable version |
-| Dart packages | `pubspec.lock` | 47 have newer versions | no known vulnerability in the 133 locked pub.dev packages (pub.dev's advisories) |
+| Dart packages | `pubspec.lock` | 47 have newer versions | kept |
 
-Not checked: known vulnerabilities of the Maven artifacts Gradle brings in.
+Known vulnerabilities, asked of osv.dev on 2026-12-28:
+
+- **In the app: none.** 88 Android libraries (the build's own list, `sdk-dependencies`) and 133
+  Dart packages.
+- **In the tools that build it: 24 of 534**, nearly all brought by the Android Gradle Plugin for
+  parts we do not run (its test platform's netty and BouncyCastle). None ends up in the app.
+  The one that could matter is Kotlin's (CVE-2026-53914, fixed in 2.4.20): code runs from a
+  prepared build cache. The release job restores no cache. It goes with the next upgrade of
+  Gradle, the Android Gradle Plugin and Kotlin, which should come before the public release.

@@ -40,7 +40,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 | Item | Who | Notes |
 |---|---|---|
-| Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). The release workflow is given the production domain |
+| Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). The release workflow takes the domain from the environment `android-release` |
 | Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid; the owner set a cap of $5 on 2026-12-19, set at the provider before the run) |
 | Google Play developer account | Owner | One-time fee. In the company's name: an organisation account, not a personal one (owner decision 2026-12-19) |
 | Upload key and Play App Signing | Owner, with Claude's steps | Steps: `android-release.md`, "Once, before the first release". The key stays outside the repository (the GitHub environment `android-release` and a password manager) |

@@ -5,11 +5,12 @@ name: Release Android
 # Android > Run workflow. It builds and checks the bundle and keeps it with the
 # run for the owner, who uploads it: nothing here talks to Google Play or to a
 # server.
-# The upload key is in the GitHub environment "android-release" as three secrets
-# (ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
-# ANDROID_UPLOAD_KEY_ALIAS) and one variable (ANDROID_UPLOAD_CERT_SHA256, the
-# fingerprint of its certificate). Without them the run stops in its first minute
-# and builds nothing. The environment must exist before the first run (a run makes
+# The GitHub environment "android-release" holds the upload key as two secrets
+# (ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD) and three
+# variables: ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_CERT_SHA256 (the fingerprint
+# of its certificate) and ANDROID_PRODUCTION_DOMAIN (the server the app talks to;
+# not typed at each run, where a slip would send users' passwords elsewhere).
+# Without them the run stops in its first minute and builds nothing. The environment must exist before the first run (a run makes
 # a missing one with no protection), with Required reviewers and Deployment
 # branches: Selected, main only; no repository secret may have these names, or
 # any branch's workflow could read it.
@@ -18,11 +19,6 @@ name: Release Android
 
 on:
   workflow_dispatch:
-    inputs:
-      domain:
-        description: "The production server's domain, without https:// (the app talks to https://<domain>)"
-        required: true
-        type: string
 
 permissions: {}
 
@@ -68,27 +64,34 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: The upload key is there and is the right one
+      - name: The upload key and the server's domain are there and right
         env:
+          DOMAIN: ${{ vars.ANDROID_PRODUCTION_DOMAIN }}
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ vars.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
-        run: tool/release/build_aab.sh key
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: 3.47.6
-          cache: false
+        run: tool/release/build_aab.sh check "$DOMAIN"
+      # Not CI's flutter-action, which does not check what it downloads: this SDK
+      # runs next to the key. The sha256 is from Google's releases_linux.json.
+      - name: Install Flutter 3.47.6 by its sha256
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o flutter.tar.xz \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.6-stable.tar.xz
+          echo "f1631b9c2c8b3529323db412b0d1beacf4a748f8783b0d7cf599a8fd5f461675  flutter.tar.xz" | sha256sum -c -
+          tar --no-same-owner -xf flutter.tar.xz
+          rm flutter.tar.xz
+          echo "$PWD/flutter/bin" >>"$GITHUB_PATH"
       - name: Install dependencies (lockfile enforced)
         run: flutter pub get --enforce-lockfile
       - name: Build, sign and check the bundle
         env:
-          DOMAIN: ${{ inputs.domain }}
+          DOMAIN: ${{ vars.ANDROID_PRODUCTION_DOMAIN }}
           OUT_DIR: ${{ runner.temp }}/play
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ vars.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
         run: tool/release/build_aab.sh build "$DOMAIN"
       - name: Keep the bundle for the owner

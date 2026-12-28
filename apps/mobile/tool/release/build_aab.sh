@@ -2,15 +2,15 @@
 # The App Bundle for Google Play, signed with the upload key, built and checked
 # (docs/release/android-release.md). GitHub runs it in the workflow "Release
 # Android"; build_aab_test.sh runs it in CI with a key made for that run alone.
-#   build_aab.sh key               the signing key is there, opens and is the pinned one
+#   build_aab.sh check <domain>    the signing key is there, opens and is the pinned one
 #   build_aab.sh build <domain>    the same, then the bundle for the server https://<domain>
 # Without a complete, right key nothing is built: there is no unsigned bundle.
-# Environment (GitHub secrets; their values are never printed or passed as
-# arguments, which other processes can read):
+# Environment: two GitHub secrets, never printed or passed as arguments (which
+# other users' processes can read),
 #   ANDROID_UPLOAD_KEYSTORE_BASE64    the keystore file, in base64
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password (the key's too)
-#   ANDROID_UPLOAD_KEY_ALIAS          the key's name in it
-# and the variable, not a secret,
+# and two variables that are not secret,
+#   ANDROID_UPLOAD_KEY_ALIAS          the key's name in the keystore
 #   ANDROID_UPLOAD_CERT_SHA256        the SHA-256 fingerprint of the key's certificate,
 #                                     as Google Play shows it: another key is refused
 # OUT_DIR (default build/play) gets the bundle, its sha256 and R8's mapping.txt.
@@ -26,16 +26,10 @@ fail() {
 }
 
 mode=${1:-} domain=${2:-}
-case $mode in
-  key) [[ $# -eq 1 ]] || fail "usage: build_aab.sh key" ;;
-  build)
-    [[ $# -eq 2 ]] || fail "usage: build_aab.sh build <domain>"
-    # The app refuses any other address only when it starts, on the phone.
-    [[ $domain =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ && ! $domain =~ \.(local|localhost|internal|test|invalid)$ ]] ||
-      fail "'$domain' is not a public domain name such as lookly.uz (no https://, no path)."
-    ;;
-  *) fail "usage: build_aab.sh key | build <domain>" ;;
-esac
+[[ $# -eq 2 && $mode =~ ^(check|build)$ ]] || fail "usage: build_aab.sh check|build <domain>"
+# The app refuses any other address only when it starts, on the phone.
+[[ $domain =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ && ! $domain =~ \.(local|localhost|internal|test|invalid)$ ]] ||
+  fail "The production server '$domain' is not a public domain name such as app.example.com (no https://, no path)."
 
 missing=()
 for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_CERT_SHA256; do
@@ -49,8 +43,9 @@ pinned=${pinned^^}
 # Someone's own signing settings are never overwritten or removed.
 [[ ! -e $key_properties ]] || fail "android/key.properties already exists; build with it directly, or move it away."
 
-work=$(mktemp -d)
-cleanup() { rm -rf "$work" "$key_properties"; }
+work=$(mktemp -d) # the key's
+tools=$(mktemp -d)
+cleanup() { rm -rf "$work" "$tools" "$key_properties"; }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 keystore=$work/upload.keystore
@@ -87,8 +82,16 @@ for name, value in {"storeFile": os.environ["KEYSTORE"], "storePassword": passwo
     units = value.encode("utf-16-be")
     print(name + "=" + "".join(f"\\u{units[i]:02x}{units[i + 1]:02x}" for i in range(0, len(units), 2)))
 PY
-# From here only Gradle's signing reads the key, from that file.
+# Gradle reads the key from that file; no build tool gets it handed over by accident.
+# This is tidiness, not a wall: a hostile Gradle plugin runs as the same user and
+# could read the file (android-release.md, "The signing key").
 unset ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS
+
+# Fetched now: a failed download must not cost a finished build.
+if [[ -z ${BUNDLETOOL_JAR:-} ]]; then
+  export BUNDLETOOL_JAR=$tools/bundletool.jar
+  python3 -I "$here/verify_aab.py" --fetch-bundletool "$BUNDLETOOL_JAR"
+fi
 
 cd "$app"
 bundle=build/app/outputs/bundle/release/app-release.aab

@@ -2,6 +2,7 @@
 """Checks a finished App Bundle before anyone uploads it to Google Play.
 
   python3 -I tool/release/verify_aab.py <app.aab> --cert-sha256 <fingerprint> --server https://<domain>
+  python3 -I tool/release/verify_aab.py --fetch-bundletool <file.jar>   for BUNDLETOOL_JAR, before a long build
 
 Everything is read from the bundle itself, not from the project's settings:
   - signature: whole, by one key, the one whose certificate has this fingerprint;
@@ -23,6 +24,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -69,18 +72,45 @@ def signature(bundle: str, fingerprint: str) -> None:
     # jarsigner ends with 0 for a file that is not signed, or not wholly.
     whole = status == 0 and "jar verified." in said and "unsigned entries" not in said
     check(whole, "every file in the bundle is signed and unchanged")
+    # jarsigner only warns, in newer versions, about a signed file taken out.
+    with zipfile.ZipFile(bundle) as z:
+        names = z.namelist()
+        lines = z.read("META-INF/MANIFEST.MF") if "META-INF/MANIFEST.MF" in names else b""
+    # A name longer than a line goes on in the next one, after a space, even
+    # from the middle of a letter: joined first, read as text after.
+    text = re.sub(rb"\r?\n ", b"", lines).replace(b"\r", b"").decode()
+    listed = set(re.findall(r"^Name: (.+)$", text, re.M))
+    gone = sorted(listed - set(names))
+    check(bool(listed) and not gone, "no signed file was taken out" + "".join(f"; gone: {n}" for n in gone[:5]))
     _, said = run("keytool", *english, "-printcert", "-jarfile", bundle)
     signers = len(re.findall(r"^Signer #", said, re.M))
     found = [f.replace(":", "") for f in re.findall(r"SHA256: ([0-9A-F:]{95})", said)]
     check(signers == 1 and found == [fingerprint], f"signed once, by the key {fingerprint[:8]}...{fingerprint[-8:]}")
 
 
+def fetch_bundletool(jar: Path) -> None:
+    for wait in (5, 15, 30, None):
+        try:
+            with urllib.request.urlopen(BUNDLETOOL_URL, timeout=60) as answer:
+                jar.write_bytes(answer.read())
+            break
+        except (OSError, urllib.error.URLError) as e:
+            if wait is None:
+                sys.exit(f"bundletool could not be downloaded: {e}")
+            time.sleep(wait)
+    trusted(jar)
+
+
 def bundletool() -> str:
     given = os.environ.get("BUNDLETOOL_JAR")
-    jar = Path(given) if given else Path(tempfile.mkdtemp()) / "bundletool.jar"
-    if not given:
-        with urllib.request.urlopen(BUNDLETOOL_URL, timeout=120) as answer:
-            jar.write_bytes(answer.read())
+    if given:
+        return trusted(Path(given))
+    jar = Path(tempfile.mkdtemp()) / "bundletool.jar"
+    fetch_bundletool(jar)
+    return str(jar)
+
+
+def trusted(jar: Path) -> str:
     if hashlib.sha256(jar.read_bytes()).hexdigest() != BUNDLETOOL_SHA256:
         sys.exit("bundletool does not have its pinned sha256")
     return str(jar)
@@ -107,7 +137,14 @@ def manifest(bundle: str) -> None:
     check(app.get(ANDROID + "debuggable", "false") == "false", "not debuggable")
     check(app.get(ANDROID + "testOnly", "false") == "false", "not a test-only build")
     check(app.get(ANDROID + "allowBackup") == "false", "no backup of the app's data")
-    check(app.get(ANDROID + "usesCleartextTraffic", "false") == "false", "no plain http")
+    # Android reads this file and then ignores usesCleartextTraffic.
+    config = "base/res/xml/network_security_config.xml"
+    with zipfile.ZipFile(bundle) as z:
+        rules = z.read(config) if config in z.namelist() else b""
+    # Compiled XML (aapt2's protobuf): the attribute's name, then its value's tag and length.
+    allowed = re.findall(rb"cleartextTrafficPermitted\x1a.(true|false|.)", rules, re.S)
+    check(app.get(ANDROID + "networkSecurityConfig") == "@xml/network_security_config"
+          and allowed == [b"false"] and b"domain-config" not in rules, "no plain http, to any address")
     held = {p.get(ANDROID + "name") for tag in ("uses-permission", "uses-permission-sdk-23") for p in root.iter(tag)}
     check(held == PERMISSIONS, f"exactly the {len(PERMISSIONS)} known permissions"
           + "".join(f"; new: {p}" for p in sorted(held - PERMISSIONS))
@@ -141,10 +178,16 @@ def native(bundle: str, server: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Checks an App Bundle before its upload to Google Play.")
-    parser.add_argument("bundle")
-    parser.add_argument("--cert-sha256", required=True)
-    parser.add_argument("--server", required=True)
+    parser.add_argument("bundle", nargs="?")
+    parser.add_argument("--cert-sha256")
+    parser.add_argument("--server")
+    parser.add_argument("--fetch-bundletool", type=Path, metavar="FILE")
     args = parser.parse_args()
+    if args.fetch_bundletool:
+        fetch_bundletool(args.fetch_bundletool)
+        return 0
+    if not (args.bundle and args.cert_sha256 and args.server):
+        parser.error("a bundle, --cert-sha256 and --server are needed")
     fingerprint = re.sub(r"[: ]", "", args.cert_sha256).upper()
     if not re.fullmatch(r"[0-9A-F]{64}", fingerprint):
         sys.exit("--cert-sha256 is not a SHA-256 fingerprint")
