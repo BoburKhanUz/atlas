@@ -148,7 +148,8 @@ class _JourneyServer {
           'email': warmUp.email,
           'password': warmUp.password,
           'acceptedLegalVersion': legal?['version'],
-          'guardianConsent': true,
+          'ageConfirmed': true,
+          'birthDate': '1990-05-17',
         });
         // 409: an earlier attempt that timed out here was stored after all.
         signUp = status;
