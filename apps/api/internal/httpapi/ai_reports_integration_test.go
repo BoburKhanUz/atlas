@@ -254,7 +254,7 @@ func TestAChoiceIsReportedWithItsTextAndItsCopyOutlivesTheDay(t *testing.T) {
 
 func TestOnlyTheUsersReportableAITextsCanBeReported(t *testing.T) {
 	t.Parallel()
-	w := newReportWorld(t, apiOptions{})
+	w := newReportWorld(t, apiOptions{colorProfile: true})
 	ids := w.chat(outfitT0.Add(-time.Hour), "user:Nima kiyay?", "assistant:Oq futbolka.")
 	other := w.insertUser("boshqa@misol.uz", outfitT0)
 	otherConversation, otherMessage := platform.NewID(), platform.NewID()
@@ -475,7 +475,7 @@ func TestOnlyTheStylistsOwnTextMarksASavedOutfit(t *testing.T) {
 func TestAColourProfileIsReportedByItsAnalysis(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	w := newReportWorld(t, apiOptions{})
+	w := newReportWorld(t, apiOptions{colorProfile: true})
 	analyzed := w.do(analyzeCall(t, w.m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest"))))
 	w.is(analyzed, http.StatusOK, "")
 	profile := object(t, analyzed.body, "colorProfile")
@@ -540,6 +540,10 @@ func TestAColourProfileIsReportedByItsAnalysis(t *testing.T) {
 		t.Errorf("after the deletion: %v", after)
 	}
 	wantError(t, w.report("color_profile", id, "wrong", map[string]any{"analyzedAt": renewed["analyzedAt"]}), http.StatusNotFound, "NOT_FOUND", msgNothingToReport)
+
+	// Switched off, a colour profile is not reported: it is not shown.
+	w.is(w.putSettings(w.signedInAdmin(), "features", featureSwitches(true, false, true, true)), http.StatusOK, "")
+	w.is(w.report("color_profile", id, "wrong", map[string]any{"analyzedAt": renewed["analyzedAt"]}), http.StatusServiceUnavailable, "FEATURE_DISABLED")
 }
 
 func TestAReportBodyIsChecked(t *testing.T) {

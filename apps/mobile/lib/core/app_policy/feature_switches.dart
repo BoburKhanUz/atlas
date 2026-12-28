@@ -6,16 +6,16 @@ import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
 /// app last learned it: [AppFeatures.defaults] until the server says
-/// otherwise (the sections on, SMS sign-in off).
+/// otherwise (the stylist on, the colour profile and SMS sign-in off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
 ///   the maintenance checks): no request of its own.
 /// - A FEATURE_DISABLED refusal switches that section off at once.
 /// - While a section is off, its screens [recheck] while they show
 ///   (`FeatureRecheck`) and when they are refreshed, at most every
-///   [recheckEvery], so it comes back once the owner switches it on. While
-///   all are on nothing is asked: the server's refusal is what tells the
-///   app.
+///   [recheckEvery], so it comes back once the owner switches it on. A
+///   screen whose section is on asks nothing: the server's refusal is what
+///   tells the app.
 /// - SMS sign-in is never rechecked: it is hidden while off, so no screen
 ///   waits for it; the next answer of the version check brings it back.
 class FeatureSwitches extends Notifier<AppFeatures> {
@@ -68,10 +68,11 @@ class FeatureSwitches extends Notifier<AppFeatures> {
     state = state.without(feature);
   }
 
-  /// Asks the server again while a section is off (throttled). A failed
-  /// check keeps what the app knows.
-  Future<void> recheck() async {
-    if ((state.stylist && state.colorProfile) || _askedAt != null) return;
+  /// Asks the server again while [feature] is off (throttled, for all of
+  /// them together: one answer tells about each). A failed check keeps what
+  /// the app knows.
+  Future<void> recheck(AppFeature feature) async {
+    if (state.isOn(feature) || _askedAt != null) return;
     final now = _now();
     final last = _learnedAt;
     if (last != null && _within(now, last)) return;

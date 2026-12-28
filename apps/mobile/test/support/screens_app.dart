@@ -161,6 +161,7 @@ class ScreensApp {
 
   /// Physical pixels per logical pixel (1 for the golden pictures).
   final double pixelRatio;
+
   late final SessionHarness h;
   late final ProviderContainer container;
 
@@ -256,7 +257,7 @@ class ScreensApp {
 
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, showIntro: showIntro, language: language, deviceLocale: deviceLocale),
+        ...appOverrides(h, colorProfile: true, showIntro: showIntro, language: language, deviceLocale: deviceLocale),
         homeClockProvider.overrideWithValue(() => screensNow),
         calendarClockProvider.overrideWithValue(() => screensNow),
         outfitPickClockProvider.overrideWithValue(() => screensNow),

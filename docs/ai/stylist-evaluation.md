@@ -36,16 +36,16 @@ There is no fake answer any more: the old "Kechirasiz…" apology is never store
 
 Three kinds of messages, never concatenated:
 
-1. **SYSTEM** — the trusted, versioned prompt (`STYLIST_SYSTEM_PROMPT`, `STYLIST_PROMPT_VERSION = "v2"`). `v2` (2026-11-24) only renames the product in the first line (ATLAS → Lookly) and in the context preamble; no rule changed. Results recorded before that date were measured with `v1`. The outfit ranking prompt (`OUTFIT_PROMPT_VERSION`) moved to `v2` the same way.
+1. **SYSTEM** — the trusted, versioned prompt (`STYLIST_SYSTEM_PROMPT`, `STYLIST_PROMPT_VERSION = "v3"`). `v2` (2026-11-24) only renames the product in the first line (ATLAS → Lookly) and in the context preamble; no rule changed. Results recorded before that date were measured with `v1`. The outfit ranking prompt (`OUTFIT_PROMPT_VERSION`) moved to `v2` the same way. `v3` of both (2026-12-28, owner approval, `docs/plan/CP-color-profile.md`): the request holds nothing of the user's colouring, and the rule about using a colour profile became "never mention or guess the user's skin tone, undertone or colour season". Results recorded before that date were measured with a profile in the context.
 2. **CONTEXT** (system role) — JSON built only from stored data, each value reduced to a catalog id:
    - `wardrobe`: at most 40 items, each `{ref: "W1"…, category, subcategory, colors, pattern, material, style, season, fit, gender, formality}`. No database ids, image bytes or URLs.
    - `wardrobeTotal`, `outfitCandidates` (the engine's top 3 as references, score, contrast).
    - `weather`: the client's complete snapshot (the app only sends weather while it is fresh, from `/api/v1/weather/current`), rounded, condition reduced to a known id; otherwise `{available: false}`. No location is sent.
    - `occasion`: a catalog occasion id when the user's text is one, else null.
-   - `preferences` (styles, colours, fit) and `colorProfile` (season, undertone, contrast, colour lists) when stored; null otherwise. No selfie, no raw analysis, no gender/body/skin profile fields, no email or user id.
-3. **History + USER** — the last 12 meaningful messages, then the current turn as JSON `{"message": …, "occasion": …}` so user text cannot escape its field. History leaves out legacy fallback apologies, mock ("Demo rejim") answers, and questions whose answer was left out; each message ≤ 2000 characters. No conversation summarisation.
+   - `preferences` (styles, colours, fit) when stored; null otherwise. No colour profile: the request is the same with and without one, and a profile does not change which items or candidates are in it. No selfie, no raw analysis, no gender/body/skin profile fields, no email or user id.
+3. **History + USER** — the last 12 meaningful messages, then the current turn as JSON `{"message": …, "occasion": …}` so user text cannot escape its field. History leaves out legacy fallback apologies, mock ("Demo rejim") answers, answers made with a prompt before `v3` (they may speak of the user's colouring; the user still sees them), and questions whose answer was left out; each message ≤ 2000 characters. No conversation summarisation.
 
-**Wardrobe selection** (deterministic): engine-candidate items first; then rounds over the categories taking each category's most relevant remaining item, ranked by occasion formality (+3/−2), weather season fit from the felt temperature (+2/−2), preferred/disliked style (+2/−3), favourite/disliked colour (+1/−2), and colour-profile recommended/caution colour (+1/−1); ties → newest, then id.
+**Wardrobe selection** (deterministic): engine-candidate items first; then rounds over the categories taking each category's most relevant remaining item, ranked by occasion formality (+3/−2), weather season fit from the felt temperature (+2/−2), preferred/disliked style (+2/−3), and favourite/disliked colour (+1/−2); ties → newest, then id.
 
 ## Grounding and output
 
@@ -57,7 +57,7 @@ Three kinds of messages, never concatenated:
 ## Prompt-injection defences
 
 - User text (message, occasion) is only in user-role messages, as JSON; never in system messages.
-- Wardrobe, preference and colour-profile values are reduced to catalog ids, so stored free text cannot reach the model; client weather `condition` is reduced to a known id.
+- Wardrobe and preference values are reduced to catalog ids, so stored free text cannot reach the model; client weather `condition` is reduced to a known id.
 - The prompt states that context and user text are data, to ignore requests to reveal instructions/ids or call APIs, and never to claim actions.
 - Output can only reach users through the strict schema, reference validation and resolution.
 - Tests: `tests/unit/ai/stylist*.test.ts`, `tests/regression/stylist-chat.test.ts`.

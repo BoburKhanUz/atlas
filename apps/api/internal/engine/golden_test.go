@@ -70,6 +70,9 @@ type goldenCase struct {
 	Name   string          `json:"name"`
 	Input  json.RawMessage `json:"input"`
 	Output json.RawMessage `json:"output"`
+	// WithColorProfile is the answer after the case's colour profile was
+	// applied to the outfits; missing when the case has none.
+	WithColorProfile json.RawMessage `json:"withColorProfile"`
 }
 
 func loadGolden(t testing.TB) goldenFile {

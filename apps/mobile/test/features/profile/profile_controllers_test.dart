@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
@@ -14,6 +16,7 @@ import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
+import 'package:atlas_mobile/features/profile/presentation/color_profile_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_controller.dart';
@@ -54,11 +57,11 @@ class ScalingCompressor implements ImageCompressor {
 }
 
 class Profile {
-  Profile({ImageCompressor? compressor, FakePicker? picker, List<Override> extra = const []})
+  Profile({ImageCompressor? compressor, FakePicker? picker, bool colorProfile = true, List<Override> extra = const []})
     : picker = picker ?? FakePicker(result: photo('selfie.jpg')) {
     c = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, colorProfile: colorProfile),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(compressor ?? StubCompressor())),
         ...extra,
@@ -368,13 +371,13 @@ void main() {
       expect(p.picker.calls, isEmpty);
       await s.pick(PhotoSource.camera);
       expect(p.picker.calls, [PhotoSource.camera]);
-      expect(p.picker.front, [true]);
+      expect(p.picker.selfies, [true]);
     });
 
     test('success: ONE multipart POST of a JPEG; the result (with confidence) is shown and becomes current', () async {
       final (p, s) = await start();
       await s.pick(PhotoSource.gallery);
-      expect(p.picker.front, [false]);
+      expect(p.picker.selfies, [true]);
       expect(of(p).phase, SelfiePhase.done);
       expect(of(p).result!.profile.confidence, 0.82);
       final post = p.h.backend.to(P.analyze).single;
@@ -816,6 +819,70 @@ void main() {
       final deletes = p.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE');
       expect(deletes, hasLength(1));
       expect(p.c.read(colorProfileProvider).current, isA<NotAnalysed>());
+    });
+
+    test(
+      'switched off (as it ships): nothing of it is read, only the delete is sent; switched on it is read',
+      () async {
+        final p = Profile(colorProfile: false);
+        p.h.backend.handlers[P.colorProfile] = (r) =>
+            r.method == 'GET' ? JsonReply(200, analysedJson()) : JsonReply(200, {'ok': true});
+        await p.start();
+        p.c.listen(colorProfileProvider, (_, _) {});
+        final colour = p.c.read(colorProfileProvider.notifier);
+        ColorProfileViewState now() => p.c.read(colorProfileProvider);
+        await pumpEventQueue();
+        await colour.refresh();
+        expect(now().status, ColorProfileStatus.ready);
+        expect(now().current, isNull);
+        expect(p.h.backend.calls(P.colorProfile), 0);
+
+        await colour.delete();
+        expect(p.h.backend.to(P.colorProfile).map((r) => r.method), ['DELETE']);
+        expect(now().status, ColorProfileStatus.ready);
+        expect(now().current, isNull);
+        expect(now().failure, isNull);
+
+        p.c.read(featureSwitchesProvider.notifier).apply(const AppFeatures(colorProfile: true));
+        for (var i = 0; i < 20 && now().current is! Analysed; i++) {
+          await pumpEventQueue();
+        }
+        expect(now().current, isA<Analysed>());
+
+        p.c.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
+        expect(now().current, isNull, reason: 'nothing of it is kept');
+        expect(now().status, ColorProfileStatus.ready);
+      },
+    );
+
+    test('a read refused FEATURE_DISABLED switches the section off: no error, nothing asked again', () async {
+      final p = Profile();
+      p.h.backend.script(P.colorProfile, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      for (var i = 0; i < 20 && p.c.read(featureSwitchesProvider).colorProfile; i++) {
+        await pumpEventQueue();
+      }
+      expect(p.c.read(featureSwitchesProvider).colorProfile, isFalse);
+      expect(p.c.read(colorProfileProvider).status, ColorProfileStatus.ready);
+      expect(p.c.read(colorProfileProvider).failure, isNull);
+      await p.c.read(colorProfileProvider.notifier).refresh();
+      expect(p.h.backend.calls(P.colorProfile), 1);
+    });
+
+    test('an answer that arrives after the section went off is dropped', () async {
+      final p = Profile();
+      p.h.backend.handlers[P.colorProfile] = (_) {
+        p.c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.colorProfile);
+        return JsonReply(200, analysedJson());
+      };
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      for (var i = 0; i < 20; i++) {
+        await pumpEventQueue();
+      }
+      expect(p.h.backend.calls(P.colorProfile), 1);
+      expect(p.c.read(colorProfileProvider).current, isNull);
     });
 
     test('a failed delete keeps the profile shown, with the error', () async {

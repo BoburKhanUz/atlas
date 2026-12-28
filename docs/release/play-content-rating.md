@@ -21,7 +21,7 @@ guardian's consent**; under 13 refused at registration by the birth date.
 | No purchases at launch (subscriptions come in a later update, B11) | `docs/release/mobile-release-readiness.md` |
 | Location: approximate, for the weather only, never shown to anyone | `AndroidManifest.xml`, `docs/ai/privacy.md` |
 | No web browser in the app; legal texts come from the server; support links open outside the app | `lib/features/legal/`, `lib/core/support/` |
-| The AI's answers are styling advice; the stylist prompt keeps it to clothes (prompt `v2`) | `apps/api/internal/stylist` |
+| The AI's answers are styling advice; the stylist prompt keeps it to clothes (prompt `v3`) | `apps/api/internal/stylist` |
 
 ## Questionnaire
 

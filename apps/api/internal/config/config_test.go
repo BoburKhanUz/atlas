@@ -449,6 +449,38 @@ func TestTheOldestAppVersionServed(t *testing.T) {
 	}
 }
 
+// The colour profile is off unless the server's own flag turns it on, and no
+// deployed server may turn it on before the user's separate consent and the
+// legal review exist (owner decision 2026-12-28).
+func TestTheColourProfileIsOffAndRefusedOnADeployedServer(t *testing.T) {
+	t.Parallel()
+	const flag = "LOOKLY_COLOR_PROFILE_ENABLED"
+	for v, want := range map[string]bool{"": false, "0": false, "1": true} {
+		c, err := config.Load(env(with(map[string]string{flag: v, "LOOKLY_ENV": "development"})))
+		if err != nil || c.ColorProfile != want {
+			t.Errorf("%q: %v, %v; want %v", v, c.ColorProfile, err, want)
+		}
+	}
+	if c, err := config.Load(env(valid())); err != nil || c.ColorProfile {
+		t.Errorf("unset: %v, %v; want off", c.ColorProfile, err)
+	}
+	refused := func(name string, vars map[string]string) {
+		t.Helper()
+		if _, err := config.Load(env(with(vars))); err == nil || !strings.Contains(err.Error(), flag) {
+			t.Errorf("%s: %v, want refused", name, err)
+		}
+	}
+	for _, v := range []string{"true", "yes", "on", "2"} {
+		refused(v, map[string]string{flag: v, "LOOKLY_ENV": "development"})
+	}
+	for _, deployed := range []string{"production", "staging"} {
+		refused(deployed, map[string]string{flag: "1", "LOOKLY_ENV": deployed})
+		if _, err := config.Load(env(with(map[string]string{flag: "0", "LOOKLY_ENV": deployed}))); err != nil && strings.Contains(err.Error(), flag) {
+			t.Errorf("0 in %s: %v", deployed, err)
+		}
+	}
+}
+
 func TestTheGeoIPDatabase(t *testing.T) {
 	t.Parallel()
 	c, err := config.Load(env(valid()))

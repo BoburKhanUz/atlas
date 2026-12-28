@@ -75,6 +75,10 @@ null. To try it locally, point it at MaxMind's test database:
 `export LOOKLY_GEOIP_DB=$PWD/internal/geoip/testdata/GeoIP2-Country-Test.mmdb TRUST_PROXY=1`,
 then `curl -s -H 'X-Forwarded-For: 81.2.69.142' localhost:8080/api/v1/app/language`.
 
+The colour profile is off by default; to work on it locally, start the server with
+`LOOKLY_COLOR_PROFILE_ENABLED=1` and switch it on in the admin panel
+(`docs/ai/color-profile.md`). A production or staging server refuses the variable.
+
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.
 

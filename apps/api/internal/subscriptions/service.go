@@ -214,13 +214,13 @@ func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, 
 }
 
 // offered are the Premium-only features that exist for users now: the
-// buying advisor only while its switch is on (it ships off), so Premium
-// never promises, and a free user is never told is locked, a feature
-// nobody can use.
+// buying advisor and the colour profile only while they are on (both ship
+// off), so Premium never promises, and a free user is never told is locked,
+// a feature nobody can use.
 func offered(f appsettings.Features) []string {
 	out := make([]string, 0, len(appsettings.PremiumFeatureNames))
 	for _, name := range appsettings.PremiumFeatureNames {
-		if name == appsettings.PremiumBuyingAdvisor && !f.BuyingAdvisorOn {
+		if name == appsettings.PremiumBuyingAdvisor && !f.BuyingAdvisorOn || name == appsettings.PremiumColorProfile && !f.ColorProfileOn {
 			continue
 		}
 		out = append(out, name)

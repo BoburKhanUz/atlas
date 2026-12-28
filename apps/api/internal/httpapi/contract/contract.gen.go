@@ -5021,12 +5021,12 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
-// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except colorProfile, smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 type AdminFeatureSettings struct {
 	// BuyingAdvisor Xarid maslahati: off by default; off refuses new purchase checks (FEATURE_DISABLED) and the app hides its entry points; existing checks stay readable and deletable.
 	BuyingAdvisor bool `json:"buyingAdvisor"`
 
-	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
+	// ColorProfile Rang profili: off by default; off, no colour profile is made, read, reported or used, by the app, the outfits or the buying advisor (FEATURE_DISABLED); a saved one can still be deleted. It is on only when the server allows it too (serverColorProfile): saved as on without that, it is stored and answered as off.
 	ColorProfile bool `json:"colorProfile"`
 
 	// EmailVerification Emailni kod bilan tasdiqlash: off by default; on, registration needs the code e-mailed to the address (POST /api/v1/auth/register/code), and the app asks for it.
@@ -5037,6 +5037,9 @@ type AdminFeatureSettings struct {
 
 	// ServerAi The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
 	ServerAi AdminServerAiSwitches `json:"serverAi"`
+
+	// ServerColorProfile The server allows the colour profile (LOOKLY_COLOR_PROFILE_ENABLED); without it the colour profile stays off whatever the switch says. Read only.
+	ServerColorProfile bool `json:"serverColorProfile"`
 
 	// ServerMail The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only.
 	ServerMail bool `json:"serverMail"`
@@ -5472,7 +5475,7 @@ type AdminSettings struct {
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
 
-	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except colorProfile, smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
@@ -5969,7 +5972,7 @@ type AppFeatures struct {
 	// BuyingAdvisor The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
 	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
 
-	// ColorProfile The colour profile takes a new analysis.
+	// ColorProfile The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 	ColorProfile bool `json:"colorProfile"`
 
 	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
@@ -7068,7 +7071,7 @@ type PurchaseCheckColorFit struct {
 	// Fit How the garment's colours suit the colour profile; null without a profile or while locked.
 	Fit nullable.Nullable[PurchaseCheckColorFitFit] `json:"fit"`
 
-	// HasProfile The user has a colour profile (false: the app may offer to make one).
+	// HasProfile The user has a colour profile (false also while the colour profile is switched off; otherwise the app may offer to make one).
 	HasProfile bool                      `json:"hasProfile"`
 	Label      nullable.Nullable[string] `json:"label"`
 

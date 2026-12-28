@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,8 @@ type pickWorld struct {
 
 type pickOptions struct {
 	rollout *config.AIRollout
+	// colorProfile: the colour profile is switched on (apiOptions).
+	colorProfile bool
 	// delay holds every answer of the stand-in this long.
 	delay           time.Duration
 	budget, attempt time.Duration
@@ -63,7 +66,7 @@ func newPickWorld(t *testing.T, o pickOptions, answers ...func(w http.ResponseWr
 	if o.rollout != nil {
 		settings.Rollout = *o.rollout
 	}
-	a := newAPI(t, apiOptions{ai: &settings, aiAt: ai.Addresses{Gemini: "http://127.0.0.1:1", OpenAI: server.URL}, rankingBudget: o.budget, rankingAttempt: o.attempt, queue: o.queue})
+	a := newAPI(t, apiOptions{ai: &settings, aiAt: ai.Addresses{Gemini: "http://127.0.0.1:1", OpenAI: server.URL}, rankingBudget: o.budget, rankingAttempt: o.attempt, queue: o.queue, colorProfile: o.colorProfile})
 	m := a.mobileRegister(nil)
 	w := &pickWorld{api: a, m: m, user: a.userID(m.email), provider: p}
 	for _, row := range closet() {
@@ -486,20 +489,87 @@ func TestTheChoiceStaysWithinItsBudget(t *testing.T) {
 	}
 }
 
-// A colour profile the model may see is in what it is asked.
-func TestTheColourProfileIsShownToTheModel(t *testing.T) {
+// What the model is asked does not depend on the user's colour profile, not
+// even on whether there is one: with the profile switched on, the request of
+// a user with a profile that reorders the outfits shown is byte for byte the
+// request of the same user without one.
+func TestTheModelIsAskedTheSameWithAndWithoutAColourProfile(t *testing.T) {
 	t.Parallel()
-	w := newPickWorld(t, pickOptions{}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+	w := newPickWorld(t, pickOptions{colorProfile: true}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+	order := func(got answer) string {
+		t.Helper()
+		if got.body["pickId"] == nil {
+			t.Fatalf("no choice asked: %s", got.raw)
+		}
+		var ids []string
+		for _, o := range got.body["outfits"].([]any) {
+			ids = append(ids, o.(map[string]any)["tempId"].(string))
+		}
+		return strings.Join(ids, ",")
+	}
+	without := order(w.generate())
+	// The colours of the engine's last outfit are the profile's, those of
+	// its first the ones to avoid.
+	colours := func(i int) string {
+		t.Helper()
+		var out []string
+		for _, item := range w.engineAnswer(nil)["outfits"].([]any)[i].(map[string]any)["items"].([]any) {
+			for _, c := range item.(map[string]any)["colors"].([]any) {
+				if !slices.Contains(out, c.(string)) {
+					out = append(out, c.(string))
+				}
+			}
+		}
+		b, err := json.Marshal(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 	w.exec(`INSERT INTO "ColorProfile" ("id","userId","undertone","season","contrastLevel","recommendedColors","neutralColors","cautionColors",
 		"analysisJson","confidence","undertoneConfidence","createdAt","updatedAt")
-		VALUES ('cp-1',$1,'cool','winter','high','["navy"]','["gray"]','["beige"]','{}',0.9,0.8,now(),now())`, w.user)
-	w.exec(`UPDATE "UserProfile" SET "colorProfileId" = 'cp-1' WHERE "userId" = $1`, w.user)
-	if got := w.generate(); got.body["pickId"] == nil {
-		t.Fatalf("%s", got.raw)
+		VALUES ('cp-1',$1,'cool','winter','high',$2,'[]',$3,'{}',0.9,0.8,now(),now())`, w.user, colours(2), colours(0))
+	w.exec(`INSERT INTO "UserProfile" ("id","userId","skinTone","skinUndertone","hairColor","eyeColor","colorProfileId","createdAt","updatedAt")
+		VALUES ('p-1',$1,'deep','cool','qora','jigarrang','cp-1',now(),now())
+		ON CONFLICT ("userId") DO UPDATE SET "skinTone" = 'deep', "skinUndertone" = 'cool', "hairColor" = 'qora', "eyeColor" = 'jigarrang', "colorProfileId" = 'cp-1'`, w.user)
+	with := order(w.generate())
+	if with == without {
+		t.Fatalf("the profile does not reorder the outfits shown (%s): the test proves nothing", with)
 	}
 	w.pickAll()
-	if sent := w.provider.asked(); len(sent) != 1 || !bytes.Contains(sent[0], []byte(`\"colorProfile\":{\"season\":\"winter\",\"undertone\":\"cool\"}`)) {
-		t.Errorf("the context lacks the colour profile")
+	sent := w.provider.asked()
+	if len(sent) != 2 {
+		t.Fatalf("asked %d times", len(sent))
+	}
+	if !bytes.Equal(sent[0], sent[1]) {
+		t.Errorf("the request with a colour profile differs\n without %s\n    with %s", sent[0], sent[1])
+	}
+	for _, word := range []string{"colorProfile", "undertone", "winter", "personal_palette", "jigarrang"} {
+		if bytes.Contains(sent[1], []byte(word)) {
+			t.Errorf("the request names %q", word)
+		}
+	}
+}
+
+// A choice stored by an earlier version of the ranking request may carry the
+// user's colour profile: it is never sent, ends none and gives its unit back.
+func TestAChoiceAskedByAnEarlierVersionIsNeverSent(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]string{
+		"no version":         `"pickAsk" - 'version'`,
+		"an earlier version": `jsonb_set("pickAsk", '{version}', '"v2"')`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newPickWorld(t, pickOptions{}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+			id := w.generated(true)
+			w.exec(`UPDATE "OutfitGeneration" SET "pickAsk" = `+change+` WHERE "pickId" = $1`, id)
+			w.pickAll()
+			w.chose(id, "none", nil, nil)
+			if len(w.provider.asked()) != 0 || w.choicesToday() != 0 {
+				t.Errorf("asked %d times, %d counted", len(w.provider.asked()), w.choicesToday())
+			}
+		})
 	}
 }
 

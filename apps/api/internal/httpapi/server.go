@@ -113,6 +113,10 @@ type Services struct {
 	// AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), shown read only beside the
 	// admin panel's feature switches (P1.4).
 	ServerAI ServerAI
+	// ServerColorProfile is the server's own flag for the colour profile
+	// (LOOKLY_COLOR_PROFILE_ENABLED), shown read only beside its switch. What
+	// is in force is AppPolicy's, which applies the flag.
+	ServerColorProfile bool
 }
 
 // BillingLimiter counts attempts (ratelimit.Limiter).

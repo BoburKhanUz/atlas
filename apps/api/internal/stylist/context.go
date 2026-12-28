@@ -34,13 +34,6 @@ type Preferences struct {
 	PreferredFit                                                    *string
 }
 
-// ColorProfile is the stored colour profile's summary (no selfie, no raw
-// analysis).
-type ColorProfile struct {
-	Season, Undertone, ContrastLevel                *string
-	RecommendedColors, NeutralColors, CautionColors []string
-}
-
 // Weather is a complete weather snapshot (the client sends one only while
 // it is fresh).
 type Weather struct {
@@ -50,14 +43,14 @@ type Weather struct {
 }
 
 // BuildInput is what a context is made of. Occasion is "" for none;
-// Weather, Preferences and ColorProfile may be nil.
+// Weather and Preferences may be nil. It has no colour profile: what the
+// provider is sent does not depend on one (owner decision 2026-12-28).
 type BuildInput struct {
-	Items        []WardrobeRow
-	Candidates   []engine.Candidate
-	Occasion     string
-	Weather      *Weather
-	Preferences  *Preferences
-	ColorProfile *ColorProfile
+	Items       []WardrobeRow
+	Candidates  []engine.Candidate
+	Occasion    string
+	Weather     *Weather
+	Preferences *Preferences
 }
 
 // Built is a turn's context.
@@ -73,11 +66,7 @@ type Built struct {
 	FirstCandidate []string
 }
 
-var (
-	weatherConditions = []string{"clear", "partly_cloudy", "cloudy", "rain", "thunderstorm", "snow", "fog"}
-	undertones        = []string{"warm", "neutral_warm", "neutral", "neutral_cool", "cool"}
-	contrasts         = []string{"low", "medium", "high"}
-)
+var weatherConditions = []string{"clear", "partly_cloudy", "cloudy", "rain", "thunderstorm", "snow", "fog"}
 
 func pick(allowed []string, v *string) *string {
 	if v == nil || !slices.Contains(allowed, *v) {
@@ -163,14 +152,6 @@ func relevance(item engine.Item, in BuildInput) int {
 		}
 		if slices.Contains(p.DislikedColors, primary) {
 			score -= 2
-		}
-	}
-	if cp := in.ColorProfile; cp != nil && primary != "" {
-		if slices.Contains(cp.RecommendedColors, primary) || slices.Contains(cp.NeutralColors, primary) {
-			score++
-		}
-		if slices.Contains(cp.CautionColors, primary) {
-			score--
 		}
 	}
 	return score
@@ -283,23 +264,13 @@ type contextPreferences struct {
 	PreferredFit    *string  `json:"preferredFit"`
 }
 
-type contextColorProfile struct {
-	Season            *string  `json:"season"`
-	Undertone         *string  `json:"undertone"`
-	ContrastLevel     *string  `json:"contrastLevel"`
-	RecommendedColors []string `json:"recommendedColors"`
-	NeutralColors     []string `json:"neutralColors"`
-	CautionColors     []string `json:"cautionColors"`
-}
-
 type contextData struct {
-	Wardrobe         []contextItem        `json:"wardrobe"`
-	WardrobeTotal    int                  `json:"wardrobeTotal"`
-	OutfitCandidates []contextCandidate   `json:"outfitCandidates"`
-	Weather          any                  `json:"weather"`
-	Occasion         *string              `json:"occasion"`
-	Preferences      *contextPreferences  `json:"preferences"`
-	ColorProfile     *contextColorProfile `json:"colorProfile"`
+	Wardrobe         []contextItem       `json:"wardrobe"`
+	WardrobeTotal    int                 `json:"wardrobeTotal"`
+	OutfitCandidates []contextCandidate  `json:"outfitCandidates"`
+	Weather          any                 `json:"weather"`
+	Occasion         *string             `json:"occasion"`
+	Preferences      *contextPreferences `json:"preferences"`
 }
 
 // round is JavaScript's Math.round (which gives -0 for -0.4; JSON.stringify
@@ -372,13 +343,6 @@ func Build(in BuildInput) Built {
 			PreferredFit: pick(catalog.Fits, p.PreferredFit),
 		}
 	}
-	if cp := in.ColorProfile; cp != nil {
-		data.ColorProfile = &contextColorProfile{
-			Season: pick(catalog.Seasons, cp.Season), Undertone: pick(undertones, cp.Undertone), ContrastLevel: pick(contrasts, cp.ContrastLevel),
-			RecommendedColors: pickAll(catalog.Colors, cp.RecommendedColors, 12), NeutralColors: pickAll(catalog.Colors, cp.NeutralColors, 12),
-			CautionColors: pickAll(catalog.Colors, cp.CautionColors, 12),
-		}
-	}
 	// Every text in it is a catalog id, a reference or a fixed code.
 	encoded, err := json.Marshal(data)
 	if err != nil {
@@ -400,13 +364,31 @@ type HistoryRow struct {
 // Message is one message of the request.
 type Message struct{ Role, Content string }
 
+// profiledPrompts are the prompt versions whose context held the colour
+// profile (before 2026-12-28).
+var profiledPrompts = []string{"v1", "v2"}
+
+// madeWithoutProfile: the answer names a prompt version, and one that was
+// never shown the colour profile. An answer without a version is an old one.
+func madeWithoutProfile(metadata any) bool {
+	meta, _ := metadata.(map[string]any)
+	version, _ := meta["promptVersion"].(string)
+	return version != "" && !slices.Contains(profiledPrompts, version)
+}
+
 // isAdvice: a user message, or an answer that was real advice (not a
-// fallback apology, not the mock).
+// fallback apology, not the mock) and may be sent to the provider again: an
+// old answer may speak of the user's colour profile, so it stays in the
+// conversation the user reads and is sent no more (owner decision
+// 2026-12-28).
 func isAdvice(row HistoryRow) bool {
 	if row.Role == "user" {
 		return true
 	}
 	if row.Role != "assistant" {
+		return false
+	}
+	if !madeWithoutProfile(row.Metadata) {
 		return false
 	}
 	if meta, ok := row.Metadata.(map[string]any); ok && (meta["fallback"] == true || meta["provider"] == "none" || meta["provider"] == "mock") {

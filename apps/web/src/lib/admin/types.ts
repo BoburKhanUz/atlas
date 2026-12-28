@@ -134,7 +134,8 @@ export type AdminSettings = {
  * turned on, and working only when the server also has an SMS provider (serverSms, read only). The e-mail code at
  * registration (emailVerification, docs/plan/B9-email.md) is likewise off until turned on, and works only while the
  * server can send mail (serverMail, read only). The buying advisor (buyingAdvisor, docs/plan/BA2.md) is off until turned
- * on, and checks garments only while the vision AI is on.
+ * on, and checks garments only while the vision AI is on. The colour profile (colorProfile) is off until turned on, and
+ * works only while the server's own flag allows it (serverColorProfile, read only).
  */
 export type AdminFeatureSettings = {
   stylist: boolean
@@ -147,6 +148,7 @@ export type AdminFeatureSettings = {
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
   serverSms: boolean
   serverMail: boolean
+  serverColorProfile: boolean
 }
 
 export type Platform = 'android' | 'ios'

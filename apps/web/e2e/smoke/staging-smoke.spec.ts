@@ -1,6 +1,5 @@
 import { promises as fs } from 'fs'
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { selfie } from '../../tests/unit/ai/selfie-fixtures'
 import { renderSynthetic, syntheticVisionItems } from '../../scripts/ai-eval/synthetic-vision'
 import { uniqueUser } from '../helpers'
 import { checkSmokeLog, goDashboard, isMockProviderName, smokeMode } from './smoke-mode'
@@ -109,13 +108,16 @@ test.describe('staging smoke', () => {
       }
     })
 
-    await test.step('colour profile (deterministic, no provider)', async () => {
+    // Off on every deployed server until the legal review (owner decision of 2026-12-28): refused before the body is read.
+    await test.step('colour profile: off', async () => {
+      const version = (await (await request.get('/api/v1/app/version', { headers: MOBILE })).json()) as { features: { colorProfile: boolean } }
+      expect(version.features.colorProfile).toBe(false)
       const res = await request.post('/api/v1/color-profile/analyze', {
         headers: auth,
-        multipart: { file: { name: 'selfie.jpg', mimeType: 'image/jpeg', buffer: await selfie({ skin: '#f1c9a5', hair: '#3b2416', eyes: '#5a3a22' }) } },
+        multipart: { file: { name: 'selfie.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('never read') } },
       })
-      expect(res.status()).toBe(200)
-      expect((await res.json()).colorProfile).toMatchObject({ season: 'spring', undertone: 'warm' })
+      expect(res.status()).toBe(503)
+      expect(await errorCode(res)).toBe('FEATURE_DISABLED')
     })
 
     await test.step('stylist', async () => {
@@ -181,10 +183,10 @@ test.describe('staging smoke', () => {
       expect(verdict.features).toEqual(expect.arrayContaining(['clothing_analysis', 'outfit_explanation', 'stylist_chat']))
       expect(verdict.providers.every(isMockProviderName), 'providers on ai.request match the mode').toBe(!real)
       // The mock never uses an AI provider's quota; a real provider is charged for
-      // the stylist turn. The colour analysis (deterministic) counts in either mode.
+      // the stylist turn. The colour analysis is off, so none is counted.
       if (real) expect(verdict.quotaCharged).toBeGreaterThan(0)
       else expect(verdict.quotaCharged).toBe(0)
-      expect(verdict.colorAnalysesCharged).toBe(1)
+      expect(verdict.colorAnalysesCharged).toBe(0)
       expect(verdict.leaks, 'no email, password, id or message text in the log').toEqual([])
     })
 

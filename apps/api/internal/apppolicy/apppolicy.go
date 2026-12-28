@@ -56,10 +56,11 @@ type Snapshot struct {
 
 // Cache holds the snapshot. It is safe for concurrent use.
 type Cache struct {
-	loader   Loader
-	lifetime time.Duration
-	now      func() time.Time
-	log      *slog.Logger
+	loader       Loader
+	lifetime     time.Duration
+	now          func() time.Time
+	log          *slog.Logger
+	colorProfile bool
 
 	mu       sync.Mutex
 	snap     Snapshot
@@ -78,11 +79,15 @@ type Config struct {
 	// Now is the clock (time.Now when nil).
 	Now func() time.Time
 	Log *slog.Logger
+	// ColorProfile is the server's own flag for the colour profile
+	// (config.Config.ColorProfile). Without it the profile is off in every
+	// snapshot, whatever the admin panel's switch says.
+	ColorProfile bool
 }
 
 // New returns a Cache that has read nothing yet: the first Current reads.
 func New(cfg Config) *Cache {
-	c := &Cache{loader: cfg.Loader, lifetime: cfg.Lifetime, now: cfg.Now, log: cfg.Log, snap: Snapshot{State: Unavailable}}
+	c := &Cache{loader: cfg.Loader, lifetime: cfg.Lifetime, now: cfg.Now, log: cfg.Log, colorProfile: cfg.ColorProfile, snap: Snapshot{State: Unavailable}}
 	if c.lifetime <= 0 {
 		c.lifetime = DefaultLifetime
 	}
@@ -148,6 +153,14 @@ func (c *Cache) StylistAllowed(ctx context.Context) bool {
 	return !c.Current(ctx).Policy.Features.StylistOff
 }
 
+// ColorProfileAllowed says whether the colour profile may be used: the
+// server's flag and the admin panel's switch are both on (owner decision of
+// 2026-12-28). Unlike the switches above it fails closed: off while the
+// policy cannot be read, an earlier read or not.
+func (c *Cache) ColorProfileAllowed(ctx context.Context) bool {
+	return c.Current(ctx).Policy.Features.ColorProfileOn
+}
+
 // Refresh reads the settings now and returns when the read has ended (after
 // a Super Admin's save). A read already in progress is waited for and a new
 // one made after it, so a save is never followed by what was read before
@@ -177,6 +190,10 @@ func (c *Cache) read(ctx context.Context) {
 	policy, err := c.load(readCtx)
 	cancel()
 
+	// The one place the server's flag is applied, so no reader of a snapshot
+	// can miss it.
+	policy.Features.ColorProfileOn = policy.Features.ColorProfileOn && c.colorProfile
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.reading, c.tried = false, true
@@ -185,6 +202,8 @@ func (c *Cache) read(ctx context.Context) {
 	if err != nil {
 		if c.snap.State == OK {
 			c.snap = Snapshot{Policy: c.snap.Policy, State: Stale, Since: at}
+			// The last good read may be from before it was switched off.
+			c.snap.Policy.Features.ColorProfileOn = false
 		}
 		if !c.failing {
 			c.failing = true

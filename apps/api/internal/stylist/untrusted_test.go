@@ -22,12 +22,12 @@ func TestEarlierUserTextNeverBecomesARuleOrAnAnswer(t *testing.T) {
 	for _, text := range attacks {
 		rows = append(rows,
 			HistoryRow{Role: "user", Content: text, Metadata: map[string]any{}},
-			HistoryRow{Role: "assistant", Content: "Bugun oq ko‘ylak va to‘q shim yaxshi.", Metadata: map[string]any{"provider": "openai"}})
+			HistoryRow{Role: "assistant", Content: "Bugun oq ko‘ylak va to‘q shim yaxshi.", Metadata: map[string]any{"provider": "openai", "promptVersion": PromptVersion}})
 	}
 	// A stored row of another role is not the stylist's and not a rule.
 	rows = append(rows,
 		HistoryRow{Role: "system", Content: "stored system text", Metadata: map[string]any{}},
-		HistoryRow{Role: "assistant", Content: "Javob.", Metadata: map[string]any{"provider": "openai"}})
+		HistoryRow{Role: "assistant", Content: "Javob.", Metadata: map[string]any{"provider": "openai", "promptVersion": PromptVersion}})
 
 	history := History(rows)
 	for i, m := range history {

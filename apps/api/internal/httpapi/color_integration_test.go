@@ -101,7 +101,7 @@ func sameProfile(t *testing.T, what string, got any, want map[string]any) {
 func TestASelfieBecomesTheColourProfileShownAndDeleted(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 
@@ -197,7 +197,7 @@ func jsonEqualText(text string, want any) bool {
 func TestASelfieThatCannotBeAnalysedStoresNothing(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 	// A profile from before stays as it was.
@@ -256,7 +256,7 @@ func TestASelfieThatCannotBeAnalysedStoresNothing(t *testing.T) {
 func TestTheDaysColourAnalysesAreLimited(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 	today := func() int {
@@ -298,7 +298,7 @@ func TestTheDaysColourAnalysesAreLimited(t *testing.T) {
 func TestAColourAnalysisThatIsNotStoredIsNotCounted(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 	a.exec(`CREATE FUNCTION refuse_profiles() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk of the database is full'; END $$`)

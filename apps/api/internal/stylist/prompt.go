@@ -3,8 +3,10 @@
 // the versioned prompt, the bounded context of the user's wardrobe, the
 // validation that stands between the model and the user, the resolution of
 // wardrobe references (W1…Wn) into item names, and the turn itself. The
-// text a model is given is the Next.js server's, byte for byte: a change
-// needs the owner's approval and a new version (CLAUDE.md rule 6).
+// text a model is given is the Next.js server's but for what the owner
+// approved since: a change needs the owner's approval and a new version
+// (CLAUDE.md rule 6). v3 (2026-12-28): the model is never told of the
+// user's colour profile, nor that it exists.
 package stylist
 
 import (
@@ -14,7 +16,7 @@ import (
 )
 
 // PromptVersion is stored with every answer.
-const PromptVersion = "v2"
+const PromptVersion = "v3"
 
 // The hard limits (also kept by the request's rules and the context).
 const (
@@ -43,7 +45,7 @@ var promptRules = []string{
 	"- When you mention a wardrobe item, write its reference in square brackets, e.g. [W3], and list every reference you used in \"referencedItems\". The app replaces references with the item names.",
 	"- \"outfitCandidates\" are combinations ranked by the app's deterministic engine. Prefer them when recommending an outfit; you may explain, compare or choose among them, or combine listed items yourself.",
 	"- Use only the weather in the context. If it says weather is unavailable, do not state or guess any weather.",
-	"- Use the colour profile only if it is present. Never guess a colour season.",
+	"- Never mention or guess the user's skin tone, undertone or colour season.",
 	"- If the wardrobe is empty or the information is insufficient, ask one short clarifying question and set \"needsMoreInfo\" to true.",
 	"- Never claim you did something (saved, bought, ordered, changed a setting); you can only advise.",
 	"",

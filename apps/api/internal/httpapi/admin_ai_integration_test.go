@@ -258,7 +258,7 @@ func TestTheAICentreShowsTheSettingsNeverAKey(t *testing.T) {
 			map[string]any{"feature": "purchase_check", "provider": "mock", "model": "mock"},
 		},
 		"keys":           []any{map[string]any{"provider": "gemini", "set": false}, map[string]any{"provider": "openai", "set": true}},
-		"promptVersions": map[string]any{"stylist": "v2", "clothingAnalysis": "v2", "outfitRanking": "v2", "outfitEngine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2"},
+		"promptVersions": map[string]any{"stylist": "v3", "clothingAnalysis": "v2", "outfitRanking": "v3", "outfitEngine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2"},
 		"dailyLimits": []any{
 			map[string]any{"feature": "clothing_analysis", "limit": 30},
 			map[string]any{"feature": "outfit_explanation", "limit": 10},

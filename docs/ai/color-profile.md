@@ -2,6 +2,18 @@
 
 Status: implemented; a deterministic styling heuristic. **Not** a medical or scientific measurement, and not calibrated on real photos yet. It has no face detection. Its thresholds are first estimates, tuned only on synthetic test images (see Limitations).
 
+## Off unless the server allows it
+
+Since 2026-12-28 (owner decision, `docs/plan/CP-color-profile.md`) the feature is off and is being replaced by an analysis on the phone. Three conditions must hold together; the first two are in place, the third comes with the new profile:
+
+1. **The server's flag** `LOOKLY_COLOR_PROFILE_ENABLED=1`. Default off. `lookly` does not start with it in `production` or `staging` until the third condition exists. No admin setting replaces it.
+2. **The admin's switch** (Tizim sozlamalari → Rang profili). Only a stored "on" counts: missing, unreadable or not yet read is off.
+3. **The user's own consent** to this processing, separate from the others (stage B).
+
+While any of them is missing: `POST /color-profile/analyze` and `GET /color-profile` answer `503 FEATURE_DISABLED` before the body is read; the profile's colour fields read as null and cannot be set; the engine, the buying advisor and the reports do not read a saved profile. `DELETE /color-profile` always works.
+
+The rest of this page describes the present analysis on the server, which stays switched off and is removed in stage B.
+
 ## Privacy model
 
 - The selfie is analysed **in-process on the server**. No external AI provider, no network call, no SDK. Each analysis counts against a daily limit (`color_analysis`, 10 a day per user: `apps/api/internal/quota`); the Next.js server, until B7.6, counted none.

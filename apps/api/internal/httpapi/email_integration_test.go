@@ -775,14 +775,14 @@ func TestTheOwnerTurnsTheEmailCodeOnAndTheSwitchIsAudited(t *testing.T) {
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusServiceUnavailable, apierr.FeatureDisabled)
 	body["emailVerification"] = true
 	a.is(a.putSettings(token, "features", body), http.StatusOK, "")
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
 		t.Errorf("the app: %s", v.raw)
 	}
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusOK, "")
 	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": false, "emailVerification": "on"}), "emailVerification", "Yoqilgan yoki o‘chirilgan bo‘lsin")
 
 	sameAudits(t, a.settingAudits(), [][3]any{
-		{"features.colorProfile", nil, "true"},
+		{"features.colorProfile", nil, "false"}, // this server has no flag for it
 		{"features.outfitAi", nil, "true"},
 		{"features.smsSignIn", nil, "false"},
 		{"features.stylist", nil, "true"},

@@ -281,6 +281,7 @@
   "commonLoadFailed": "Yuklab bo‘lmadi.",
   "colorProfileRedo": "Qayta aniqlash",
   "colorProfileTitle": "Rang profili",
+  "colorProfileOffHint": "Avval aniqlangan rang profili ishlatilmaydi. Uni yuqoridagi tugma bilan o‘chirishingiz mumkin.",
   "colorProfileDeleteLabel": "Rang profilini o‘chirish",
   "colorProfileDeleteTitle": "Rang profilini o‘chirasizmi?",
   "colorProfileDeleteMessage": "Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.",
@@ -662,6 +663,7 @@
     }
   },
   "profileCompletionHint": "Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.",
+  "profileCompletionHintNoColor": "Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.",
   "themeTitle": "Mavzu",
   "themeRowSpoken": "Mavzu, {value}",
   "@themeRowSpoken": {

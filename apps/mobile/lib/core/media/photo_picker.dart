@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../logging/app_log.dart';
+import 'selfie_marker.dart';
 
 enum PhotoSource { camera, gallery }
 
@@ -47,16 +48,18 @@ abstract interface class PhotoPicker {
   /// Null when the user cancelled. Permission is asked by the system only
   /// now, when the user chose [source].
   ///
-  /// [preferFront]: open the front camera where the device supports it
-  /// (the colour-analysis selfie).
-  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false});
+  /// [selfie]: a photo of the user's face (the colour analysis). It opens
+  /// the front camera where the device supports it, and [recoverLost] never
+  /// returns it.
+  Future<PickedPhoto?> pick(PhotoSource source, {bool selfie = false});
 
   /// Several photos from the gallery, at most [limit] (2 or more). Empty when
   /// the user cancelled. Photos past the limit are discarded and counted.
   Future<GalleryChoice> pickGallery({required int limit});
 
   /// Android: a photo taken while the system killed the app (camera
-  /// activity) is delivered after the restart. Null when there is none.
+  /// activity) is delivered after the restart. Null when there is none, or
+  /// when it was a selfie: that one is deleted unread.
   Future<PickedPhoto?> recoverLost();
 }
 
@@ -66,31 +69,76 @@ abstract interface class PhotoPicker {
 class PlatformPhotoPicker implements PhotoPicker {
   /// [android]: whether lost photos can be retrieved (tests; default: the
   /// platform's).
-  PlatformPhotoPicker([ImagePicker? picker, bool? android])
+  PlatformPhotoPicker([ImagePicker? picker, bool? android, this._selfie = const FileSelfieMarker()])
     : _picker = picker ?? ImagePicker(),
       _android = android ?? Platform.isAndroid;
   final ImagePicker _picker;
   final bool _android;
+  final SelfieMarker _selfie;
 
   @override
-  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async {
+  Future<PickedPhoto?> pick(PhotoSource source, {bool selfie = false}) async {
+    await _mark(selfie: selfie);
     final XFile? file;
     try {
       file = await _picker.pickImage(
         source: source == PhotoSource.camera ? ImageSource.camera : ImageSource.gallery,
-        preferredCameraDevice: preferFront ? CameraDevice.front : CameraDevice.rear,
+        preferredCameraDevice: selfie ? CameraDevice.front : CameraDevice.rear,
         requestFullMetadata: false,
       );
     } on PlatformException catch (e) {
       if (e.code.contains('access_denied')) throw PhotoAccessDenied(source);
       rethrow;
+    } finally {
+      // Answered in this run: nothing is left to recover.
+      if (selfie) await _unmark();
     }
     if (file == null) return null;
     return _read(file);
   }
 
+  /// Deletes, unread, a selfie Android kept from an earlier run: at the
+  /// start of the app, and before each new photo, after which the system
+  /// picker no longer knows of it. Nothing delivered yet: the mark stays, so
+  /// that it is known when it comes.
+  Future<void> discardLostSelfie() async {
+    if (!_android || !await _lostIsSelfie()) return;
+    try {
+      final lost = await _picker.retrieveLostData();
+      final files = lost.files ?? [?lost.file];
+      if (files.isEmpty) return;
+      for (final file in files) {
+        await _delete(file);
+      }
+      AppLog.info('a lost selfie was deleted');
+      await _unmark();
+    } on Object catch (e) {
+      AppLog.warn('no lost selfie looked for (${e.runtimeType})');
+    }
+  }
+
+  /// Written before the camera or gallery opens. A selfie that cannot be
+  /// marked is not taken; a mark that cannot be cleared only means that a
+  /// lost garment photo is not recovered.
+  Future<void> _mark({required bool selfie}) async {
+    if (!_android) return;
+    await discardLostSelfie();
+    if (selfie) return _selfie.set();
+    await _unmark();
+  }
+
+  Future<void> _unmark() async {
+    if (!_android) return;
+    try {
+      await _selfie.clear();
+    } on Object catch (e) {
+      AppLog.warn('the selfie mark was not cleared (${e.runtimeType})');
+    }
+  }
+
   @override
   Future<GalleryChoice> pickGallery({required int limit}) async {
+    await _mark(selfie: false);
     final List<XFile> files;
     try {
       files = await _picker.pickMultiImage(limit: limit, requestFullMetadata: false);
@@ -109,6 +157,10 @@ class PlatformPhotoPicker implements PhotoPicker {
   @override
   Future<PickedPhoto?> recoverLost() async {
     if (!_android) return null;
+    if (await _lostIsSelfie()) {
+      await discardLostSelfie();
+      return null;
+    }
     try {
       final lost = await _picker.retrieveLostData();
       if (lost.isEmpty) return null;
@@ -124,6 +176,17 @@ class PlatformPhotoPicker implements PhotoPicker {
     } on Object catch (e) {
       AppLog.info('no lost photo recovered (${e.runtimeType})');
       return null;
+    }
+  }
+
+  /// A mark that cannot be read counts as set: a garment photo can be taken
+  /// again, a selfie must not be sent as one.
+  Future<bool> _lostIsSelfie() async {
+    try {
+      return await _selfie.isSet();
+    } on Object catch (e) {
+      AppLog.warn('the selfie mark could not be read (${e.runtimeType})');
+      return true;
     }
   }
 

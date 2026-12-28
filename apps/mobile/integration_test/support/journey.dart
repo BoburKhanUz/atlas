@@ -377,7 +377,7 @@ class JourneyPicker implements PhotoPicker {
   void add(PickedPhoto photo) => _queue.add(photo);
 
   @override
-  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async =>
+  Future<PickedPhoto?> pick(PhotoSource source, {bool selfie = false}) async =>
       _queue.isEmpty ? null : _queue.removeAt(0);
 
   @override

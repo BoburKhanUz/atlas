@@ -48,10 +48,6 @@ AI STILIST BILAN SUHBAT
 • Javobda tilga olingan kiyimlar rasmi bilan ko‘rinadi, obrazni bir bosishda saqlaysiz.
 • Tezkor javoblar: “Boshqa variant”, “Rasmiyroq”, “Aksessuar qo‘sh”.
 
-RANG PROFILI
-• Selfi asosida faslingiz, toningiz, kontrastingiz va sizga mos ranglar palitrasi aniqlanadi.
-• Selfi faqat tahlil uchun ishlatiladi va saqlanmaydi.
-
 KALENDAR VA ERTALABKI ESLATMA
 • Saqlangan obrazni kalendarda kerakli kunga qo‘ying va kiyganingizni “Kiydim” deb belgilang.
 • Har kuni ertalab telefoningiz bugungi obraz haqida eslatadi. Vaqtini o‘zgartirish yoki eslatmani o‘chirish mumkin.
@@ -70,7 +66,7 @@ MAXFIYLIK
 
 BILISH MUHIM
 • Lookly bepul. AI funksiyalarida kunlik foydalanish limitlari bor.
-• AI tavsiyalari maslahat xarakterida va xato bo‘lishi mumkin. Rang profili taxminiy styling tavsiyasi, tibbiy xulosa emas.
+• AI tavsiyalari maslahat xarakterida va xato bo‘lishi mumkin.
 • Lookly 13 yoshdan katta foydalanuvchilar uchun. 13–17 yoshdagilar ota-onasi yoki vasiysi roziligi bilan foydalanadi.
 
 Savol va takliflar: support@lookly.uz
@@ -87,12 +83,11 @@ Facts behind the text (where each claim is checked):
 | Occasions (work, meeting, wedding, travel, everyday) | `apps/mobile/design/occasion/`, `outfits_screen.dart` |
 | Stylist picks one variant and explains | B12 part 2, `outfits_screen.dart` ("Stilist …-variantni tanladi") |
 | Stylist items as pictures, save as outfit, quick replies | G2 |
-| Colour profile from a selfie, selfie not stored | `docs/ai/color-profile.md`, privacy policy |
 | Calendar, "Kiydim", morning reminder (08:00 default, changeable or off) | G3, `lib/app/reminder/`, `calendar_view.dart` |
 | Statistics, balance 0–100, tips | G1, `wardrobe_stats_screen.dart` |
 | Share an outfit as one picture through the share sheet | R2 (real share sheet on a phone still to be checked: A55) |
 | Not sold, no ads; EXIF/GPS removed; delete in the app | privacy policy (`apps/api/internal/legal/documents.json`), `docs/release/mobile-release-readiness.md` |
-| Daily AI limits; advice may be wrong; colour profile not medical | terms ("AI cheklovlari") |
+| Daily AI limits; advice may be wrong | terms ("AI cheklovlari") |
 | 13+, 13–17 with consent | terms and privacy policy ("Voyaga yetmaganlar") |
 
 Owner's choices in the text:
@@ -145,8 +140,7 @@ Rules for the content:
   but a store screenshot must show the real app.
 - Use the reviewers' demo account (`lookly demo-seed`) with photos of clothes the owner
   has the right to use, without visible brand logos.
-- The colour-profile shot shows the result, not a person's selfie (or only someone who
-  agreed in writing).
+- No shot of the colour profile: it is switched off (`docs/plan/CP-color-profile.md`).
 - Status bar clean (full battery, no notifications), large text off, portrait.
 
 | # | Screen and state | Mockup | Caption (Uzbek) |
@@ -156,9 +150,8 @@ Rules for the content:
 | 3 | Item page: the photo and the attributes the AI found | `m5-item-detail.png` (adding: `m5-add-item.png`) | AI kiyim turi, rangi va mavsumini aniqlaydi |
 | 4 | Outfits → Tavsiya: occasion "To‘y" chosen, the stylist's choice with "Nega mos?" | `m5-outfits.png`, `m5-outfit-detail.png` | Qayerga borasiz? Obrazni tanlab beramiz |
 | 5 | Stylist: a conversation where the answer shows the named items as pictures and the quick replies | `m5-stylist.png` | AI stilistdan so‘rang |
-| 6 | Colour profile: season, tone, contrast and the palettes | `m5-color-profile.png` | Selfi orqali sizga mos ranglar |
-| 7 | Outfits → Kalendar: a month with planned days, one day marked "Kiydim" | none (G3 screens, approved 2026-12-10) | Obrazni oldindan rejalashtiring |
-| 8 | Profile → Garderob statistikasi: the balance score and the tips | none (G1 screen, approved 2026-12-09) | Garderobingiz balansi va maslahatlar |
+| 6 | Outfits → Kalendar: a month with planned days, one day marked "Kiydim" | none (G3 screens, approved 2026-12-10) | Obrazni oldindan rejalashtiring |
+| 7 | Profile → Garderob statistikasi: the balance score and the tips | none (G1 screen, approved 2026-12-09) | Garderobingiz balansi va maslahatlar |
 
 Spare, if one of the above is weak: the shared outfit picture (R2, picture approved
 2026-12-20) with the caption "Obrazni do‘stlaringizga yuboring".

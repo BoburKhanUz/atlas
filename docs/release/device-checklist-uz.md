@@ -80,9 +80,9 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 14. **Garderob statistikasi** (A53). Profil → "Garderob statistikasi".
     Kutiladi: kiyimlar soni, ranglar va 0–100 lik balans bahosi maslahatlar bilan
     chiqadi. Raqamlar garderobingizga mos.
-15. **Rang profili** (A34). Profil → rang profili → selfi.
-    Kutiladi: kamera ruxsatidan oldin rozilik oynasi chiqadi. Old kamera ochiladi,
-    natija chiqadi.
+15. **Rang profili o‘chiq** (A34). Profil → rang profili.
+    Kutiladi: “Bu bo‘lim vaqtincha ishlamayapti.” yozuvi chiqadi, selfi so‘ralmaydi.
+    Yuqoridagi savatcha avvalgi rang profilini o‘chiradi.
 16. **Katta shrift** (A30). Telefon sozlamalarida shrift o‘lchamini eng kattasiga
     qo‘ying va asosiy sahifalarni ko‘rib chiqing.
     Kutiladi: hamma joy o‘qiladi, tugmalar kesilib qolmaydi, chatga yozish mumkin.

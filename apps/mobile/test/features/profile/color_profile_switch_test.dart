@@ -33,14 +33,15 @@ class _PickerWith extends FakePicker {
   void Function()? during;
 
   @override
-  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async {
+  Future<PickedPhoto?> pick(PhotoSource source, {bool selfie = false}) async {
     during?.call();
-    return super.pick(source, preferFront: preferFront);
+    return super.pick(source, selfie: selfie);
   }
 }
 
 class _App {
-  _App(this.tester, {FakePicker? picker}) : app = ProfileApp(tester, picker: picker);
+  _App(this.tester, {FakePicker? picker, bool colorProfile = true})
+    : app = ProfileApp(tester, picker: picker, colorProfile: colorProfile);
   final WidgetTester tester;
   final ProfileApp app;
   DateTime clock = DateTime.utc(2026, 12, 7, 10);
@@ -88,28 +89,88 @@ void main() {
       await t.reveal('selfie.gallery');
       expect(t.enabled('selfie.gallery'), isFalse);
       expect(t.app.h.backend.calls(P.analyze), 1);
-      expect(t.app.container.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
+      expect(t.app.container.read(featureSwitchesProvider), AppFeatures.defaults);
 
       await t.app.open(_key('selfie.back'));
       expect(find.byType(ColorProfileScreen), findsOneWidget);
       expect(_key('color.disabled'), findsOneWidget);
-      expect(t.enabled('color.analyze'), isFalse);
+      expect(_key('color.analyze'), findsNothing);
     },
   );
 
-  testWidgets('an analysed profile while off: still shown and deletable; "Qayta aniqlash" disabled under the notice', (
-    tester,
-  ) async {
+  testWidgets('an analysed profile while off: nothing of it is shown, and it can be deleted', (tester) async {
     final t = _App(tester);
-    t.app.h.backend.script(P.colorProfile, [JsonReply(200, analysedJson())]);
+    t.app.h.backend.handlers[P.colorProfile] = (r) =>
+        r.method == 'GET' ? JsonReply(200, analysedJson()) : JsonReply(200, {'ok': true});
     await t.start();
+    expect(_key('color.analysed'), findsOneWidget);
     t.switchOff();
     await t.app.settle();
-    expect(_key('color.analysed'), findsOneWidget);
-    await t.reveal('color.reanalyze');
+    expect(_key('color.analysed'), findsNothing);
+    expect(_key('color.reanalyze'), findsNothing);
     expect(_key('color.disabled'), findsOneWidget);
-    expect(t.enabled('color.reanalyze'), isFalse);
-    expect(tester.widget<RoundIconButton>(_key('color.delete')).onPressed, isNotNull);
+    expect(find.text(_notice), findsOneWidget);
+    await t.app.open(_key('color.delete'));
+    await t.app.open(_key('color.confirmDelete'));
+    expect(t.app.h.backend.to(P.colorProfile).map((r) => r.method), ['GET', 'DELETE']);
+    expect(find.text('Rang profili o‘chirildi.'), findsOneWidget, reason: 'no new analysis is promised');
+    expect(_key('color.disabled'), findsOneWidget);
+  });
+
+  testWidgets('switched off or on while the delete runs: its outcome is said only when it is known', (tester) async {
+    for (final fails in [false, true]) {
+      final t = _App(tester);
+      final gate = Completer<void>();
+      t.app.h.backend.handlers[P.colorProfile] = (r) async {
+        if (r.method == 'GET') return JsonReply(200, analysedJson());
+        await gate.future;
+        return fails ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, {'ok': true});
+      };
+      await t.start();
+      await t.app.open(_key('color.delete'));
+      await tester.tap(_key('color.confirmDelete'));
+      await tester.pump(const Duration(seconds: 1));
+      t.switchOff();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SnackBar), findsNothing, reason: 'the server has not answered');
+      expect(t.app.container.read(colorProfileProvider).deleting, isTrue);
+      gate.complete();
+      await t.app.settle();
+      expect(find.text('Rang profili o‘chirildi.'), fails ? findsNothing : findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(_key('color.disabled'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    }
+  });
+
+  testWidgets('a failed delete while off says so', (tester) async {
+    final t = _App(tester, colorProfile: false);
+    t.app.h.backend.script(P.colorProfile, [JsonReply(500, errorBody('INTERNAL'))]);
+    await t.start(versionOn: false);
+    await t.app.open(_key('color.delete'));
+    await t.app.open(_key('color.confirmDelete'));
+    expect(t.app.h.backend.to(P.colorProfile).map((r) => r.method), ['DELETE']);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Rang profili o‘chirildi.'), findsNothing);
+  });
+
+  testWidgets('as the app ships: the profile page reads no colour profile, and its card and hint promise none', (
+    tester,
+  ) async {
+    final t = _App(tester, colorProfile: false);
+    await t.start(at: AtlasRoutes.profile, versionOn: false);
+    expect(t.app.h.backend.calls(P.colorProfile), 0);
+    final completion = _key('profile.completion');
+    await tester.scrollUntilVisible(completion, 200, scrollable: find.byType(Scrollable).first);
+    expect(find.descendant(of: completion, matching: find.textContaining('/ 4')), findsOneWidget);
+    expect(find.descendant(of: completion, matching: find.textContaining('rang profili')), findsNothing);
+    await t.reveal('profile.color');
+    expect(find.descendant(of: _key('profile.color'), matching: find.text(_notice)), findsOneWidget);
+    await t.go(AtlasRoutes.profileColor);
+    expect(_key('color.disabled'), findsOneWidget);
+    expect(find.textContaining('selfi'), findsNothing);
+    expect(t.app.h.backend.calls(P.colorProfile), 0);
   });
 
   testWidgets('switched on again: opening the colour profile asks the server (at most every 30 s), the pill is back', (
@@ -125,7 +186,8 @@ void main() {
     await t.go(AtlasRoutes.profile);
     await t.go(AtlasRoutes.profileColor);
     expect(t.app.h.backend.calls(_version), 0, reason: 'just learned: not asked again within 30 s');
-    expect(t.enabled('color.analyze'), isFalse);
+    expect(_key('color.analyze'), findsNothing);
+    expect(_key('color.disabled'), findsOneWidget);
 
     t.clock = t.clock.add(const Duration(seconds: 30));
     await t.go(AtlasRoutes.profile);
@@ -224,28 +286,29 @@ void main() {
   });
 
   for (final (w, h, scale) in [(320.0, 568.0, 1.0), (320.0, 568.0, 1.6)]) {
-    testWidgets('$w×$h at text $scale while off: the pill stays pinned under the notice; the selfie page holds', (
-      tester,
-    ) async {
-      tester.view.physicalSize = Size(w * 3, h * 3);
-      tester.view.devicePixelRatio = 3;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final t = _App(tester);
-      await t.start(at: AtlasRoutes.profile);
-      t.switchOff();
-      await t.go(AtlasRoutes.profileColor);
-      expect(tester.takeException(), isNull);
-      final notice = tester.getRect(_key('color.disabled'));
-      final pill = tester.getRect(_key('color.analyze'));
-      expect(notice.bottom, lessThanOrEqualTo(pill.top));
-      expect(pill.bottom, lessThanOrEqualTo(h + 0.5));
-      expect(pill.height, greaterThanOrEqualTo(48 - 0.01));
-      await t.go(AtlasRoutes.profileColorAnalyze);
-      expect(tester.takeException(), isNull);
-      await t.reveal('selfie.gallery');
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      '$w×$h at text $scale while off: the notice and the delete are in view, the hint in reach; the selfie page holds',
+      (tester) async {
+        tester.view.physicalSize = Size(w * 3, h * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final t = _App(tester);
+        await t.start(at: AtlasRoutes.profile);
+        t.switchOff();
+        await t.go(AtlasRoutes.profileColor);
+        expect(tester.takeException(), isNull);
+        expect(tester.getRect(find.text(_notice)).top, greaterThanOrEqualTo(0));
+        await tester.ensureVisible(find.textContaining('ishlatilmaydi'));
+        await tester.pump();
+        expect(tester.getRect(find.textContaining('ishlatilmaydi')).bottom, lessThanOrEqualTo(h + 0.5));
+        expect(_key('color.delete').hitTestable(), findsOneWidget);
+        await t.go(AtlasRoutes.profileColorAnalyze);
+        expect(tester.takeException(), isNull);
+        await t.reveal('selfie.gallery');
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }
