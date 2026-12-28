@@ -13,7 +13,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 |---|---|
 | Code | **Ready for a first Android build.** Every automated check passes locally and in CI (at F1.2: Flutter 2059 tests, the Go server with its database tests, the website and the browser suites). F1 audited security (`security-audit.md`) and performance (`docs/plan/F1.md`). The app shows "update the app" when the server stops serving its version (M7). |
 | Server | **Staging runs** on the owner's VPS at `lookly.uz` since 2026-12-07 (D1, `docs/deploy/staging.md`), deployed from GitHub by the owner. Production is not set up. |
-| Devices | **Not tested yet.** The owner's Uzbek checklist (`device-checklist-uz.md`, F1.3) is ready; results are recorded in `mobile-device-test-plan.md` as they come. |
+| Devices | **Earlier versions tried by the owner on two Android phones** (told on 2026-12-28; phones, versions and results are not written down). The release version is still to be checked. The owner's Uzbek checklist (`device-checklist-uz.md`, F1.3) is ready; results are recorded in `mobile-device-test-plan.md` as they come. |
 | Store | **Not ready.** Needs the owner's Google Play account, the upload key, the listing and the data safety form. |
 
 ## Done (checked automatically)
