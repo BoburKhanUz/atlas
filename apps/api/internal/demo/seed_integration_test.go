@@ -491,15 +491,39 @@ func TestAnExistingAccountWithoutItemsBecomesTheDemoAccount(t *testing.T) {
 	if out.Created || out.UserID != "u_old" || out.Items != 3 {
 		t.Errorf("outcome %+v", out)
 	}
-	for _, table := range []string{"LegalConsent", "UserProfile", "UserPreferences"} {
+	for _, table := range []string{"UserProfile", "UserPreferences"} {
 		if n := w.count(`SELECT count(*) FROM "` + table + `" WHERE "userId" = 'u_old'`); n != 1 {
 			t.Errorf("%d rows in %s", n, table)
 		}
 	}
-	w.everyFunctionOpen("u_old")
+	// It was not made by this tool: its birth date and its consents are its
+	// user's to give, never the server's.
+	if n := w.count(`SELECT (SELECT count(*) FROM "UserConsent") + (SELECT count(*) FROM "LegalConsent") + (SELECT count(*) FROM "User" WHERE "birthDate" IS NOT NULL)`); n != 0 || !out.ConsentsLeft {
+		t.Errorf("%d consents and birth dates made up for an account that is not a demo account; outcome %+v", n, out)
+	}
 	if id, err := w.signIn(demoAccount); err != nil || id != "u_old" {
 		t.Errorf("sign-in %q, %v", id, err)
 	}
+}
+
+// A demo account made before A1 has neither a birth date nor the AI
+// consents: a run that replaces its wardrobe adds both.
+func TestAnEarlierDemoAccountGetsWhatItLacks(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.threePhotos()
+	first, err := w.seed(demoAccount, threeItems, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(context.Background(), `WITH gone AS (DELETE FROM "UserConsent") UPDATE "User" SET "birthDate" = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	out, err := w.seed(demoAccount, threeItems, true)
+	if err != nil || out.UserID != first.UserID || out.ConsentsLeft {
+		t.Fatalf("outcome %+v, %v", out, err)
+	}
+	w.everyFunctionOpen(first.UserID)
 }
 
 func TestAPhotoThePipelineRefusesStopsTheRunWithItsNameAndLeavesNoFile(t *testing.T) {

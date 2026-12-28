@@ -14,7 +14,11 @@ const accountStanding = `-- name: AccountStanding :one
 
 SELECT u."birthDate", (u."blockedAt" IS NOT NULL)::boolean AS "blocked",
        ARRAY(SELECT l."version" FROM "LegalConsent" l WHERE l."userId" = u."id"
-              ORDER BY l."acceptedAt" DESC, l."id" DESC LIMIT $1::integer)::text[] AS "acceptedVersions"
+              ORDER BY l."acceptedAt" DESC, l."id" DESC LIMIT $1::integer)::text[] AS "acceptedVersions",
+       ARRAY(SELECT c."kind" FROM "UserConsent" c WHERE c."userId" = u."id" AND c."withdrawnAt" IS NULL AND c."replacedAt" IS NULL
+              ORDER BY c."kind")::text[] AS "consentKinds",
+       ARRAY(SELECT c."version" FROM "UserConsent" c WHERE c."userId" = u."id" AND c."withdrawnAt" IS NULL AND c."replacedAt" IS NULL
+              ORDER BY c."kind")::text[] AS "consentVersions"
   FROM "User" u WHERE u."id" = $2
 `
 
@@ -27,24 +31,38 @@ type AccountStandingRow struct {
 	BirthDate        *time.Time
 	Blocked          bool
 	AcceptedVersions []string
+	ConsentKinds     []string
+	ConsentVersions  []string
 }
 
 // The consents for each purpose (A1, docs/plan/A1-adults-and-consents.md).
 // A row is open while it is neither withdrawn nor replaced; a user has at
 // most one open row of a kind.
+//
+// The rows are dated by the clock at the moment they are written, on
+// atlas_now()'s clock: atlas_now() alone is when the transaction began, and
+// one that waited for the user's row would date a withdrawal before the
+// consent it ends. greatest() keeps the milliseconds' rounding from doing it.
 // What decides whether an account may be used, and whether its data may be
-// sent anywhere: its birth date, its block and the versions of the legal
-// texts it accepted, the newest first, at most "limit" of them.
+// sent to the AI service, in one snapshot: its birth date, its block, the
+// versions of the legal texts it accepted, the newest first, at most "limit"
+// of them, and its open consents (each kind beside its version).
 func (q *Queries) AccountStanding(ctx context.Context, arg AccountStandingParams) (AccountStandingRow, error) {
 	row := q.db.QueryRow(ctx, accountStanding, arg.Limit, arg.UserID)
 	var i AccountStandingRow
-	err := row.Scan(&i.BirthDate, &i.Blocked, &i.AcceptedVersions)
+	err := row.Scan(
+		&i.BirthDate,
+		&i.Blocked,
+		&i.AcceptedVersions,
+		&i.ConsentKinds,
+		&i.ConsentVersions,
+	)
 	return i, err
 }
 
 const createUserConsent = `-- name: CreateUserConsent :exec
 INSERT INTO "UserConsent" ("id", "userId", "kind", "version", "grantedAt", "grantedVia", "grantedAppVersion")
-VALUES ($1, $2, $3, $4, atlas_now(), $5, $6)
+VALUES ($1, $2, $3, $4, atlas_now() + (clock_timestamp() - now()), $5, $6)
 `
 
 type CreateUserConsentParams struct {
@@ -107,6 +125,26 @@ func (q *Queries) LastConsents(ctx context.Context, userID string) ([]LastConsen
 	return items, nil
 }
 
+const madeByDemoSeed = `-- name: MadeByDemoSeed :one
+SELECT (EXISTS (SELECT 1 FROM "WardrobeItem" w WHERE w."userId" = $1 AND w."analysisProvider" = $2::text)
+     OR EXISTS (SELECT 1 FROM "UserConsent" c WHERE c."userId" = $1 AND c."grantedVia" = $3::text))::boolean
+`
+
+type MadeByDemoSeedParams struct {
+	UserID           string
+	AnalysisProvider string
+	Via              string
+}
+
+// Whether the demo seed made the account, or its wardrobe: a garment has the
+// seed's analysis, or a consent was given by the server.
+func (q *Queries) MadeByDemoSeed(ctx context.Context, arg MadeByDemoSeedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, madeByDemoSeed, arg.UserID, arg.AnalysisProvider, arg.Via)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const openConsentVersion = `-- name: OpenConsentVersion :one
 SELECT "version" FROM "UserConsent"
  WHERE "userId" = $1 AND "kind" = $2 AND "withdrawnAt" IS NULL AND "replacedAt" IS NULL
@@ -126,7 +164,7 @@ func (q *Queries) OpenConsentVersion(ctx context.Context, arg OpenConsentVersion
 }
 
 const replaceOpenConsent = `-- name: ReplaceOpenConsent :exec
-UPDATE "UserConsent" SET "replacedAt" = atlas_now()
+UPDATE "UserConsent" SET "replacedAt" = greatest(atlas_now() + (clock_timestamp() - now()), "grantedAt")
  WHERE "userId" = $1 AND "kind" = $2 AND "withdrawnAt" IS NULL AND "replacedAt" IS NULL
 `
 
@@ -142,7 +180,8 @@ func (q *Queries) ReplaceOpenConsent(ctx context.Context, arg ReplaceOpenConsent
 }
 
 const withdrawOpenConsent = `-- name: WithdrawOpenConsent :exec
-UPDATE "UserConsent" SET "withdrawnAt" = atlas_now(), "withdrawnVia" = $1::text, "withdrawnAppVersion" = $2
+UPDATE "UserConsent" SET "withdrawnAt" = greatest(atlas_now() + (clock_timestamp() - now()), "grantedAt"),
+       "withdrawnVia" = $1::text, "withdrawnAppVersion" = $2
  WHERE "userId" = $3 AND "kind" = $4 AND "withdrawnAt" IS NULL AND "replacedAt" IS NULL
 `
 

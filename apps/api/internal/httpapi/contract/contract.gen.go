@@ -20380,6 +20380,30 @@ func (response AcceptLegalDocuments426JSONResponse) VisitAcceptLegalDocumentsRes
 	return err
 }
 
+type AcceptLegalDocuments429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AcceptLegalDocuments429JSONResponse struct {
+	Body    ErrorResponse
+	Headers AcceptLegalDocuments429ResponseHeaders
+}
+
+func (response AcceptLegalDocuments429JSONResponse) VisitAcceptLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AcceptLegalDocuments500JSONResponse ErrorResponse
 
 func (response AcceptLegalDocuments500JSONResponse) VisitAcceptLegalDocumentsResponse(w http.ResponseWriter) error {

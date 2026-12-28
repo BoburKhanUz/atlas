@@ -232,6 +232,34 @@ func TestAWithdrawalIsNeverHeldUp(t *testing.T) {
 	a.is(a.do(changeConsent(m, "cross_border", false)), http.StatusForbidden, "ACCOUNT_BLOCKED")
 }
 
+// The consent step's own consents count against the same limit, one for each
+// given. Over it nothing of the request is recorded; without them the texts
+// can still be accepted, and a withdrawal still goes through.
+func TestTheConsentStepIsHeldToTheLimitOnGiving(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	both := map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": true, "aiProcessingConsent": true, "crossBorderConsent": true}
+	for range httpapi.GrantsPerUser.Limit / 2 {
+		a.is(a.do(consent(m, both)), http.StatusOK, "")
+	}
+	a.exec(`UPDATE "LegalConsent" SET "version" = $2 WHERE "userId" = $1`, user, outdatedVersion)
+	a.exec(`DELETE FROM "UserConsent" WHERE "userId" = $1`, user)
+	limited := a.do(consent(m, both))
+	a.is(limited, http.StatusTooManyRequests, "RATE_LIMITED")
+	if limited.header.Get("Retry-After") == "" {
+		t.Error("no Retry-After")
+	}
+	if n := query[int](a, `SELECT (SELECT count(*) FROM "LegalConsent" WHERE "userId" = $1 AND "version" = $2) + (SELECT count(*) FROM "UserConsent" WHERE "userId" = $1)`, user, legal.Version); n != 0 {
+		t.Errorf("a limited request left %d records", n)
+	}
+	a.is(a.do(consent(m, map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": true, "aiProcessingConsent": false})), http.StatusOK, "")
+	a.is(a.do(getProfile(m)), http.StatusOK, "")
+	a.is(a.do(changeConsent(m, "ai_processing", true)), http.StatusTooManyRequests, "RATE_LIMITED")
+	a.withdraw(m, legal.Kinds...)
+}
+
 // Without both consents the AI routes are refused before anything is read,
 // stored or counted.
 func TestTheAIRoutesNeedBothConsents(t *testing.T) {

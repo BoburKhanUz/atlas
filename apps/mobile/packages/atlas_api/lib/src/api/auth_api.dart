@@ -966,7 +966,7 @@ class AuthApi {
   }
 
   /// Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
-  /// A right code signs the number&#39;s account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent; the birth date can then be given with PATCH /api/v1/profile. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.
+  /// A right code signs the number&#39;s account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.
   ///
   /// Parameters:
   /// * [phoneVerifyRequest]

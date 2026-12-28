@@ -19,6 +19,7 @@ import (
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
 	"lookly/internal/auth"
+	"lookly/internal/legal"
 	"lookly/internal/session"
 )
 
@@ -59,9 +60,9 @@ type Gate struct {
 		Alive(ctx context.Context, sessionID, userID string) (bool, error)
 	}
 	Consent interface {
-		ConsentRequired(ctx context.Context, userID string) (bool, error)
-		// AIAllowed: the user's data may go to the AI service now.
-		AIAllowed(ctx context.Context, userID string) (bool, error)
+		// Standing: whether the account is held at the consent step, and
+		// whether the user's data may go to the AI service now.
+		Standing(ctx context.Context, userID string) (legal.Standing, error)
 	}
 	// Users says whether an account still exists (see goneIsNotFound) and
 	// whether it is blocked.
@@ -465,25 +466,17 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 				WriteError(w, r, apierr.New(apierr.Unauthorized))
 				return
 			case ok && rule.access == sessionRequired && !rule.consentExempt:
-				required, err := g.Consent.ConsentRequired(ctx, id.UserID)
-				if err != nil {
+				standing, err := g.Consent.Standing(ctx, id.UserID)
+				switch {
+				case err != nil:
 					WriteError(w, r, err)
 					return
-				}
-				if required {
+				case standing.ConsentRequired:
 					WriteError(w, r, apierr.New(apierr.ConsentRequired))
 					return
-				}
-				if rule.ai {
-					allowed, err := g.Consent.AIAllowed(ctx, id.UserID)
-					if err != nil {
-						WriteError(w, r, err)
-						return
-					}
-					if !allowed {
-						WriteError(w, r, apierr.New(apierr.AiConsentRequired))
-						return
-					}
+				case rule.ai && !standing.AIAllowed:
+					WriteError(w, r, apierr.New(apierr.AiConsentRequired))
+					return
 				}
 			}
 			if ok {

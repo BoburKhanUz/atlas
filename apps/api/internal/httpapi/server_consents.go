@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"lookly/internal/apierr"
@@ -20,8 +21,22 @@ import (
 // texts is out of date: a withdrawal never waits for anything else.
 
 // GrantsPerUser bounds the consents one account gives, each of which writes
-// a record. A withdrawal is never counted or refused.
+// a record, here and at the consent step (AcceptLegalDocuments). A
+// withdrawal is never counted or refused.
 var GrantsPerUser = ratelimit.Rule{Name: "consent-grant:user", Limit: 30, Window: time.Hour}
+
+// takeGrants counts the consents a request gives against GrantsPerUser: all
+// of them, or none and an error when they do not fit.
+func (s *Server) takeGrants(ctx context.Context, userID string, given int) error {
+	d, err := s.s.ConsentLimiter.Take(ctx, slices.Repeat([]ratelimit.Hit{{Rule: GrantsPerUser, Subject: userID}}, given)...)
+	if err != nil {
+		return err
+	}
+	if !d.Allowed {
+		return apierr.TooManyAttempts(d.RetryAfter)
+	}
+	return nil
+}
 
 // ListConsents says of each consent whether it is in force now.
 func (s *Server) ListConsents(ctx context.Context, _ contract.ListConsentsRequestObject) (contract.ListConsentsResponseObject, error) {
@@ -52,12 +67,8 @@ func (s *Server) ChangeConsent(ctx context.Context, request contract.ChangeConse
 		err      error
 	)
 	if request.Body.Granted {
-		d, lerr := s.s.ConsentLimiter.Take(ctx, ratelimit.Hit{Rule: GrantsPerUser, Subject: id.UserID})
-		if lerr != nil {
-			return nil, lerr
-		}
-		if !d.Allowed {
-			return nil, apierr.TooManyAttempts(d.RetryAfter)
+		if err := s.takeGrants(ctx, id.UserID, 1); err != nil {
+			return nil, err
 		}
 		consents, err = s.s.Legal.Grant(ctx, id.UserID, kind, via)
 	} else {

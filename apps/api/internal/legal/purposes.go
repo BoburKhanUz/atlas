@@ -164,6 +164,17 @@ type Given struct {
 	Channel                   Channel
 }
 
+// Count is how many consents are given.
+func (g Given) Count() int {
+	n := 0
+	for _, given := range []bool{g.AIProcessing, g.CrossBorder} {
+		if given {
+			n++
+		}
+	}
+	return n
+}
+
 // RecordIn records the given consents to version inside the caller's
 // transaction, which holds the user's row or has just made it.
 func (g Given) RecordIn(ctx context.Context, q *store.Queries, userID, version string) error {
@@ -205,39 +216,12 @@ func grantIn(ctx context.Context, q *store.Queries, userID string, kind Kind, ve
 }
 
 // AIAllowed reports whether anything of the user's may be sent to the AI
-// service now: both AI consents are in force, and the account stands, is not
-// blocked and is an adult's. The gate asks it before a request's body is
-// read; the worker asks it again right before each call, because a consent
-// can be withdrawn, or an account blocked, while the work waits. An error is
-// no answer: nothing may be sent on it.
+// service now (Standing). The gate reads it before a request's body; the AI
+// client asks it again before every request to the provider, because a
+// consent can be withdrawn, or an account blocked, while the work waits or
+// between two requests of it. An error is no answer: nothing may be sent on
+// it.
 func (s *Service) AIAllowed(ctx context.Context, userID string) (bool, error) {
-	q := store.New(s.pool)
-	row, err := q.AccountStanding(ctx, store.AccountStandingParams{UserID: userID, Limit: ConsentsRead})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("read the account's standing: %w", err)
-	}
-	if row.Blocked || AgeOf(row.BirthDate, s.now()) != AgeOK {
-		return false, nil
-	}
-	return inForce(ctx, q, userID, aiKinds...)
-}
-
-// inForce reports whether the user's consents of all the kinds are in force.
-func inForce(ctx context.Context, q *store.Queries, userID string, kinds ...Kind) (bool, error) {
-	for _, kind := range kinds {
-		version, err := q.OpenConsentVersion(ctx, store.OpenConsentVersionParams{UserID: userID, Kind: string(kind)})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		if err != nil {
-			return false, fmt.Errorf("read the consent: %w", err)
-		}
-		if !StillValid(version) {
-			return false, nil
-		}
-	}
-	return true, nil
+	standing, err := s.Standing(ctx, userID)
+	return standing.AIAllowed, err
 }

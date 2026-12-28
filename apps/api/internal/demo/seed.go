@@ -65,6 +65,9 @@ type Outcome struct {
 	// SessionsEnded is how many of the account's sessions ended because its
 	// password changed.
 	SessionsEnded int
+	// ConsentsLeft: the account existed and this tool had not made it, so its
+	// consents and its birth date were left to its user.
+	ConsentsLeft bool
 }
 
 // SeederConfig is what a Seeder works with: the server's database, image
@@ -256,23 +259,18 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 		if err := q.UpsertUserPreferences(ctx, preferences(id, m)); err != nil {
 			return fmt.Errorf("the preferences: %w", err)
 		}
-		recorded, err := q.ConsentRecorded(ctx, store.ConsentRecordedParams{UserID: id, Version: legal.Version})
+		// The consents and the birth date of an account this tool did not
+		// make are its user's to give, never the server's.
+		ours, err := q.MadeByDemoSeed(ctx, store.MadeByDemoSeedParams{UserID: id, AnalysisProvider: AnalysisProvider, Via: string(legal.ViaServer)})
 		if err != nil {
-			return fmt.Errorf("read the consent: %w", err)
+			return fmt.Errorf("read who made the account: %w", err)
 		}
-		if !recorded {
-			if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
-				ID: platform.NewID(), UserID: id, Version: legal.Version, AgeConfirmed: true,
-			}); err != nil {
-				return fmt.Errorf("record the consent: %w", err)
+		if ours {
+			if err := consent(ctx, q, id); err != nil {
+				return err
 			}
 		}
-		if err := consents.RecordIn(ctx, q, id, legal.Version); err != nil {
-			return err
-		}
-		if err := q.FillUserBirthDate(ctx, store.FillUserBirthDateParams{ID: id, BirthDate: &birthDate}); err != nil {
-			return fmt.Errorf("set the birth date: %w", err)
-		}
+		out.ConsentsLeft = !ours
 
 		if n > 0 {
 			images, err := q.ImageKeysOfUsers(ctx, []string{id})
@@ -303,6 +301,30 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 		return nil, fmt.Errorf("update the demo account: %w", err)
 	}
 	return keys, nil
+}
+
+// consent gives the demo account what a user gives at the consent step: the
+// acceptance of the current texts, the consents and, when it has none, a
+// birth date.
+func consent(ctx context.Context, q *store.Queries, id string) error {
+	recorded, err := q.ConsentRecorded(ctx, store.ConsentRecordedParams{UserID: id, Version: legal.Version})
+	if err != nil {
+		return fmt.Errorf("read the consent: %w", err)
+	}
+	if !recorded {
+		if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
+			ID: platform.NewID(), UserID: id, Version: legal.Version, AgeConfirmed: true,
+		}); err != nil {
+			return fmt.Errorf("record the consent: %w", err)
+		}
+	}
+	if err := consents.RecordIn(ctx, q, id, legal.Version); err != nil {
+		return err
+	}
+	if err := q.FillUserBirthDate(ctx, store.FillUserBirthDateParams{ID: id, BirthDate: &birthDate}); err != nil {
+		return fmt.Errorf("set the birth date: %w", err)
+	}
+	return nil
 }
 
 // item makes one item as an upload does: the photo through the pipeline,

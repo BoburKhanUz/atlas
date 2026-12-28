@@ -40,22 +40,34 @@ var (
 	ErrUnderAge = errors.New("legal: under the minimum age")
 )
 
-// Standing is whether an account may be used.
+// Standing is whether an account may be used, and whether its data may be
+// sent to the AI service, both as they stood at one moment.
 type Standing struct {
 	// ConsentRequired: the account is held at the consent step: none of its
 	// acceptances covers the current texts, or its age is not AgeOK.
 	ConsentRequired bool
 	Age             AgeStatus
+	// AIAllowed: the account is an adult's that is not blocked, and every
+	// consent the AI needs is in force.
+	AIAllowed bool
 }
 
 func (s *Service) standing(row store.AccountStandingRow) Standing {
 	age := AgeOf(row.BirthDate, s.now())
-	return Standing{ConsentRequired: age != AgeOK || !slices.ContainsFunc(row.AcceptedVersions, StillValid), Age: age}
+	inForce := func(kind Kind) bool {
+		i := slices.Index(row.ConsentKinds, string(kind))
+		return i >= 0 && StillValid(row.ConsentVersions[i])
+	}
+	return Standing{
+		ConsentRequired: age != AgeOK || !slices.ContainsFunc(row.AcceptedVersions, StillValid),
+		Age:             age,
+		AIAllowed:       age == AgeOK && !row.Blocked && !slices.ContainsFunc(aiKinds, func(k Kind) bool { return !inForce(k) }),
+	}
 }
 
 // Standing reads the account's standing. An account that is gone (deleted
-// since the request's session was read) has nothing to hold: the caller
-// answers for it, as for one deleted a moment later.
+// since the request's session was read) has nothing to hold, and nothing to
+// send: the caller answers for it, as for one deleted a moment later.
 func (s *Service) Standing(ctx context.Context, userID string) (Standing, error) {
 	row, err := store.New(s.pool).AccountStanding(ctx, store.AccountStandingParams{UserID: userID, Limit: ConsentsRead})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -65,13 +77,6 @@ func (s *Service) Standing(ctx context.Context, userID string) (Standing, error)
 		return Standing{}, fmt.Errorf("read the account's standing: %w", err)
 	}
 	return s.standing(row), nil
-}
-
-// ConsentRequired reports whether the user must pass the consent step
-// before using the app (Standing).
-func (s *Service) ConsentRequired(ctx context.Context, userID string) (bool, error) {
-	standing, err := s.Standing(ctx, userID)
-	return standing.ConsentRequired, err
 }
 
 // Box is what the user's consent box said: AgeConfirmed, that the user

@@ -7,11 +7,14 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/dbtest"
 	"lookly/internal/legal"
 )
 
@@ -299,5 +302,106 @@ func TestAnAcceptedAccountOfAMinorIsHeld(t *testing.T) {
 		if got, err := s.Standing(context.Background(), "u1"); err != nil || got != c.want {
 			t.Errorf("at %s: %+v, %v; want %+v", c.now, got, err, c.want)
 		}
+	}
+}
+
+// A withdrawal that waited for the account's row while a consent was given
+// is dated after that consent: by the clock when it is written, not when its
+// transaction began.
+func TestAWithdrawalIsNeverDatedBeforeTheConsentItEnds(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	addUser(t, pool, "u1")
+	s := legal.NewService(pool)
+	accept(t, s, "u1")
+	ctx := context.Background()
+	first, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = first.Rollback(ctx) }()
+	if _, err := first.Exec(ctx, `SELECT 1 FROM "User" WHERE "id" = 'u1' FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Withdraw(ctx, "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
+		done <- err
+	}()
+	for deadline := time.Now().Add(10 * time.Second); count(t, pool, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the withdrawal does not wait for the account's row")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if _, err := first.Exec(ctx, `INSERT INTO "UserConsent" ("id","userId","kind","version","grantedAt","grantedVia")
+		VALUES ('a', 'u1', 'ai_processing', $1, clock_timestamp() AT TIME ZONE 'UTC', 'android')`, legal.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM "UserConsent" WHERE "withdrawnAt" >= "grantedAt"`); n != 1 {
+		t.Error("the consent was withdrawn before it was given")
+	}
+}
+
+// The times follow the database clock a test sets.
+func TestTheConsentsAreDatedByTheDatabaseClock(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	dbtest.InstallTestClock(t, pool)
+	addUser(t, pool, "u1")
+	s := legal.NewService(pool)
+	accept(t, s, "u1")
+	at := time.Date(2027, 3, 1, 10, 0, 0, 0, time.UTC)
+	dbtest.SetClock(t, pool, at)
+	list, err := s.Grant(context.Background(), "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := *list[0].GrantedAt; got.Before(at) || got.After(at.Add(time.Minute)) {
+		t.Errorf("given at %v, the clock said %v", got, at)
+	}
+}
+
+type statements struct{ n atomic.Int32 }
+
+func (s *statements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	s.n.Add(1)
+	return ctx
+}
+func (*statements) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Whether the AI is allowed is read in one statement: the account and both
+// consents as they stood at one moment.
+func TestTheAIIsDecidedOnOneSnapshot(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	addUser(t, pool, "u1")
+	accept(t, legal.NewService(pool), "u1")
+	for _, kind := range legal.Kinds {
+		if _, err := legal.NewService(pool).Grant(context.Background(), "u1", kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := &statements{}
+	config := pool.Config()
+	config.ConnConfig.Tracer = seen
+	traced, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer traced.Close()
+	if err := traced.Ping(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	seen.n.Store(0)
+	if !allowed(t, legal.NewService(traced), "u1") || seen.n.Load() != 1 {
+		t.Errorf("%d statements, want 1", seen.n.Load())
 	}
 }
