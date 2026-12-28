@@ -53,16 +53,19 @@ having an account:
    `PUT /api/v1/consents/{kind}` gives or withdraws one. Both also work while the account
    is held at the consent step, except that nothing can be given there.
 2. Registration and `POST /legal/consent` take `aiProcessingConsent` and
-   `crossBorderConsent`: optional, false by default, never a reason to refuse.
+   `crossBorderConsent`: optional, false by default, never a reason to refuse. An account
+   gives at most 30 consents in an hour, there and with `PUT`; over it a `POST` that gives
+   one is refused whole (429), and one that gives none still passes.
 3. A consent is given to the legal texts' current version and lapses with it, by the rule
    the acceptance of the texts follows (`legal.StillValid`).
 4. Without both AI consents the routes that send something to the AI service answer
    `AI_CONSENT_REQUIRED` (403) before the body is read: add an item, retry an upload,
    check a purchase, retry a check, ask the stylist, retry a message. Outfit generation
    works without AI: the engine's order, no choice by the stylist (`pickId` null).
-5. **The worker asks again** immediately before anything is sent: both consents in force,
-   the account not blocked and of an adult. If not, the work ends without a call, the day's
-   unit is given back, and a retry answers `AI_CONSENT_REQUIRED`.
+5. **The worker asks again** before every request to the provider, the retry after a failure
+   and the correction of an invalid answer included: both consents in force, the account not
+   blocked and of an adult. If not, the work ends without another call, the day's unit is
+   given back, and a retry answers `AI_CONSENT_REQUIRED`.
 6. A record holds the user, the kind, the version, when and through which channel (web,
    Android, iOS, with the app's version when named) it was given and withdrawn. Records are
    kept as history and go with the account.

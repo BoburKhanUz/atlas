@@ -32,7 +32,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Crash reports | Dart errors and Android native crashes reach the server log and are kept without the stack for 90 days for the admin panel (`POST /api/v1/client-errors`, `docs/ai/monitoring.md`) |
 | Old apps are sent to the store | The per-platform policy in the admin panel (`LOOKLY_MIN_APP_VERSION` for requests without a platform); the update screen with the owner's store link or the built-in Google Play link (M7, P0, `docs/plan/M7.md`, `docs/plan/P0-app-policy.md`); device check A48 |
 | A new version is offered; the app can be paused | The optional update sheet ("Keyinroq": 3 days per version) and the maintenance screen (P0.5, `docs/plan/P0-app-policy.md`); device checks A49, A50 |
-| A demo account for store reviewers | `lookly demo-seed` (B7.8); its user ID goes on the test accounts' list before a review (below) |
+| A demo account for store reviewers | `lookly demo-seed` (B7.8); its user ID goes on the test accounts' list before a review (below). One made before A1 (ADR 0024) needs a birth date and both AI consents: run the seed again with `--apply --reset`; without `--reset` it adds nothing |
 | App icon and splash | The Lookly mark (device check A47) |
 
 ## Open before the first Android release

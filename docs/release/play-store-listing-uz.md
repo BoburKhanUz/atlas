@@ -116,7 +116,7 @@ Owner's choices in the text:
 | Account deletion URL (Data safety, account deletion) | `https://lookly.uz/delete-account` | `apps/web/src/app/(legal)/delete-account/page.tsx` |
 | Ads | No ads | No ad SDK in `pubspec.yaml`; policy: "reklama uchun ishlatmaymiz" |
 | In-app purchases | None at launch | Subscriptions come in a later update (B11); the listing changes then |
-| App access (for reviewers) | Sign-in required: give the demo account | `lookly demo-seed` (B7.8, `apps/api/README.md`); its e-mail and password go only into the console, never into the repository |
+| App access (for reviewers) | Sign-in required: give the demo account | `lookly demo-seed` (B7.8, `apps/api/README.md`); its e-mail and password go only into the console, never into the repository. A demo account made before A1 is seeded again with `--apply --reset`, or the reviewer meets the consent step (`deploy/demo/README.md`) |
 
 Before submitting, **egasi tekshirsin**:
 

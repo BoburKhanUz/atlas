@@ -10,7 +10,7 @@ Outside AI: the SMTP provider (`MAIL_TRANSPORT=smtp`) receives the account e-mai
 
 ## Before anything is sent
 
-Since A1 (ADR 0024) nothing of a user's goes to a provider without two consents in force, each given and withdrawn on its own: `ai_processing` (the AI service processes it) and `cross_border` (it leaves Uzbekistan). The gate asks before the request's body is read, and the worker asks again right before the call; it also refuses a blocked account and one that is not an adult's. The selfie analysis for the colour profile asks for no consent of its own yet: its new architecture is decided separately. The selfie itself goes to no provider.
+Since A1 (ADR 0024) nothing of a user's goes to a provider without two consents in force, each given and withdrawn on its own: `ai_processing` (the AI service processes it) and `cross_border` (it leaves Uzbekistan). The gate asks before the request's body is read, and the AI client asks again before every request to the provider, the automatic retry and the correction of an invalid answer included; it also refuses a blocked account and one that is not an adult's. The selfie analysis for the colour profile asks for no consent of its own yet: its new architecture is decided separately. The selfie itself goes to no provider.
 
 ## What each provider receives
 

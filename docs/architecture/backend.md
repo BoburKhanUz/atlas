@@ -201,8 +201,8 @@ table with the contract's `security` fields for every route served.
    and their ordering equal the TypeScript ones, by test). A route that sends something
    to the AI service (`routeRule.ai`: an item, its retry, a purchase check, its retry,
    a stylist message, its retry) then needs both AI consents in force, else
-   `AI_CONSENT_REQUIRED`, before the body is read. The workers ask again (Consents for
-   each purpose, below).
+   `AI_CONSENT_REQUIRED`, before the body is read. Both answers come from one read. The
+   AI client asks again before every request (Consents for each purpose, below).
 4. **Request body.** For routes with a body rule (`internal/httpapi/bodies.go`) the raw
    body is judged as the Next.js API's schema judged it, and the generated decoder then
    reads its canonical form: only the known members, normalised. The same members are
@@ -293,7 +293,11 @@ recorded answer those rules change, and adds vectors for the new rules.
   `guardianConsent` when that one was sent and is not true). An account without a birth
   date (a phone sign-in, one made before A1) gives it here, an adult's, in the same
   transaction; another date than the stored one is refused, and an account whose stored
-  date is a minor's stays held whatever is sent. The AI consents can come with it.
+  date is a minor's stays held whatever is sent. The AI consents can come with it;
+  each counts against the hourly limit on giving (below). Over it the whole request is
+  refused with 429 and nothing is recorded, not even the acceptance: half a consent step
+  would look finished. A request without the consents is never limited, so the texts can
+  always be accepted.
   The consent check of the gate reads the 20 newest consents of a user.
   `GET /auth/me` says why an account is held in `ageStatus` (`ok`, `missing`,
   `under_age`), never the date.
@@ -308,14 +312,18 @@ recorded answer those rules change, and adds vectors for the new rules.
     itself: evidence, never the ground of a decision.
   - `GET /consents` and `PUT /consents/{kind}` are served although the account is held
     at the consent step, so a withdrawal waits for nothing; giving there answers
-    `CONSENT_REQUIRED`. One account gives at most 30 in an hour; a withdrawal is never
-    counted or refused. A change locks the user's row.
-  - `AIAllowed` is the one question of the gate and the workers: both in force (given to
-    texts that still count), the account there, not blocked and an adult's. The worker
-    asks right before each analysis of a garment or a purchase check, each stylist answer
-    and each outfit choice (`ai.Consented`). No: nothing is sent, the work ends at once
-    and its unit goes back with the reason `consent_missing`. An error: nothing is sent
-    and the job tries again. A service made without the question sends nothing.
+    `CONSENT_REQUIRED`. One account gives at most 30 in an hour, here and at the consent
+    step together; a withdrawal is never counted or refused. A change locks the user's
+    row, and is dated when it is written, not when its transaction began, so a withdrawal
+    that waited is never dated before the consent it ends.
+  - `Standing.AIAllowed` is the one answer for the gate and the workers: both in force
+    (given to texts that still count), the account there, not blocked and an adult's, read
+    in one statement. The AI client asks it before **every request to the provider**, its
+    own retry and the correction of an invalid answer included: each request carries an
+    `ai.Permit` (`ai.Consented.Permit`), and one without a permit is not sent. No: nothing
+    more is sent, the work ends at once and its unit goes back with the reason
+    `consent_missing`, also when an earlier request of it was already answered. An error:
+    nothing is sent and the job tries again (`consent_error`).
     `POST /outfits/generate` asks too, and answers with the engine's outfits alone.
   - Another kind: the constraint `UserConsent_kind_check` in a migration, `legal.Kinds`
     and the contract's `ConsentKind`; a test compares the three.

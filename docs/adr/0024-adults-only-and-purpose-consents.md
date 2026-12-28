@@ -28,8 +28,10 @@ pass between the request and the call to the provider, and a consent can end in 
 - **Both AI consents are needed for every AI function**, because the only providers are
   abroad. They stay two records: were a provider in Uzbekistan used, `ai_processing` alone
   would do.
-- **Checked twice.** The gate refuses the request before its body is read; the worker asks
-  again right before the call. The second check also refuses a blocked account and one that
+- **Checked twice.** The gate refuses the request before its body is read; the AI client asks
+  again before every request to the provider, so also before its own retry and before the
+  correction of an invalid answer. A request carries its permission and is not sent without
+  one. The second check also refuses a blocked account and one that
   is not an adult's. A check that cannot be made is a failure to try again, never a yes.
 - **The list of kinds is open.** The colour profile will need its own; its architecture is
   decided separately. A kind is added in one constraint, one Go list and the contract, and
