@@ -615,6 +615,7 @@ const (
 	AdminBlockRequestReasonOther    AdminBlockRequestReason = "other"
 	AdminBlockRequestReasonSecurity AdminBlockRequestReason = "security"
 	AdminBlockRequestReasonSpam     AdminBlockRequestReason = "spam"
+	AdminBlockRequestReasonUnderage AdminBlockRequestReason = "underage"
 )
 
 // Valid indicates whether the value is a known member of the AdminBlockRequestReason enum.
@@ -627,6 +628,8 @@ func (e AdminBlockRequestReason) Valid() bool {
 	case AdminBlockRequestReasonSecurity:
 		return true
 	case AdminBlockRequestReasonSpam:
+		return true
+	case AdminBlockRequestReasonUnderage:
 		return true
 	default:
 		return false
@@ -1104,6 +1107,7 @@ const (
 	AdminUserBlockReasonOther    AdminUserBlockReason = "other"
 	AdminUserBlockReasonSecurity AdminUserBlockReason = "security"
 	AdminUserBlockReasonSpam     AdminUserBlockReason = "spam"
+	AdminUserBlockReasonUnderage AdminUserBlockReason = "underage"
 )
 
 // Valid indicates whether the value is a known member of the AdminUserBlockReason enum.
@@ -1116,6 +1120,8 @@ func (e AdminUserBlockReason) Valid() bool {
 	case AdminUserBlockReasonSecurity:
 		return true
 	case AdminUserBlockReasonSpam:
+		return true
+	case AdminUserBlockReasonUnderage:
 		return true
 	default:
 		return false
@@ -1542,6 +1548,24 @@ func (e ColorProfileResponse1Status) Valid() bool {
 	}
 }
 
+// Defines values for ConsentKind.
+const (
+	AiProcessing ConsentKind = "ai_processing"
+	CrossBorder  ConsentKind = "cross_border"
+)
+
+// Valid indicates whether the value is a known member of the ConsentKind enum.
+func (e ConsentKind) Valid() bool {
+	switch e {
+	case AiProcessing:
+		return true
+	case CrossBorder:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EntitlementSource.
 const (
 	EntitlementSourceAppStore   EntitlementSource = "app_store"
@@ -1569,6 +1593,7 @@ func (e EntitlementSource) Valid() bool {
 // Defines values for ErrorResponseCode.
 const (
 	ACCOUNTBLOCKED           ErrorResponseCode = "ACCOUNT_BLOCKED"
+	AICONSENTREQUIRED        ErrorResponseCode = "AI_CONSENT_REQUIRED"
 	AIQUOTAEXCEEDED          ErrorResponseCode = "AI_QUOTA_EXCEEDED"
 	AIUNAVAILABLE            ErrorResponseCode = "AI_UNAVAILABLE"
 	ANALYSISUNAVAILABLE      ErrorResponseCode = "ANALYSIS_UNAVAILABLE"
@@ -1623,6 +1648,8 @@ const (
 func (e ErrorResponseCode) Valid() bool {
 	switch e {
 	case ACCOUNTBLOCKED:
+		return true
+	case AICONSENTREQUIRED:
 		return true
 	case AIQUOTAEXCEEDED:
 		return true
@@ -1809,6 +1836,27 @@ func (e LegalDocumentId) Valid() bool {
 	case Privacy:
 		return true
 	case Terms:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MeResponseAgeStatus.
+const (
+	MeResponseAgeStatusMissing  MeResponseAgeStatus = "missing"
+	MeResponseAgeStatusOk       MeResponseAgeStatus = "ok"
+	MeResponseAgeStatusUnderAge MeResponseAgeStatus = "under_age"
+)
+
+// Valid indicates whether the value is a known member of the MeResponseAgeStatus enum.
+func (e MeResponseAgeStatus) Valid() bool {
+	switch e {
+	case MeResponseAgeStatusMissing:
+		return true
+	case MeResponseAgeStatusOk:
+		return true
+	case MeResponseAgeStatusUnderAge:
 		return true
 	default:
 		return false
@@ -4792,11 +4840,11 @@ type AdminBlockRequest struct {
 	// Note The admin's note; trimmed, then at most 500 characters. Empty or null for none.
 	Note nullable.Nullable[string] `json:"note,omitempty"`
 
-	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security), 18 yoshga to‘lmagan (underage: there is reason to believe that the user is under 18) or Boshqa (other).
 	Reason AdminBlockRequestReason `json:"reason"`
 }
 
-// AdminBlockRequestReason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+// AdminBlockRequestReason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security), 18 yoshga to‘lmagan (underage: there is reason to believe that the user is under 18) or Boshqa (other).
 type AdminBlockRequestReason string
 
 // AdminBlockResponse defines model for AdminBlockResponse.
@@ -6236,6 +6284,42 @@ type ColorProfileResponse1 struct {
 // ColorProfileResponse1Status defines model for ColorProfileResponse.1.Status.
 type ColorProfileResponse1Status string
 
+// Consent defines model for Consent.
+type Consent struct {
+	// Granted In force now: given, not withdrawn, and to legal texts that still count (a consent lapses with their version, as the acceptance of the texts does)
+	Granted bool `json:"granted"`
+
+	// GrantedAt When the last consent was given; null when none was ever given
+	GrantedAt nullable.Nullable[time.Time] `json:"grantedAt"`
+
+	// Kind What a consent is for (docs/plan/A1-adults-and-consents.md). ai_processing: the user's clothing photos, stylist messages and the summary that goes with them are processed by the AI service. cross_border: that data is transferred abroad. Every AI function needs both. More kinds may be added: a client leaves out one it does not know.
+	Kind ConsentKind `json:"kind"`
+
+	// Version The version of the legal texts the last consent was given to; null when none was ever given
+	Version nullable.Nullable[string] `json:"version"`
+
+	// WithdrawnAt When the last consent was withdrawn; null while it is not
+	WithdrawnAt nullable.Nullable[time.Time] `json:"withdrawnAt"`
+}
+
+// ConsentChangeRequest defines model for ConsentChangeRequest.
+type ConsentChangeRequest struct {
+	// AcceptedLegalVersion The `version` from GET /api/v1/legal the user saw. Required, and the current one, when `granted` is true; not read otherwise.
+	AcceptedLegalVersion *string `json:"acceptedLegalVersion,omitempty"`
+
+	// Granted true gives the consent, false withdraws it. Giving one already given to this version, or withdrawing one that is not given, changes nothing.
+	Granted bool `json:"granted"`
+}
+
+// ConsentKind What a consent is for (docs/plan/A1-adults-and-consents.md). ai_processing: the user's clothing photos, stylist messages and the summary that goes with them are processed by the AI service. cross_border: that data is transferred abroad. Every AI function needs both. More kinds may be added: a client leaves out one it does not know.
+type ConsentKind string
+
+// ConsentsResponse defines model for ConsentsResponse.
+type ConsentsResponse struct {
+	// Consents One entry for each kind, always in the same order: ai_processing, cross_border
+	Consents []Consent `json:"consents"`
+}
+
 // ConversationListResponse defines model for ConversationListResponse.
 type ConversationListResponse struct {
 	Conversations []struct {
@@ -6344,15 +6428,26 @@ type LegalConsentRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// AgeConfirmed The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
 	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
 
-	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// AiProcessingConsent Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+	AiProcessingConsent *bool `json:"aiProcessingConsent,omitempty"`
+
+	// BirthDate The birth date, YYYY-MM-DD, of an account that has none (`ageStatus` is `missing` in GET /api/v1/auth/me): required then. An account that has one keeps it: the same date is accepted (a repeated request), another is refused on field `birthDate`, and so is any request of an account whose date is of someone under 18. Judged as at registration: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate *string `json:"birthDate,omitempty"`
+
+	// CrossBorderConsent Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+	CrossBorderConsent *bool `json:"crossBorderConsent,omitempty"`
+
+	// GuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GuardianConsent *LegalConsentRequestGuardianConsent `json:"guardianConsent,omitempty"`
 }
 
-// LegalConsentRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+// LegalConsentRequestGuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type LegalConsentRequestGuardianConsent bool
 
 // LegalDocument defines model for LegalDocument.
@@ -6397,12 +6492,18 @@ type LoginRequest struct {
 
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
-	// ConsentRequired The legal texts changed: the user must accept them (POST /api/v1/legal/consent) before using the app
+	// AgeStatus What the account's birth date says (18 and older only, owner decision 2026-12-28). ok: an adult's. missing: none is stored; POST /api/v1/legal/consent takes it. under_age: of someone under 18; the account cannot be used, only signed out of or deleted. Sent by every server since 2026-12-28; absent from an older one.
+	AgeStatus *MeResponseAgeStatus `json:"ageStatus,omitempty"`
+
+	// ConsentRequired The user must pass the consent step (POST /api/v1/legal/consent) before using the app: the legal texts changed, or the account has no birth date or one of someone under 18 (`ageStatus`)
 	ConsentRequired bool `json:"consentRequired"`
 
 	// User The signed-in user (GET /api/v1/auth/me)
 	User MeUser `json:"user"`
 }
+
+// MeResponseAgeStatus What the account's birth date says (18 and older only, owner decision 2026-12-28). ok: an adult's. missing: none is stored; POST /api/v1/legal/consent takes it. under_age: of someone under 18; the account cannot be used, only signed out of or deleted. Sent by every server since 2026-12-28; absent from an older one.
+type MeResponseAgeStatus string
 
 // MeUser The signed-in user (GET /api/v1/auth/me)
 type MeUser struct {
@@ -6544,7 +6645,7 @@ type OutfitGenerateRequest struct {
 // OutfitGenerateRequestOccasion defines model for OutfitGenerateRequest.Occasion.
 type OutfitGenerateRequestOccasion string
 
-// OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored
+// OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the consents `ai_processing` and `cross_border` not both in force, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored
 type OutfitGenerateResponse struct {
 	// Message Why no outfits were generated
 	Message  *string                   `json:"message,omitempty"`
@@ -6861,8 +6962,8 @@ type PremiumFeature string
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
-	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate nullable.Nullable[string] `json:"birthDate,omitempty"`
+	// BirthDate The birth date, YYYY-MM-DD. It can be changed, not cleared (null is refused): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate *string `json:"birthDate,omitempty"`
 
 	// Language The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
 	Language    *Language `json:"language,omitempty"`
@@ -7285,12 +7386,17 @@ type RegisterRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// AgeConfirmed The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
 	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
 
-	// BirthDate Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate *string `json:"birthDate,omitempty"`
+	// AiProcessingConsent Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+	AiProcessingConsent *bool `json:"aiProcessingConsent,omitempty"`
+
+	// BirthDate The birth date, YYYY-MM-DD, required: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate string `json:"birthDate"`
+
+	// CrossBorderConsent Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+	CrossBorderConsent *bool `json:"crossBorderConsent,omitempty"`
 
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
@@ -7299,7 +7405,8 @@ type RegisterRequest struct {
 	// EmailCode The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, "Emailga yuborilgan kodni kiriting."; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
 	EmailCode *string `json:"emailCode,omitempty"`
 
-	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// GuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
 
 	// Language The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
@@ -7310,7 +7417,9 @@ type RegisterRequest struct {
 	Password string `json:"password"`
 }
 
-// RegisterRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+// RegisterRequestGuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RegisterRequestGuardianConsent bool
 
 // RestorePurchase One purchase: productId and purchaseToken on Android, signedTransaction on iOS.
@@ -8110,6 +8219,9 @@ type ReportClientErrorsJSONRequestBody = ClientErrorsRequest
 // AnalyzeColorProfileMultipartRequestBody defines body for AnalyzeColorProfile for multipart/form-data ContentType.
 type AnalyzeColorProfileMultipartRequestBody AnalyzeColorProfileMultipartBody
 
+// ChangeConsentJSONRequestBody defines body for ChangeConsent for application/json ContentType.
+type ChangeConsentJSONRequestBody = ConsentChangeRequest
+
 // AcceptLegalDocumentsJSONRequestBody defines body for AcceptLegalDocuments for application/json ContentType.
 type AcceptLegalDocumentsJSONRequestBody = LegalConsentRequest
 
@@ -8629,10 +8741,16 @@ type ServerInterface interface {
 	// AnalyzeColorProfile Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 	// (POST /api/v1/color-profile/analyze)
 	AnalyzeColorProfile(w http.ResponseWriter, r *http.Request)
+	// ListConsents The user's consents for each purpose, and whether each is in force (served also while the consent step is due)
+	// (GET /api/v1/consents)
+	ListConsents(w http.ResponseWriter, r *http.Request)
+	// ChangeConsent Give or withdraw the consent for one purpose
+	// (PUT /api/v1/consents/{kind})
+	ChangeConsent(w http.ResponseWriter, r *http.Request, kind ConsentKind)
 	// GetLegalDocuments The current privacy policy and terms of use (versioned; registration accepts the version)
 	// (GET /api/v1/legal)
 	GetLegalDocuments(w http.ResponseWriter, r *http.Request)
-	// AcceptLegalDocuments Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
+	// AcceptLegalDocuments Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
 	// (POST /api/v1/legal/consent)
 	AcceptLegalDocuments(w http.ResponseWriter, r *http.Request)
 	// GetOpenApiDocument This OpenAPI document
@@ -10529,6 +10647,46 @@ func (siw *ServerInterfaceWrapper) AnalyzeColorProfile(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListConsents operation middleware
+func (siw *ServerInterfaceWrapper) ListConsents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConsents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeConsent operation middleware
+func (siw *ServerInterfaceWrapper) ChangeConsent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ConsentKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeConsent(w, r, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetLegalDocuments operation middleware
 func (siw *ServerInterfaceWrapper) GetLegalDocuments(w http.ResponseWriter, r *http.Request) {
 
@@ -11669,6 +11827,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/color-profile/analyze", wrapper.AnalyzeColorProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/legal", wrapper.GetLegalDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/legal/consent", wrapper.AcceptLegalDocuments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/consents", wrapper.ListConsents)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/consents/{kind}", wrapper.ChangeConsent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/openapi.json", wrapper.GetOpenApiDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/outfits", wrapper.ListOutfits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/outfits", wrapper.SaveOutfit)
@@ -19785,6 +19945,276 @@ func (response AnalyzeColorProfile503JSONResponse) VisitAnalyzeColorProfileRespo
 	return err
 }
 
+type ListConsentsRequestObject struct {
+}
+
+type ListConsentsResponseObject interface {
+	VisitListConsentsResponse(w http.ResponseWriter) error
+}
+
+type ListConsents200JSONResponse ConsentsResponse
+
+func (response ListConsents200JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents401JSONResponse ErrorResponse
+
+func (response ListConsents401JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents403JSONResponse ErrorResponse
+
+func (response ListConsents403JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents426JSONResponse ErrorResponse
+
+func (response ListConsents426JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents500JSONResponse ErrorResponse
+
+func (response ListConsents500JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListConsents503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListConsents503ResponseHeaders
+}
+
+func (response ListConsents503JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsentRequestObject struct {
+	Kind ConsentKind `json:"kind"`
+	Body *ChangeConsentJSONRequestBody
+}
+
+type ChangeConsentResponseObject interface {
+	VisitChangeConsentResponse(w http.ResponseWriter) error
+}
+
+type ChangeConsent200JSONResponse ConsentsResponse
+
+func (response ChangeConsent200JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent400JSONResponse ErrorResponse
+
+func (response ChangeConsent400JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent401JSONResponse ErrorResponse
+
+func (response ChangeConsent401JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent403JSONResponse ErrorResponse
+
+func (response ChangeConsent403JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent404JSONResponse ErrorResponse
+
+func (response ChangeConsent404JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent413JSONResponse ErrorResponse
+
+func (response ChangeConsent413JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent426JSONResponse ErrorResponse
+
+func (response ChangeConsent426JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangeConsent429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangeConsent429ResponseHeaders
+}
+
+func (response ChangeConsent429JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent500JSONResponse ErrorResponse
+
+func (response ChangeConsent500JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangeConsent503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangeConsent503ResponseHeaders
+}
+
+func (response ChangeConsent503JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLegalDocumentsRequestObject struct {
 }
 
@@ -25901,10 +26331,16 @@ type StrictServerInterface interface {
 	// AnalyzeColorProfile Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 	// (POST /api/v1/color-profile/analyze)
 	AnalyzeColorProfile(ctx context.Context, request AnalyzeColorProfileRequestObject) (AnalyzeColorProfileResponseObject, error)
+	// ListConsents The user's consents for each purpose, and whether each is in force (served also while the consent step is due)
+	// (GET /api/v1/consents)
+	ListConsents(ctx context.Context, request ListConsentsRequestObject) (ListConsentsResponseObject, error)
+	// ChangeConsent Give or withdraw the consent for one purpose
+	// (PUT /api/v1/consents/{kind})
+	ChangeConsent(ctx context.Context, request ChangeConsentRequestObject) (ChangeConsentResponseObject, error)
 	// GetLegalDocuments The current privacy policy and terms of use (versioned; registration accepts the version)
 	// (GET /api/v1/legal)
 	GetLegalDocuments(ctx context.Context, request GetLegalDocumentsRequestObject) (GetLegalDocumentsResponseObject, error)
-	// AcceptLegalDocuments Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
+	// AcceptLegalDocuments Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
 	// (POST /api/v1/legal/consent)
 	AcceptLegalDocuments(ctx context.Context, request AcceptLegalDocumentsRequestObject) (AcceptLegalDocumentsResponseObject, error)
 	// GetOpenApiDocument This OpenAPI document
@@ -28219,6 +28655,63 @@ func (sh *strictHandler) AnalyzeColorProfile(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AnalyzeColorProfileResponseObject); ok {
 		if err := validResponse.VisitAnalyzeColorProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConsents operation middleware
+func (sh *strictHandler) ListConsents(w http.ResponseWriter, r *http.Request) {
+	var request ListConsentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConsents(ctx, request.(ListConsentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConsents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConsentsResponseObject); ok {
+		if err := validResponse.VisitListConsentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeConsent operation middleware
+func (sh *strictHandler) ChangeConsent(w http.ResponseWriter, r *http.Request, kind ConsentKind) {
+	var request ChangeConsentRequestObject
+
+	request.Kind = kind
+
+	var body ChangeConsentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeConsent(ctx, request.(ChangeConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeConsentResponseObject); ok {
+		if err := validResponse.VisitChangeConsentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

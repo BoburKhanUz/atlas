@@ -215,6 +215,22 @@ func (w *world) signIn(a demo.Account) (string, error) {
 	return user.ID, err
 }
 
+// everyFunctionOpen: the account is an adult's that no consent step holds,
+// with both AI consents, recorded as the server's.
+func (w *world) everyFunctionOpen(id string) {
+	w.t.Helper()
+	s := legal.NewService(w.pool)
+	if standing, err := s.Standing(context.Background(), id); err != nil || standing.ConsentRequired || standing.Age != legal.AgeOK {
+		w.t.Errorf("the account's standing %+v, %v", standing, err)
+	}
+	if ok, err := s.AIAllowed(context.Background(), id); err != nil || !ok {
+		w.t.Errorf("the AI allowed %v, %v", ok, err)
+	}
+	if n := w.count(`SELECT count(*) FROM "UserConsent" WHERE "userId" = $1 AND "grantedVia" = 'server' AND "withdrawnAt" IS NULL`, id); n != len(legal.Kinds) {
+		w.t.Errorf("%d consents given by the server, want %d", n, len(legal.Kinds))
+	}
+}
+
 func TestADryRunChecksThePhotosAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -259,6 +275,7 @@ func TestApplyCreatesTheAccountWithItsWardrobe(t *testing.T) {
 	if got := w.text(`SELECT "version" || '|' || "ageConfirmed"::text FROM "LegalConsent" WHERE "userId" = $1`, id); got != legal.Version+"|true" {
 		t.Errorf("consent %s", got)
 	}
+	w.everyFunctionOpen(id)
 
 	// The items, with the manifest's attributes, given by hand.
 	rows, err := w.pool.Query(context.Background(), `
@@ -479,6 +496,7 @@ func TestAnExistingAccountWithoutItemsBecomesTheDemoAccount(t *testing.T) {
 			t.Errorf("%d rows in %s", n, table)
 		}
 	}
+	w.everyFunctionOpen("u_old")
 	if id, err := w.signIn(demoAccount); err != nil || id != "u_old" {
 		t.Errorf("sign-in %q, %v", id, err)
 	}

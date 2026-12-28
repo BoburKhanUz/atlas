@@ -109,6 +109,9 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE = const 
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_WARDROBE_TOO_SMALL = const ErrorResponseCodeEnum._(
   'WARDROBE_TOO_SMALL',
 );
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_AI_CONSENT_REQUIRED = const ErrorResponseCodeEnum._(
+  'AI_CONSENT_REQUIRED',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -213,6 +216,8 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE;
     case 'WARDROBE_TOO_SMALL':
       return _$errorResponseCodeEnum_WARDROBE_TOO_SMALL;
+    case 'AI_CONSENT_REQUIRED':
+      return _$errorResponseCodeEnum_AI_CONSENT_REQUIRED;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -271,6 +276,7 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_PURCHASE_IN_USE,
     _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE,
     _$errorResponseCodeEnum_WARDROBE_TOO_SMALL,
+    _$errorResponseCodeEnum_AI_CONSENT_REQUIRED,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -328,6 +334,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PURCHASE_IN_USE': 'PURCHASE_IN_USE',
     'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
+    'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -380,6 +387,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PURCHASE_IN_USE': 'PURCHASE_IN_USE',
     'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
+    'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

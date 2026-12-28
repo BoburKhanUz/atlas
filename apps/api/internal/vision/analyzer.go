@@ -55,7 +55,9 @@ type Failure struct {
 	// Refund names, for the monitoring, why the unit goes back when the
 	// failure is not Billable ("" when the failure says nothing more).
 	Refund string
-	// Final: the provider answered, but the answer cannot be used (it was
+	// Final: a job does not repeat it. Either nothing may be sent (Refund
+	// says why: the user's consent, a Strict refusal), or the provider
+	// answered, but the answer cannot be used (it was
 	// not the expected JSON, or broke the contract). The provider may have
 	// charged us for it, so asking again is no free retry: a job does not
 	// repeat it (a photo made to derail the model costs one analysis). The
@@ -104,7 +106,10 @@ type AnalyzerConfig struct {
 	// Allowed is the admin panel's switch for the AI in clothing analysis
 	// (P1.4); off analyses without AI, as the server's own switch does.
 	Allowed ai.Allowed
-	Log     *slog.Logger
+	// Consented is asked right before a stored picture goes to the provider
+	// (the worker's analyzer; the API's only admits).
+	Consented ai.Consented
+	Log       *slog.Logger
 	// Feature is the AI part the analyses are charged, counted and recorded
 	// under: ai.ClothingAnalysis when empty; ai.PurchaseCheck for the
 	// buying advisor's checks (docs/plan/BA2.md).
@@ -281,8 +286,8 @@ type Stored struct {
 // switch or the rollout now leaves the user out, so the mock analysed it),
 // the caller gives it back. A *Failure says the same with Billable. The
 // refusals are *Failure: AIUnavailable (the provider failed: worth trying
-// again later, unless Final says its answer could not be used),
-// NotAGarment and ImageRejected;
+// again later, unless Final says its answer could not be used or the user's
+// consent is not in force, and then nothing was sent), NotAGarment and ImageRejected;
 // imaging.ErrBusy when no processing slot came free in time; any other
 // error is the server's (worth trying again).
 func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error) {
@@ -312,6 +317,14 @@ func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error
 	picture, err := a.prepare(ctx, s.Master, provider, started)
 	if err != nil {
 		return Analysis{}, err
+	}
+	allowed, err := a.c.Consented.Ask(ctx, s.UserID)
+	if err != nil {
+		return Analysis{}, fmt.Errorf("vision: the user's consent: %w", err)
+	}
+	if !allowed {
+		a.request(ctx, provider, started, "disabled", ai.ConsentMissing, false)
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: ai.ConsentMissing, Final: true}
 	}
 	analysis, err := a.ask(ctx, picture, provider, started)
 	if err != nil {

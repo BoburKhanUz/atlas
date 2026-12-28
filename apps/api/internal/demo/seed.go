@@ -92,10 +92,11 @@ func NewSeeder(c SeederConfig) *Seeder {
 
 // Seed brings the demo account to the manifest.
 //
-// The account: made as registration makes one (profile, preferences, the
-// current legal version accepted with 18+ confirmed) when the e-mail has
-// none; an existing one keeps its id and gets the manifest's name, the
-// password and the preferences, with any missing row made. A changed
+// The account: made as registration makes one (profile, preferences, an
+// adult's birth date, the current legal version accepted with 18+ confirmed,
+// both AI consents given) when the e-mail has none; an existing one keeps
+// its id and birth date and gets the manifest's name, the password, the
+// preferences and the consents, with any missing row made. A changed
 // password ends the account's sessions, as a password reset does; the same
 // password keeps its hash and the sessions.
 //
@@ -154,6 +155,13 @@ func (s *Seeder) Seed(ctx context.Context, a Account, m Manifest, photos *Photos
 	return out, nil
 }
 
+// The demo account's birth date (nobody's: any adult's would do) and AI
+// consents: a reviewer who signs in must see every function at once.
+var (
+	birthDate = time.Date(1995, time.January, 1, 0, 0, 0, 0, time.UTC)
+	consents  = legal.Given{AIProcessing: true, CrossBorder: true, Channel: legal.Channel{Via: legal.ViaServer}}
+)
+
 // preferences are the manifest's preferences as the rows store them.
 func preferences(userID string, m Manifest) store.UpsertUserPreferencesParams {
 	return store.UpsertUserPreferencesParams{
@@ -168,7 +176,7 @@ func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manif
 	defer cancel()
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CreateUser(ctx, store.CreateUserParams{ID: userID, Email: email, Name: &m.Name, PasswordHash: hash}); err != nil {
+		if err := q.CreateUser(ctx, store.CreateUserParams{ID: userID, Email: email, Name: &m.Name, PasswordHash: hash, BirthDate: &birthDate}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
 		}
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: userID}); err != nil {
@@ -182,7 +190,7 @@ func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manif
 		}); err != nil {
 			return fmt.Errorf("record the consent: %w", err)
 		}
-		return nil
+		return consents.RecordIn(ctx, q, userID, legal.Version)
 	})
 	if err != nil {
 		return fmt.Errorf("create the demo account: %w", err)
@@ -258,6 +266,12 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 			}); err != nil {
 				return fmt.Errorf("record the consent: %w", err)
 			}
+		}
+		if err := consents.RecordIn(ctx, q, id, legal.Version); err != nil {
+			return err
+		}
+		if err := q.FillUserBirthDate(ctx, store.FillUserBirthDateParams{ID: id, BirthDate: &birthDate}); err != nil {
+			return fmt.Errorf("set the birth date: %w", err)
 		}
 
 		if n > 0 {

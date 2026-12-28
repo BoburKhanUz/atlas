@@ -41,6 +41,10 @@ import 'package:atlas_api/src/model/color_profile_response.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of1.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of1_color_profile.dart';
+import 'package:atlas_api/src/model/consent.dart';
+import 'package:atlas_api/src/model/consent_change_request.dart';
+import 'package:atlas_api/src/model/consent_kind.dart';
+import 'package:atlas_api/src/model/consents_response.dart';
 import 'package:atlas_api/src/model/conversation_list_response.dart';
 import 'package:atlas_api/src/model/conversation_list_response_conversations_inner.dart';
 import 'package:atlas_api/src/model/conversation_response.dart';
@@ -207,6 +211,10 @@ part 'serializers.g.dart';
   ColorProfileResponseOneOf,
   ColorProfileResponseOneOf1,
   ColorProfileResponseOneOf1ColorProfile,
+  Consent,
+  ConsentChangeRequest,
+  ConsentKind,
+  ConsentsResponse,
   ConversationListResponse,
   ConversationListResponseConversationsInner,
   ConversationResponse,

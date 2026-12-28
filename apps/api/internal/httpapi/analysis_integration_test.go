@@ -28,6 +28,7 @@ import (
 	"lookly/internal/config/configtest"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
+	"lookly/internal/legal"
 	"lookly/internal/outfits"
 	"lookly/internal/quota"
 	"lookly/internal/stylist"
@@ -72,6 +73,7 @@ func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, 
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: client, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.Vision, Rollout: cfg.Rollout, Log: log,
+		Consented: legal.NewService(pool).AIAllowed,
 	})
 }
 
@@ -84,6 +86,7 @@ func newCheckAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Proces
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return vision.NewAnalyzer(app.CheckAnalyzer(env, vision.AnalyzerConfig{
 		Client: client, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.Vision, Rollout: cfg.Rollout, Allowed: allowed, Log: log,
+		Consented: legal.NewService(pool).AIAllowed,
 	}))
 }
 
@@ -97,7 +100,7 @@ func newPicker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *con
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return outfits.NewPicker(outfits.PickerConfig{
 		Pool: pool, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Outfit, Rollout: cfg.Rollout, Log: log, Budget: budget, Attempt: attempt,
-		Queue: queue, Allowed: allowed, Events: monitor,
+		Queue: queue, Allowed: allowed, Consented: legal.NewService(pool).AIAllowed, Events: monitor,
 	})
 }
 
@@ -111,7 +114,7 @@ func newStylist(t *testing.T, pool *pgxpool.Pool, keys *idempotency.Service, log
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return stylist.New(stylist.Config{
 		Pool: pool, Keys: keys, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Stylist, Rollout: cfg.Rollout, Log: log, Deadline: deadline,
-		Queue: queue, Allowed: allowed, Events: monitor,
+		Queue: queue, Allowed: allowed, Consented: legal.NewService(pool).AIAllowed, Events: monitor,
 	})
 }
 

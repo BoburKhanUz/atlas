@@ -10,6 +10,21 @@ import (
 	"time"
 )
 
+const fillUserBirthDate = `-- name: FillUserBirthDate :exec
+UPDATE "User" SET "birthDate" = $1, "updatedAt" = atlas_now() WHERE "id" = $2 AND "birthDate" IS NULL
+`
+
+type FillUserBirthDateParams struct {
+	BirthDate *time.Time
+	ID        string
+}
+
+// Gives an account without a birth date this one.
+func (q *Queries) FillUserBirthDate(ctx context.Context, arg FillUserBirthDateParams) error {
+	_, err := q.db.Exec(ctx, fillUserBirthDate, arg.BirthDate, arg.ID)
+	return err
+}
+
 const profileUserByID = `-- name: ProfileUserByID :one
 
 SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
@@ -52,7 +67,7 @@ type SetUserBirthDateParams struct {
 	ID        string
 }
 
-// NULL clears it.
+// An account's birth date is changed, never cleared (A1).
 func (q *Queries) SetUserBirthDate(ctx context.Context, arg SetUserBirthDateParams) error {
 	_, err := q.db.Exec(ctx, setUserBirthDate, arg.BirthDate, arg.ID)
 	return err

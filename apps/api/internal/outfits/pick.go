@@ -99,7 +99,11 @@ type PickerConfig struct {
 	// (P1.4), read when a choice is asked for and again before the stylist
 	// is asked.
 	Allowed ai.Allowed
-	Queue   PickQueue
+	// Consented says whether the user's data may go to the AI service: read
+	// when a choice is asked for (without it none is, and the outfits stay
+	// the engine's) and again right before the stylist is asked.
+	Consented ai.Consented
+	Queue     PickQueue
 	// Events is told of the units given back by the worker.
 	Events quota.Recorder
 	Log    *slog.Logger
@@ -160,8 +164,8 @@ type Pick struct {
 
 // admit says whether the stylist may be asked for a choice for the user,
 // and takes the day's unit for it: nil when it may not (the owner's switch,
-// the rollout, the development mock, the day's limit, a quota that cannot be
-// counted). Generation never fails because of it.
+// the rollout, the development mock, the user's consent, the day's limit, a
+// consent or a quota that cannot be read). Generation never fails because of it.
 func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 	provider, model := p.c.Client.TextProviderOf(ai.OutfitExplanation)
 	request := func(outcome, reason string) {
@@ -177,6 +181,16 @@ func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 	}
 	if provider == config.AIMock {
 		request("fallback", "mock_provider")
+		return nil
+	}
+	allowed, err := p.c.Consented.Ask(ctx, userID)
+	if err != nil {
+		p.c.Log.ErrorContext(ctx, "outfit consent check failed", "err", err.Error())
+		request("fallback", "consent_error")
+		return nil
+	}
+	if !allowed {
+		request("disabled", ai.ConsentMissing)
 		return nil
 	}
 	charge, err := p.c.Quotas.Charge(ctx, userID, ai.OutfitExplanation, provider)
@@ -336,6 +350,14 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 		// it; the worker's configuration differs from the API's.
 		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "mock_provider"})
 		return p.none(ctx, row, PickReasonAIUnavailable, "mock_provider")
+	}
+	allowed, err := p.c.Consented.Ask(ctx, row.UserId)
+	if err != nil {
+		return p.retry(ctx, row, last, fmt.Errorf("outfits: the user's consent: %w", err))
+	}
+	if !allowed {
+		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "disabled", Reason: ai.ConsentMissing})
+		return p.none(ctx, row, PickReasonAIUnavailable, ai.ConsentMissing)
 	}
 	choice, err := p.choose(ctx, ask, provider, model)
 	var u *unchosen

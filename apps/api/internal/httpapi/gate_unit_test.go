@@ -47,6 +47,7 @@ func (u usersSaying) Exists(context.Context, string) (bool, error) {
 type noConsentNeeded struct{}
 
 func (noConsentNeeded) ConsentRequired(context.Context, string) (bool, error) { return false, nil }
+func (noConsentNeeded) AIAllowed(context.Context, string) (bool, error)       { return true, nil }
 
 func TestTheGateWhenTheStoreFailsOrTheAccountIsGone(t *testing.T) {
 	t.Parallel()
@@ -99,6 +100,93 @@ func TestTheGateWhenTheStoreFailsOrTheAccountIsGone(t *testing.T) {
 		}
 		if w.Code != http.StatusNoContent {
 			contracttest.Response(t, method, path, w.Code, w.Header(), w.Body.Bytes())
+		}
+	}
+}
+
+type consentSaying struct {
+	required    bool
+	requiredErr error
+	allowed     bool
+	allowedErr  error
+	asked       *int
+}
+
+func (c consentSaying) ConsentRequired(context.Context, string) (bool, error) {
+	return c.required, c.requiredErr
+}
+
+func (c consentSaying) AIAllowed(context.Context, string) (bool, error) {
+	*c.asked++
+	return c.allowed, c.allowedErr
+}
+
+// unread is a request body that must not be read.
+type unread struct{ t *testing.T }
+
+func (u unread) Read([]byte) (int, error) {
+	u.t.Error("the body of a refused request was read")
+	return 0, io.EOF
+}
+
+// The routes that send something to the AI service need both AI consents;
+// the gate says so before the body is read, after the consent to the texts,
+// and an answer it cannot get is no permission.
+func TestTheGateAsksForTheAIConsentsBeforeTheBodyIsRead(t *testing.T) {
+	t.Parallel()
+	tokens := auth.NewTokens([]byte("gate-unit-secret-gate-unit-secret-gate"))
+	now := time.Now()
+	token := tokens.Sign(auth.Claims{Sub: "cuser", Email: "u@test.local", SID: "csession"}, now, now.Add(time.Minute))
+	broken := errors.New("the store is down")
+	for _, c := range []struct {
+		name    string
+		consent consentSaying
+		status  int
+		code    string
+		asked   int
+	}{
+		{"both given", consentSaying{allowed: true}, http.StatusNoContent, "", 1},
+		{"one missing", consentSaying{}, http.StatusForbidden, "AI_CONSENT_REQUIRED", 1},
+		{"the look-up fails", consentSaying{allowed: true, allowedErr: broken}, http.StatusInternalServerError, "INTERNAL", 1},
+		{"the texts come first", consentSaying{required: true}, http.StatusForbidden, "CONSENT_REQUIRED", 0},
+	} {
+		for _, route := range append(httpapi.AIRoutes(), "GET /api/v1/profile") {
+			asked, reached := 0, false
+			c.consent.asked = &asked
+			gate := &httpapi.Gate{Tokens: tokens, Sessions: sessionsSaying{alive: true}, Consent: c.consent, Users: usersSaying{exists: true, asked: new(int)}}
+			h := httpapi.Gated(gate, slog.New(slog.DiscardHandler), route, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				reached = true
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			method, path, _ := strings.Cut(route, " ")
+			var body io.Reader = unread{t}
+			if method == http.MethodGet || c.status == http.StatusNoContent {
+				body = nil
+			}
+			r := httptest.NewRequest(method, "http://app.example.uz"+path, body)
+			r.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			status, code, lookups := c.status, c.code, c.asked
+			if method == http.MethodGet && !c.consent.required {
+				status, code, lookups = http.StatusNoContent, "", 0 // no AI there
+			}
+			var answer struct{ Code string }
+			_ = json.Unmarshal(w.Body.Bytes(), &answer)
+			// An admitted request may still be refused for its missing body
+			// (the route's own rule), never for the consents.
+			if status == http.StatusNoContent && method != http.MethodGet {
+				if asked != lookups || strings.Contains(answer.Code, "CONSENT") || w.Code >= http.StatusInternalServerError {
+					t.Errorf("%s, %s: %d %q, %d look-ups", c.name, route, w.Code, answer.Code, asked)
+				}
+				continue
+			}
+			if w.Code != status || answer.Code != code || asked != lookups || reached != (status == http.StatusNoContent) {
+				t.Errorf("%s, %s: %d %q, %d look-ups, handler reached %v; want %d %q, %d look-ups", c.name, route, w.Code, answer.Code, asked, reached, status, code, lookups)
+			}
+			if w.Code != http.StatusNoContent {
+				contracttest.Response(t, method, path, w.Code, w.Header(), w.Body.Bytes())
+			}
 		}
 	}
 }

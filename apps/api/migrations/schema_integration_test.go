@@ -707,6 +707,34 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`constraint public."Subscription"."Subscription_environment_check"`: `CHECK (((environment = 'production'::text) OR ((environment = 'sandbox'::text) AND (source = ANY (ARRAY['google_play'::text, 'app_store'::text])))))`,
 		`index public."Subscription_source_environment_externalId_key"`:     `CREATE UNIQUE INDEX "Subscription_source_environment_externalId_key" ON public."Subscription" USING btree (source, environment, "externalId") WHERE ("externalId" IS NOT NULL)`,
 	})
+	// 00024_adults_and_consents: a row for each consent given, and the
+	// block reason "underage" (A1, docs/plan/A1-adults-and-consents.md).
+	maps.Copy(want, map[string]string{
+		`column public."UserConsent"."grantedAppVersion"`:                `text`,
+		`column public."UserConsent"."grantedAt"`:                        `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."UserConsent"."grantedVia"`:                       `text not null`,
+		`column public."UserConsent"."replacedAt"`:                       `timestamp(3) without time zone`,
+		`column public."UserConsent"."userId"`:                           `text not null`,
+		`column public."UserConsent"."withdrawnAppVersion"`:              `text`,
+		`column public."UserConsent"."withdrawnAt"`:                      `timestamp(3) without time zone`,
+		`column public."UserConsent"."withdrawnVia"`:                     `text`,
+		`column public."UserConsent".id`:                                 `text not null`,
+		`column public."UserConsent".kind`:                               `text not null`,
+		`column public."UserConsent".version`:                            `text not null`,
+		`constraint public."User"."User_block_check"`:                    `CHECK (((("blockedAt" IS NULL) AND ("blockedReason" IS NULL) AND ("blockedNote" IS NULL) AND ("blockedBy" IS NULL)) OR (("blockedAt" IS NOT NULL) AND ("blockedReason" IS NOT NULL) AND ("blockedReason" = ANY (ARRAY['spam'::text, 'abuse'::text, 'security'::text, 'underage'::text, 'other'::text])) AND (("blockedNote" IS NULL) OR (length("blockedNote") <= 500)))))`,
+		`constraint public."UserConsent"."UserConsent_ended_once_check"`: `CHECK ((("withdrawnAt" IS NULL) OR ("replacedAt" IS NULL)))`,
+		`constraint public."UserConsent"."UserConsent_granted_check"`:    `CHECK ((("grantedVia" = ANY (ARRAY['web'::text, 'android'::text, 'ios'::text, 'mobile'::text, 'server'::text])) AND (("grantedAppVersion" IS NULL) OR (char_length("grantedAppVersion") <= 40))))`,
+		`constraint public."UserConsent"."UserConsent_kind_check"`:       `CHECK ((kind = ANY (ARRAY['ai_processing'::text, 'cross_border'::text])))`,
+		`constraint public."UserConsent"."UserConsent_pkey"`:             `PRIMARY KEY (id)`,
+		`constraint public."UserConsent"."UserConsent_userId_fkey"`:      `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."UserConsent"."UserConsent_version_check"`:    `CHECK (((char_length(version) >= 1) AND (char_length(version) <= 40)))`,
+		`constraint public."UserConsent"."UserConsent_withdrawn_check"`:  `CHECK (((("withdrawnAt" IS NULL) = ("withdrawnVia" IS NULL)) AND (("withdrawnVia" IS NULL) OR ("withdrawnVia" = ANY (ARRAY['web'::text, 'android'::text, 'ios'::text, 'mobile'::text, 'server'::text]))) AND (("withdrawnAppVersion" IS NULL) OR (("withdrawnAt" IS NOT NULL) AND (char_length("withdrawnAppVersion") <= 40)))))`,
+		`index public."UserConsent_open_key"`:                            `CREATE UNIQUE INDEX "UserConsent_open_key" ON public."UserConsent" USING btree ("userId", kind) WHERE (("withdrawnAt" IS NULL) AND ("replacedAt" IS NULL))`,
+		`index public."UserConsent_pkey"`:                                `CREATE UNIQUE INDEX "UserConsent_pkey" ON public."UserConsent" USING btree (id)`,
+		`index public."UserConsent_userId_kind_grantedAt_idx"`:           `CREATE INDEX "UserConsent_userId_kind_grantedAt_idx" ON public."UserConsent" USING btree ("userId", kind, "grantedAt")`,
+		`rows public."UserConsent"`:                                      `0`,
+		`table public."UserConsent"`:                                     `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2041,5 +2069,85 @@ func TestTheSubscriptionEnvironmentMigrationKeepsTheGrantsAndRollsBack(t *testin
 	// And up again: the Up runs on the database it rolled back.
 	if _, err := p.UpTo(ctx, 23); err != nil {
 		t.Fatalf("migrate up to 23 again: %v", err)
+	}
+}
+
+// 00024 adds the consents, one row each, to a database that already holds
+// accounts: nobody has given any, whatever they accepted before; a user has
+// one open row of a kind, and a row says how it was given and how it ended;
+// the rows go with the account. A block can say "underage"; rolling back
+// keeps such an account blocked.
+func TestTheConsentMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 23)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	number := func(sql string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'u1@test.local', 'x', now()), ('u2', 'u2@test.local', 'x', now())`)
+	exec(`INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('l1', 'u1', '2026-12-13.1-draft', true)`)
+	if _, err := p.UpTo(ctx, 24); err != nil {
+		t.Fatalf("migrate up to 24: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "UserConsent"`); n != 0 {
+		t.Errorf("%d consents made up by the migration, want none", n)
+	}
+	consent := func(id, kind, columns, values string) string {
+		return `INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia"` + columns + `) VALUES ('` + id + `', 'u1', '` + kind + `', 'v1', 'android'` + values + `)`
+	}
+	exec(consent("c1", "ai_processing", `, "grantedAppVersion"`, `, '0.9.0+12'`))
+	exec(consent("c2", "cross_border", `, "withdrawnAt", "withdrawnVia", "withdrawnAppVersion"`, `, now(), 'ios', '0.9.0'`))
+	exec(consent("c3", "cross_border", `, "replacedAt"`, `, now()`))
+	exec(consent("c4", "cross_border", "", "")) // after one withdrawn and one replaced
+	for name, c := range map[string]struct{ sql, constraint string }{
+		"a second open consent of the kind":    {consent("x1", "ai_processing", "", ""), "UserConsent_open_key"},
+		"one consent for everything":           {consent("x2", "all", "", ""), "UserConsent_kind_check"},
+		"an unknown channel":                   {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x3', 'u2', 'ai_processing', 'v1', 'phone')`, "UserConsent_granted_check"},
+		"no version":                           {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x4', 'u2', 'ai_processing', '', 'web')`, "UserConsent_version_check"},
+		"a withdrawal without its channel":     {`UPDATE "UserConsent" SET "withdrawnAt" = now() WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"a withdrawal by an unknown channel":   {`UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'phone' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"the channel of no withdrawal":         {`UPDATE "UserConsent" SET "withdrawnVia" = 'web' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"the app version of no withdrawal":     {`UPDATE "UserConsent" SET "withdrawnAppVersion" = '1' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"withdrawn and replaced":               {`UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'web', "replacedAt" = now() WHERE id = 'c1'`, "UserConsent_ended_once_check"},
+		"a consent of nobody":                  {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x5', 'nobody', 'ai_processing', 'v1', 'web')`, "UserConsent_userId_fkey"},
+		"a block for a reason not in the list": {`UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'boredom' WHERE id = 'u2'`, "User_block_check"},
+	} {
+		if _, err := pool.Exec(ctx, c.sql); err == nil || !strings.Contains(err.Error(), c.constraint) {
+			t.Errorf("%s: err %v, want %s to refuse it", name, err, c.constraint)
+		}
+	}
+	exec(`UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'underage' WHERE id = 'u2'`)
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	if n := number(`SELECT count(*) FROM "UserConsent"`); n != 0 {
+		t.Errorf("%d consents left of the deleted account", n)
+	}
+
+	if _, err := p.DownTo(ctx, 23); err != nil {
+		t.Fatalf("roll back to 00023: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "User" WHERE id = 'u2' AND "blockedAt" IS NOT NULL AND "blockedReason" = 'other'`); n != 1 {
+		t.Error("the account blocked as underage is not blocked after the roll back")
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 23))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	// And up again: the Up runs on the database it rolled back.
+	if _, err := p.UpTo(ctx, 24); err != nil {
+		t.Fatalf("migrate up to 24 again: %v", err)
 	}
 }

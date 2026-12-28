@@ -78,8 +78,10 @@ Class | Method | HTTP request | Description
 [*AuthApi*](doc/AuthApi.md) | [**resetPassword**](doc/AuthApi.md#resetpassword) | **POST** /api/v1/auth/password/reset | Set a new password with the e-mailed token. Every session of the account is signed out.
 [*AuthApi*](doc/AuthApi.md) | [**resetPasswordWithCode**](doc/AuthApi.md#resetpasswordwithcode) | **POST** /api/v1/auth/password/reset-code | Set a new password with the e-mailed code. Every session of the account is signed out.
 [*AuthApi*](doc/AuthApi.md) | [**verifyPhoneCode**](doc/AuthApi.md#verifyphonecode) | **POST** /api/v1/auth/phone/verify | Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
-[*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
+[*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
+[*LegalApi*](doc/LegalApi.md) | [**changeConsent**](doc/LegalApi.md#changeconsent) | **PUT** /api/v1/consents/{kind} | Give or withdraw the consent for one purpose
 [*LegalApi*](doc/LegalApi.md) | [**getLegalDocuments**](doc/LegalApi.md#getlegaldocuments) | **GET** /api/v1/legal | The current privacy policy and terms of use (versioned; registration accepts the version)
+[*LegalApi*](doc/LegalApi.md) | [**listConsents**](doc/LegalApi.md#listconsents) | **GET** /api/v1/consents | The user&#39;s consents for each purpose, and whether each is in force (served also while the consent step is due)
 [*MediaApi*](doc/MediaApi.md) | [**getMedia**](doc/MediaApi.md#getmedia) | **GET** /api/v1/media/{key} | A private image through its signed URL (use the URLs from API responses as-is)
 [*OutfitsApi*](doc/OutfitsApi.md) | [**deleteCalendarDay**](doc/OutfitsApi.md#deletecalendarday) | **DELETE** /api/v1/calendar/{date} | Takes the outfit off a day of the caller&#39;s calendar
 [*OutfitsApi*](doc/OutfitsApi.md) | [**deleteOutfit**](doc/OutfitsApi.md#deleteoutfit) | **DELETE** /api/v1/outfits/{id} | Delete an outfit
@@ -164,6 +166,10 @@ Class | Method | HTTP request | Description
  - [ColorProfileResponseOneOf](doc/ColorProfileResponseOneOf.md)
  - [ColorProfileResponseOneOf1](doc/ColorProfileResponseOneOf1.md)
  - [ColorProfileResponseOneOf1ColorProfile](doc/ColorProfileResponseOneOf1ColorProfile.md)
+ - [Consent](doc/Consent.md)
+ - [ConsentChangeRequest](doc/ConsentChangeRequest.md)
+ - [ConsentKind](doc/ConsentKind.md)
+ - [ConsentsResponse](doc/ConsentsResponse.md)
  - [ConversationListResponse](doc/ConversationListResponse.md)
  - [ConversationListResponseConversationsInner](doc/ConversationListResponseConversationsInner.md)
  - [ConversationResponse](doc/ConversationResponse.md)

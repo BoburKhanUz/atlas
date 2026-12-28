@@ -458,6 +458,20 @@ type UserActiveDay struct {
 	FirstAt time.Time
 }
 
+type UserConsent struct {
+	ID                  string
+	UserId              string
+	Kind                string
+	Version             string
+	GrantedAt           time.Time
+	GrantedVia          string
+	GrantedAppVersion   *string
+	WithdrawnAt         *time.Time
+	WithdrawnVia        *string
+	WithdrawnAppVersion *string
+	ReplacedAt          *time.Time
+}
+
 type UserPreferences struct {
 	ID              string
 	UserId          string

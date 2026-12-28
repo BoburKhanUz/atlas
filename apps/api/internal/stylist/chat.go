@@ -123,6 +123,9 @@ type Config struct {
 	// Allowed says whether the owner left the stylist on (the admin panel's
 	// switch); nil: always. The worker reads it before preparing an answer.
 	Allowed func(ctx context.Context) bool
+	// Consented is asked by the worker right before each answer: whether the
+	// user's data may go to the AI service now.
+	Consented ai.Consented
 	// Events are told every unit given back by the worker (the monitoring's
 	// "ai.quota").
 	Events quota.Recorder

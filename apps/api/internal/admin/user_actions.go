@@ -44,8 +44,10 @@ var (
 )
 
 // BlockReasons are the reasons an admin picks from (Spam, Qoidabuzarlik,
-// Xavfsizlik, Boshqa); the schema's CHECK holds the same list.
-var BlockReasons = []string{"spam", "abuse", "security", "other"}
+// Xavfsizlik, 18 yoshga to‘lmagan, Boshqa); the schema's CHECK holds the same
+// list. underage: there is reason to believe the user is under 18, whatever
+// birth date they typed (ADR 0024).
+var BlockReasons = []string{"spam", "abuse", "security", "underage", "other"}
 
 // MaxBlockNote is the longest note on a block, in characters.
 const MaxBlockNote = 500

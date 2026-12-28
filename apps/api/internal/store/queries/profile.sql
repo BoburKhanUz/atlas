@@ -17,8 +17,12 @@ SELECT * FROM "UserPreferences" WHERE "userId" = $1;
 UPDATE "User" SET "name" = sqlc.arg(name), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
 
 -- name: SetUserBirthDate :exec
--- NULL clears it.
+-- An account's birth date is changed, never cleared (A1).
 UPDATE "User" SET "birthDate" = sqlc.narg(birth_date), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
+
+-- name: FillUserBirthDate :exec
+-- Gives an account without a birth date this one.
+UPDATE "User" SET "birthDate" = sqlc.narg(birth_date), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id) AND "birthDate" IS NULL;
 
 -- name: UpsertUserProfile :exec
 -- Changes the fields whose set_* flag is true (to the value, or to NULL) and

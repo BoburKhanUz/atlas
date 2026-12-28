@@ -115,12 +115,11 @@ type PreferencesChange struct {
 }
 
 // Change is what a request changes: nil leaves the name or a whole section
-// as it is, and a BirthDate that is not Set leaves the birth date (a nil
-// Value clears it). The values are valid already (the HTTP edge's body
-// rule).
+// as it is, and so does a nil BirthDate the birth date, which is never
+// cleared (A1). The values are valid already (the HTTP edge's body rule).
 type Change struct {
 	Name        *string
-	BirthDate   Field[time.Time]
+	BirthDate   *time.Time
 	Profile     *ProfileChange
 	Preferences *PreferencesChange
 }
@@ -160,8 +159,8 @@ func (s *Service) Update(ctx context.Context, userID string, c Change) (View, er
 				}
 			}
 		}
-		if c.BirthDate.Set {
-			if err := q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: c.BirthDate.Value}); err != nil {
+		if c.BirthDate != nil {
+			if err := q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: c.BirthDate}); err != nil {
 				return fmt.Errorf("set the birth date: %w", err)
 			}
 		}

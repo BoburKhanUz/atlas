@@ -61,9 +61,9 @@ func picker(m *model, seen *records, q Quotas, allowed ai.Allowed) *Picker {
 		Client: m, Quotas: q, Monitor: seen,
 		Route:   config.AIRoute{Provider: config.AIOpenAI, Model: "gpt-test", Timeout: 15 * time.Second},
 		Rollout: config.AIRollout{Outfit: true, Percent: 100},
-		Allowed: allowed,
-		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Budget:  25 * time.Second, Attempt: 15 * time.Second,
+		Allowed: allowed, Consented: func(context.Context, string) (bool, error) { return true, nil },
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Budget: 25 * time.Second, Attempt: 15 * time.Second,
 	})
 }
 
@@ -159,6 +159,28 @@ func TestTheOwnersSwitchAsksForNoChoice(t *testing.T) {
 		}
 		if charge != nil || q.charged != 0 || len(seen.list) != 1 || seen.list[0].Outcome != "disabled" || seen.list[0].Reason != ai.AdminDisabled {
 			t.Errorf("off: charge %v, charged %d, records %+v", charge, q.charged, seen.list)
+		}
+	}
+}
+
+// Without the user's AI consents, or without an answer about them, no unit
+// is taken and no choice is asked for: the outfits stay the engine's.
+func TestAUserWithoutTheAIConsentsIsAskedForNoChoice(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		consented       ai.Consented
+		outcome, reason string
+	}{
+		"none given":          {func(_ context.Context, user string) (bool, error) { return user != "u1", nil }, "disabled", ai.ConsentMissing},
+		"the look-up fails":   {func(context.Context, string) (bool, error) { return true, errors.New("the database is down") }, "fallback", "consent_error"},
+		"no check configured": {nil, "fallback", "consent_error"},
+	} {
+		q, seen := &charges{}, &records{}
+		p := picker(&model{}, seen, q, nil)
+		p.c.Consented = c.consented
+		charge := p.admit(context.Background(), "u1")
+		if charge != nil || q.charged != 0 || len(seen.list) != 1 || seen.list[0].Outcome != c.outcome || seen.list[0].Reason != c.reason {
+			t.Errorf("%s: charge %v, charged %d, records %+v", name, charge, q.charged, seen.list)
 		}
 	}
 }

@@ -105,7 +105,7 @@ func startServerAt(t *testing.T, pool *pgxpool.Pool, extra map[string]string) (c
 }
 
 func registrationOf(email string) string {
-	body, _ := json.Marshal(map[string]any{"email": email, "password": "parol-1234", "acceptedLegalVersion": legal.Version, "ageConfirmed": true})
+	body, _ := json.Marshal(map[string]any{"email": email, "password": "parol-1234", "acceptedLegalVersion": legal.Version, "ageConfirmed": true, "birthDate": "1990-05-17"})
 	return string(body)
 }
 

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 
 	"lookly/internal/config"
 )
@@ -31,6 +32,25 @@ const (
 // Allowed says whether the owner allows a feature's AI now (the admin
 // panel's switch, P1.4). A nil Allowed allows it.
 type Allowed func(ctx context.Context) bool
+
+// Consented says whether the user's data may be sent to the AI service now
+// (legal.Service.AIAllowed: both AI consents in force, an adult's account
+// that is not blocked). The worker asks it right before a call: a consent
+// can be withdrawn while the work waits.
+type Consented func(ctx context.Context, userID string) (bool, error)
+
+// ConsentMissing is the monitoring's reason for work that ended because
+// Consented said no.
+const ConsentMissing = "consent_missing"
+
+// Ask asks c about the user. A nil one is an error, as a look-up that
+// failed is: nothing is sent without an answer.
+func (c Consented) Ask(ctx context.Context, userID string) (bool, error) {
+	if c == nil {
+		return false, errors.New("ai: no consent check configured")
+	}
+	return c(ctx, userID)
+}
 
 // RolloutBucket is a user's stable bucket, 0 to 99: the same id is always
 // in the same bucket.
