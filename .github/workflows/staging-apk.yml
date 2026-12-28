@@ -48,17 +48,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          # The same Gradle cache as CI's mobile job (Maven Central rate-limits runners).
-          cache: gradle
-          cache-dependency-path: |
-            apps/mobile/android/**/*.gradle*
-            apps/mobile/android/**/gradle-wrapper.properties
-            apps/mobile/pubspec.lock
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        id: flutter
         with:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+      - name: Gradle's cache (only read)
+        # What CI's mobile job kept (.github/workflows/ci.yml says why only it saves).
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('apps/mobile/android/**/*.gradle*', 'apps/mobile/android/**/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-apk-
+            setup-java-Linux-x64-gradle-
       - name: Install dependencies (lockfile enforced)
         run: flutter pub get --enforce-lockfile
       - name: Staging configuration
@@ -68,20 +74,9 @@ jobs:
           jq -n --arg url "https://$DOMAIN" '{ATLAS_ENV: "staging", ATLAS_API_BASE_URL: $url}' > config/staging.json
           cat config/staging.json
       - name: Build the APK
-        # Retried only when Gradle could not download from the registries
-        # (rate limit, network); any other failure fails at once.
+        # Again only when Gradle could not download (tool/gradle_retry.sh).
         run: |
-          set -o pipefail
-          for attempt in 1 2 3; do
-            if flutter build apk --release -PallowDebugSigning=true --dart-define-from-file=config/staging.json 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
-              break
-            fi
-            if ! grep -qE "Too Many Requests|error while downloading artifacts from the network" "$RUNNER_TEMP/apk-build.log" || [ "$attempt" -eq 3 ]; then
-              exit 1
-            fi
-            echo "::warning::Gradle could not download dependencies (attempt $attempt of 3); retrying in $((attempt * 45)) s"
-            sleep "$((attempt * 45))"
-          done
+          tool/gradle_retry.sh flutter build apk --release -PallowDebugSigning=true --dart-define-from-file=config/staging.json
           mkdir -p "$RUNNER_TEMP/apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/apk/lookly-staging-${GITHUB_SHA::7}.apk"
           ls -l "$RUNNER_TEMP/apk"

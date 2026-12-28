@@ -5,7 +5,8 @@ name: Deploy
 #   action deploy    the chosen branch's latest commit: the images CI built and
 #                    tested on it, taken from that very CI run (nothing is built
 #                    here or on the server), are sent to the server, which
-#                    backs up, migrates and switches
+#                    backs up, migrates and switches. CI must be green, but for
+#                    an iOS job GitHub had no Mac to start
 #   action rollback  a release the server has run before (commit: its full id);
 #                    the server refuses it when the database does not fit it
 # The steps are deploy/github-deploy.sh (tests: deploy/github-deploy-test.sh); the

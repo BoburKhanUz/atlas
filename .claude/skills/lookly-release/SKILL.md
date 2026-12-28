@@ -17,7 +17,8 @@ audit (report-only) runs first; then this checklist.
 
 ## Before any release
 
-- [ ] CI green on the exact commit being released.
+- [ ] CI green on the exact commit being released. For the app both iOS jobs must have run
+      and passed; the Deploy workflow lets the server go without them when GitHub had no Mac.
 - [ ] `lookly-security` release gate done: `insecure-defaults`, dependency audit,
       static analysis; open findings fixed or accepted by the owner in writing.
 - [ ] Version bumped (`pubspec.yaml` `version: x.y.z+build`); the server release commit recorded in the release notes.
