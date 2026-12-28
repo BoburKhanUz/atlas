@@ -71,7 +71,7 @@ MAXFIYLIK
 BILISH MUHIM
 • Lookly bepul. AI funksiyalarida kunlik foydalanish limitlari bor.
 • AI tavsiyalari maslahat xarakterida va xato bo‘lishi mumkin. Rang profili taxminiy styling tavsiyasi, tibbiy xulosa emas.
-• Lookly 13 yoshdan katta foydalanuvchilar uchun. 13–17 yoshdagilar ota-onasi yoki vasiysi roziligi bilan foydalanadi.
+• Lookly 18 yoshga to‘lgan foydalanuvchilar uchun.
 
 Savol va takliflar: support@lookly.uz
 ```
@@ -93,7 +93,7 @@ Facts behind the text (where each claim is checked):
 | Share an outfit as one picture through the share sheet | R2 (real share sheet on a phone still to be checked: A55) |
 | Not sold, no ads; EXIF/GPS removed; delete in the app | privacy policy (`apps/api/internal/legal/documents.json`), `docs/release/mobile-release-readiness.md` |
 | Daily AI limits; advice may be wrong; colour profile not medical | terms ("AI cheklovlari") |
-| 13+, 13–17 with consent | terms and privacy policy ("Voyaga yetmaganlar") |
+| 18 and older | owner decision 2026-12-28 (`docs/plan/A1-adults-and-consents.md`); the terms and the privacy policy follow with the lawyer's text |
 
 Owner's choices in the text:
 

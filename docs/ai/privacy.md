@@ -8,6 +8,10 @@ The user-facing privacy policy and terms (`apps/web/src/lib/legal/documents.ts`,
 
 Outside AI: the SMTP provider (`MAIL_TRANSPORT=smtp`) receives the account e-mail address and a one-time reset link, nothing else. Crash reports go only to our own server (`POST /api/v1/client-errors`, scrubbed, no user id): a log line, and a stored copy without the stack for the admin panel's error statistics, deleted after 90 days; a crash that ends the Android app is sent at the next start: a Java/Kotlin crash waits in the app's private storage (scrubbed, no backup), native crashes and ANRs come from the system's exit history ([`monitoring.md`](monitoring.md)).
 
+## Before anything is sent
+
+Since A1 (ADR 0024) nothing of a user's goes to a provider without two consents in force, each given and withdrawn on its own: `ai_processing` (the AI service processes it) and `cross_border` (it leaves Uzbekistan). The gate asks before the request's body is read, and the worker asks again right before the call; it also refuses a blocked account and one that is not an adult's. The selfie analysis for the colour profile asks for no consent of its own yet: its new architecture is decided separately. The selfie itself goes to no provider.
+
 ## What each provider receives
 
 Nothing below includes a database id, user id, email, name, conversation id, image URL, storage key, file name or API key of another service. The key of the selected provider is sent only as a header (`x-goog-api-key` or `Authorization`), never in a URL.
