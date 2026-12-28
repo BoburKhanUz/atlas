@@ -6,6 +6,8 @@ import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/legal/ai_consent_sheet.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -340,6 +342,7 @@ class _UploadTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final uploads = ref.read(uploadsProvider.notifier);
     final failed = upload.state == UploadState.failed;
+    if (failed) ref.watch(aiConsentsProvider); // known by the time the retry is tapped
     final text = Theme.of(context).textTheme;
     final image = upload.image;
     final thumb = thumbnailRef(
@@ -352,6 +355,7 @@ class _UploadTile extends ConsumerWidget {
     final message = upload.message ?? WardrobeMessages.analysisFailed;
 
     Future<void> retry() async {
+      if (!await ensureAiConsents(context, ref) || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final failure = await uploads.retry(upload.id);
       if (failure != null) messenger.showSnackBar(SnackBar(content: Text(WardrobeMessages.uploadFailed(failure))));

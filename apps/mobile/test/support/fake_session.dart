@@ -303,6 +303,8 @@ abstract final class P {
   static const account = '/api/v1/account';
   static const legal = '/api/v1/legal';
   static const legalConsent = '/api/v1/legal/consent';
+  static const consents = '/api/v1/consents';
+  static String consent(String kind) => '/api/v1/consents/$kind';
   static const registerCode = '/api/v1/auth/register/code';
 
   /// The e-mailed reset link: the website's and older apps' (B9 keeps it).
@@ -377,9 +379,24 @@ Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, i
   'resendAfterSeconds': resendAfterSeconds,
 };
 
-Map<String, Object?> meJson({bool consentRequired = false}) => {
+/// GET /api/v1/consents: each AI consent given on 1 December 2026, or never.
+Map<String, Object?> consentsJson({bool ai = true, bool abroad = true, String? withdrawnAt}) => {
+  'consents': [
+    for (final (kind, granted) in [('ai_processing', ai), ('cross_border', abroad)])
+      {
+        'kind': kind,
+        'granted': granted,
+        'version': granted || withdrawnAt != null ? '2026-10-17-draft' : null,
+        'grantedAt': granted || withdrawnAt != null ? '2026-12-01T07:00:00.000Z' : null,
+        'withdrawnAt': granted ? null : withdrawnAt,
+      },
+  ],
+};
+
+Map<String, Object?> meJson({bool consentRequired = false, String? ageStatus = 'ok'}) => {
   'user': {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null, 'createdAt': '2026-10-01T00:00:00.000Z'},
   'consentRequired': consentRequired,
+  'ageStatus': ?ageStatus,
 };
 
 /// The real session stack (controller + interceptors + generated client)
@@ -410,6 +427,8 @@ class SessionHarness {
     ]);
     // The register screen and the legal pages read the documents.
     backend.script(P.legal, [JsonReply(200, legalJson())]);
+    // Both AI consents given: the AI functions go straight ahead.
+    backend.script(P.consents, [JsonReply(200, consentsJson())]);
     // The signed-in app reads the user's Premium (B11): the payments switch
     // is off by default, as at release.
     backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
@@ -448,6 +467,7 @@ class SessionHarness {
       updateRefusals: updateRefusals,
       maintenanceRefusals: maintenanceRefusals,
       premiumRefusals: premiumRefusals,
+      aiConsentRefusals: aiConsentRefusals,
     );
   }
 
@@ -468,6 +488,7 @@ class SessionHarness {
   final updateRefusals = RefusalSignal();
   final maintenanceRefusals = RefusalSignal();
   final premiumRefusals = RefusalSignal();
+  final aiConsentRefusals = RefusalSignal();
   final FakeNetwork network;
   final Duration startupWait;
   late final TokenStore store;
@@ -566,7 +587,7 @@ List<Override> appOverrides(
       consentGateProvider.overrideWith((ref) {
         final gate = ConsentGate(
           session: h.session,
-          consentRequired: () async => consentRequired,
+          standing: () async => AccountStanding(consentRequired: consentRequired),
           refusals: h.consentRefusals.stream,
         );
         ref.onDispose(gate.dispose);
@@ -589,6 +610,7 @@ List<Override> appOverrides(
     updateRefusalsProvider.overrideWithValue(h.updateRefusals),
     maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
     premiumRefusalsProvider.overrideWithValue(h.premiumRefusals),
+    aiConsentRefusalsProvider.overrideWithValue(h.aiConsentRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
     // The waits for a running duplicate upload (IDEMPOTENCY_IN_PROGRESS) end at once.

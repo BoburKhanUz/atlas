@@ -48,10 +48,10 @@ void main() {
       addTearDown(refusals.dispose);
       final client = AtlasApiClient(dio: d.client.dio, network: FakeNetwork(), consentRefusals: refusals);
       final legal = LegalRepository(client);
-      expect(await legal.consentRequired(), isFalse);
+      expect((await legal.standing()).consentRequired, isFalse);
 
       await _sql('UPDATE "LegalConsent" SET "version" = \'2020-01-01.1\' WHERE "userId" = \'${d.stored!.user.id}\'');
-      expect(await legal.consentRequired(), isTrue);
+      expect((await legal.standing()).consentRequired, isTrue);
       final reported = refusals.stream.first;
       await expectLater(
         client.call((api) => api.getWardrobeApi().listWardrobeItems()),
@@ -60,7 +60,7 @@ void main() {
       await reported;
 
       await legal.accept(version: (await legal.get()).version);
-      expect(await legal.consentRequired(), isFalse);
+      expect((await legal.standing()).consentRequired, isFalse);
       final items = await client.call((api) => api.getWardrobeApi().listWardrobeItems());
       expect(items.items, isEmpty);
     },
@@ -81,11 +81,7 @@ void main() {
       addTearDown(refusals.dispose);
       final client = AtlasApiClient(dio: d.client.dio, network: FakeNetwork(), consentRefusals: refusals);
       final legal = LegalRepository(client);
-      final consent = ConsentGate(
-        session: d.session,
-        consentRequired: legal.consentRequired,
-        refusals: refusals.stream,
-      );
+      final consent = ConsentGate(session: d.session, standing: legal.standing, refusals: refusals.stream);
       addTearDown(consent.dispose);
       final onboarding = OnboardingGate(
         session: d.session,

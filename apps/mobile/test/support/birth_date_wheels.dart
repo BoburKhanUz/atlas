@@ -24,3 +24,11 @@ Future<void> turn(WidgetTester tester, String wheel, int rows) async {
     await tester.pump(const Duration(milliseconds: 30));
   }
 }
+
+/// Picks 15 March 1998 in the open birth date sheet: from the wheels'
+/// starting place, 1 January twenty years before 2026.
+Future<void> turnTo15March1998(WidgetTester tester) async {
+  await turn(tester, 'year', -8);
+  await turn(tester, 'month', 2);
+  await turn(tester, 'day', 14);
+}

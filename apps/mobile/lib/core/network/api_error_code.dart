@@ -50,6 +50,7 @@ enum ApiErrorCode {
   purchaseInUse('PURCHASE_IN_USE', ApiErrorKind.conflict),
   paymentUnavailable('PAYMENT_UNAVAILABLE', ApiErrorKind.server),
   wardrobeTooSmall('WARDROBE_TOO_SMALL', ApiErrorKind.conflict),
+  aiConsentRequired('AI_CONSENT_REQUIRED', ApiErrorKind.aiConsentRequired),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -139,6 +140,12 @@ enum ApiErrorKind {
   /// offers its paywall (store purchases); it never points to the website's
   /// payment (store rules).
   premiumRequired(retryable: false),
+
+  /// 403 AI_CONSENT_REQUIRED: the user has not given (or has withdrawn) one
+  /// of the two AI consents (docs/plan/A1-adults-and-consents.md). Nothing
+  /// was sent to the AI service or stored. The same request succeeds once
+  /// both are given: what the user made is kept and tried again.
+  aiConsentRequired(retryable: true),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

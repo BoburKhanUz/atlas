@@ -37,7 +37,9 @@ request. Decision record: [ADR 0024](../adr/0024-adults-only-and-purpose-consent
    `underage` ("18 yoshga to‘lmagan"); the block ends its sessions at once and stops its
    queued AI work; after the check a Super Admin deletes the account or an admin unblocks
    it. No identity document is asked for and no admin sees the birth date. The app adds a
-   neutral date field and a pause after a refused date (the app's part of this stage).
+   neutral date field, one question whether a date under 18 is right, and a pause of 24
+   hours on that phone after it is confirmed. The pause is a brake, not a check: clearing
+   the app's data ends it, and the server keeps no record of refused dates.
 
 ### Consents
 
@@ -89,7 +91,7 @@ having an account:
 | A1.3 | Consent records and their routes | service and HTTP integration tests |
 | A1.4 | Enforcement in the gate and in the workers | HTTP and worker integration tests that count provider calls |
 | A1.5 | Block reason, demo account, web panel, browser and API suites, docs | web tests, both suites |
-| A1.6 | The app | the app's tests (a separate pass) |
+| A1.6 | The app: birth date, both consents at registration and on the consent step, Profile → "Roziliklar", asking before an AI function | notifier, screen and golden tests; the five device journeys |
 
 ## Test seams
 

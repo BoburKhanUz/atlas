@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
@@ -14,24 +15,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/birth_date_wheels.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 
-const _consentRequired = 'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
+const _consentRequired =
+    'Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
 const _outdated = 'Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.';
 
 /// The real app on a fake backend, signed out unless [stored] is given.
 class LegalApp {
-  LegalApp(this.tester, {SessionTokens? stored, this.overrides = const []}) : h = SessionHarness(stored: stored);
+  LegalApp(this.tester, {SessionTokens? stored, this.overrides = const [], DateTime? now})
+    : h = SessionHarness(stored: stored),
+      now = now ?? DateTime.utc(2026, 12, 3, 4);
   final WidgetTester tester;
   final SessionHarness h;
   final List<Override> overrides;
+
+  /// The birth date's clock: 3 December 2026 in Tashkent unless given.
+  final DateTime now;
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
   String get location => router.routerDelegate.currentConfiguration.uri.toString();
 
   Future<void> start(String at) async {
-    container = ProviderContainer(overrides: [...appOverrides(h), ...overrides]);
+    container = ProviderContainer(
+      overrides: [...appOverrides(h), birthDateClockProvider.overrideWithValue(() => now), ...overrides],
+    );
     addTearDown(container.dispose);
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
@@ -60,11 +70,23 @@ class LegalApp {
     await tap(f);
   }
 
-  Future<void> fillRegister() async {
+  Future<void> fillRegister({bool birthDate = true}) async {
     await tester.enterText(find.byKey(const Key('register.email')), 'new@test.local');
     await tester.enterText(find.byKey(const Key('register.password')), 'long-enough-pw1');
     await tester.pump();
+    if (birthDate) await pickBirthDate();
   }
+
+  /// The birth date field, 15 March 1998.
+  Future<void> pickBirthDate() async {
+    await tap(find.byKey(const Key('register.birthDate')));
+    await turnTo15March1998(tester);
+    await tap(find.byKey(const Key('birthDate.done')));
+  }
+
+  /// Ticks one of the optional AI consents ('aiProcessing', 'crossBorder').
+  Future<void> tickAi(String name) =>
+      tap(find.descendant(of: find.byKey(Key('register.$name')), matching: find.byType(Checkbox)));
 
   /// Ticks (or unticks) the consent box itself; its sentence holds the links.
   Future<void> tickConsent() =>
@@ -75,14 +97,18 @@ class LegalApp {
 
 void main() {
   group('registration consent', () {
-    testWidgets('one box, required; the request carries the loaded version and the guardian consent', (tester) async {
+    testWidgets('one required box, two optional ones; the request carries the version, the date and the age', (
+      tester,
+    ) async {
       final app = LegalApp(tester);
       app.h.backend.script(P.legal, [JsonReply(200, legalJson(version: 'v-test'))]);
       app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
-      expect(find.byType(Checkbox), findsOneWidget, reason: 'no separate 18+ box');
-      expect(find.text('18 yoshdan kattaman'), findsNothing);
+      expect(find.byType(Checkbox), findsNWidgets(3));
+      for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
+        expect(box.value, isFalse, reason: 'nothing is agreed to in advance');
+      }
 
       await app.tap(find.byKey(const Key('register.submit')));
       expect(find.text(_consentRequired), findsOneWidget);
@@ -91,17 +117,36 @@ void main() {
       await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.h.backend.calls(P.register), 1);
-      // No birth date given: none sent; the old 18+ answer is not sent either.
+      // The two AI consents were left alone: the account is made without them.
       expect(app.registerBody(0), {
         'email': 'new@test.local',
         'password': 'long-enough-pw1',
         'deviceName': app.registerBody(0)['deviceName'],
         'acceptedLegalVersion': 'v-test',
-        'guardianConsent': true,
+        'birthDate': '1998-03-15',
+        'ageConfirmed': true,
+        'aiProcessingConsent': false,
+        'crossBorderConsent': false,
         'language': 'uz',
       });
       expect(app.h.session.state, isA<Authenticated>());
       expect(app.location, AtlasRoutes.home);
+    });
+
+    testWidgets('each AI consent is its own: only the one ticked is sent as given', (tester) async {
+      for (final ticked in ['aiProcessing', 'crossBorder']) {
+        final app = LegalApp(tester);
+        app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
+        await app.start(AtlasRoutes.register);
+        await app.fillRegister();
+        await app.tickConsent();
+        await app.tickAi(ticked);
+        await app.tap(find.byKey(const Key('register.submit')));
+        final body = app.registerBody(0);
+        expect(body['aiProcessingConsent'], ticked == 'aiProcessing');
+        expect(body['crossBorderConsent'], ticked == 'crossBorder');
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('the documents open from the form; back keeps what was typed and the loaded documents', (tester) async {
@@ -159,6 +204,7 @@ void main() {
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
       await app.tickConsent();
+      await app.tickAi('aiProcessing');
       await app.tap(find.byKey(const Key('register.submit')));
 
       expect(find.text(_outdated), findsOneWidget);
@@ -172,6 +218,7 @@ void main() {
       await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.registerBody(1), containsPair('acceptedLegalVersion', 'v2'));
+      expect(app.registerBody(1), containsPair('aiProcessingConsent', false), reason: 'given to the old texts only');
       expect(app.h.session.state, isA<Authenticated>());
     });
 

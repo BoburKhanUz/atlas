@@ -2458,16 +2458,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileEditTitle => 'Редактировать профиль';
 
   @override
-  String get birthTooYoung => 'Пользоваться Lookly можно с 13 лет.';
-
-  @override
-  String get birthLabelOptional => 'Дата рождения (необязательно)';
+  String get birthTooYoung => 'Пользоваться Lookly можно с 18 лет.';
 
   @override
   String get birthHidden => 'Не видна другим.';
-
-  @override
-  String get birthClear => 'Убрать дату';
 
   @override
   String get birthLabel => 'Дата рождения';
@@ -2476,7 +2470,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get birthPick => 'Выберите дату рождения';
 
   @override
-  String get birthHelper => 'Необязательно. Не видна другим.';
+  String get birthHelper => 'Не видна другим.';
 
   @override
   String get birthNotChosen => 'Не выбрана';
@@ -2725,7 +2719,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get registerConsentRequired =>
-      'Чтобы зарегистрироваться, примите Условия использования и Политику конфиденциальности.';
+      'Чтобы зарегистрироваться, подтвердите, что вам есть 18 лет, и примите Условия использования и Политику конфиденциальности.';
 
   @override
   String get authWithPhone => 'По номеру телефона';
@@ -2872,7 +2866,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Политика конфиденциальности и Условия использования изменились. Чтобы продолжить пользоваться приложением, прочитайте и примите их.';
 
   @override
-  String get consentRequired => 'Чтобы продолжить, примите Условия использования и Политику конфиденциальности.';
+  String get consentRequired =>
+      'Чтобы продолжить, подтвердите, что вам есть 18 лет, и примите Условия использования и Политику конфиденциальности.';
 
   @override
   String get consentAccept => 'Принимаю';
@@ -2915,7 +2910,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String legalConsent(String terms, String privacy) {
-    return 'Я принимаю $terms и $privacy. Если мне меньше 18 лет, мои родители или опекун согласны.';
+    return 'Я принимаю $terms и $privacy. Мне есть 18 лет.';
   }
 
   @override
@@ -3486,4 +3481,98 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get purchasePaymentsPaused =>
       'Магазин принял покупку. Premium включится сам, когда магазин сообщит нам о ней; ничего делать не нужно.';
+
+  @override
+  String get birthRequired => 'Укажите дату рождения.';
+
+  @override
+  String get birthConfirmTitle => 'Дата верна?';
+
+  @override
+  String birthConfirmMessage(String date) {
+    return 'Ваша дата рождения: $date.';
+  }
+
+  @override
+  String get birthConfirmYes => 'Да, верно';
+
+  @override
+  String get consentAgeTitle => 'Ещё один шаг';
+
+  @override
+  String get consentAgeSubtitle => 'Чтобы продолжить, укажите дату рождения и примите документы.';
+
+  @override
+  String get consentUnderAgeTitle => 'Lookly для тех, кому есть 18';
+
+  @override
+  String get consentUnderAgeSubtitle =>
+      'Судя по дате рождения в аккаунте, сейчас вы не можете пользоваться приложением. Вы можете выйти или удалить аккаунт.';
+
+  @override
+  String get aiConsentProcessing =>
+      'Я согласен(-на), чтобы фото моей одежды и мои сообщения стилисту обрабатывал ИИ-сервис.';
+
+  @override
+  String get aiConsentCrossBorder =>
+      'Я согласен(-на), чтобы эти данные передавались за пределы Узбекистана, на серверы за рубежом.';
+
+  @override
+  String get aiConsentOptional =>
+      'Эти два согласия необязательны. Без них аккаунт тоже создаётся, но добавление одежды и стилист не работают. Изменить их можно в любой момент: Профиль → Согласия.';
+
+  @override
+  String get aiConsentSheetTitle => 'Согласие для ИИ';
+
+  @override
+  String get aiConsentSheetBody => 'Добавление одежды и стилист работают с помощью ИИ. Для этого нужно ваше согласие.';
+
+  @override
+  String get aiConsentAgree => 'Согласен(-на)';
+
+  @override
+  String get aiConsentNotNow => 'Не сейчас';
+
+  @override
+  String get aiConsentTickAll => 'Отметьте, чтобы продолжить.';
+
+  @override
+  String get errorAiConsentRequired =>
+      'Для этого нужно ваше согласие для ИИ. Дать его можно в разделе Профиль → Согласия.';
+
+  @override
+  String get consentsTitle => 'Согласия';
+
+  @override
+  String get consentsIntro =>
+      'Каждое согласие даётся отдельно, и отозвать его можно в любой момент. Без обоих добавление одежды и стилист не работают.';
+
+  @override
+  String get consentsProcessingName => 'Обработка с помощью ИИ';
+
+  @override
+  String get consentsCrossBorderName => 'Передача за рубеж';
+
+  @override
+  String consentsGiven(String date) {
+    return 'Дано: $date';
+  }
+
+  @override
+  String consentsWithdrawn(String date) {
+    return 'Отозвано: $date';
+  }
+
+  @override
+  String get consentsNotGiven => 'Не дано';
+
+  @override
+  String get consentsWithdrawTitle => 'Отозвать согласие?';
+
+  @override
+  String get consentsWithdrawMessage =>
+      'Добавление одежды и стилист перестанут работать. Гардероб и сохранённые образы останутся.';
+
+  @override
+  String get consentsWithdraw => 'Отозвать';
 }

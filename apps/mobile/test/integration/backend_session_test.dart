@@ -100,7 +100,13 @@ class Device {
   /// through the app's own repository (as the register screen does).
   Future<void> register({required String email, required String password, String? name}) async {
     final legal = await LegalRepository(client).get();
-    await session.register(email: email, password: password, name: name, acceptedLegalVersion: legal.version);
+    await session.register(
+      email: email,
+      password: password,
+      name: name,
+      acceptedLegalVersion: legal.version,
+      birthDate: DateTime(1998, 3, 15),
+    );
   }
 
   Future<Object> me() async {
@@ -162,7 +168,12 @@ void main() {
       expect(legal.version, isNotEmpty);
       expect(legal.documents.keys, unorderedEquals(LegalDocumentKind.values));
       await expectLater(
-        d.session.register(email: _email(), password: _password, acceptedLegalVersion: '2000-01-01'),
+        d.session.register(
+          email: _email(),
+          password: _password,
+          acceptedLegalVersion: '2000-01-01',
+          birthDate: DateTime(1998, 3, 15),
+        ),
         throwsA(
           isA<ApiHttpFailure>().having(
             (f) => f.fieldErrors.map((e) => e.path),

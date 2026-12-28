@@ -1266,13 +1266,11 @@
     }
   },
   "profileEditTitle": "Profilni tahrirlash",
-  "birthTooYoung": "Lookly’dan 13 yoshdan boshlab foydalanish mumkin.",
-  "birthLabelOptional": "Tug‘ilgan sana (ixtiyoriy)",
+  "birthTooYoung": "Lookly’dan 18 yoshdan boshlab foydalanish mumkin.",
   "birthHidden": "Boshqalarga ko‘rinmaydi.",
-  "birthClear": "Sanani olib tashlash",
   "birthLabel": "Tug‘ilgan sana",
   "birthPick": "Tug‘ilgan sanani tanlang",
-  "birthHelper": "Ixtiyoriy. Boshqalarga ko‘rinmaydi.",
+  "birthHelper": "Boshqalarga ko‘rinmaydi.",
   "birthNotChosen": "Tanlanmagan",
   "birthDay": "Kun",
   "birthMonth": "Oy",
@@ -1408,7 +1406,7 @@
   "registerSubtitle": "Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.",
   "authEmail": "Email",
   "authPassword": "Parol",
-  "registerConsentRequired": "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+  "registerConsentRequired": "Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
   "authWithPhone": "Telefon raqam bilan",
   "registerHaveAccount": "Hisobingiz bormi?",
   "authSignIn": "Kirish",
@@ -1473,7 +1471,7 @@
   "maintenanceContact": "Savollaringiz bo‘lsa, biz bilan bog‘laning:",
   "consentTitle": "Hujjatlar yangilandi",
   "consentSubtitle": "Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.",
-  "consentRequired": "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+  "consentRequired": "Davom etish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
   "consentAccept": "Qabul qilaman",
   "consentDecline": "Rozi emasman — hisobni o‘chirish",
   "forgotTitle": "Parolni tiklash",
@@ -1503,7 +1501,7 @@
       }
     }
   },
-  "legalConsent": "{terms} va {privacy} roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.",
+  "legalConsent": "{terms} va {privacy} roziman. 18 yoshga to‘lganman.",
   "@legalConsent": {
     "description": "The consent checkbox; terms and privacy are the links legalTermsLink and legalPrivacyLink.",
     "placeholders": {
@@ -2018,5 +2016,53 @@
   "purchasePaymentsPaused": "Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.",
   "@purchasePaymentsPaused": {
     "description": "The store charged, but the server refused the purchase because payments were switched off meanwhile (FEATURE_DISABLED); the store's notification applies it."
-  }
+  },
+  "birthRequired": "Tug‘ilgan sanangizni kiriting.",
+  "birthConfirmTitle": "Sana to‘g‘rimi?",
+  "birthConfirmMessage": "Tug‘ilgan sanangiz: {date}.",
+  "@birthConfirmMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "birthConfirmYes": "Ha, to‘g‘ri",
+  "consentAgeTitle": "Yana bir qadam",
+  "consentAgeSubtitle": "Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.",
+  "consentUnderAgeTitle": "Lookly 18 yoshdan kattalar uchun",
+  "consentUnderAgeSubtitle": "Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.",
+  "aiConsentProcessing": "Kiyim suratlarim va stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.",
+  "aiConsentCrossBorder": "Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.",
+  "aiConsentOptional": "Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.",
+  "aiConsentSheetTitle": "Sun’iy intellekt uchun rozilik",
+  "aiConsentSheetBody": "Kiyim qo‘shish va stilist sun’iy intellekt yordamida ishlaydi. Buning uchun roziligingiz kerak.",
+  "aiConsentAgree": "Roziman",
+  "aiConsentNotNow": "Hozir emas",
+  "aiConsentTickAll": "Davom etish uchun belgilang.",
+  "errorAiConsentRequired": "Buning uchun sun’iy intellekt roziligi kerak. Uni Profil → Roziliklar bo‘limida berasiz.",
+  "consentsTitle": "Roziliklar",
+  "consentsIntro": "Har birini alohida berasiz va istalgan payt qaytarib olasiz. Ikkalasi bo‘lmasa, kiyim qo‘shish va stilist ishlamaydi.",
+  "consentsProcessingName": "Sun’iy intellektda qayta ishlash",
+  "consentsCrossBorderName": "Xorijga yuborish",
+  "consentsGiven": "{date} berilgan",
+  "@consentsGiven": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "consentsWithdrawn": "{date} qaytarib olingan",
+  "@consentsWithdrawn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "consentsNotGiven": "Berilmagan",
+  "consentsWithdrawTitle": "Rozilikni qaytarib olasizmi?",
+  "consentsWithdrawMessage": "Kiyim qo‘shish va stilist ishlamay qoladi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.",
+  "consentsWithdraw": "Qaytarib olish"
 }

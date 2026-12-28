@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/legal/ai_consent_boxes.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/password/password_rules.dart';
+import '../../../core/profile/age_pause.dart';
 import '../../../core/profile/birth_date_field.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -23,7 +25,8 @@ import 'sign_in_options.dart';
 
 /// Registration (the owner's mockup `design/m8-register-short.jpg`): the
 /// logo row and the clothes rack, the e-mail, the password with its rules
-/// and the optional birth date each under its name, one consent box,
+/// and the birth date each under its name, the consent box, the two optional
+/// AI consents (A1, owner decision 2026-12-28),
 /// "Davom etish"; with the SMS sign-in on, "yoki" and the phone option
 /// (the phone sign-in also creates new accounts). With the owner's e-mail
 /// code on (B9), "Davom etish" e-mails a code and the code screen opens
@@ -40,7 +43,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _consent = GlobalKey<FormFieldState<bool>>();
+  final _underAgeKey = GlobalKey();
+  final _aiConsents = AiConsentBoxes.keys();
   DateTime? _birthDate;
+
+  /// "Davom etish" was tapped without a birth date: the field asks for it.
+  bool _birthDateMissing = false;
   final _birthDateKey = GlobalKey();
 
   @override
@@ -50,17 +58,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!(_form.currentState?.validate() ?? false)) return;
+  Future<void> _submit({bool ageConfirmed = false}) async {
+    final birthDate = _birthDate;
+    setState(() => _birthDateMissing = birthDate == null);
+    final valid = _form.currentState?.validate() ?? false;
+    if (!valid || birthDate == null) {
+      // The other fields say it themselves; the first of them is on screen.
+      if (valid) await _show(_birthDateKey);
+      return;
+    }
     final outcome = await ref
         .read(registerControllerProvider.notifier)
         .submit(
           email: _email.text,
           password: _password.text,
-          birthDate: _birthDate,
+          birthDate: birthDate,
+          ageConfirmed: ageConfirmed,
+          consents: AiConsentBoxes.ticked(_aiConsents),
           onGoingAhead: TextInput.finishAutofillContext,
         );
     if (!mounted) return;
+    if (outcome == RegisterSubmit.confirmAge) {
+      if (await confirmBirthDate(context, birthDate) && mounted) await _submit(ageConfirmed: true);
+      return;
+    }
     if (outcome == RegisterSubmit.codeSent) {
       await context.push(AtlasRoutes.registerCode);
       return;
@@ -68,8 +89,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Sent or not, there is nothing more to do here: the router leaves on
     // success, and a failure is in the notifier's state.
     if (outcome != RegisterSubmit.tooYoung) return;
-    // Under 13: the field says why; the page goes to it.
-    final field = _birthDateKey.currentContext;
+    // Under 18: who Lookly is for stands above the form once it is drawn.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) await _show(_underAgeKey);
+  }
+
+  /// Brings what stopped the form into view (it may be scrolled away).
+  Future<void> _show(GlobalKey key) async {
+    final field = key.currentContext;
     if (field == null || !field.mounted) return;
     await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
   }
@@ -78,11 +105,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final form = ref.watch(registerControllerProvider);
     final busy = ref.watch(authStateProvider) is Authenticating || form.loadingLegal || form.requestingCode;
+    // Under 18 was confirmed on this phone within a day: nothing is taken.
+    final paused = ref.watch(agePauseProvider).value ?? false;
     // The documents changed after the box was ticked: they are accepted again.
-    ref.listen(
-      registerControllerProvider.select((s) => s.consentResets),
-      (_, _) => _consent.currentState?.didChange(false),
-    );
+    ref.listen(registerControllerProvider.select((s) => s.consentResets), (_, _) {
+      _consent.currentState?.didChange(false);
+      AiConsentBoxes.untick(_aiConsents);
+    });
     // Loaded with the screen, so the links open at once and submit has the version.
     ref.watch(legalDocumentsProvider);
     final phoneOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
@@ -103,7 +132,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ),
       title: context.l10n.registerTitle,
       subtitle: context.l10n.registerSubtitle,
-      notice: form.error == null ? null : AuthNotice(message: form.error!),
+      notice: paused
+          ? KeyedSubtree(
+              key: _underAgeKey,
+              child: AuthNotice(key: const Key('register.underAge'), message: tooYoungMessage),
+            )
+          : form.error == null
+          ? null
+          : AuthNotice(message: form.error!),
       formKey: _form,
       fieldsOnCard: false,
       fields: [
@@ -141,9 +177,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         BirthDateField(
           key: _birthDateKey,
           keyPrefix: 'register',
+          neutral: true,
           value: _birthDate,
-          enabled: !busy,
-          onChanged: (v) => setState(() => _birthDate = v),
+          enabled: !busy && !paused,
+          errorText: _birthDateMissing ? context.l10n.birthRequired : null,
+          onChanged: (v) => setState(() {
+            _birthDate = v;
+            _birthDateMissing = false;
+          }),
         ),
       ],
       children: [
@@ -158,6 +199,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             enabled: !busy,
           ),
         ),
+        AiConsentBoxes(keyPrefix: 'register', fields: _aiConsents, enabled: !busy),
         const SizedBox(height: AtlasSpacing.md),
         LooklyPillButton(
           key: const Key('register.submit'),
@@ -165,7 +207,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           large: true,
           expand: true,
           loading: busy,
-          onPressed: _submit,
+          onPressed: paused ? null : _submit,
         ),
         if (phoneOn) ...[
           const SignInOrDivider(),

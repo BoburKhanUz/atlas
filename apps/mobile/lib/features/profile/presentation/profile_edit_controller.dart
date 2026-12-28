@@ -80,7 +80,7 @@ class ProfileEditController extends Notifier<ProfileEditState> {
     state = state.copyWith(status: ProfileEditStatus.editing, draft: change(draft));
   }
 
-  /// The draft's birth date was changed to someone under 13 today in
+  /// The draft's birth date was changed to someone under 18 today in
   /// Tashkent: the field says so and nothing is sent (the server would refuse
   /// it). A stored date the server accepted is never re-judged by the phone's
   /// clock, so a clock set behind cannot block other changes.

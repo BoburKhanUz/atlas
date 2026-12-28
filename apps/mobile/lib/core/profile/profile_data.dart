@@ -40,8 +40,8 @@ class ProfileData {
   /// When the account was made ("Lookly bilan 2026-yil noyabridan beri").
   final DateTime? createdAt;
 
-  /// The optional birth date, a calendar date (local midnight); null when
-  /// not given. Shown only to its owner, never logged or sent to an AI.
+  /// The birth date, a calendar date (local midnight); null when the server
+  /// has none. Shown only to its owner, never logged or sent to an AI.
   final DateTime? birthDate;
 
   ProfileDraft toDraft() => ProfileDraft(
@@ -84,19 +84,19 @@ class ProfileDraft {
   final Set<ColorOption> favoriteColors;
   final Set<ColorOption> dislikedColors;
 
-  /// Null: none (a date the server holds is then cleared on save).
+  /// Null: none on the server and none chosen. It can be changed, not cleared.
   final DateTime? birthDate;
 
   ProfileDraft withName(String value) => _copy(name: value);
 
-  ProfileDraft withBirthDate(DateTime? value) => ProfileDraft(
+  ProfileDraft withBirthDate(DateTime value) => ProfileDraft(
     name: name,
     nameRequired: nameRequired,
     preferredStyles: preferredStyles,
     dislikedStyles: dislikedStyles,
     favoriteColors: favoriteColors,
     dislikedColors: dislikedColors,
-    birthDate: value == null ? null : DateTime(value.year, value.month, value.day),
+    birthDate: DateTime(value.year, value.month, value.day),
   );
 
   /// A value is either liked or disliked, never both (same rule as
@@ -146,11 +146,11 @@ class ProfileDraft {
         'dislikedColors': wires(dislikedColors, ColorOption.values, (o) => o.wire),
     };
     final birth = birthDate;
-    final birthChanged = birthDateChangedFrom(original);
+    final birthChanged = birth != null && birthDateChangedFrom(original);
     if (!nameChanged && preferences.isEmpty && !birthChanged) return null;
     return {
       if (nameChanged) 'name': n,
-      if (birthChanged) 'birthDate': birth == null ? null : _wireDate(birth),
+      if (birthChanged) 'birthDate': _wireDate(birth),
       if (preferences.isNotEmpty) 'preferences': preferences,
     };
   }

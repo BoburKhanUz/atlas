@@ -153,6 +153,7 @@ void main() {
       (AtlasRoutes.profileEdit, true),
       (AtlasRoutes.profileColor, true),
       (AtlasRoutes.profileDelete, true),
+      (AtlasRoutes.profileConsents, true),
     ]) {
       await app.go(route);
       await expectGuidelines(tester, route, contrast: contrast);
