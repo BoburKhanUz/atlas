@@ -28,7 +28,8 @@ import (
 // PostgreSQL, the day's quota and River's tables, with the model faked: the
 // message is stored answering with its job, the job's answer ends it.
 
-// fakeText answers each request with the next of its answers.
+// fakeText answers each request with the next of its answers; as the real
+// client, it sends nothing without the request's permit.
 type fakeText struct {
 	provider string
 	mu       sync.Mutex
@@ -38,7 +39,10 @@ type fakeText struct {
 
 func (f *fakeText) TextProviderOf(ai.Feature) (string, string) { return f.provider, "model-test" }
 
-func (f *fakeText) GenerateText(_ context.Context, _ ai.Feature, r ai.TextRequest) (ai.TextResult, error) {
+func (f *fakeText) GenerateText(ctx context.Context, _ ai.Feature, r ai.TextRequest) (ai.TextResult, error) {
+	if err := r.Permit.Check(ctx); err != nil {
+		return ai.TextResult{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked = append(f.asked, r.Messages)

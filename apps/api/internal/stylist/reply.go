@@ -114,18 +114,6 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	}
 	built, summary := prepare(data, r)
 
-	// Right before anything is sent: the user may have withdrawn a consent,
-	// or been blocked, since the message was taken.
-	allowed, err := s.c.Consented.Ask(ctx, m.UserId)
-	if err != nil {
-		return s.retry(ctx, m, last, fmt.Errorf("stylist: the user's consent: %w", err))
-	}
-	if !allowed {
-		provider, model := s.c.Client.TextProviderOf(ai.StylistChat)
-		s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Model: model, Outcome: "disabled", Reason: ai.ConsentMissing})
-		return s.fail(ctx, m, ReasonAIUnavailable, ai.ConsentMissing)
-	}
-
 	// A message holds a unit exactly when it was admitted for the provider;
 	// one admitted for the mock stays with the mock.
 	t, err := s.turn(ctx, m.UserId, r.Message, r.Event, built, data.history, !m.ChargedDay.Valid)
@@ -133,8 +121,9 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	switch {
 	case errors.As(err, &u) && !u.again:
 		// The provider answered, but broke the contract: asked again on every
-		// attempt, it would bill each answer. The message ends failed now,
-		// with its unit back; the user may try again.
+		// attempt, it would bill each answer. Or the user's consent ended.
+		// The message ends failed now, with its unit back; the user may try
+		// again.
 		return s.fail(ctx, m, ReasonAIUnavailable, u.reason)
 	case err != nil:
 		return s.retry(ctx, m, last, err)

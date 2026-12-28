@@ -271,7 +271,25 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 		})
 	}
 
+	// Asked before every request to the provider: the user may have
+	// withdrawn a consent, or been blocked, since the message was taken or
+	// since the request before.
+	permit := s.c.Consented.Permit(userID)
+	// stopped ends a turn the permit stopped.
+	stopped := func(err error) (turn, error) {
+		if errors.Is(err, ai.ErrNotPermitted) {
+			request("disabled", ai.ConsentMissing, false)
+			return turn{}, &unanswered{reason: ai.ConsentMissing, again: false}
+		}
+		s.c.Log.WarnContext(ctx, "stylist: the user's consent could not be read", "err", err.Error())
+		request(Unavailable, ai.ConsentUnread, false)
+		return turn{}, &unanswered{reason: ai.ConsentUnread, again: true}
+	}
+
 	if mock {
+		if err := permit.Check(ctx); err != nil {
+			return stopped(err)
+		}
 		answer := Mock(built.Refs, built.FirstCandidate)
 		text, ids, err := ground(answer, built)
 		if err != nil {
@@ -308,14 +326,20 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 			return "", false, nil
 		}
 		result, err := s.c.Client.GenerateText(budget, ai.StylistChat, ai.TextRequest{
-			Messages: msgs, Temperature: &temp, MaxOutputTokens: &tokens, JSONSchema: schema,
+			Messages: msgs, Temperature: &temp, MaxOutputTokens: &tokens, JSONSchema: schema, Permit: permit,
 		})
 		return result.Text, true, err
 	}
 	failed := func(err error) (turn, error) {
+		if errors.Is(err, ai.ErrNotPermitted) {
+			return stopped(err)
+		}
 		// The turn's own time ran out (not the caller's).
 		if ctx.Err() == nil && budget.Err() != nil {
 			return unavailable("deadline", true)
+		}
+		if errors.Is(err, ai.ErrPermitUnread) {
+			return stopped(err)
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {

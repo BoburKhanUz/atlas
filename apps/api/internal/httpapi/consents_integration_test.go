@@ -9,6 +9,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -416,6 +417,109 @@ func TestTheWorkerSendsNothingWhenItCannotReadTheConsents(t *testing.T) {
 	s.answerAll()
 	if state := query[string](s.api, `SELECT "replyState" FROM "AiMessage" WHERE id = $1`, sentMessage(t, sent)["id"]); state != "failed" || len(s.provider.asked()) != 0 || s.turnsToday(s.user) != 0 {
 		t.Errorf("the message is %s, asked %d times, %d counted", state, len(s.provider.asked()), s.turnsToday(s.user))
+	}
+}
+
+// A request to the provider can be followed by another in the same attempt:
+// the client's own retry after a failure, the correction of an answer that
+// broke the rules. A consent that ended meanwhile stops the second one, and
+// so does one that cannot be read.
+func TestAConsentThatEndsBetweenTwoRequestsStopsTheSecond(t *testing.T) {
+	t.Parallel()
+	ends := map[string]string{
+		"ai_processing withdrawn": `UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'web' WHERE "kind" = 'ai_processing'`,
+		"cross_border withdrawn":  `UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'web' WHERE "kind" = 'cross_border'`,
+		"the account blocked":     `UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'underage'`,
+		"the look-up fails":       `ALTER TABLE "UserConsent" RENAME TO "UserConsentGone"`,
+	}
+	// then is the answer after sql ran.
+	then := func(a **api, sql string, answer func(http.ResponseWriter)) func(http.ResponseWriter) {
+		return func(w http.ResponseWriter) {
+			(*a).exec(sql)
+			answer(w)
+		}
+	}
+	logged := func(a *api, event string) (out []map[string]any) {
+		for line := range strings.Lines(a.logs()) {
+			var record map[string]any
+			if json.Unmarshal([]byte(line), &record) == nil && record["msg"] == event {
+				out = append(out, record)
+			}
+		}
+		return out
+	}
+	down := failsWith(http.StatusServiceUnavailable)
+	for name, sql := range ends {
+		unread := strings.HasPrefix(sql, "ALTER")
+		// ended: asked once, the unit given back once and for the reason,
+		// the work ended (or, when the consent was not read, worth another
+		// attempt).
+		ended := func(t *testing.T, a *api, p *provider, state string, attempt error) {
+			t.Helper()
+			if n := len(p.asked()); n != 1 {
+				t.Errorf("the provider was asked %d times", n)
+			}
+			if unread && attempt != nil {
+				return // the job tries again, the unit still held
+			}
+			if attempt != nil || (state != "failed" && state != "none") {
+				t.Errorf("the attempt: %v, the work is %s", attempt, state)
+			}
+			quotas := logged(a, ai.EventQuota)
+			if len(quotas) != 2 || quotas[1]["action"] != "refunded" || (!unread && quotas[1]["reason"] != ai.ConsentMissing) {
+				t.Errorf("quota events %v", quotas)
+			}
+			if n := query[int](a, `SELECT coalesce(sum("count"), 0)::int FROM "AiUsage"`); n != 0 {
+				t.Errorf("%d units still counted", n)
+			}
+		}
+		t.Run("a garment photo tried again, "+name, func(t *testing.T) {
+			t.Parallel()
+			var a *api
+			w, p := withProvider(t, nil, then(&a, sql, down), says(jeans()))
+			a = w.api
+			id := w.accepted(garmentPhoto(t), "")
+			err := w.attempt(id, false)
+			if unread && err == nil {
+				t.Error("an attempt that could not read the consent ended the work")
+			}
+			ended(t, a, p, query[string](a, `SELECT "state" FROM "WardrobeUpload" WHERE id = $1`, id), err)
+		})
+		t.Run("a purchase check tried again, "+name, func(t *testing.T) {
+			t.Parallel()
+			var a *api
+			w, p := checkProviderWorld(t, then(&a, sql, down), says(jeans()))
+			a = w.api
+			id := w.accepted(garmentPhoto(t))
+			err := w.analyseCheck(id, false)
+			if unread && err == nil {
+				t.Error("an attempt that could not read the consent ended the work")
+			}
+			ended(t, a, p, query[string](a, `SELECT "state" FROM "PurchaseCheck" WHERE id = $1`, id), err)
+		})
+		for what, first := range map[string]func(http.ResponseWriter){"tried again": down, "corrected": ungrounded()} {
+			t.Run("a stylist's answer "+what+", "+name, func(t *testing.T) {
+				t.Parallel()
+				var a *api
+				w := newChatWorld(t, chatOptions{}, then(&a, sql, first), grounded())
+				a = w.api
+				sent := w.send(map[string]any{"message": "Bugun nima kiyay?"}, "")
+				w.is(sent, http.StatusAccepted, "")
+				w.answerAll()
+				ended(t, a, w.provider, query[string](a, `SELECT "replyState" FROM "AiMessage" WHERE id = $1`, sentMessage(t, sent)["id"]), nil)
+			})
+		}
+		for what, first := range map[string]func(http.ResponseWriter){"tried again": down, "corrected": ranks([]string{"O1", "O1", "O2"}, modelExplanation)} {
+			t.Run("an outfit choice "+what+", "+name, func(t *testing.T) {
+				t.Parallel()
+				var a *api
+				w := newPickWorld(t, pickOptions{}, then(&a, sql, first), ranks([]string{"O3", "O1", "O2"}, modelExplanation))
+				a = w.api
+				id := w.generated(true)
+				w.pickAll()
+				ended(t, a, w.provider, query[string](a, `SELECT "pickState" FROM "OutfitGeneration" WHERE "pickId" = $1`, id), nil)
+			})
+		}
 	}
 }
 

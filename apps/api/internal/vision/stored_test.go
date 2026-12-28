@@ -33,7 +33,10 @@ type answering struct {
 }
 
 func (v *answering) VisionProvider() (string, string) { return config.AIOpenAI, "gpt-test" }
-func (v *answering) AnalyzeImage(context.Context, ai.Feature, ai.VisionRequest) (ai.VisionResult, error) {
+func (v *answering) AnalyzeImage(ctx context.Context, _ ai.Feature, r ai.VisionRequest) (ai.VisionResult, error) {
+	if err := r.Permit.Check(ctx); err != nil {
+		return ai.VisionResult{}, err
+	}
 	v.asked++
 	if len(v.answers) == 0 {
 		return ai.VisionResult{}, errors.New("not asked for")

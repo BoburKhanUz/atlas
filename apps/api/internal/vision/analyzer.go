@@ -318,15 +318,7 @@ func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error
 	if err != nil {
 		return Analysis{}, err
 	}
-	allowed, err := a.c.Consented.Ask(ctx, s.UserID)
-	if err != nil {
-		return Analysis{}, fmt.Errorf("vision: the user's consent: %w", err)
-	}
-	if !allowed {
-		a.request(ctx, provider, started, "disabled", ai.ConsentMissing, false)
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: ai.ConsentMissing, Final: true}
-	}
-	analysis, err := a.ask(ctx, picture, provider, started)
+	analysis, err := a.ask(ctx, picture, provider, started, a.c.Consented.Permit(s.UserID))
 	if err != nil {
 		return Analysis{}, err
 	}
@@ -410,13 +402,25 @@ func (a *Analyzer) charge(ctx context.Context, userID, provider string, started 
 // ask asks the provider about a prepared picture (its time limit and the
 // one safe retry are the client's), validates the answer and checks its
 // colour. A failure the provider is billed for is Billable; for any other,
-// Refund names why for the monitoring.
-func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provider string, started time.Time) (Analysis, error) {
+// Refund names why for the monitoring. The permit is asked before every
+// request: the user may have withdrawn a consent, or been blocked, since
+// the upload or since the request before.
+func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provider string, started time.Time, permit ai.Permit) (Analysis, error) {
 	settings := a.c.Settings
-	result, err := a.c.Client.AnalyzeImage(ctx, a.c.Feature, GarmentRequest(picture, settings.MaxSide, ai.VisionOptions{
+	asked := GarmentRequest(picture, settings.MaxSide, ai.VisionOptions{
 		GeminiMediaResolution: settings.GeminiMediaResolution, GeminiThinkingLevel: settings.GeminiThinkingLevel,
 		OpenAIDetail: settings.OpenAIDetail,
-	}))
+	})
+	asked.Permit = permit
+	result, err := a.c.Client.AnalyzeImage(ctx, a.c.Feature, asked)
+	if errors.Is(err, ai.ErrNotPermitted) {
+		a.request(ctx, provider, started, "disabled", ai.ConsentMissing, false)
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: ai.ConsentMissing, Final: true}
+	}
+	if errors.Is(err, ai.ErrPermitUnread) {
+		a.request(ctx, provider, started, "internal_error", ai.ConsentUnread, false)
+		return Analysis{}, fmt.Errorf("vision: the user's consent: %w", err)
+	}
 	if err != nil {
 		var providerErr *ai.Error
 		if !errors.As(err, &providerErr) {
