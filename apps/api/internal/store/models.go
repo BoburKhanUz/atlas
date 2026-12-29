@@ -430,6 +430,8 @@ type SubscriptionEvent struct {
 	Source         string
 	EndsAt         *time.Time
 	At             time.Time
+	Paid           bool
+	Charge         *string
 }
 
 type SystemMarker struct {

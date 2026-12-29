@@ -460,7 +460,7 @@ up meanwhile is not sent later.
 | Kind | Default | When | Dropped after |
 |---|---|---|---|
 | `newSignIn` | on | a session began in the account after the link was made, wherever; also a phone used before: nothing a client says of itself proves it is the same one | 1 hour |
-| `premium` | on | a payment: a `purchased` or `renewed` event of a real purchase | 6 hours |
+| `premium` | on | a payment that **arrived**: a subscription event marked `paid`, of a real purchase that is not refunded (see "A payment" below) | 6 hours |
 | | | Premium ends within three days and does not renew itself (trial included), said between 09:00 and 21:00 | 1 day, or its end |
 | `morningOutfit` | off | the chosen time, 05:00 to 12:00 in half hours, 08:00 at first, Asia/Tashkent | 90 minutes |
 | `garmentAnalysis` | off | the photos sent are all analysed: one message for all of them, with how many became garments and how many did not | 1 hour |
@@ -476,6 +476,16 @@ up meanwhile is not sent later.
    is as old as the notice, the bot is not blocked, the owner's switch and the user's are on, the
    account is not blocked and not held at the consent step (which holds everyone without an adult's
    birth date, so the age pause too). Otherwise it is dropped.
+
+**A payment.** `renewed` alone does not say that money came: Apple and Google also move the end of
+the period while the charge **fails** (the grace period), or as a gift. So the event itself says it
+(`"SubscriptionEvent".paid`), written where the store's word is read: a website order that was paid, a
+first purchase not in its grace period, and a renewal for which the store names another successful
+charge than before (Apple's transaction id, Google's `latestSuccessfulOrderId`, kept as `charge`). When
+that is not known, nothing is sent: so the first renewal after this update of a purchase made before it
+is silent. The renewal after a grace period is told once. "Premium ends soon" is not said in Google's
+grace period either, when Google is still charging. The history, Premium itself and the revenue do not
+change.
 
 **Once.** A notice is marked `sending`, and that is committed, before Telegram is asked. A refusal
 that says the message was not taken (429, a connection never made) puts it back until it is dropped.
@@ -509,7 +519,7 @@ address, a number, a photo, a device's name (whoever signs in writes it) or a wo
 - `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text and no
   Telegram id. Deleted a week after it is over.
 - `TelegramBot."sendAfter"`.
-- An index each on `SessionFamily."createdAt"` and `SubscriptionEvent.at`.
+- `SubscriptionEvent`: `paid` and `charge`; an index on `at`, and one on `SessionFamily."createdAt"`.
 
 ### Limits
 

@@ -24,6 +24,13 @@
 --
 -- "TelegramBot"."sendAfter": Telegram asked to send nothing before it.
 --
+-- "SubscriptionEvent".paid: a payment arrived with this event. A store also
+-- moves the end of a period while the charge fails (the grace period), so
+-- "renewed" alone does not say it. "charge" is the store's own id of its last
+-- successful charge, as it was at the event: a renewal is paid when it is
+-- another one than before. The events there, and those of an older server,
+-- say nothing of either.
+--
 -- The two indexes find what is new without reading whole tables; building
 -- them locks writes to the tables for as long as that takes.
 
@@ -83,6 +90,7 @@ CREATE INDEX "TelegramNotice_open_dueAt_idx" ON public."TelegramNotice" USING bt
 CREATE INDEX "TelegramNotice_endedAt_idx" ON public."TelegramNotice" USING btree ("endedAt") WHERE ("endedAt" IS NOT NULL);
 
 ALTER TABLE public."TelegramBot" ADD COLUMN "sendAfter" timestamp(3) without time zone;
+ALTER TABLE public."SubscriptionEvent" ADD COLUMN paid boolean DEFAULT false NOT NULL, ADD COLUMN charge text;
 
 CREATE INDEX "SessionFamily_createdAt_idx" ON public."SessionFamily" USING btree ("createdAt");
 CREATE INDEX "SubscriptionEvent_at_idx" ON public."SubscriptionEvent" USING btree (at);
@@ -93,6 +101,7 @@ CREATE INDEX "SubscriptionEvent_at_idx" ON public."SubscriptionEvent" USING btre
 -- not sent yet are never sent.
 SET LOCAL lock_timeout = '5s';
 DROP INDEX public."SubscriptionEvent_at_idx";
+ALTER TABLE public."SubscriptionEvent" DROP COLUMN paid, DROP COLUMN charge;
 DROP INDEX public."SessionFamily_createdAt_idx";
 ALTER TABLE public."TelegramBot" DROP COLUMN "sendAfter";
 DROP TABLE public."TelegramNotice";

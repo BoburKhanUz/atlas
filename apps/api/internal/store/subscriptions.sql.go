@@ -95,9 +95,9 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 }
 
 const insertSubscriptionEvent = `-- name: InsertSubscriptionEvent :exec
-INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, "endsAt", at)
+INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, "endsAt", at, paid, charge)
 VALUES ($1, $2, $3, $4, $5, $6,
-        atlas_now() AT TIME ZONE 'UTC')
+        atlas_now() AT TIME ZONE 'UTC', $7, $8)
 `
 
 type InsertSubscriptionEventParams struct {
@@ -107,8 +107,12 @@ type InsertSubscriptionEventParams struct {
 	Kind           string
 	Source         string
 	EndsAt         *time.Time
+	Paid           bool
+	Charge         *string
 }
 
+// paid: a payment arrived with it; charge: the store's id of its last
+// successful charge, when it says one.
 func (q *Queries) InsertSubscriptionEvent(ctx context.Context, arg InsertSubscriptionEventParams) error {
 	_, err := q.db.Exec(ctx, insertSubscriptionEvent,
 		arg.ID,
@@ -117,8 +121,29 @@ func (q *Queries) InsertSubscriptionEvent(ctx context.Context, arg InsertSubscri
 		arg.Kind,
 		arg.Source,
 		arg.EndsAt,
+		arg.Paid,
+		arg.Charge,
 	)
 	return err
+}
+
+const isNewCharge = `-- name: IsNewCharge :one
+SELECT coalesce(bool_and(charge <> $1::text), false)::boolean
+  FROM "SubscriptionEvent" WHERE "subscriptionId" = $2::text AND charge IS NOT NULL
+`
+
+type IsNewChargeParams struct {
+	Charge         string
+	SubscriptionID string
+}
+
+// Whether the store's charge is another than those the grant's history
+// knows; also false when it knows none, which leaves it unknown.
+func (q *Queries) IsNewCharge(ctx context.Context, arg IsNewChargeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isNewCharge, arg.Charge, arg.SubscriptionID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const latestPremiumEnd = `-- name: LatestPremiumEnd :one

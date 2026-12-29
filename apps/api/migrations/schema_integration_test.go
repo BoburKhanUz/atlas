@@ -565,6 +565,8 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."SubscriptionEvent"."endsAt"`:                                    `timestamp with time zone`,
 		`column public."SubscriptionEvent"."subscriptionId"`:                            `text`,
 		`column public."SubscriptionEvent"."userId"`:                                    `text not null`,
+		`column public."SubscriptionEvent".charge`:                                      `text`,
+		`column public."SubscriptionEvent".paid`:                                        `boolean not null default false`,
 		`column public."SubscriptionEvent".at`:                                          `timestamp with time zone not null`,
 		`column public."SubscriptionEvent".id`:                                          `text not null`,
 		`column public."SubscriptionEvent".kind`:                                        `text not null`,

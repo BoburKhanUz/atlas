@@ -61,7 +61,12 @@ func (s *sky) Current(ctx context.Context, cell weather.Cell) (weather.Current, 
 
 func newNoticeWorld(t *testing.T) *noticeWorld {
 	t.Helper()
-	w := &noticeWorld{tgWorld: newLinkWorld(t, apiOptions{}), sky: &sky{}}
+	return newNoticeWorldWith(t, apiOptions{})
+}
+
+func newNoticeWorldWith(t *testing.T, o apiOptions) *noticeWorld {
+	t.Helper()
+	w := &noticeWorld{tgWorld: newLinkWorld(t, o), sky: &sky{}}
 	w.ten = time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1).Add(5 * time.Hour)
 	w.service = w.notifier()
 	return w
@@ -222,7 +227,7 @@ func (w *noticeWorld) grant(p person, id, source, environment, state string, end
 		SELECT $1, $2, $3, $4, $5::text, CASE WHEN $5::text = 'revoked' THEN now END, now - interval '1 day', now + make_interval(secs => $6), $7, $8, $9, now, now
 		  FROM (SELECT atlas_now() AT TIME ZONE 'UTC' AS now) n`, id, p.id, source, plan, state, ends.Seconds(), renews, external, environment)
 	if event != "" {
-		w.exec(`INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, at) VALUES ('e-' || $1, $2, $1, $3, $4, atlas_now() AT TIME ZONE 'UTC')`, id, p.id, event, source)
+		w.exec(`INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, at, paid) VALUES ('e-' || $1, $2, $1, $3, $4, atlas_now() AT TIME ZONE 'UTC', $3 IN ('purchased', 'renewed'))`, id, p.id, event, source)
 	}
 }
 

@@ -31,21 +31,24 @@ SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."cr
 ON CONFLICT ("userId", key) DO NOTHING;
 
 -- name: CollectPaymentNotices :execrows
--- The payments of the last six hours, renewals too; not a test purchase's,
--- nor one refunded since. Only read: the payments know nothing of the bot.
+-- The payments of the last six hours, renewals too: the events that say a
+-- payment arrived, for a store also moves the end while the charge fails.
+-- Not a test purchase's, nor one refunded since. Only read: the payments know
+-- nothing of the bot.
 INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT e."userId", 'payment', 'payment:' || e.id, jsonb_build_object('at', s."endsAt" AT TIME ZONE 'UTC'), e.at AT TIME ZONE 'UTC' + interval '6 hours'
   FROM "SubscriptionEvent" e
   JOIN "Subscription" s ON s.id = e."subscriptionId"
   JOIN "TelegramAccount" t ON t."userId" = e."userId"
- WHERE e.kind IN ('purchased', 'renewed') AND s.environment = 'production' AND s.state = 'active'
+ WHERE e.paid AND s.environment = 'production' AND s.state = 'active'
    AND e.at > (atlas_now() - interval '6 hours') AT TIME ZONE 'UTC' AND e.at AT TIME ZONE 'UTC' > t."linkedAt"
    AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC' AND t.premium
 ON CONFLICT ("userId", key) DO NOTHING;
 
 -- name: CollectPremiumEndNotices :execrows
 -- Premium that ends within three days, once for each end. Whether it does,
--- and does not renew itself, the subscriptions say before it is sent.
+-- and does not renew itself, the subscriptions say before it is sent. Not in
+-- Google's grace period: Google goes on charging, and says so to the user.
 INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT s."userId", 'premium_end', 'premium-end:' || extract(epoch FROM max(s."endsAt"))::bigint,
        jsonb_build_object('at', max(s."endsAt") AT TIME ZONE 'UTC'),
@@ -53,7 +56,7 @@ SELECT s."userId", 'premium_end', 'premium-end:' || extract(epoch FROM max(s."en
   FROM "Subscription" s JOIN "TelegramAccount" t ON t."userId" = s."userId"
  WHERE s.state = 'active' AND s.environment = 'production' AND t.premium AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC'
  GROUP BY s."userId"
-HAVING max(s."endsAt") <= (atlas_now() + interval '3 days') AT TIME ZONE 'UTC' AND NOT bool_or(s."autoRenew")
+HAVING max(s."endsAt") <= (atlas_now() + interval '3 days') AT TIME ZONE 'UTC' AND NOT bool_or(s."autoRenew" OR coalesce(s."storeState" = 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD', false))
 ON CONFLICT ("userId", key) DO NOTHING;
 
 -- name: CollectAnalysisNotices :execrows

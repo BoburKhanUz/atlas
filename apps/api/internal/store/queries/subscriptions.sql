@@ -68,9 +68,17 @@ UPDATE "Subscription"
 RETURNING *;
 
 -- name: InsertSubscriptionEvent :exec
-INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, "endsAt", at)
+-- paid: a payment arrived with it; charge: the store's id of its last
+-- successful charge, when it says one.
+INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, "endsAt", at, paid, charge)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(subscription_id), sqlc.arg(kind), sqlc.arg(source), sqlc.narg(ends_at),
-        atlas_now() AT TIME ZONE 'UTC');
+        atlas_now() AT TIME ZONE 'UTC', sqlc.arg(paid), sqlc.narg(charge));
+
+-- name: IsNewCharge :one
+-- Whether the store's charge is another than those the grant's history
+-- knows; also false when it knows none, which leaves it unknown.
+SELECT coalesce(bool_and(charge <> sqlc.arg(charge)::text), false)::boolean
+  FROM "SubscriptionEvent" WHERE "subscriptionId" = sqlc.arg(subscription_id)::text AND charge IS NOT NULL;
 
 -- name: SubscriptionEventsOfUser :many
 -- The user's history, newest first; test says the grant is a test
