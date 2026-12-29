@@ -271,7 +271,8 @@ A link stands on the account's number, so it goes when the number goes or change
 | What | Limit |
 |---|---|
 | `start` | 30 an hour per client address (300 together without a trusted address) |
-| wrong bot codes (`verify`), and attempts that are unknown or have another secret (all three routes) | 30 an hour per client address (300 together), in a bucket of their own (`telegram-verify`) |
+| wrong bot codes (`verify`) | 30 an hour per client address (300 together), in a bucket of their own (`telegram-verify`) |
+| attempts that are unknown or have another secret (all three routes) | 30 an hour per client address (300 together), in a bucket of their own (`telegram-unknown`) |
 | wrong SMS codes (`sms-verify`) | shared with SMS sign-in and linking (`phone-verify`): 30 an hour per address (300) |
 | codes per Telegram account; codes per number | 10 per Tashkent day each |
 | SMS proofs | the SMS limits, shared with sign-in and linking |
@@ -280,8 +281,10 @@ A link stands on the account's number, so it goes when the number goes or change
 Limits that apply together are taken together or not at all, and what did not count is given
 back. A wrong secret counts for the address and never for the attempt, so a stolen link
 cannot use up the owner's tries. Anybody can make up attempts and wrong bot codes, so they
-never count against a right SMS code: on the two SMS routes an unknown attempt is counted after
-it was looked for, and a known one is not refused for it.
+never count against a right SMS code, and made-up attempts never against a right bot code: an
+unknown attempt is counted after it was looked for, and a known one is not refused for it.
+Every try holds its place in the limit until it is judged, so a flood of simultaneous requests
+from one address can still refuse its neighbours while it lasts, as on `/auth/phone/verify`.
 
 ### The switch and "working"
 
@@ -321,6 +324,8 @@ clear the links **before** the newer server starts again (the owner's go-ahead f
 BEGIN;
 DELETE FROM "TelegramSignIn";
 DELETE FROM "TelegramAccount";
+-- The sessions of the accounts whose number nobody has proven: they go with the family.
+DELETE FROM "SessionFamily" WHERE "userId" IN (SELECT "id" FROM "User" WHERE NOT "phoneProven");
 COMMIT;
 ```
 
@@ -328,8 +333,10 @@ Nobody loses an account: each person links their Telegram again with one SMS cod
 sign-in is off they cannot, and those without an e-mail address stay out until it is on. This is
 a step and not a trigger in the database: a trigger could remove the link when the number
 changes, but not see that somebody proved the number by SMS on a server that does not record it.
-`phoneProven` needs nothing: an account the older server did not secure is secured at its next
-SMS sign-in on the newer one, at worst once without need.
+`phoneProven` itself stays: an account the older server did not secure is secured at its next SMS
+sign-in on the newer one, at worst once without need. Its sessions end here because until then
+somebody who had it before the number's holder would stay signed in. An e-mail address or a
+password they had added opens the account until that SMS sign-in.
 
 ### The app (built 2026-12-29 on `claude/telegram-sign-in-app`)
 

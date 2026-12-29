@@ -531,7 +531,7 @@ func TestAStolenLinkSignsNobodyIn(t *testing.T) {
 		return w.do(call{path: path, mobile: true, body: body, headers: map[string]string{"X-Forwarded-For": "203.0.113.7"}})
 	}
 	other := w.start()
-	for i := range accounts.TelegramVerifyPerAddress.Limit {
+	for i := range accounts.TelegramUnknownPerAddress.Limit {
 		secret := []string{strings.Repeat("A", 43), other.secret, at.id, at.secret[:42], at.secret + "A"}[i%5]
 		w.is(thief(tgAttempt{at.id, secret}.with(code), []string{tgVerify, tgSMSVerify, tgSMSCode}[i%3]), http.StatusBadRequest, tgOver)
 	}
@@ -1567,8 +1567,9 @@ func TestTheBotsCodeIsOverOnceProven(t *testing.T) {
 
 // Anybody can make up attempts and type wrong bot codes. However many come
 // from an address, a right SMS code from it still signs in, and so does the
-// SMS proof of an attempt.
-func TestMadeUpTriesDoNotCloseTheSMSSignIn(t *testing.T) {
+// SMS proof of an attempt. Made-up attempts do not refuse a right bot code
+// either.
+func TestMadeUpTriesDoNotCloseTheSignIn(t *testing.T) {
 	t.Parallel()
 	w := newTGWorld(t, apiOptions{}) // no trusted address: one limit for all
 	w.phoneSignIn(w.sms, testPhone)
@@ -1579,13 +1580,14 @@ func TestMadeUpTriesDoNotCloseTheSMSSignIn(t *testing.T) {
 		w.is(w.post(tgVerify, typed.with(wrongCode(code))), http.StatusBadRequest, apierr.PhoneCodeInvalid)
 	}
 	unknown := tgAttempt{"in_" + strings.Repeat("B", 43), at.secret}
-	for i := range accounts.TelegramVerifyShared.Limit - 4 {
+	for i := range accounts.TelegramUnknownShared.Limit {
 		path := []string{tgVerify, tgSMSVerify, tgSMSCode}[i%3]
 		w.is(w.post(path, unknown.with("123456")), http.StatusBadRequest, tgOver)
 	}
 	for _, path := range []string{tgVerify, tgSMSVerify, tgSMSCode} {
 		w.is(w.post(path, unknown.with("123456")), http.StatusTooManyRequests, apierr.RateLimited)
 	}
+	w.is(w.post(tgVerify, typed.with(code)), http.StatusCreated, "")
 	w.is(w.askCode(secondTestNumber), http.StatusOK, "")
 	w.is(w.verifyCode(secondTestNumber, w.sms.lastCode(t, secondTestNumber), true), http.StatusCreated, "")
 	w.is(w.post(tgSMSVerify, at.with(wrongCode(proof))), http.StatusBadRequest, apierr.PhoneCodeInvalid)
