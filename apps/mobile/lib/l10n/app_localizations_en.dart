@@ -3038,7 +3038,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telegramStepShare => 'If the bot asks, press “Share my number”.';
 
   @override
-  String get telegramStepCode => 'Type the bot’s 6-digit code here.';
+  String get telegramStepCode => 'Type the 6-digit code from the bot.';
 
   @override
   String get telegramOpen => 'Open Telegram';

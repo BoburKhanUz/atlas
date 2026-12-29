@@ -3120,7 +3120,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telegramStepShare => 'Если бот попросит, нажмите «Поделиться номером».';
 
   @override
-  String get telegramStepCode => 'Введите здесь 6-значный код от бота.';
+  String get telegramStepCode => 'Введите 6-значный код от бота.';
 
   @override
   String get telegramOpen => 'Открыть Telegram';

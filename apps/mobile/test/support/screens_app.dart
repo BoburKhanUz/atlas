@@ -12,6 +12,7 @@ import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
+import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/subscription/providers.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
@@ -30,7 +31,7 @@ import 'app_fonts.dart';
 import 'fake_http.dart';
 import 'fake_session.dart';
 import 'premium_fixtures.dart';
-import 'sign_in_app.dart' show supportPath, versionJson, versionPath;
+import 'sign_in_app.dart' show phoneCodeJson, supportPath, telegramStartJson, versionJson, versionPath;
 
 /// The fixed moment of every screen picture: 2026-10-05 10:00 UTC (15:00 in
 /// Tashkent), the day the fixtures were made. The screens show times in the
@@ -268,6 +269,7 @@ class ScreensApp {
         reminderClockProvider.overrideWithValue(() => screensNow),
         weatherClockProvider.overrideWithValue(() => screensNow),
         premiumClockProvider.overrideWithValue(() => screensNow),
+        linkLauncherProvider.overrideWithValue((_) async => true),
       ],
     );
     addTearDown(container.dispose);
@@ -307,6 +309,56 @@ class ScreensApp {
     h.backend.script(P.emailCode, [JsonReply(200, emailCodeJson('aziza@example.com'))]);
     await tester.enterText(find.byKey(const Key('email.address')), 'aziza@example.com');
     await tap(find.byKey(const Key('email.submit')));
+  }
+
+  /// The first sign-in screen with "Telegram orqali kirish" (TG2): the
+  /// number, the address while SMS is off, or Telegram alone.
+  Future<void> openTelegramEntry({bool smsOn = true, bool emailOn = true}) async {
+    // Off the screen of a way that goes off, which would say so.
+    container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(smsSignIn: true, emailSignIn: true, telegramSignIn: true));
+    await go(AtlasRoutes.telegramSignIn);
+    container
+        .read(featureSwitchesProvider.notifier)
+        .apply(AppFeatures(smsSignIn: smsOn, emailSignIn: emailOn, telegramSignIn: true));
+    return go(
+      smsOn
+          ? AtlasRoutes.phoneSignIn
+          : emailOn
+          ? AtlasRoutes.emailSignIn
+          : AtlasRoutes.telegramSignIn,
+    );
+  }
+
+  /// The code step of a sign-in through Telegram.
+  Future<void> openTelegramCode({bool smsOn = true, bool emailOn = true}) async {
+    await openTelegramEntry(smsOn: smsOn, emailOn: emailOn);
+    h.backend.script(P.telegramStart, [JsonReply(200, telegramStartJson())]);
+    await _press('telegram.start');
+  }
+
+  /// The code step answered with the refusal [code].
+  Future<void> openTelegramRefused(String code, {String error = 'Xato', bool smsOn = true, bool emailOn = true}) async {
+    await openTelegramCode(smsOn: smsOn, emailOn: emailOn);
+    h.backend.script(P.telegramVerify, [
+      JsonReply(code == 'PHONE_CODE_INVALID' ? 400 : 409, errorBody(code, error: error)),
+    ]);
+    await tester.enterText(find.byKey(const Key('code.field')), '482913');
+    await _press('code.submit');
+  }
+
+  /// The SMS code of its one-time proof.
+  Future<void> openTelegramSmsCode() async {
+    await openTelegramRefused('TELEGRAM_PROOF_REQUIRED');
+    h.backend.script(P.telegramSmsCode, [JsonReply(200, phoneCodeJson())]);
+    await _press('telegram.smsCode');
+  }
+
+  Future<void> _press(String key) async {
+    await tester.ensureVisible(find.byKey(Key(key)));
+    await tester.pump();
+    await tap(find.byKey(Key(key)));
   }
 
   /// "Kirish usullari" of an account with both a number and an address,

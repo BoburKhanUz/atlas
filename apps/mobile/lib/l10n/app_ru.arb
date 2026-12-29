@@ -908,7 +908,7 @@
   "telegramCodeTitle": "Введите код из Telegram",
   "telegramStepOpen": "Откройте бота Lookly и нажмите «Start» («Начать»).",
   "telegramStepShare": "Если бот попросит, нажмите «Поделиться номером».",
-  "telegramStepCode": "Введите здесь 6-значный код от бота.",
+  "telegramStepCode": "Введите 6-значный код от бота.",
   "telegramOpen": "Открыть Telegram",
   "telegramCodeLabel": "Код из Telegram",
   "telegramNotOpened": "Telegram не открылся. Проверьте, что он есть на телефоне, и снова нажмите «Открыть Telegram».",

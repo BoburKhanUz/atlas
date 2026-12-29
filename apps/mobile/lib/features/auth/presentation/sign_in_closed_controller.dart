@@ -23,8 +23,8 @@ class SignInClosedState {
 }
 
 /// No way to sign in is known: the version check has not answered (no
-/// network, a slow or unreachable server), or it answered that codes can be
-/// sent neither by SMS nor by e-mail. Asks again when the screen opens and
+/// network, a slow or unreachable server), or it answered that every way
+/// (SMS, e-mail, Telegram) is off. Asks again when the screen opens and
 /// on [ask]; an answer with a way to sign in reaches the feature switches,
 /// and the router then leaves the screen.
 class SignInClosedController extends Notifier<SignInClosedState> {

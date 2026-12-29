@@ -22,12 +22,14 @@ const _allStates = <AuthState>[AuthRestoring(), ..._signedOut, ..._signedIn];
 const _tabs = [AtlasRoutes.home, AtlasRoutes.wardrobe, AtlasRoutes.outfits, AtlasRoutes.stylist, AtlasRoutes.profile];
 const _legal = [AtlasRoutes.privacy, AtlasRoutes.terms];
 
-/// The signed-out screens: the two steps by phone and by e-mail.
+/// The signed-out screens: the two steps by phone, by e-mail and through Telegram.
 const _authPages = [
   AtlasRoutes.phoneSignIn,
   AtlasRoutes.phoneSignInCode,
   AtlasRoutes.emailSignIn,
   AtlasRoutes.emailSignInCode,
+  AtlasRoutes.telegramSignIn,
+  AtlasRoutes.telegramSignInCode,
 ];
 
 /// The sign-in methods, from the profile (AU).
@@ -337,6 +339,8 @@ void main() {
       for (final (entry, home) in const [
         (SignInEntry.phone, AtlasRoutes.phoneSignIn),
         (SignInEntry.email, AtlasRoutes.emailSignIn),
+        (SignInEntry.telegram, AtlasRoutes.telegramSignIn),
+        (SignInEntry.telegramAttempt, AtlasRoutes.telegramSignInCode),
         (SignInEntry.none, AtlasRoutes.signInClosed),
       ]) {
         for (final s in const <AuthState>[Unauthenticated(), SessionExpired(SignedOutReason.reused)]) {
@@ -364,6 +368,8 @@ void main() {
       expect(from(SignInEntry.none), isNull);
       expect(from(SignInEntry.phone), AtlasRoutes.phoneSignIn);
       expect(from(SignInEntry.email), AtlasRoutes.emailSignIn);
+      expect(from(SignInEntry.telegram), AtlasRoutes.telegramSignIn);
+      expect(from(SignInEntry.telegramAttempt), AtlasRoutes.telegramSignInCode);
     });
 
     test('appRedirect: while the choice is pending a signed-out user waits on the splash, but nobody on a '

@@ -54,7 +54,7 @@ void _leaveWhenEnded(BuildContext context, WidgetRef ref, ContactChannel channel
   leaveWhenSwitchedOff(
     context,
     ref,
-    channel,
+    channel.feature,
     message: contactLinkOffMessage(channel),
     leave: () => unawaited(_leave(context, channel)),
   );

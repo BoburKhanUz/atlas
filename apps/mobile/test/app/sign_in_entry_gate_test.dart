@@ -20,10 +20,39 @@ void main() {
     features = const AppFeatures(emailSignIn: true);
     expect(gate.entry, SignInEntry.email, reason: 'read when asked');
     features = const AppFeatures();
-    expect(gate.entry, SignInEntry.none, reason: 'neither way is on');
+    expect(gate.entry, SignInEntry.none, reason: 'no way is on');
     // The 3 s wait ended with the check: nothing more fires.
     await tester.pump(const Duration(seconds: 5));
     expect(told, 1);
+    gate.dispose();
+  });
+
+  testWidgets('Telegram comes after the number and the address; alone, it is the first screen (TG2)', (tester) async {
+    var features = const AppFeatures(smsSignIn: true, emailSignIn: true, telegramSignIn: true);
+    final gate = SignInEntryGate(firstCheck: Future.value(), features: () => features);
+    await tester.pump();
+    expect(gate.entry, SignInEntry.phone);
+    features = const AppFeatures(emailSignIn: true, telegramSignIn: true);
+    expect(gate.entry, SignInEntry.email);
+    features = const AppFeatures(telegramSignIn: true);
+    expect(gate.entry, SignInEntry.telegram);
+    gate.dispose();
+  });
+
+  testWidgets('a sign-in under way in Telegram comes before every first screen, while Telegram is on (TG2)', (
+    tester,
+  ) async {
+    var waiting = true;
+    var features = const AppFeatures(smsSignIn: true, emailSignIn: true, telegramSignIn: true);
+    final gate = SignInEntryGate(firstCheck: Future.value(), features: () => features, telegramWaiting: () => waiting);
+    expect(gate.entry, SignInEntry.pending);
+    await tester.pump();
+    expect(gate.entry, SignInEntry.telegramAttempt);
+    features = const AppFeatures(smsSignIn: true);
+    expect(gate.entry, SignInEntry.phone);
+    features = const AppFeatures(telegramSignIn: true);
+    waiting = false;
+    expect(gate.entry, SignInEntry.telegram);
     gate.dispose();
   });
 

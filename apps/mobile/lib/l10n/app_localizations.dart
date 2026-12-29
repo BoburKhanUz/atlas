@@ -5544,7 +5544,7 @@ abstract class AppLocalizations {
   /// The third step.
   ///
   /// In uz, this message translates to:
-  /// **'Bot yuborgan 6 xonali kodni shu yerga yozing.'**
+  /// **'Bot yuborgan 6 xonali kodni yozing.'**
   String get telegramStepCode;
 
   /// No description provided for @telegramOpen.

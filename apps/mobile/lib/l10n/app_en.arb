@@ -908,7 +908,7 @@
   "telegramCodeTitle": "Enter the code from Telegram",
   "telegramStepOpen": "Open the Lookly bot and press “Start”.",
   "telegramStepShare": "If the bot asks, press “Share my number”.",
-  "telegramStepCode": "Type the bot’s 6-digit code here.",
+  "telegramStepCode": "Type the 6-digit code from the bot.",
   "telegramOpen": "Open Telegram",
   "telegramCodeLabel": "Telegram code",
   "telegramNotOpened": "Telegram didn’t open. Check that it is on your phone and press “Open Telegram” again.",

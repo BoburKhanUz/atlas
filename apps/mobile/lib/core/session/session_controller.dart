@@ -11,7 +11,8 @@ import 'package:atlas_api/atlas_api.dart'
         Language,
         MobileLogoutRequest,
         MobileRefreshRequest,
-        PhoneVerifyRequest;
+        PhoneVerifyRequest,
+        TelegramVerifyRequest;
 import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -267,6 +268,34 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..language = _languageWire,
       ),
     ),
+  );
+
+  /// POST /api/v1/auth/telegram/verify (mobile mode, TG2): the [code] the
+  /// Telegram bot sent, with the attempt this app started, as
+  /// [signInWithPhone]. A new account's language went with the start.
+  Future<void> signInWithTelegram({required String attemptId, required String secret, required String code}) => _signIn(
+    () => _auth.verifyTelegramSignIn(
+      xAtlasClient: 'mobile',
+      telegramVerifyRequest: _telegramTry(attemptId, secret, code),
+    ),
+  );
+
+  /// POST /api/v1/auth/telegram/sms-verify: the SMS [code] a Telegram
+  /// sign-in needs once, when its number already has an account.
+  Future<void> signInWithTelegramSms({required String attemptId, required String secret, required String code}) =>
+      _signIn(
+        () => _auth.verifyTelegramSmsCode(
+          xAtlasClient: 'mobile',
+          telegramVerifyRequest: _telegramTry(attemptId, secret, code),
+        ),
+      );
+
+  TelegramVerifyRequest _telegramTry(String attemptId, String secret, String code) => TelegramVerifyRequest(
+    (b) => b
+      ..attemptId = attemptId
+      ..secret = secret
+      ..code = code
+      ..deviceName = deviceName,
   );
 
   Future<void> _signIn(Future<Response<AuthResponse>> Function() call) async {

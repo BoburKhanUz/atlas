@@ -312,6 +312,10 @@ abstract final class P {
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
   static const phoneLinkVerify = '/api/v1/profile/phone/verify';
+  static const telegramStart = '/api/v1/auth/telegram/start';
+  static const telegramVerify = '/api/v1/auth/telegram/verify';
+  static const telegramSmsCode = '/api/v1/auth/telegram/sms-code';
+  static const telegramSmsVerify = '/api/v1/auth/telegram/sms-verify';
   static const subscription = '/api/v1/subscription';
   static const trial = '/api/v1/subscription/trial';
   static const googlePurchase = '/api/v1/subscription/google';

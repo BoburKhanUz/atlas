@@ -1675,7 +1675,7 @@
   "@telegramStepShare": {
     "description": "The second step; the button's name is the bot's (apps/api/internal/telegram/texts.go)."
   },
-  "telegramStepCode": "Bot yuborgan 6 xonali kodni shu yerga yozing.",
+  "telegramStepCode": "Bot yuborgan 6 xonali kodni yozing.",
   "@telegramStepCode": {
     "description": "The third step."
   },

@@ -65,7 +65,8 @@ class ContactCodeState {
   final ContactCodeStep step;
 
   /// The number (`+998…`) or the address a code was asked for; null before
-  /// the first ask.
+  /// the first ask, and empty while only the server knows it
+  /// ([ContactCodeFlow.requestShared]).
   final String? contact;
 
   /// From when a new code may be asked for; null when it may be at once.
@@ -142,7 +143,8 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   /// usual wait: the first may still arrive, and a new one would replace it.
   static const waitAfterUncertainSend = Duration(seconds: 60);
 
-  static final _sixDigits = RegExp(r'^\d{6}$');
+  /// What a code looks like, however it was sent.
+  static final sixDigits = RegExp(r'^\d{6}$');
 
   @override
   ContactCodeState build() => const ContactCodeState();
@@ -165,6 +167,11 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   /// were here.
   @protected
   String get switchedOffText;
+
+  /// Whether the feature deals with [failure] of either call itself, leaving
+  /// this flow with nothing to say about it.
+  @protected
+  Future<bool> takes(ApiFailure failure) async => false;
 
   DateTime _now() => ref.read(contactCodeClockProvider)();
 
@@ -199,6 +206,20 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
     return _send(contact);
   }
 
+  /// Sends a code to a contact the server knows and the user does not type
+  /// (the number shared with the Telegram bot): [sendCode] is given an empty
+  /// one until an answer names it. While the last code still counts down the
+  /// code step opens again, as in [request].
+  @protected
+  Future<CodeRequestOutcome> requestShared() async {
+    if (state.busy) return CodeRequestOutcome.refused;
+    if (state.step == ContactCodeStep.enterCode && !state.codeEnded && resendWait() > Duration.zero) {
+      return CodeRequestOutcome.sent;
+    }
+    state = state._with(busy: true, step: ContactCodeStep.enterContact, contact: state.contact ?? '');
+    return _send(state.contact!);
+  }
+
   /// Sends a new code to the same contact, from the code step, once the
   /// countdown has ended.
   Future<void> resend() async {
@@ -225,6 +246,7 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
       final f = failureOf(error, stack);
       AppLog.info('${channel.name} code not sent: ${_described(f)}');
       if (!ref.mounted) return CodeRequestOutcome.refused;
+      if (await _taken(f)) return CodeRequestOutcome.refused;
       if (_mayHaveLeft(f) case final note?) {
         state = state._with(
           step: ContactCodeStep.enterCode,
@@ -240,6 +262,14 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
     }
   }
 
+  /// The feature dealt with [f] ([takes]), or the flow is gone.
+  Future<bool> _taken(ApiFailure f) async {
+    final taken = await takes(f);
+    if (!ref.mounted) return true;
+    if (taken) state = state._with();
+    return taken;
+  }
+
   /// What to tell the user when [f] leaves it unknown whether a code is on
   /// its way: the SMS provider did not say, or the request may have gone out
   /// and its answer was lost. Null when no code was sent.
@@ -253,7 +283,7 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   Future<void> verify(String code) async {
     final contact = state.contact;
     if (contact == null || state.busy) return;
-    if (!_sixDigits.hasMatch(code)) {
+    if (!sixDigits.hasMatch(code)) {
       state = state._with(error: AppStrings.current.codeIncomplete);
       return;
     }
@@ -265,7 +295,7 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('${channel.name} code not accepted: ${_described(f)}');
-      if (!ref.mounted) return;
+      if (!ref.mounted || await _taken(f)) return;
       final answer = _codeOf(f);
       if (answer == channel.invalidCode) {
         // The server's message counts the tries left.

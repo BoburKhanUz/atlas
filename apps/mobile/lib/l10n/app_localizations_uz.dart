@@ -2946,7 +2946,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get telegramStepShare => 'Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.';
 
   @override
-  String get telegramStepCode => 'Bot yuborgan 6 xonali kodni shu yerga yozing.';
+  String get telegramStepCode => 'Bot yuborgan 6 xonali kodni yozing.';
 
   @override
   String get telegramOpen => 'Telegramni ochish';
