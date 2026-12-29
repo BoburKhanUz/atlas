@@ -36,17 +36,20 @@ const (
 	purposeTelegram = "telegram"
 )
 
-// The attempts started per client address, and the wrong bot codes with the
-// unknown attempts; the shared ones take their place when the address is not
-// known, as PhoneVerifyShared does. The latter are not counted with the wrong
-// SMS codes: tries anybody can make up must not close the SMS sign-in to
-// those who share the limit.
+// The attempts started per client address, the wrong bot codes, and the tries
+// on unknown attempts; the shared ones take their place when the address is
+// not known, as PhoneVerifyShared does. Each is counted alone: tries anybody
+// can make up must not close the sign-in, by SMS or by the bot, to those who
+// share the limit.
 var (
 	TelegramStartPerAddress = ratelimit.Rule{Name: "telegram-start:address", Limit: 30, Window: time.Hour}
 	TelegramStartShared     = ratelimit.Rule{Name: "telegram-start:shared", Limit: 300, Window: time.Hour}
 
 	TelegramVerifyPerAddress = ratelimit.Rule{Name: "telegram-verify:address", Limit: 30, Window: time.Hour}
 	TelegramVerifyShared     = ratelimit.Rule{Name: "telegram-verify:shared", Limit: 300, Window: time.Hour}
+
+	TelegramUnknownPerAddress = ratelimit.Rule{Name: "telegram-unknown:address", Limit: 30, Window: time.Hour}
+	TelegramUnknownShared     = ratelimit.Rule{Name: "telegram-unknown:shared", Limit: 300, Window: time.Hour}
 )
 
 // TelegramAttempt names an attempt: ID is in the link, Secret with the app
@@ -343,11 +346,11 @@ func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client
 }
 
 // unknownTelegramSignIn answers a try on an attempt there is not, or whose
-// secret is another, and counts it against the client's limit. After the
+// secret is another, and counts it against a limit of its own. After the
 // attempt was looked for, not before: a known one is never refused for the
 // unknown ones of others.
 func (s *Service) unknownTelegramSignIn(ctx context.Context, c Client) error {
-	if err := s.take(ctx, perClient(c, TelegramVerifyPerAddress, TelegramVerifyShared)); err != nil {
+	if err := s.take(ctx, perClient(c, TelegramUnknownPerAddress, TelegramUnknownShared)); err != nil {
 		return err
 	}
 	return errTelegramOver()
