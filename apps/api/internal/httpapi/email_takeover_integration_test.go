@@ -170,14 +170,14 @@ func TestTheThiefsRequestsInFlightLeaveNothing(t *testing.T) {
 			code := sms.lastCode(a.t, testPhone)
 			return func() answer { return a.verifyCode(testPhone, code, true) }
 		}, http.StatusBadRequest, apierr.PhoneCodeExpired},
-		"linking a number": {"LockPhoneLinkUser", func(a *api, sms *smsBox, thief mobileSession) func() answer {
+		"linking a number": {"FindSessionFamilyOfUser", func(a *api, sms *smsBox, thief mobileSession) func() answer {
 			code := a.askLinkCode(sms, thief.accessToken, testPhone)
 			return func() answer { return a.confirmLink(thief.accessToken, testPhone, code) }
-		}, http.StatusBadRequest, apierr.PhoneCodeExpired},
-		"replacing the address": {"LockEmailUser", func(a *api, _ *smsBox, thief mobileSession) func() answer {
+		}, http.StatusUnauthorized, apierr.Unauthorized},
+		"replacing the address": {"FindSessionFamilyOfUser", func(a *api, _ *smsBox, thief mobileSession) func() answer {
 			code := a.emailLinkCode(thief.accessToken, "ogri@test.local")
 			return func() answer { return a.confirmEmail(thief.accessToken, "ogri@test.local", code) }
-		}, http.StatusBadRequest, apierr.EmailCodeExpired},
+		}, http.StatusUnauthorized, apierr.Unauthorized},
 		"a password change": {"FindSessionFamilyOfUser", func(a *api, _ *smsBox, thief mobileSession) func() answer {
 			return func() answer {
 				return a.do(call{path: passwordPath, mobile: true, bearer: thief.accessToken, body: map[string]any{"currentPassword": password, "newPassword": nextPassword}})
@@ -563,8 +563,29 @@ func TestALinkThatMeetsAnAddressJustTakenIsAConflict(t *testing.T) {
 	}
 }
 
-// A link that meets the account's deletion waits for the account's row
-// without holding the code, as linking a number does.
+// A link that meets the account's deletion waits for its session's family
+// holding nothing, as linking a number does.
+func TestAnAddressLinkThatMeetsADeletionHoldsNothing(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{lockTimeout: 10 * time.Second})
+	m := a.mobileRegister(nil)
+	id := a.userID(m.email)
+	target := a.newEmail()
+	code := a.emailLinkCode(m.accessToken, target)
+	deletion := begin(t, a)
+	execIn(t, deletion, `SELECT 1 FROM "SessionFamily" WHERE "userId" = $1 FOR UPDATE`, id)
+	execIn(t, deletion, `SELECT 1 FROM "User" WHERE id = $1 FOR UPDATE`, id)
+	done := inBackground(func() answer { return a.confirmEmail(m.accessToken, target, code) })
+	waitForALockWait(t, connectTo(t, a), "the link")
+	execIn(t, deletion, `DELETE FROM "User" WHERE id = $1`, id)
+	commit(t, deletion)
+	a.is(a.finished(done), http.StatusUnauthorized, apierr.Unauthorized)
+}
+
+// The link takes the account's row before its code, and FOR UPDATE from the
+// start (docs/architecture/sessions.md): while another transaction holds a
+// row that refers to the user, the link waits without the code, and that
+// transaction can lock the user's row after all.
 func TestLinkingAnAddressTakesTheUsersRowBeforeTheCode(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{lockTimeout: 10 * time.Second})
@@ -572,14 +593,14 @@ func TestLinkingAnAddressTakesTheUsersRowBeforeTheCode(t *testing.T) {
 	id := a.userID(m.email)
 	target := a.newEmail()
 	code := a.emailLinkCode(m.accessToken, target)
-	deletion, observer := begin(t, a), connectTo(t, a)
-	execIn(t, deletion, `SELECT 1 FROM "User" WHERE id = $1 FOR UPDATE`, id)
+	other, observer := begin(t, a), connectTo(t, a)
+	execIn(t, other, `INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed") VALUES ('consent-lock-test', $1, 'v-test', true)`, id)
 	done := inBackground(func() answer { return a.confirmEmail(m.accessToken, target, code) })
 	waitForALockWait(t, observer, "the link")
 	if _, err := observer.Exec(context.Background(), `SELECT 1 FROM "EmailCode" WHERE "userId" = $1 FOR UPDATE NOWAIT`, id); err != nil {
 		t.Errorf("the link code is locked while the link waits for the user's row: %v", err)
 	}
-	execIn(t, deletion, `DELETE FROM "User" WHERE id = $1`, id)
-	commit(t, deletion)
-	a.is(a.finished(done), http.StatusUnauthorized, apierr.Unauthorized)
+	execIn(t, other, `SELECT 1 FROM "User" WHERE id = $1 FOR NO KEY UPDATE`, id)
+	commit(t, other)
+	a.is(a.finished(done), http.StatusOK, "")
 }

@@ -92,11 +92,18 @@ again, up to three times, then `SESSION_BUSY`. The same happens when two sign-up
 the unique address. A blocked account is found under the same lock: nothing of it is changed,
 no family is made, and the code stays used up.
 
+**A signed-in request that changes how the account is signed in holds its own session.**
+The gate reads the session before it reads the request's body, so a client can keep a
+request open and finish it after the session ended. Linking a number or an address, and
+asking for a link code, therefore lock the family of the request's session first
+(`session.HoldSession`) and answer 401 when it is revoked or gone; the password change locks
+all the account's families and refuses the same way.
+
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to
 the account, the phone link code among them. Linking a phone number (B9,
-`internal/accounts/phone.go`) therefore locks the user's row before the account's
-link code, never the other way round, and `FOR UPDATE` from the start: it changes
+`internal/accounts/phone.go`) therefore locks, after its session's family, the user's row
+before the account's link code, never the other way round, and `FOR UPDATE` from the start: it changes
 the number, a unique key, whose update takes `FOR UPDATE` anyway, and a weaker
 lock strengthened at the update could deadlock with a transaction that holds a
 row referring to the user (its foreign key's `FOR KEY SHARE`) and then locks the

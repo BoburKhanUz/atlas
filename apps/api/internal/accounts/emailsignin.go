@@ -56,16 +56,18 @@ func (s *Service) RequestEmailSignInCode(ctx context.Context, email string, lang
 		return EmailCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
 	email = normalizeEmail(email)
-	return s.askSignInCode(ctx, email, lang, c, func(q *store.Queries) (string, error) {
-		return q.AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeSignIn, Email: email, Ip: c.address()})
+	return s.askSignInCode(ctx, email, lang, c, func(tx pgx.Tx) (string, error) {
+		return store.New(tx).AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeSignIn, Email: email, Ip: c.address()})
 	})
 }
 
 // RequestEmailLinkCode queues a code for linking email to the user's
 // account, mailed in lang. The account's own address may be asked for only
 // while it is not confirmed (the code then confirms it). Whether another
-// account has the address is not said here (see VerifyEmailLink).
-func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, email string, lang i18n.Lang, c Client) (EmailCodeSent, error) {
+// account has the address is not said here (see VerifyEmailLink). sessionID
+// is the caller's session, which must still stand when the code's row is
+// made.
+func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, sessionID, email string, lang i18n.Lang, c Client) (EmailCodeSent, error) {
 	if !s.mailEnabled {
 		return EmailCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
@@ -79,20 +81,34 @@ func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, email string
 	if current.Email != nil && *current.Email == email && current.Verified {
 		return EmailCodeSent{}, apierr.Validation(MsgEmailAlreadyYours, apierr.Detail{Path: "email", Message: MsgEmailAlreadyYours})
 	}
-	return s.askSignInCode(ctx, email, lang, c, func(q *store.Queries) (string, error) {
-		return q.AskLinkEmailCode(ctx, store.AskLinkEmailCodeParams{ID: platform.NewID(), Email: email, UserID: userID, Ip: c.address()})
+	return s.askSignInCode(ctx, email, lang, c, func(tx pgx.Tx) (string, error) {
+		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+			return "", err
+		}
+		return store.New(tx).AskLinkEmailCode(ctx, store.AskLinkEmailCodeParams{ID: platform.NewID(), Email: email, UserID: userID, Ip: c.address()})
 	})
 }
 
+// holdCaller holds the session a signed-in request came with
+// (session.HoldSession); one that has ended is UNAUTHORIZED.
+func holdCaller(ctx context.Context, tx pgx.Tx, sessionID, userID string) (string, error) {
+	family, err := session.HoldSession(ctx, tx, sessionID, userID)
+	if errors.Is(err, session.ErrSessionEnded) {
+		return "", apierr.New(apierr.Unauthorized)
+	}
+	return family, err
+}
+
 // askSignInCode counts a request for a sign-in or link code and, in one
-// transaction, makes its row (ask) and queues the job that mails the code.
-func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(*store.Queries) (string, error)) (EmailCodeSent, error) {
+// session-protocol transaction, makes its row (ask) and queues the job that
+// mails the code.
+func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(pgx.Tx) (string, error)) (EmailCodeSent, error) {
 	hits, err := s.takeEmailCodeLimits(ctx, email, c, SignInCodePerMailboxResend, SignInCodePerMailboxDay, SignInCodePerAddress, SignInCodeShared)
 	if err != nil {
 		return EmailCodeSent{}, err
 	}
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		id, err := ask(store.New(tx))
+	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+		id, err := ask(tx)
 		if err != nil {
 			return fmt.Errorf("make the code's row: %w", err)
 		}
@@ -292,8 +308,9 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // account has is refused (CONFLICT) without saying which account, and only
 // after the right code. The sessions, the number and the password stay, as
 // when a number is linked; a reset link or code sent to a replaced address
-// stops working.
-func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code string, c Client) (string, error) {
+// stops working. sessionID is the caller's session: one that ended since the
+// gate let the request in links nothing.
+func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
 	if !s.mailEnabled {
 		return "", apierr.New(apierr.FeatureDisabled)
 	}
@@ -312,9 +329,13 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code strin
 			s.giveBack(ctx, hits)
 		}
 	}()
-	// The account's row, then its link code, as VerifyLink.
+	// The caller's session, the account's row, then its link code, as
+	// VerifyLink.
 	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
+		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+			return err
+		}
 		user, err := q.LockEmailUser(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile

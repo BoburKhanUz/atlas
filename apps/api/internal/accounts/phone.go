@@ -217,12 +217,14 @@ func (s *Service) giveBack(ctx context.Context, hits []ratelimit.Hit) {
 // RequestSignInCode sends a sign-in code to phone (normalised by the
 // caller). It answers the same whether the number has an account or not.
 func (s *Service) RequestSignInCode(ctx context.Context, phone string, c Client) (CodeSent, error) {
-	return s.requestCode(ctx, purposeSignIn, phone, "", c)
+	return s.requestCode(ctx, purposeSignIn, phone, "", "", c)
 }
 
 // RequestLinkCode sends a code for linking phone to the user's account.
 // Whether another account has the number is not said here (see VerifyLink).
-func (s *Service) RequestLinkCode(ctx context.Context, userID, phone string, c Client) (CodeSent, error) {
+// sessionID is the caller's session, which must still stand when the code is
+// stored: before anything is sent.
+func (s *Service) RequestLinkCode(ctx context.Context, userID, sessionID, phone string, c Client) (CodeSent, error) {
 	current, err := store.New(s.pool).UserPhone(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CodeSent{}, apierr.New(apierr.Unauthorized) // deleted after the gate let the request in
@@ -232,10 +234,10 @@ func (s *Service) RequestLinkCode(ctx context.Context, userID, phone string, c C
 	if current != nil && *current == phone {
 		return CodeSent{}, apierr.Validation(MsgPhoneAlreadyYours, apierr.Detail{Path: "phone", Message: MsgPhoneAlreadyYours})
 	}
-	return s.requestCode(ctx, purposeLink, phone, userID, c)
+	return s.requestCode(ctx, purposeLink, phone, userID, sessionID, c)
 }
 
-func (s *Service) requestCode(ctx context.Context, purpose, phone, userID string, c Client) (CodeSent, error) {
+func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessionID string, c Client) (CodeSent, error) {
 	if s.sms == nil {
 		return CodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
@@ -256,7 +258,14 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID string
 	if purpose == purposeSignIn {
 		id, err = q.PutSignInCode(ctx, store.PutSignInCodeParams{ID: platform.NewID(), Phone: phone, CodeHash: hash, TtlSeconds: ttl, Ip: ip})
 	} else {
-		id, err = q.PutLinkCode(ctx, store.PutLinkCodeParams{ID: platform.NewID(), Phone: phone, UserID: userID, CodeHash: hash, TtlSeconds: ttl, Ip: ip})
+		err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+			if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+				return err
+			}
+			var err error
+			id, err = store.New(tx).PutLinkCode(ctx, store.PutLinkCodeParams{ID: platform.NewID(), Phone: phone, UserID: userID, CodeHash: hash, TtlSeconds: ttl, Ip: ip})
+			return err
+		})
 	}
 	if err != nil {
 		s.giveBack(ctx, hits)
@@ -492,7 +501,9 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 // replacing the account's earlier number. A number another account has is
 // refused (PHONE_IN_USE) without saying which account, and only after the
 // right code: asking for a code never tells whether a number is taken.
-func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string, c Client) (string, error) {
+// sessionID is the caller's session: one that ended since the gate let the
+// request in links nothing.
+func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code string, c Client) (string, error) {
 	if s.sms == nil {
 		return "", apierr.New(apierr.FeatureDisabled)
 	}
@@ -512,10 +523,14 @@ func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string, c 
 	}()
 	// A session-protocol transaction: bounded lock waits, and a store too
 	// busy (a lock timeout, a deadlock) is SESSION_BUSY, not an internal
-	// error. The account's row is locked before its link code, in the
-	// order an account deletion takes them (docs/architecture/sessions.md).
+	// error. The caller's session family is locked first, then the
+	// account's row, then its link code, in the order an account deletion
+	// takes them (docs/architecture/sessions.md).
 	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
+		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+			return err
+		}
 		if _, err := q.LockPhoneLinkUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
 		} else if err != nil {
