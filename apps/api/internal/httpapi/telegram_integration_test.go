@@ -788,8 +788,10 @@ func TestABotConnectedAgainMeanwhileIsNotSilenced(t *testing.T) {
 	t.Parallel()
 	p := newTelegramPanel(t, apiOptions{})
 	p.connected()
+	p.newAdmin("second@lookly.uz", adminPassword)
+	other, key := p.adminFirstSignIn("second@lookly.uz", adminPassword)
 	first := p.code()
-	second := p.code()
+	second := authenticatorCode(t, key, p.adminNow())
 	ctx := t.Context()
 	hold, err := p.pool.Begin(ctx)
 	if err != nil {
@@ -818,7 +820,7 @@ func TestABotConnectedAgainMeanwhileIsNotSilenced(t *testing.T) {
 	})
 	waiting(1)
 	wg.Go(func() {
-		if got := p.connect("Lookly_Test_bot", botToken, second); got.status != http.StatusOK {
+		if got := p.botAs(other, http.MethodPut, "", map[string]any{"username": "Lookly_Test_bot", "token": botToken, "code": second}); got.status != http.StatusOK {
 			t.Errorf("connect: %d %s", got.status, got.raw)
 		}
 	})
