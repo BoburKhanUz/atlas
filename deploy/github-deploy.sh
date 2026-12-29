@@ -2,7 +2,7 @@
 # The steps of the Deploy workflow (.github/workflows/deploy.yml), on GitHub's
 # runner; the server's half is deploy/remote-deploy.sh (ADR 0022).
 #   github-deploy.sh request   the run's inputs are valid
-#   github-deploy.sh images    CI passed on this commit (but for an iOS job GitHub
+#   github-deploy.sh images    CI passed on this commit, every job of it (but for an iOS job GitHub
 #                              had no Mac for); the images that very run tested,
 #                              downloaded and checked
 #   github-deploy.sh server    over SSH: load and deploy, or rollback
@@ -55,12 +55,35 @@ api (Go: generate, vet, staticcheck, test, integration, vulncheck)
 repo-rules (workflow lint, zizmor, skills)
 monitor (shellcheck, tests)
 mobile (format, analyze, test, debug APK, API client drift)
+flutter-tests (part 1 of 4)
+flutter-tests (part 2 of 4)
+flutter-tests (part 3 of 4)
+flutter-tests (part 4 of 4)
+flutter-build (format, analyze, debug APK, API client drift)
 android-release (signed App Bundle with a throwaway key, its checks)
 ios (simulator build, native tests)
 journeys-android (emulator, five journeys against Go)
 journeys-ios (simulator, five journeys against Go)'
 mac_jobs='ios (simulator build, native tests)
 journeys-ios (simulator, five journeys against Go)'
+
+# every_job_ran <run>: a run with a skipped job is green to GitHub. CI skips jobs only on
+# pull requests; should it ever do so on a push, that commit was not tested in full.
+every_job_ran() {
+  local jobs verdict
+  jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?filter=latest&per_page=100") ||
+    fail "GitHub did not list the jobs of CI run $1 on $commit; run Deploy again."
+  verdict=$(jq -r --argjson run "$1" --arg sha "$commit" --arg all "$ci_jobs" '
+    if (.jobs | type) != "array" or .total_count != (.jobs | length) or any(.jobs[]; .run_id != $run or .head_sha != $sha)
+    then "GitHub did not list all its jobs"
+    elif (.jobs | map(.name) | sort) != ($all | split("\n") | sort) then "its jobs are not the ones CI has"
+    else (.jobs | map(select(.status != "completed" or .conclusion == null or .conclusion == "skipped") | .name)) as $not
+    | if $not == [] then "every job ran" else "did not run: " + ($not | join("; ")) end
+    end' <<<"$jobs") ||
+    fail "GitHub's list of the jobs of CI run $1 could not be read; run Deploy again."
+  [[ $verdict == "every job ran" ]] ||
+    fail "CI on $commit ($GITHUB_REF_NAME) is green but not a full run (${verdict//$'\n'/; }); deploy a commit whose every CI job ran."
+}
 
 # only_macs_missing <run> <attempt>: the run failed only because GitHub found no
 # Mac for an iOS job. GitHub reports such a job as cancelled, with no runner and
@@ -175,7 +198,11 @@ case ${1:-} in
         elif .conclusion == "failure" then "failure \(.id) \(.run_attempt)"
         else .conclusion end' <<<"$answer")
     case $run in
-      "success "*) run=${run#success } ;;
+      "success "*)
+        run=${run#success }
+        [[ $run =~ ^[0-9]+$ ]] || fail "GitHub gave no usable id of the CI run on $commit."
+        every_job_ran "$run"
+        ;;
       "failure "*)
         read -r _ run attempt <<<"$run"
         [[ $run =~ ^[0-9]+$ && $attempt =~ ^[0-9]+$ ]] || fail "GitHub gave no usable id of the CI run on $commit."

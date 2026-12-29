@@ -35,6 +35,8 @@ GitHub reaches a server with one SSH key that can run one command
    branch ended with success, downloads the artifact of that very run by its id, compares
    the sha256, and only then opens SSH. Its steps are a script with tests
    (`deploy/github-deploy.sh`).
+   A run in which a job was skipped is refused, although GitHub calls it a success: CI
+   skips jobs only on pull requests (`.github/scripts/changed_parts.py`, 2026-12-29).
    One failed run is accepted too (2026-12-28, approved by the owner): the one where GitHub
    had no Mac for an iOS job, which it reports as a failed run with that job cancelled, no
    runner and no step. The two iOS jobs test the iPhone app, not the server's images. All

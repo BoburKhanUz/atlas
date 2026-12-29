@@ -28,9 +28,10 @@ step until it holds.
    files touched, the test that proves it, the "done when".
    *Done when:* the plan has no TODO, "TBD", "handle edge cases" or "add tests later".
 5. **Build slice by slice** with `lookly-testing`: failing test, code, passing test,
-   whole suite. Use `lookly-go-backend`, `lookly-flutter`, `mobile-design` and
+   the changed part's tests. Use `lookly-go-backend`, `lookly-flutter`, `mobile-design` and
    `lookly-security` for their areas.
-   *Done when:* the slice's tests and the full suite pass in this session. Then commit
+   *Done when:* the slice's tests and those of the parts it changed pass in this
+   session (the full run comes once, at the gate). Then commit
    and push the slice to the session branch (owner rule 2a), so nothing is lost if the
    session ends.
 6. **Review** each finished slice with `lookly-code-review`. Fix every blocking finding.
@@ -78,7 +79,9 @@ A stage, or a self-contained piece of work such as a bug fix, is finished only w
 of these hold,
 each with evidence from this session:
 
-- [ ] All tests and CI checks for the touched apps pass locally (commands in `CLAUDE.md`).
+- [ ] One full run on the finished code: all tests and CI checks for the touched apps pass,
+      locally (commands in `CLAUDE.md`) or in a CI run of the same code whose log you read.
+      A run that passed is not repeated on unchanged code (`lookly-testing`, "How much to run").
 - [ ] `lookly-code-review` ran on the whole diff; blocking findings are fixed.
 - [ ] `lookly-security` gate ran if auth, sessions, uploads, AI, quotas, admin, secrets or CI changed.
 - [ ] No TODO, stub, placeholder text, fake data or commented-out code in finished features.
