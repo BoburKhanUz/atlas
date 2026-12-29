@@ -47,7 +47,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
   10 an hour per account, then `RATE_LIMITED` with `Retry-After`.
 - **Account without a password** (made by phone sign-in): `VALIDATION_ERROR` on `currentPassword`,
   "Bu hisobda parol o‘rnatilmagan.". The app does not offer the change to these accounts: it shows
-  the row only when the account has an e-mail, because every account with an e-mail has a password.
+  the row only when the account has an e-mail, because every account with an e-mail had a password
+  then. Since AU (`AU-one-sign-in.md`) an account can have an e-mail and no password.
 - **On success:**
   - the hash is set;
   - the account's reset links and reset codes are deleted;

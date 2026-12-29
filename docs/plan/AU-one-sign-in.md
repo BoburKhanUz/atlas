@@ -60,6 +60,20 @@ A blocked account is not changed by this: its owner is told it is blocked.
 - **An address of another account** is `CONFLICT`, told only after the right code. Its owner can
   still sign in to that account with a code sent to the same address.
 
+### The mails
+
+The code stands where 012345 is. Uzbek, English, Russian; the sender, the "Salom!" line and the
+HTML part are those of the other code mails (`B9-email.md`).
+
+| | Subject | Text |
+|---|---|---|
+| Sign-in, uz | Lookly: kirish kodi | Lookly’ga kirish uchun kodingiz: 012345 · Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring. |
+| Sign-in, en | Lookly: your sign-in code | Your code to sign in to Lookly: 012345 · The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email. |
+| Sign-in, ru | Lookly: код для входа | Ваш код для входа в Lookly: 012345 · Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто проигнорируйте это письмо. |
+| Link, uz | Lookly: emailni bog‘lash kodi | Bu emailni Lookly hisobiga bog‘lash uchun kod: 012345 · Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email bog‘lanmaydi. |
+| Link, en | Lookly: code to link your email | Your code to link this email to a Lookly account: 012345 · The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email: your address will not be linked. |
+| Link, ru | Lookly: код для привязки email | Код для привязки этого email к аккаунту Lookly: 012345 · Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, проигнорируйте это письмо: ваш email не будет привязан. |
+
 ### Availability
 
 All four need only that the server can send mail (`FEATURE_DISABLED` otherwise): there is no owner

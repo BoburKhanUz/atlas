@@ -380,6 +380,33 @@ recorded answer those rules change, and adds vectors for the new rules.
     transaction sets the hash, deletes the reset links and codes and revokes every family
     but the caller's (`password_change`); if the caller's own family ended meanwhile, it is
     401 and nothing changes.
+- **E-mail sign-in and linking an address** (AU, `docs/plan/AU-one-sign-in.md`;
+  `internal/accounts/emailsignin.go`): the twin of the phone sign-in, on whenever the server
+  has mail (`features.emailSignIn`), with no owner switch:
+  - `POST /auth/email/code` looks no account up: the answer, the job and the mail (in the
+    request's language) are the same for a known, an unknown and a blocked address. The
+    code's row and its job (`sign_in_code_mail`: the row's id and the language) are one
+    transaction, as the registration code's;
+  - `POST /auth/email/verify` proves the code, finds or makes the account and makes the
+    session in one transaction (`docs/architecture/sessions.md` for its locks). A new
+    account has the confirmed address, no password and no consent: the consent step takes
+    the birth date and the consents, as after a phone sign-in;
+  - an account whose address was never confirmed may have been registered by somebody else.
+    Its first sign-in by code makes it the address owner's alone (`secureForOwner`): every
+    session, the password, the number and every reset link and unused code go. The rest of
+    the account stays. Requests of the other person that were let in before and finish
+    after it are refused by the locks and by what `session.Start` checks again;
+  - `POST /profile/email/code` and `/verify` link an address or replace it, or confirm the
+    account's own. Another account's address is `CONFLICT`, only after the right code. The
+    reset links and codes of a replaced address are deleted, and a reset link whose job runs
+    later is stored only while the address it goes to is still the account's;
+  - limits of the two kinds of code together: one a minute and 10 a Tashkent day per mailbox,
+    20 an hour per client address (200 shared); wrong codes share the 30 an hour of the
+    registration and reset codes.
+- **An account without a password** (made by a code): a password sign-in fails like a wrong
+  password, after the same comparisons; the password change is refused on its field; the
+  password reset works and sets one. A password needs an e-mail (`User_password_check`), an
+  e-mail needs no password.
 - **Account deletion** (`internal/accounts/delete.go`, served although the consent is out
   of date): one session-protocol transaction that locks the user's session families,
   queues the job that removes the images, and deletes the user's row; the schema's
@@ -425,6 +452,7 @@ library only.
 | `maintenance_cleanup` | the worker, hourly and at start | removes expired rows (B1) | 3 |
 | `password_reset_mail` | a reset request | makes a link and e-mails it; carries a user id or nothing | 4 |
 | `register_code_mail` | a registration code request, in its transaction (B9) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id only; nothing for an address registered since; a code not sent is ended, and a permanent refusal of the recipient (5xx to RCPT) cancels the job | 4 |
+| `sign_in_code_mail` | a sign-in or link code request, in its transaction (AU) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id and the request's language; nothing for a row that is gone or asks for another address by now; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `password_reset_code_mail` | a reset code request (B9) | makes the code, stores its hash and e-mails it; carries a user id or nothing; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
