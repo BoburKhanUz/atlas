@@ -22,8 +22,8 @@ class TelegramSignInRepository {
         telegramSignInStartRequest: TelegramSignInStartRequest((b) => b..language = Language.valueOf(language)),
       ),
     );
-    final url = TelegramAttempt.botLink(answer.url);
-    if (url == null) throw const UnexpectedResponseFailure(reason: 'the link is not Telegram\'s');
+    final url = TelegramAttempt.botLink(answer.url, id: answer.attemptId);
+    if (url == null) throw const UnexpectedResponseFailure(reason: 'the link is not this attempt\'s in Telegram');
     return TelegramAttempt(
       id: answer.attemptId,
       secret: answer.secret,

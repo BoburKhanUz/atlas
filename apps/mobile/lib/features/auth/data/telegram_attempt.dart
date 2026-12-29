@@ -69,11 +69,13 @@ class TelegramAttempt {
     resendAt: resendAt ?? this.resendAt,
   );
 
-  /// [text] as the bot's link; null when it is not an `https://t.me/` one,
-  /// which is the only kind the app opens.
-  static Uri? botLink(String text) {
+  /// [text] as the bot's link for the attempt [id]; null when it is not
+  /// `https://t.me/<bot>?start=<id>`, the only kind the app opens.
+  static Uri? botLink(String text, {required String id}) {
     final url = Uri.tryParse(text);
-    return url != null && url.isScheme('https') && url.host == 't.me' && url.userInfo.isEmpty ? url : null;
+    if (url == null || !url.isScheme('https') || url.host != 't.me' || url.port != 443) return null;
+    final start = url.queryParametersAll['start'];
+    return url.userInfo.isEmpty && start?.length == 1 && start!.single == id ? url : null;
   }
 
   String encode() => jsonEncode({
@@ -98,7 +100,7 @@ class TelegramAttempt {
                 'deadline': final String deadline,
               } &&
               final Map<String, Object?> json) {
-        final url = botLink(link);
+        final url = botLink(link, id: id);
         final step = TelegramStep.values.asNameMap()[name];
         if (url == null || step == null || !step.goesOn) return null;
         final resendAt = json['resendAt'];
