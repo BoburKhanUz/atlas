@@ -16,6 +16,13 @@
 -- deadlines follow each other: "openUntil" until the code is sent, then
 -- "codeExpiresAt", then "provenUntil".
 --
+-- "User"."phoneProven" is false while nobody has proven the account's number
+-- by SMS: the bot made the account for a number a Telegram account keeps,
+-- which may be another person's by now. The first SMS proof secures the
+-- account for whoever proves it and sets it. An account without a number has
+-- nothing to prove and keeps true; so do the accounts made before, whose
+-- numbers all came by SMS, and those an older server makes.
+--
 -- "TelegramBot"."webhookWorks" is what Telegram last said of the webhook;
 -- the app is offered the sign-in only while it is true. A server older than
 -- this migration never writes it, and a bot it connects is checked by the
@@ -23,6 +30,8 @@
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
+ALTER TABLE public."User" ADD COLUMN "phoneProven" boolean DEFAULT true NOT NULL;
+
 CREATE TABLE public."TelegramAccount" (
     "telegramId" bigint NOT NULL,
     "userId" text NOT NULL,
@@ -65,8 +74,11 @@ ALTER TABLE public."TelegramBot" ADD COLUMN "webhookWorks" boolean DEFAULT false
 
 -- +goose Down
 -- The links go: whoever signed in through the bot signs in with their
--- number by SMS, and links the bot again after the next migration up.
+-- number by SMS, and links the bot again after the next migration up. That
+-- one takes every number for proven: write down first whose is not
+-- ("phoneProven" false), and set it again after it.
 SET LOCAL lock_timeout = '5s';
 ALTER TABLE public."TelegramBot" DROP COLUMN "webhookWorks";
 DROP TABLE public."TelegramSignIn";
 DROP TABLE public."TelegramAccount";
+ALTER TABLE public."User" DROP COLUMN "phoneProven";

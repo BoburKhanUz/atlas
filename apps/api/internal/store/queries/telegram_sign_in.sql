@@ -29,6 +29,19 @@ SELECT id, language FROM "TelegramSignIn"
  WHERE "telegramId" = sqlc.arg(telegram_id)::bigint AND "codeExpiresAt" IS NULL AND "openUntil" > atlas_now()
  ORDER BY id LIMIT 1 FOR UPDATE;
 
+-- name: CodedTelegramSignIn :one
+-- The language of the attempt of a Telegram account that has its code and
+-- is not over.
+SELECT language FROM "TelegramSignIn"
+ WHERE "telegramId" = sqlc.arg(telegram_id)::bigint AND "codeExpiresAt" IS NOT NULL
+   AND coalesce("provenUntil", "codeExpiresAt") > atlas_now()
+ ORDER BY id LIMIT 1;
+
+-- name: TelegramSignInSecondsLeft :one
+-- How long a message of the attempt is still wanted.
+SELECT extract(epoch FROM coalesce("codeExpiresAt", "openUntil") - atlas_now())::double precision AS seconds
+  FROM "TelegramSignIn" WHERE id = $1;
+
 -- name: GiveTelegramSignInCode :exec
 -- From now the attempt has its code. phone is the number shared, NULL when
 -- the Telegram account was linked and nothing was asked.
@@ -57,10 +70,8 @@ UPDATE "TelegramSignIn" SET attempts = attempts + 1 WHERE id = $1 RETURNING atte
 
 -- name: ProveTelegramSignIn :exec
 -- The bot's code was right and the number has an account: the time for the
--- SMS proof starts, once. The tries start again, so that an app that lost
--- the answer may ask again.
-UPDATE "TelegramSignIn" SET attempts = 0,
-       "provenUntil" = coalesce("provenUntil", atlas_now() + make_interval(secs => sqlc.arg(proof_seconds)::double precision))
+-- SMS proof starts. The code is not looked at again.
+UPDATE "TelegramSignIn" SET "provenUntil" = atlas_now() + make_interval(secs => sqlc.arg(proof_seconds)::double precision)
  WHERE id = sqlc.arg(id);
 
 -- name: PutTelegramSmsCode :one
@@ -88,9 +99,9 @@ SELECT "userId" FROM "TelegramAccount" WHERE "telegramId" = $1;
 -- of its number or its deletion waits, then sees the session.
 SELECT id, email, phone, name, "blockedAt" FROM "User" WHERE id = $1 FOR SHARE;
 
--- name: LockTelegramUser :one
--- The account's row for a transaction that links a Telegram account to it.
-SELECT id, email, phone, name, "blockedAt" FROM "User" WHERE id = $1 FOR NO KEY UPDATE;
+-- name: TelegramOfUser :one
+-- The Telegram account linked to a user. The caller holds the user's row.
+SELECT "telegramId" FROM "TelegramAccount" WHERE "userId" = $1;
 
 -- name: UnlinkTelegram :exec
 -- The caller holds the user's row.

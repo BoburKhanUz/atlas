@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -27,16 +28,18 @@ func (m *botMessenger) SendSignIn(_ context.Context, id string, step telegram.St
 
 func (m *botMessenger) CheckWebhook(context.Context) error { m.checked++; return m.err }
 
-// A message Telegram may still take is tried again; one it never will is
-// given up at once.
+// A message Telegram may still take is tried again, no sooner than Telegram
+// asks; one it never will is given up at once.
 func TestASignInMessageIsTriedAgainOnlyWhenThatCanHelp(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		err       error
 		cancelled bool
+		later     time.Duration
 	}{
-		{nil, false}, {telegram.ErrUnavailable, false}, {errors.New("the database"), false},
-		{telegram.ErrChat, true}, {telegram.ErrToken, true}, {telegram.ErrSealed, true},
+		{nil, false, 0}, {telegram.ErrUnavailable, false, 0}, {errors.New("the database"), false, 0},
+		{telegram.ErrChat, true, 0}, {telegram.ErrToken, true, 0}, {telegram.ErrSealed, true, 0}, {telegram.ErrTooLate, true, 0},
+		{&telegram.LaterError{After: 42 * time.Second}, false, 42 * time.Second},
 	} {
 		m := &botMessenger{}
 		if c.err != nil {
@@ -47,7 +50,11 @@ func TestASignInMessageIsTriedAgainOnlyWhenThatCanHelp(t *testing.T) {
 			JobRow: &rivertype.JobRow{ID: 1}, Args: TelegramSignInArgs{AttemptID: "a1", Step: telegram.StepCode},
 		})
 		var cancel *river.JobCancelError
-		if errors.As(err, &cancel) != c.cancelled || !errors.Is(err, c.err) {
+		var snooze *river.JobSnoozeError
+		if errors.As(err, &snooze) != (c.later > 0) || (c.later > 0 && snooze.Duration != c.later) {
+			t.Errorf("%v: %v, want it %s later", c.err, err, c.later)
+		}
+		if errors.As(err, &cancel) != c.cancelled || (c.later == 0 && !errors.Is(err, c.err)) {
 			t.Errorf("%v: %v", c.err, err)
 		}
 		if !reflect.DeepEqual(m.sent, []string{"a1:code"}) {

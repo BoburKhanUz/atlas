@@ -23,17 +23,20 @@ func (q *Queries) CountPhoneCodeTry(ctx context.Context, id string) (int32, erro
 }
 
 const createPhoneUser = `-- name: CreatePhoneUser :exec
-INSERT INTO "User" ("id", "phone", "createdAt", "updatedAt") VALUES ($1, $2::text, atlas_now(), atlas_now())
+INSERT INTO "User" ("id", "phone", "phoneProven", "createdAt", "updatedAt")
+VALUES ($1, $2::text, $3, atlas_now(), atlas_now())
 `
 
 type CreatePhoneUserParams struct {
-	ID    string
-	Phone string
+	ID     string
+	Phone  string
+	Proven bool
 }
 
-// An account made by phone sign-in: no e-mail, no password, no name.
+// An account made for a number: no e-mail, no password, no name. proven:
+// the number was proven by SMS, not only shared with the Telegram bot.
 func (q *Queries) CreatePhoneUser(ctx context.Context, arg CreatePhoneUserParams) error {
-	_, err := q.db.Exec(ctx, createPhoneUser, arg.ID, arg.Phone)
+	_, err := q.db.Exec(ctx, createPhoneUser, arg.ID, arg.Phone, arg.Proven)
 	return err
 }
 
@@ -84,6 +87,36 @@ func (q *Queries) LockLinkCode(ctx context.Context, userID string) (LockLinkCode
 		&i.CodeHash,
 		&i.Attempts,
 		&i.Expired,
+	)
+	return i, err
+}
+
+const lockNumberUser = `-- name: LockNumberUser :one
+SELECT "id", "email", "phone", "name", "blockedAt", "phoneProven" FROM "User" WHERE "id" = $1 FOR UPDATE
+`
+
+type LockNumberUserRow struct {
+	ID          string
+	Email       *string
+	Phone       *string
+	Name        *string
+	BlockedAt   *time.Time
+	PhoneProven bool
+}
+
+// The account of a number just proven by SMS, after its session families.
+// FOR UPDATE, as LockEmailUser and for its reason: the e-mail address may go
+// (SecureByNumber).
+func (q *Queries) LockNumberUser(ctx context.Context, id string) (LockNumberUserRow, error) {
+	row := q.db.QueryRow(ctx, lockNumberUser, id)
+	var i LockNumberUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Name,
+		&i.BlockedAt,
+		&i.PhoneProven,
 	)
 	return i, err
 }
@@ -235,8 +268,22 @@ func (q *Queries) PutSignInCode(ctx context.Context, arg PutSignInCodeParams) (s
 	return id, err
 }
 
+const secureByNumber = `-- name: SecureByNumber :exec
+UPDATE "User" SET "phoneProven" = true, "passwordHash" = NULL, "email" = NULL, "emailVerifiedAt" = NULL, "updatedAt" = atlas_now()
+ WHERE "id" = $1
+`
+
+// The first SMS proof of an account's number: the bot made the account for
+// whoever's Telegram account keeps the number, who may not be the one that
+// has it, so what else could sign in to it goes
+// (docs/architecture/sessions.md).
+func (q *Queries) SecureByNumber(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, secureByNumber, id)
+	return err
+}
+
 const setUserPhone = `-- name: SetUserPhone :exec
-UPDATE "User" SET "phone" = $1::text, "updatedAt" = atlas_now() WHERE "id" = $2
+UPDATE "User" SET "phone" = $1::text, "phoneProven" = true, "updatedAt" = atlas_now() WHERE "id" = $2
 `
 
 type SetUserPhoneParams struct {
@@ -244,23 +291,27 @@ type SetUserPhoneParams struct {
 	ID    string
 }
 
+// The number its owner proved by SMS.
 func (q *Queries) SetUserPhone(ctx context.Context, arg SetUserPhoneParams) error {
 	_, err := q.db.Exec(ctx, setUserPhone, arg.Phone, arg.ID)
 	return err
 }
 
 const userByPhone = `-- name: UserByPhone :one
-SELECT "id", "email", "phone", "name", "blockedAt" FROM "User" WHERE "phone" = $1::text
+SELECT "id", "email", "phone", "name", "blockedAt", "phoneProven" FROM "User" WHERE "phone" = $1::text
 `
 
 type UserByPhoneRow struct {
-	ID        string
-	Email     *string
-	Phone     *string
-	Name      *string
-	BlockedAt *time.Time
+	ID          string
+	Email       *string
+	Phone       *string
+	Name        *string
+	BlockedAt   *time.Time
+	PhoneProven bool
 }
 
+// The number's account, for whoever proved the number. No lock: it only
+// tells which locks the sign-in takes next.
 func (q *Queries) UserByPhone(ctx context.Context, phone string) (UserByPhoneRow, error) {
 	row := q.db.QueryRow(ctx, userByPhone, phone)
 	var i UserByPhoneRow
@@ -270,6 +321,7 @@ func (q *Queries) UserByPhone(ctx context.Context, phone string) (UserByPhoneRow
 		&i.Phone,
 		&i.Name,
 		&i.BlockedAt,
+		&i.PhoneProven,
 	)
 	return i, err
 }

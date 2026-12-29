@@ -289,16 +289,17 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 // password of their own, and waited. Every session but keep ends (the one
 // that confirms; "" for a sign-in, whose session is not made yet), the
 // password and the number go, with the Telegram account linked through the
-// number, and so does every link or code that could
-// bring one of them back. What was accepted at the consent step and the birth
-// date were somebody's who may not be the owner: they are asked for again
-// (legal.StartOver). The caller holds the account's families and row. It
-// returns how many families ended.
+// number; and what startOver takes. The caller holds the account's families
+// and row. It returns how many families ended.
 //
 // keepNumber: the code was sent to another address than the registered one
 // (VerifyEmailLink), which says nothing about whose the account is, while the
 // number was proven by SMS. It stays, or whoever knows the password could
-// lock the owner out of their own number.
+// lock the owner out of their own number. An account registered with an
+// address has no other number: an unproven one comes only with an account
+// the Telegram bot made, whose addresses are all confirmed when they are
+// added, so that such an account never comes here (secureByNumber is its
+// own first proof).
 func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string, keepNumber bool) (int, error) {
 	q := store.New(tx)
 	families, _, err := session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonEmailConfirmed)
@@ -314,19 +315,24 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep st
 			return 0, fmt.Errorf("remove the Telegram account: %w", err)
 		}
 	}
+	return families, startOver(ctx, q, userID, t)
+}
+
+// startOver is what secures an account whichever proof does it: every link
+// or code that could bring another way in back goes, and what was accepted at
+// the consent step and the birth date, which were somebody's who may not be
+// the owner, are asked for again (legal.StartOver).
+func startOver(ctx context.Context, q *store.Queries, userID string, t time.Time) error {
 	if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
-		return 0, fmt.Errorf("delete the user's reset links: %w", err)
+		return fmt.Errorf("delete the user's reset links: %w", err)
 	}
 	if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
-		return 0, fmt.Errorf("delete the user's reset codes: %w", err)
+		return fmt.Errorf("delete the user's reset codes: %w", err)
 	}
 	if err := q.DeleteLinkCodesOfUser(ctx, userID); err != nil {
-		return 0, fmt.Errorf("delete the user's link codes: %w", err)
+		return fmt.Errorf("delete the user's link codes: %w", err)
 	}
-	if err := legal.StartOver(ctx, q, userID, t); err != nil {
-		return 0, err
-	}
-	return families, nil
+	return legal.StartOver(ctx, q, userID, t)
 }
 
 // createEmailAccount makes the account of a new address, as a phone

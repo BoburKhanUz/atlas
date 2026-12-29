@@ -420,10 +420,16 @@ recorded answer those rules change, and adds vectors for the new rules.
     a job tried again sends the same one. `POST /auth/telegram/verify` takes it with the secret
     only; it signs in the linked account or makes one for a new number;
   - a number that has an account this Telegram account is not linked to needs one SMS code
-    (`/sms-code`, `/sms-verify`, for that attempt only), and is then linked in place of an earlier
-    Telegram account. Without SMS it is refused (`TELEGRAM_NOT_LINKED`);
+    (`/sms-code`, `/sms-verify`, for that attempt only), and is then linked; in place of an earlier
+    Telegram account it ends the account's other sessions. Until then `/verify` gives the same
+    answer whatever the code. Without SMS it is refused (`TELEGRAM_NOT_LINKED`);
+  - an account the bot made has a number nobody proved (`"User"."phoneProven"` false). The first
+    SMS proof of it, by SMS sign-in or through the bot, secures the account for the prover
+    (`accounts.secureByNumber`): sessions, Telegram link, password and e-mail go, the consent step
+    starts over, the wardrobe stays;
   - limits: 30 starts an hour per client address (300 shared), 10 codes a Tashkent day per Telegram
-    account and per number, wrong codes together with the SMS ones, the SMS proof under the SMS limits;
+    account and per number, 30 wrong bot codes and unknown attempts an hour per client address (300
+    shared), apart from the wrong SMS codes; the SMS proof under the SMS limits;
   - the link (`TelegramAccount`) goes when the account's number goes or changes.
 - **An account without a password** (made by a code): a password sign-in fails like a wrong
   password, after the same comparisons; the password change is refused on its field; the
@@ -481,7 +487,7 @@ library only.
 | `storage_sweep` | the worker, hourly and at start | removes stored image files no image row names and older than an hour (`wardrobe.Sweeper`), each asked about once more just before it is removed; removes nothing and fails when it finds more of them than it may remove (by its own rule as many as the known files, at most 1000, always up to 50; or `STORAGE_SWEEP_MAX_REMOVALS` when that is set) or when the database holds no image row at all; names we never make are logged, never removed | 3 |
 | `wardrobe_analyse_upload` | an accepted upload or its retry, in its transaction (B12), queue `analysis` with 4 workers | analyses the upload's stored picture and makes it its item, or ends it rejected or failed (`wardrobe.Analyses`); an answer the provider gave that cannot be used (not the expected JSON, or a broken contract) ends it failed at once, and on the last attempt any failure does, with its unit back | 6 (waits 1, 16, 81, 256, 625 s) |
 | `wardrobe_remove_rejected_uploads` | the worker, hourly and at start | ends abandoned analyses (two hours, no live job) and removes rejected uploads older than a week, 500 of each a run; both parts run even when one fails | 3 |
-| `telegram_sign_in_message` | the webhook, in the update's transaction (TG2), queue `telegram` with 4 workers | sends the bot's question for the number or the code (`telegram.Messenger`); carries the attempt's row id and which message; nothing for an attempt that moved on or is over; cancelled when the person blocked the bot or the token no longer works | 4 (waits 1, 16, 81 s) |
+| `telegram_sign_in_message` | the webhook, in the update's transaction (TG2), queue `telegram` with 4 workers | sends the bot's question for the number or the code (`telegram.Messenger`); carries the attempt's row id and which message; nothing for an attempt that moved on or is over; cancelled when the person blocked the bot or the token no longer works; when Telegram answers 429 it waits as long as asked (no attempt used), and gives up if the attempt would be over by then | 4 (waits 1, 16, 81 s) |
 | `telegram_webhook_check` | the worker, every 5 minutes and at start | asks Telegram whether the bot's webhook works and keeps the answer; when Telegram cannot be reached, the last one stands | 3 |
 | `ai_budget_check` | the worker, every 15 minutes and at start | compares this Tashkent month's AI cost with the budget (`admin.BudgetWarner`, B8.4); at 70% or 90% e-mails each active Super Admin the warning of the highest threshold reached, once a month per threshold, each e-mail audited (`ai.budget_warning_sent`); one check at a time (an advisory lock); a warning not sent is tried at the next check; sends nothing (and logs it) without mail or while the cost is unknown | 3 |
 

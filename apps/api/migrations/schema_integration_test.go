@@ -786,6 +786,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 	// 00028_telegram_sign_in: the Telegram accounts linked, the attempts, and
 	// whether the bot works (TG2, docs/plan/TG-telegram-bot.md).
 	maps.Copy(want, map[string]string{
+		`column public."User"."phoneProven"`:                                     `boolean not null default true`,
 		`column public."TelegramAccount"."linkedAt"`:                             `timestamp(3) without time zone not null default atlas_now()`,
 		`column public."TelegramAccount"."telegramId"`:                           `bigint not null`,
 		`column public."TelegramAccount"."userId"`:                               `text not null`,
@@ -2474,6 +2475,11 @@ func TestTheTelegramSignInMigrationKeepsOneLinkAndRollsBack(t *testing.T) {
 		}
 	}
 	works("a bot connected before")
+	exec(`INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u0', '+998901234569', now())`) // as an older server makes it
+	var unproven int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User" WHERE NOT "phoneProven"`).Scan(&unproven); err != nil || unproven != 0 {
+		t.Errorf("%d numbers that came by SMS count as unproven, %v", unproven, err)
+	}
 	exec(`DELETE FROM "TelegramBot"`)
 	exec(bot) // as the server before this one writes it
 	works("a bot connected by an older server")

@@ -8,7 +8,7 @@ import 'package:built_value/serializer.dart';
 
 part 'telegram_sign_in_start.g.dart';
 
-/// A sign-in attempt through the Telegram bot. The app keeps attemptId and secret in its secure storage until the attempt ends.
+/// A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.
 ///
 /// Properties:
 /// * [attemptId] - Names the attempt; it is also in the link.

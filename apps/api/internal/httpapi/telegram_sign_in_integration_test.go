@@ -531,7 +531,7 @@ func TestAStolenLinkSignsNobodyIn(t *testing.T) {
 		return w.do(call{path: path, mobile: true, body: body, headers: map[string]string{"X-Forwarded-For": "203.0.113.7"}})
 	}
 	other := w.start()
-	for i := range accounts.PhoneVerifyPerAddress.Limit {
+	for i := range accounts.TelegramVerifyPerAddress.Limit {
 		secret := []string{strings.Repeat("A", 43), other.secret, at.id, at.secret[:42], at.secret + "A"}[i%5]
 		w.is(thief(tgAttempt{at.id, secret}.with(code), []string{tgVerify, tgSMSVerify, tgSMSCode}[i%3]), http.StatusBadRequest, tgOver)
 	}
@@ -818,9 +818,9 @@ func TestAnAccountThatChangesDuringTheSignIn(t *testing.T) {
 		"blocked, linked":                         {false, "ShareTelegramUser", `UPDATE "User" SET "blockedAt" = atlas_now(), "blockedReason" = 'spam' WHERE id = $1`, http.StatusForbidden, apierr.AccountBlocked},
 		"deleted, linked":                         {false, "ShareTelegramUser", `DELETE FROM "User" WHERE id = $1`, http.StatusBadRequest, tgOver},
 		"unlinked":                                {false, "ShareTelegramUser", `DELETE FROM "TelegramAccount" WHERE "userId" = $1`, http.StatusBadRequest, tgOver},
-		"blocked, at the SMS proof":               {true, "LockTelegramUser", `UPDATE "User" SET "blockedAt" = atlas_now(), "blockedReason" = 'spam' WHERE id = $1`, http.StatusForbidden, apierr.AccountBlocked},
-		"deleted, at the SMS proof":               {true, "LockTelegramUser", `DELETE FROM "User" WHERE id = $1`, http.StatusCreated, ""},
-		"another number":                          {true, "LockTelegramUser", `UPDATE "User" SET phone = '+998905555555' WHERE id = $1`, http.StatusCreated, ""},
+		"blocked, at the SMS proof":               {true, "LockNumberUser", `UPDATE "User" SET "blockedAt" = atlas_now(), "blockedReason" = 'spam' WHERE id = $1`, http.StatusForbidden, apierr.AccountBlocked},
+		"deleted, at the SMS proof":               {true, "LockSessionFamiliesOfUser", `DELETE FROM "User" WHERE id = $1`, http.StatusCreated, ""},
+		"another number":                          {true, "LockNumberUser", `UPDATE "User" SET phone = '+998905555555' WHERE id = $1`, http.StatusCreated, ""},
 		"the Telegram account linked to the user": {true, "UnlinkTelegram", `INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (841, (SELECT id FROM "User" WHERE id <> $1))`, http.StatusBadRequest, tgOver},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -907,12 +907,70 @@ func TestAMessageSentTwiceHoldsOneCode(t *testing.T) {
 	if got := w.opens(851, at); !strings.HasPrefix(got.text("text"), "Kod yuborilgan: ") {
 		t.Errorf("the link again: %s", got.raw)
 	}
+	// So does the number shared again, whatever contact it is, while the
+	// code is on its way, waits to be typed, or waits for the SMS proof.
+	const codeSent = "Kod yuborilgan: yuqoridagi xabarga qarang va uni Lookly ilovasiga yozing. Kod kelmagan yoki eskirgan bo‘lsa, kirishni ilovada qaytadan boshlang."
+	w.phoneSignIn(w.sms, "+998901112233")
+	at = w.startIn("ru")
+	w.silent(w.opens(853, at))
+	w.silent(w.shares(853, "+998901112233"))
+	w.refused(w.shares(853, "+998901112233"), "Код отправлен: посмотрите сообщение выше и введите его в приложении Lookly. Если код не пришёл или устарел, начните вход в приложении заново.", tgNoButtons)
+	at, code := w.codeFor(854, "+998901112233")
+	w.refused(w.shares(854, "+998901112233"), codeSent, tgNoButtons)
+	w.refused(w.says(854, ownContact(999, "+998901112233")), codeSent, tgNoButtons)
+	w.is(w.post(tgVerify, at.with(code)), http.StatusConflict, apierr.TelegramProofRequired)
+	w.refused(w.shares(854, "+998901112233"), codeSent, tgNoButtons)
+	w.exec(`UPDATE "TelegramSignIn" SET "provenUntil" = atlas_now() WHERE "telegramId" = 854`)
+	w.refused(w.shares(854, "+998901112233"), tgLinkOver, tgNoButtons)
 	at = w.start()
 	w.silent(w.opens(852, at))
 	w.refused(w.opens(852, at), tgAsk, tgKeyboard)
 	if n := len(w.messages(851)); n != 2 {
 		t.Errorf("%d messages after the link was pressed again", n)
 	}
+}
+
+// Telegram asks to wait before it takes more messages: the job is told for
+// how long, and gives up when the attempt would be over by then.
+func TestAMessageWaitsAsLongAsTelegramAsks(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	clock := startClock(t, w.api, time.Now().Add(2*time.Minute))
+	wait := func(seconds int) {
+		w.fake.set(func() {
+			w.fake.fail["sendMessage"] = fmt.Sprintf(`{"ok":false,"error_code":429,"description":"Too Many Requests: retry after %d","parameters":{"retry_after":%d}}`, seconds, seconds)
+		})
+	}
+	tries := func(what, job string, left int) {
+		t.Helper()
+		wait(left - 1)
+		var later *telegram.LaterError
+		if err := w.send(job); !errors.As(err, &later) || later.After != time.Duration(left-1)*time.Second || telegram.Final(err) || !errors.Is(err, telegram.ErrUnavailable) {
+			t.Errorf("%s, told to wait less than it has: %v", what, err)
+		}
+		wait(left)
+		if err := w.send(job); errors.As(err, &later) || !telegram.Final(err) {
+			t.Errorf("%s, told to wait for as long as it has: %v", what, err)
+		}
+	}
+	last := func() string { all := w.queued("telegram_sign_in_message"); return all[len(all)-1] }
+
+	at := w.start()
+	clock.add(4 * time.Minute)
+	w.silent(w.opens(855, at))
+	tries("the question", last(), 6*60)
+	w.silent(w.shares(855, testPhone))
+	clock.add(time.Minute)
+	tries("the code", last(), 4*60)
+
+	// Without a time to wait it is an ordinary failure, tried again.
+	w.fake.set(func() { w.fake.fail["sendMessage"] = `{"ok":false,"error_code":429,"description":"Too Many Requests"}` })
+	var later *telegram.LaterError
+	if err := w.send(last()); errors.As(err, &later) || telegram.Final(err) || !errors.Is(err, telegram.ErrUnavailable) {
+		t.Errorf("no time to wait: %v", err)
+	}
+	w.fake.set(func() { delete(w.fake.fail, "sendMessage") })
+	w.is(w.post(tgVerify, at.with(w.code(855))), http.StatusCreated, "")
 }
 
 // unnamed is an answer without the request's own number.
@@ -1150,7 +1208,8 @@ func TestTheWrongCodesOfAClientAreCountedTogether(t *testing.T) {
 	adds("one out of time", 0, try(tgVerify, at, code, http.StatusBadRequest, tgOver))
 	adds("an attempt there is not", 1, try(tgVerify, tgAttempt{at.secret, at.secret}, code, http.StatusBadRequest, tgOver))
 	adds("a wrong secret", 1, try(tgSMSCode, tgAttempt{at.id, at.id}, "", http.StatusBadRequest, tgOver))
-	// One bucket with the SMS sign-in: what is left there is left here.
+	// A wrong SMS code of an attempt is in one bucket with those of the SMS
+	// sign-in.
 	w.is(w.askCode(secondTestNumber), http.StatusOK, "")
 	rows := query[int](w.api, `SELECT count(*)::int FROM "RateLimitBucket"`)
 	adds("a wrong code of an SMS sign-in", 1, func() {
@@ -1165,6 +1224,409 @@ func TestTheWrongCodesOfAClientAreCountedTogether(t *testing.T) {
 func (w *tgWorld) counted() int {
 	w.t.Helper()
 	return query[int](w.api, `SELECT coalesce(sum(count), 0)::int FROM "RateLimitBucket"`)
+}
+
+// madeByTheBot is an account a Telegram account made for a number it keeps,
+// past the consent step, with every other way in a person can add to it.
+type madeByTheBot struct {
+	mobileSession
+	id, item, email string
+}
+
+func (w *tgWorld) madeByTheBot(tg int, phone string) madeByTheBot {
+	w.t.Helper()
+	at, code := w.codeFor(tg, phone)
+	in := w.post(tgVerify, at.with(code))
+	w.is(in, http.StatusCreated, "")
+	m := madeByTheBot{id: idOf(in), email: fmt.Sprintf("tg%d@test.local", tg)}
+	m.mobileSession = w.consented(mobileSession{accessToken: in.text("accessToken"), refreshToken: in.text("refreshToken")})
+	m.item = fmt.Sprintf("item-%d", tg)
+	w.exec(`INSERT INTO "WardrobeItem" (id, "userId", category, "updatedAt") VALUES ($1, $2, 'shirt', now())`, m.item, m.id)
+	w.is(w.confirmEmail(m.accessToken, m.email, w.emailLinkCode(m.accessToken, m.email)), http.StatusOK, "")
+	w.exec(`UPDATE "User" SET "passwordHash" = (SELECT "passwordHash" FROM "User" WHERE "passwordHash" IS NOT NULL LIMIT 1) WHERE id = $1`, m.id)
+	return m
+}
+
+// theirsAlone checks that the account is the one's whose session bearer is,
+// after its number was first proven: nothing the bot's Telegram account or
+// anybody signed in with it added opens it, and what it holds is there.
+func (w *tgWorld) theirsAlone(m madeByTheBot, in answer, linked int) {
+	w.t.Helper()
+	w.is(in, http.StatusOK, "")
+	if u := userOf(in); u["id"] != m.id || u["email"] != nil || u["phone"] == nil {
+		w.t.Errorf("signed in to %s", in.raw)
+	}
+	bearer := in.text("accessToken")
+	if n := w.liveFamilies(m.id); n != 1 {
+		w.t.Errorf("%d live sessions, want the prover's only", n)
+	}
+	if reason := w.revokeReason(w.familyOf(m.refreshToken)); reason != "phone_proven" {
+		w.t.Errorf("the earlier session ended for %q", reason)
+	}
+	w.is(w.me(call{bearer: m.accessToken, mobile: true}), http.StatusUnauthorized, apierr.Unauthorized)
+	w.is(w.refreshMobile(m.refreshToken), http.StatusUnauthorized, apierr.SessionRevoked)
+	if n := query[int](w.api, `SELECT count(*)::int FROM "User" WHERE id = $1 AND email IS NULL AND "emailVerifiedAt" IS NULL AND "passwordHash" IS NULL AND "phoneProven"`, m.id); n != 1 {
+		w.t.Error("the e-mail address or the password is left, or the number still counts as unproven")
+	}
+	if got := query[int](w.api, `SELECT coalesce((SELECT "telegramId" FROM "TelegramAccount" WHERE "userId" = $1), 0)::int`, m.id); got != linked {
+		w.t.Errorf("the linked Telegram account is %d, want %d", got, linked)
+	}
+	if n := query[int](w.api, `SELECT ((SELECT count(*) FROM "PasswordResetToken" WHERE "userId" = $1) + (SELECT count(*) FROM "EmailCode" WHERE "userId" = $1) + (SELECT count(*) FROM "PhoneCode" WHERE "userId" = $1))::int`, m.id); n != 0 {
+		w.t.Errorf("%d reset links and codes are left", n)
+	}
+	w.atTheConsentStep(m.id, bearer)
+	if n := query[int](w.api, `SELECT count(*)::int FROM "WardrobeItem" WHERE "userId" = $1 AND id = $2`, m.id, m.item); n != 1 {
+		w.t.Error("the wardrobe went")
+	}
+}
+
+// Somebody whose old Telegram account keeps a number that is another
+// person's by now makes an account for it. The first SMS proof of the
+// number, by an SMS sign-in or through the bot, makes the account the
+// prover's alone; nothing changes at the next ones.
+func TestTheFirstSMSProofTakesTheAccountFromAnOldTelegram(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	w.mobileRegister(nil) // somebody with a password
+	stranger := w.madeByTheBot(1000, testPhone)
+	w.resetToken(stranger.email)
+	resetCode := w.resetCode(stranger.email)
+	w.askLinkCode(w.sms, stranger.accessToken, secondTestNumber)
+	w.emailLinkCode(stranger.accessToken, "next@test.local")
+	if n := query[int](w.api, `SELECT count(*)::int FROM "User" WHERE id = $1 AND NOT "phoneProven"`, stranger.id); n != 1 {
+		t.Error("a number only shared with the bot counts as proven")
+	}
+
+	owner := w.phoneSignIn(w.sms, testPhone)
+	w.theirsAlone(stranger, owner, 0)
+	w.is(w.resetByCode(stranger.email, resetCode, newPassword), http.StatusBadRequest, apierr.EmailCodeExpired)
+	w.afterResend()
+	if fresh := w.verifyEmail(stranger.email, w.emailCode(stranger.email)); fresh.status != http.StatusCreated || idOf(fresh) == stranger.id {
+		t.Errorf("the stranger's address: %d %s", fresh.status, fresh.raw)
+	}
+	at, code := w.codeFor(1000, testPhone)
+	w.is(w.post(tgVerify, at.with(code)), http.StatusConflict, apierr.TelegramProofRequired)
+
+	// Once only.
+	m := w.consented(mobileSession{accessToken: owner.text("accessToken")})
+	w.is(w.confirmEmail(m.accessToken, "own@test.local", w.emailLinkCode(m.accessToken, "own@test.local")), http.StatusOK, "")
+	w.afterResend()
+	again := w.phoneSignIn(w.sms, testPhone)
+	w.is(again, http.StatusOK, "")
+	if userOf(again)["email"] != "own@test.local" || w.liveFamilies(stranger.id) != 2 {
+		t.Errorf("the second proof: %s, %d sessions", again.raw, w.liveFamilies(stranger.id))
+	}
+	w.is(w.do(call{method: http.MethodGet, path: "/api/v1/profile", bearer: again.text("accessToken")}), http.StatusOK, "")
+
+	// Through the bot, the prover's own Telegram takes the stranger's place.
+	stranger = w.madeByTheBot(1001, "+998901112233")
+	at, proof := w.provenFor(1002, "+998901112233")
+	w.theirsAlone(stranger, w.post(tgSMSVerify, at.with(proof)), 1002)
+	at, code = w.codeFor(1002, "")
+	if next := w.post(tgVerify, at.with(code)); next.status != http.StatusOK || w.liveFamilies(stranger.id) != 2 {
+		t.Errorf("the prover's next sign-in: %d %s", next.status, next.raw)
+	}
+
+	if logs := w.logs(); !strings.Contains(logs, "the account secured for its owner") || strings.Contains(logs, "901112233") {
+		t.Errorf("the logs:\n%s", logs)
+	}
+}
+
+// A number is proven by every SMS code its account came or changed by: then
+// no later proof takes anything from the account.
+func TestANumberThatCameBySMSIsProven(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	proven := func(what, id string) {
+		t.Helper()
+		if n := query[int](w.api, `SELECT count(*)::int FROM "User" WHERE id = $1 AND "phoneProven"`, id); n != 1 {
+			t.Errorf("%s left the number unproven", what)
+		}
+	}
+	proven("an SMS sign-in", idOf(w.phoneSignIn(w.sms, testPhone)))
+	// The account went between the bot's code and the SMS proof.
+	w.afterResend()
+	at, proof := w.provenFor(1010, testPhone)
+	w.exec(`DELETE FROM "User" WHERE phone = $1`, testPhone)
+	in := w.post(tgSMSVerify, at.with(proof))
+	w.is(in, http.StatusCreated, "")
+	proven("the SMS proof of a new account", idOf(in))
+	// Another number is linked in the profile, in place of an unproven one.
+	at, code := w.codeFor(1011, "+998901112233")
+	in = w.post(tgVerify, at.with(code))
+	w.is(in, http.StatusCreated, "")
+	m := w.consented(mobileSession{accessToken: in.text("accessToken")})
+	// A number another account has stays that account's, proven or not: its
+	// holder signs in to it by SMS.
+	other, code := w.codeFor(1012, "+998904445566")
+	w.is(w.post(tgVerify, other.with(code)), http.StatusCreated, "")
+	w.is(w.confirmLink(m.accessToken, "+998904445566", w.askLinkCode(w.sms, m.accessToken, "+998904445566")), http.StatusConflict, apierr.PhoneInUse)
+	w.afterResend()
+	w.is(w.confirmLink(m.accessToken, secondTestNumber, w.askLinkCode(w.sms, m.accessToken, secondTestNumber)), http.StatusOK, "")
+	proven("a linked number", idOf(in))
+	w.afterResend()
+	w.is(w.phoneSignIn(w.sms, secondTestNumber), http.StatusOK, "")
+	w.is(w.me(call{bearer: m.accessToken, mobile: true}), http.StatusOK, "")
+}
+
+// A Telegram account linked in place of another ends the account's other
+// sessions, also when the number was proven long ago; the rest of the account
+// stays. The same Telegram account linked again changes nothing.
+func TestAnotherTelegramEndsTheOtherSessions(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	owner := w.phoneSignIn(w.sms, testPhone)
+	id := idOf(owner)
+	m := w.consented(mobileSession{accessToken: owner.text("accessToken")})
+	w.is(w.confirmEmail(m.accessToken, "own@test.local", w.emailLinkCode(m.accessToken, "own@test.local")), http.StatusOK, "")
+	link := func(tg int) answer {
+		t.Helper()
+		w.afterResend()
+		at, proof := w.provenFor(tg, testPhone)
+		in := w.post(tgSMSVerify, at.with(proof))
+		w.is(in, http.StatusOK, "")
+		return in
+	}
+	first := link(1020) // none before: nothing ends
+	if n := w.liveFamilies(id); n != 2 {
+		t.Fatalf("%d live sessions after the first link, want 2", n)
+	}
+	second := link(1021)
+	if n := w.liveFamilies(id); n != 1 || w.linkedTo(1021) != id || w.linkedTo(1020) != "" {
+		t.Errorf("%d live sessions; 1020 linked to %q, 1021 to %q", n, w.linkedTo(1020), w.linkedTo(1021))
+	}
+	for _, in := range []answer{owner, first} {
+		w.is(w.refreshMobile(in.text("refreshToken")), http.StatusUnauthorized, apierr.SessionRevoked)
+		if reason := w.revokeReason(w.familyOf(in.text("refreshToken"))); reason != "phone_proven" {
+			t.Errorf("a session ended for %q", reason)
+		}
+	}
+	if userOf(second)["email"] != "own@test.local" {
+		t.Errorf("the account's address went: %s", second.raw)
+	}
+	w.is(w.do(call{method: http.MethodGet, path: "/api/v1/profile", bearer: second.text("accessToken")}), http.StatusOK, "")
+
+	// Linked meanwhile to the very same account.
+	w.exec(`DELETE FROM "TelegramAccount"`)
+	w.afterResend()
+	at, proof := w.provenFor(1021, testPhone)
+	w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (1021, $1)`, id)
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusOK, "")
+	if n := w.liveFamilies(id); n != 2 || w.linkedTo(1021) != id || w.attempts() != 0 {
+		t.Errorf("the same Telegram: %d live sessions, linked to %q, %d attempts", n, w.linkedTo(1021), w.attempts())
+	}
+}
+
+// A blocked account is not secured: nothing of it changes.
+func TestABlockedAccountIsNotSecured(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	id := idOf(func() answer { at, code := w.codeFor(1030, testPhone); return w.post(tgVerify, at.with(code)) }())
+	w.exec(`UPDATE "User" SET "blockedAt" = atlas_now(), "blockedReason" = 'spam', email = 'b@test.local' WHERE id = $1`, id)
+	untouched := func(when string) {
+		t.Helper()
+		if n := query[int](w.api, `SELECT count(*)::int FROM "User" WHERE id = $1 AND NOT "phoneProven" AND email = 'b@test.local'`, id); n != 1 || w.linkedTo(1030) != id || w.liveFamilies(id) != 1 {
+			t.Errorf("%s: the blocked account changed", when)
+		}
+	}
+	w.is(w.askCode(testPhone), http.StatusOK, "")
+	w.is(w.verifyCode(testPhone, w.sms.lastCode(t, testPhone), true), http.StatusForbidden, apierr.AccountBlocked)
+	untouched("an SMS sign-in")
+	w.afterResend()
+	at, proof := w.provenFor(1031, testPhone)
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusForbidden, apierr.AccountBlocked)
+	untouched("the bot's SMS proof")
+}
+
+// The locks of a first proof: the families before the user's row, as every
+// transaction that ends a user's sessions takes them; and a session made
+// between the two ends with the others.
+func TestTheLocksOfAFirstProof(t *testing.T) {
+	t.Parallel()
+	for name, bot := range map[string]bool{"an SMS sign-in": false, "through the bot": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newTGWorld(t, apiOptions{lockTimeout: 10 * time.Second})
+			at, code := w.codeFor(1040, testPhone)
+			in := w.post(tgVerify, at.with(code))
+			w.is(in, http.StatusCreated, "")
+			id := idOf(in)
+			var prove func() answer
+			if bot {
+				at, proof := w.provenFor(1041, testPhone)
+				prove = func() answer { return w.post(tgSMSVerify, at.with(proof)) }
+			} else {
+				w.is(w.askCode(testPhone), http.StatusOK, "")
+				proof := w.sms.lastCode(t, testPhone)
+				prove = func() answer { return w.verifyCode(testPhone, proof, true) }
+			}
+
+			// A refresh holds its family, and then wants the user's row.
+			refresh := begin(t, w.api)
+			execIn(t, refresh, `SELECT 1 FROM "SessionFamily" WHERE "userId" = $1 FOR UPDATE`, id)
+			watch := connectTo(t, w.api)
+			done := inBackground(prove)
+			waitForALockWait(t, watch, "the proof, for the family")
+			execIn(t, refresh, `SELECT 1 FROM "User" WHERE id = $1 FOR KEY SHARE`, id)
+			// A sign-in through the bot has the row before the proof does.
+			signIn := begin(t, w.api)
+			execIn(t, signIn, `SELECT 1 FROM "User" WHERE id = $1 FOR SHARE`, id)
+			execIn(t, signIn, `INSERT INTO "SessionFamily" (id, "userId", "clientType", "createdAt", "absoluteExpiresAt") VALUES ('late-family', $1, 'mobile', now(), now() + interval '1 day')`, id)
+			commit(t, refresh)
+			waitForALockWait(t, watch, "the proof, for the row")
+			commit(t, signIn)
+			got := w.finished(done)
+			w.is(got, http.StatusOK, "")
+			if n := w.liveFamilies(id); n != 1 || w.revokeReason("late-family") != "phone_proven" {
+				t.Errorf("%d live sessions, the late one ended for %q", n, w.revokeReason("late-family"))
+			}
+		})
+	}
+}
+
+// The account of the number changes in the very moment of its first proof by
+// an SMS sign-in: what was decided before is decided again.
+func TestAnAccountThatChangesDuringItsFirstProof(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		query, change string
+		status        int
+		code          apierr.Code
+		same          bool // the same account
+	}{
+		"deleted":           {"LockSessionFamiliesOfUser", `DELETE FROM "User" WHERE id = $1`, http.StatusCreated, "", false},
+		"another number":    {"LockNumberUser", `UPDATE "User" SET phone = '+998905555555' WHERE id = $1`, http.StatusCreated, "", false},
+		"blocked":           {"LockNumberUser", `UPDATE "User" SET "blockedAt" = atlas_now(), "blockedReason" = 'spam' WHERE id = $1`, http.StatusForbidden, apierr.AccountBlocked, true},
+		"proven by another": {"LockNumberUser", `UPDATE "User" SET "phoneProven" = true, email = 'own@test.local' WHERE id = $1`, http.StatusOK, "", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := &queryHook{}
+			w := newTGWorld(t, apiOptions{tracer: h})
+			at, code := w.codeFor(1050, testPhone)
+			in := w.post(tgVerify, at.with(code))
+			w.is(in, http.StatusCreated, "")
+			id := idOf(in)
+			w.is(w.askCode(testPhone), http.StatusOK, "")
+			proof := w.sms.lastCode(t, testPhone)
+			h.once(c.query, func() { w.exec(c.change, id) })
+			got := w.verifyCode(testPhone, proof, true)
+			h.ran(t)
+			w.is(got, c.status, c.code)
+			if c.code == "" && (idOf(got) == id) != c.same {
+				t.Errorf("the account: %s", got.raw)
+			}
+			if name == "proven by another" && (userOf(got)["email"] != "own@test.local" || w.liveFamilies(id) != 2) {
+				t.Errorf("secured a second time: %s", got.raw)
+			}
+		})
+	}
+}
+
+// On an attempt that waits for its SMS proof the bot's code is over: whatever
+// is typed, the answer is the same, no try is counted, and nobody is signed
+// in, not even when the number has no account any more.
+func TestTheBotsCodeIsOverOnceProven(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	id := idOf(w.phoneSignIn(w.sms, testPhone))
+	w.afterResend()
+	at, proof := w.provenFor(1060, testPhone)
+	code := w.code(1060)
+	families, users, counted := w.families(), w.users(), w.counted()
+	asks := func(when string) {
+		t.Helper()
+		for range 7 {
+			w.is(w.post(tgVerify, at.with(wrongCode(code))), http.StatusConflict, apierr.TelegramProofRequired)
+			w.is(w.post(tgVerify, at.with(code)), http.StatusConflict, apierr.TelegramProofRequired)
+		}
+		if w.families() != families || w.users() != users || w.linkedTo(1060) != "" {
+			t.Errorf("%s: the bot's code signed in", when)
+		}
+		if n := w.counted(); n != counted {
+			t.Errorf("%s: %d tries counted", when, n-counted)
+		}
+	}
+	asks("with its account")
+	// Without the attempt's own secret it is unknown, as before.
+	w.is(w.post(tgVerify, tgAttempt{at.id, at.id}.with(code)), http.StatusBadRequest, tgOver)
+	counted++
+	w.switchSMS(false)
+	w.is(w.post(tgVerify, at.with(wrongCode(code))), http.StatusConflict, apierr.TelegramNotLinked)
+	w.switchSMS(true)
+	w.exec(`DELETE FROM "User" WHERE id = $1`, id)
+	families, users = w.families(), w.users()
+	asks("with its account gone")
+	// Linked meanwhile: still the SMS proof decides.
+	other := idOf(w.phoneSignIn(w.sms, secondTestNumber))
+	w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (1060, $1)`, other)
+	w.is(w.post(tgVerify, at.with(code)), http.StatusConflict, apierr.TelegramProofRequired)
+	w.exec(`DELETE FROM "TelegramAccount"`)
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusCreated, "")
+}
+
+// Anybody can make up attempts and type wrong bot codes. However many come
+// from an address, a right SMS code from it still signs in, and so does the
+// SMS proof of an attempt.
+func TestMadeUpTriesDoNotCloseTheSMSSignIn(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{}) // no trusted address: one limit for all
+	w.phoneSignIn(w.sms, testPhone)
+	w.afterResend()
+	at, proof := w.provenFor(1070, testPhone)
+	typed, code := w.codeFor(1071, "+998901112233")
+	for range 4 {
+		w.is(w.post(tgVerify, typed.with(wrongCode(code))), http.StatusBadRequest, apierr.PhoneCodeInvalid)
+	}
+	unknown := tgAttempt{"in_" + strings.Repeat("B", 43), at.secret}
+	for i := range accounts.TelegramVerifyShared.Limit - 4 {
+		path := []string{tgVerify, tgSMSVerify, tgSMSCode}[i%3]
+		w.is(w.post(path, unknown.with("123456")), http.StatusBadRequest, tgOver)
+	}
+	for _, path := range []string{tgVerify, tgSMSVerify, tgSMSCode} {
+		w.is(w.post(path, unknown.with("123456")), http.StatusTooManyRequests, apierr.RateLimited)
+	}
+	w.is(w.askCode(secondTestNumber), http.StatusOK, "")
+	w.is(w.verifyCode(secondTestNumber, w.sms.lastCode(t, secondTestNumber), true), http.StatusCreated, "")
+	w.is(w.post(tgSMSVerify, at.with(wrongCode(proof))), http.StatusBadRequest, apierr.PhoneCodeInvalid)
+	w.afterResend()
+	w.is(w.post(tgSMSCode, at.with("")), http.StatusOK, "")
+	w.is(w.post(tgSMSVerify, at.with(w.sms.lastCode(t, testPhone))), http.StatusOK, "")
+}
+
+// While another request holds the attempt too long, every step of it is
+// "busy, try again" (SESSION_BUSY): no try is counted and no SMS sent.
+func TestAStepThatWaitsTooLongIsBusy(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{lockTimeout: 200 * time.Millisecond})
+	w.phoneSignIn(w.sms, testPhone)
+	w.afterResend()
+	at, proof := w.provenFor(925, testPhone)
+	w.afterResend()
+	counted, sent := w.counted(), w.sms.count()
+	ctx := context.Background()
+	held, err := connectTo(t, w.api).Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(ctx) }()
+	if _, err := held.Exec(ctx, `SELECT 1 FROM "TelegramSignIn" FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	for path, code := range map[string]string{tgVerify: "123456", tgSMSCode: "", tgSMSVerify: wrongCode(proof)} {
+		busy := w.post(path, at.with(code))
+		w.is(busy, http.StatusServiceUnavailable, apierr.SessionBusy)
+		if busy.header.Get("Retry-After") != "1" {
+			t.Errorf("%s: Retry-After %q", path, busy.header.Get("Retry-After"))
+		}
+	}
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.counted(); n != counted || w.sms.count() != sent {
+		t.Errorf("%d counted, %d before; %d SMS, %d before", n, counted, w.sms.count(), sent)
+	}
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusOK, "")
 }
 
 // The SMS proof is under the SMS limits, shared with the SMS sign-in; one
