@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"lookly/internal/notices"
 	"lookly/internal/telegram"
 )
 
@@ -65,4 +66,36 @@ func TestASignInMessageIsTriedAgainOnlyWhenThatCanHelp(t *testing.T) {
 			t.Errorf("the check: %v, asked %d times", err, m.checked)
 		}
 	}
+}
+
+type botNotifier struct {
+	runs int
+	err  error
+}
+
+func (n *botNotifier) Run(context.Context) error { n.runs++; return n.err }
+
+// A run of the notifications is one try, given more time than it picks
+// messages for.
+func TestTheNotificationsJobRunsOnce(t *testing.T) {
+	t.Parallel()
+	for _, want := range []error{nil, errors.New("the database")} {
+		n := &botNotifier{err: want}
+		w := &telegramNoticesWorker{notifier: n}
+		if err := w.Work(context.Background(), nil); !errors.Is(err, want) || n.runs != 1 {
+			t.Errorf("%v: %v, %d runs", want, err, n.runs)
+		}
+		if w.Timeout(nil) <= notices.RunTime {
+			t.Error("the job ends before the run does")
+		}
+	}
+	for _, p := range periodic {
+		if args, opts := p.args(); args.Kind() == "telegram_notices" {
+			if opts.MaxAttempts != 1 || opts.Queue != NoticesQueue || p.interval != time.Minute {
+				t.Errorf("queued as %+v every %s", opts, p.interval)
+			}
+			return
+		}
+	}
+	t.Error("no periodic job sends the notifications")
 }

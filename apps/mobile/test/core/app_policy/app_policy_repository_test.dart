@@ -127,6 +127,29 @@ void main() {
     expect(AppFeatures.defaults.telegramSignIn, isFalse);
   });
 
+  test('Telegram notifications: on only when the server says so, apart from the sign-in (TG3)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false, 'telegramNotifications': true},
+      }),
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false, 'telegramSignIn': true},
+      }),
+    ]);
+    final repo = AppPolicyRepository(h.client);
+    final on = (await repo.get()).features;
+    expect(on, const AppFeatures(telegramNotifications: true));
+    expect(on, isNot(AppFeatures.defaults));
+    expect(on.isOn(AppFeature.telegramNotifications), isTrue);
+    expect(on.isOn(AppFeature.telegramSignIn), isFalse);
+    expect(on.without(AppFeature.telegramSignIn), on);
+    expect(on.without(AppFeature.telegramNotifications), AppFeatures.defaults);
+    expect((await repo.get()).features.isOn(AppFeature.telegramNotifications), isFalse);
+    expect(AppFeatures.defaults.telegramNotifications, isFalse);
+  });
+
   test('every answer is told to onAnswer; a failed read tells nothing', () async {
     final told = <AppPolicy>[];
     final h = Harness([

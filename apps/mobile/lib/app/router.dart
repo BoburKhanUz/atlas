@@ -48,6 +48,7 @@ import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
 import '../features/profile/presentation/sign_in_methods_screen.dart';
+import '../features/profile/presentation/telegram_screen.dart';
 import '../features/stylist/presentation/chat_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
 import '../features/stylist/providers.dart' show newChatKey;
@@ -66,6 +67,7 @@ import 'profile_stats.dart';
 import 'reminder/presentation/reminder_widgets.dart';
 import 'shell.dart';
 import 'sign_in_entry_gate.dart';
+import 'telegram_link_resumer.dart';
 
 /// The only place that decides where the user may be, from the auth state,
 /// the consent decision and the onboarding decision. Pure, so it is tested for every
@@ -276,6 +278,10 @@ GoRouter buildRouter({
       path: AtlasRoutes.profileColorAnalyze,
       builder: (_, _) => const FeatureRecheck(feature: AppFeature.colorProfile, child: SelfieAnalysisScreen()),
     ),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profileTelegram,
+      builder: (_, _) => const FeatureRecheck(feature: AppFeature.telegramNotifications, child: TelegramScreen()),
+    ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileConsents, builder: (_, _) => const ConsentsScreen()),
@@ -334,7 +340,9 @@ GoRouter buildRouter({
     ),
     ...fullScreenRoutes,
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => PremiumKeeper(child: AtlasShell(navigationShell: navigationShell)),
+      builder: (context, state, navigationShell) => PremiumKeeper(
+        child: TelegramLinkResumer(child: AtlasShell(navigationShell: navigationShell)),
+      ),
       branches: [
         StatefulShellBranch(
           routes: [GoRoute(path: AtlasRoutes.home, builder: (_, _) => const HomeScreen())],

@@ -381,6 +381,29 @@ func AdminTelegramSignInBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// AdminTelegramNotificationsBody is the body of PUT
+// /api/admin/v1/telegram/notifications.
+func AdminTelegramNotificationsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	v.requiredBoolean(out, "enabled", msgFeatureSwitch)
+	kinds := map[string]any{}
+	section, ok := v.section("kinds")
+	if !ok && len(v.members["kinds"]) == 0 {
+		v.report("kinds", msgFeatureSwitch)
+	}
+	if ok {
+		for _, name := range []string{"newSignIn", "premium", "morningOutfit", "garmentAnalysis"} {
+			section.requiredBoolean(kinds, name, msgFeatureSwitch)
+		}
+	}
+	out["kinds"] = kinds
+	return v.result(out)
+}
+
 // Messages of the settings' values (Tizim sozlamalari).
 var (
 	msgSettingEmail    = i18n.T("E-mail manzili noto‘g‘ri", "The e-mail address is not valid", "Неверный адрес e-mail")

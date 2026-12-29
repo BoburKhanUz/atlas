@@ -49,8 +49,11 @@ func NewSignInID() string {
 	return signInPrefix + id
 }
 
+// BotLink is the bot's address.
+func BotLink(username string) string { return "https://t.me/" + username }
+
 // SignInLink is the address that opens the attempt in the bot.
-func SignInLink(username, id string) string { return "https://t.me/" + username + "?start=" + id }
+func SignInLink(username, id string) string { return BotLink(username) + "?start=" + id }
 
 // SignInKey is the key the bot's codes are derived with, from the server's
 // signing secret, for this use only.
@@ -112,6 +115,8 @@ type signInMessage struct {
 	from int64
 	// start is the name of the attempt of a link that was opened.
 	start string
+	// link is the name of the attempt of a link from the profile (link.go).
+	link string
 	// contact: a contact was shared; phone is the number when it is the
 	// sender's own and Uzbek, and refused why it is not taken.
 	contact bool
@@ -126,8 +131,9 @@ type signInMessage struct {
 	hits    []ratelimit.Hit
 	limited bool
 	coded   bool
-	// off: nobody signs in through the bot now, which is all it says.
-	off bool
+	// off is all the bot says when nobody signs in through it now, or links
+	// a Telegram account.
+	off i18n.Text
 }
 
 // signIn reads whether m belongs to a sign-in; nil when it does not. It
@@ -142,6 +148,13 @@ func (w *Webhook) signIn(ctx context.Context, m *incoming) (*signInMessage, erro
 		s.phone, s.refused = ownNumber(m)
 	case command == "/start" && strings.HasPrefix(start, signInPrefix):
 		s.start = start
+	case command == "/start" && strings.HasPrefix(start, linkPrefix):
+		s.link = start
+		if !w.noticesOn(ctx) {
+			s.off = textLinkingOff
+			return s, nil
+		}
+		return s, w.countCode(ctx, s)
 	case strings.HasPrefix(command, "/"):
 		return nil, nil
 	default:
@@ -153,13 +166,11 @@ func (w *Webhook) signIn(ctx context.Context, m *incoming) (*signInMessage, erro
 		if s.start == "" && !s.contact {
 			return nil, nil
 		}
-		return &signInMessage{off: true}, nil
+		return &signInMessage{off: textSignInOff}, nil
 	}
-	q := store.New(w.pool)
-	var perNumber []ratelimit.Hit
 	switch {
 	case s.start != "":
-		switch _, err := q.TelegramAccountUser(ctx, s.from); {
+		switch _, err := store.New(w.pool).TelegramAccountUser(ctx, s.from); {
 		case errors.Is(err, pgx.ErrNoRows):
 			return s, nil // the number is asked for first
 		case err != nil:
@@ -169,24 +180,28 @@ func (w *Webhook) signIn(ctx context.Context, m *incoming) (*signInMessage, erro
 	case s.phone == "":
 		return s, nil
 	}
-	now, err := q.PhoneClock(ctx)
+	return s, w.countCode(ctx, s)
+}
+
+// countCode counts the code s may bring, against its Telegram account and
+// the number shared.
+func (w *Webhook) countCode(ctx context.Context, s *signInMessage) error {
+	now, err := store.New(w.pool).PhoneClock(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read the database clock: %w", err)
+		return fmt.Errorf("read the database clock: %w", err)
 	}
+	hits := []ratelimit.Hit{CodesPerAccount.ForDay(now, strconv.FormatInt(s.from, 10))}
 	if s.phone != "" {
-		perNumber = []ratelimit.Hit{CodesPerNumber.ForDay(now, s.phone)}
+		hits = append(hits, CodesPerNumber.ForDay(now, s.phone))
 	}
-	hits := append([]ratelimit.Hit{CodesPerAccount.ForDay(now, strconv.FormatInt(s.from, 10))}, perNumber...)
 	decision, err := w.limiter.Take(ctx, hits...)
 	if err != nil {
-		return nil, fmt.Errorf("count the code: %w", err)
+		return fmt.Errorf("count the code: %w", err)
 	}
-	if !decision.Allowed {
-		s.limited = true
-		return s, nil
+	if s.limited = !decision.Allowed; !s.limited {
+		s.hits = hits
 	}
-	s.hits = hits
-	return s, nil
+	return nil
 }
 
 // giveBack returns what was counted for a code that was not sent.
@@ -232,8 +247,11 @@ func tooManyCodes(lang string) answered {
 // when it turns out to belong to no sign-in.
 func (w *Webhook) take(ctx context.Context, tx pgx.Tx, s *signInMessage) (out answered, known bool, err error) {
 	switch {
-	case s.off:
-		return answered{text: textSignInOff, keyboard: noKeyboard}, true, nil
+	case s.off != i18n.Text{}:
+		return answered{text: s.off, keyboard: noKeyboard}, true, nil
+	case s.link != "":
+		out, err = w.openLink(ctx, tx, s)
+		return out, true, err
 	case s.start != "":
 		out, err = w.open(ctx, tx, s)
 		return out, true, err
@@ -370,6 +388,9 @@ func Final(err error) bool {
 // says the same: a second code is never made. A LaterError says how long
 // Telegram asks to wait, when the attempt lasts longer.
 func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error {
+	if step == StepLink {
+		return s.sendLinkCode(ctx, id)
+	}
 	q := store.New(s.pool)
 	attempt, err := q.TelegramSignInMessage(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -387,10 +408,31 @@ func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error 
 		body = message(*attempt.TelegramId, textAskNumber.In(lang))
 		body["reply_markup"] = numberKeyboard(lang)
 	case step == StepCode && attempt.Coded:
-		body = codeMessage(*attempt.TelegramId, lang, s.key.Code(id))
+		body = codeMessage(*attempt.TelegramId, lang, textCode, s.key.Code(id))
 	default:
 		return nil
 	}
+	return s.send(ctx, q, body, func() (float64, error) { return q.TelegramSignInSecondsLeft(ctx, id) })
+}
+
+// sendLinkCode sends the code of the attempt to link whose row is id, as
+// SendSignIn does.
+func (s *Messenger) sendLinkCode(ctx context.Context, id string) error {
+	q := store.New(s.pool)
+	attempt, err := q.TelegramLinkMessage(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the attempt to link: %w", err)
+	}
+	body := codeMessage(attempt.TelegramId, i18n.Lang(attempt.Language), textLinkCode, s.key.LinkCode(id))
+	return s.send(ctx, q, body, func() (float64, error) { return attempt.SecondsLeft, nil })
+}
+
+// send sends a message of an attempt, unless no bot is connected.
+// secondsLeft says how long the attempt lasts.
+func (s *Messenger) send(ctx context.Context, q *store.Queries, body map[string]any, secondsLeft func() (float64, error)) error {
 	bot, err := q.TelegramBot(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -409,7 +451,7 @@ func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error 
 		}
 	}
 	if later := (*LaterError)(nil); errors.As(err, &later) {
-		left, lerr := q.TelegramSignInSecondsLeft(ctx, id)
+		left, lerr := secondsLeft()
 		if errors.Is(lerr, pgx.ErrNoRows) || (lerr == nil && later.After.Seconds() >= left) {
 			return fmt.Errorf("%w (asked to wait %s)", ErrTooLate, later.After)
 		}
@@ -420,10 +462,10 @@ func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error 
 	return err
 }
 
-// codeMessage is the message with the code: the warning before it, the code
+// codeMessage is a message with a code: the warning before it, the code
 // written so that a tap copies it.
-func codeMessage(chatID int64, lang i18n.Lang, code string) map[string]any {
-	text := textCode.Format(code).In(lang)
+func codeMessage(chatID int64, lang i18n.Lang, words i18n.Text, code string) map[string]any {
+	text := words.Format(code).In(lang)
 	before, _, _ := strings.Cut(text, code)
 	body := message(chatID, text)
 	// Telegram counts in UTF-16 units.

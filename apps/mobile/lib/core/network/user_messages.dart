@@ -106,6 +106,10 @@ abstract final class UserMessages {
       ApiErrorCode.telegramSignInExpired => _l.errorTelegramSignInExpired,
       ApiErrorCode.telegramProofRequired => _l.errorTelegramProofRequired,
       ApiErrorCode.telegramNotLinked => _l.errorTelegramNotLinked,
+      ApiErrorCode.telegramLinkExpired => _l.errorTelegramLinkExpired,
+      ApiErrorCode.telegramAlreadyLinked => _l.errorTelegramAlreadyLinked,
+      ApiErrorCode.telegramInUse => _l.errorTelegramInUse,
+      ApiErrorCode.telegramLastSignIn => _l.errorTelegramLastSignIn,
       ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };

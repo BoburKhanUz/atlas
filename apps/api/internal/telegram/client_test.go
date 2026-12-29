@@ -89,20 +89,24 @@ func TestAFailedCallSaysWhyWithoutTheToken(t *testing.T) {
 		call   func(context.Context, *telegram.Client) error
 		want   error
 	}{
-		"an unknown token":         {answering(t, 401, `{"ok":false,"error_code":401,"description":"Unauthorized"}`), me, telegram.ErrToken},
-		"a token of another shape": {answering(t, 404, `{"ok":false,"error_code":404,"description":"Not Found"}`), me, telegram.ErrToken},
-		"a blocked bot":            {answering(t, 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}`), send, telegram.ErrChat},
-		"a chat that is gone":      {answering(t, 400, `{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`), send, telegram.ErrChat},
-		"too many calls":           {answering(t, 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 5"}`), send, telegram.ErrUnavailable},
-		"an error of Telegram's":   {answering(t, 500, `{"ok":false,"error_code":500,"description":"Internal"}`), me, telegram.ErrUnavailable},
-		"a page instead of JSON":   {answering(t, 502, `<html>Bad gateway</html>`), me, telegram.ErrUnavailable},
-		"an answer without end":    {answering(t, 200, `{"ok":true,"result":"`+strings.Repeat("a", 300<<10)+`"}`), me, telegram.ErrUnavailable},
-		"a result of another kind": {answering(t, 200, `{"ok":true,"result":[]}`), me, telegram.ErrUnavailable},
-		"a user, not a bot":        {answering(t, 200, `{"ok":true,"result":{"id":5,"is_bot":false,"username":"someone"}}`), me, telegram.ErrUnavailable},
-		"nobody there":             {telegram.NewClient(gone.URL), me, telegram.ErrUnavailable},
-		"no answer in time":        {telegram.NewClient(slow.URL), me, telegram.ErrUnavailable},
-		"a redirect":               {telegram.NewClient(redirecting.URL), me, telegram.ErrUnavailable},
-		"an address that is none":  {telegram.NewClient("http://bad host"), me, telegram.ErrUnavailable},
+		"an unknown token":              {answering(t, 401, `{"ok":false,"error_code":401,"description":"Unauthorized"}`), me, telegram.ErrToken},
+		"a token of another shape":      {answering(t, 404, `{"ok":false,"error_code":404,"description":"Not Found"}`), me, telegram.ErrToken},
+		"a blocked bot":                 {answering(t, 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}`), send, telegram.ErrChat},
+		"a chat that is gone":           {answering(t, 400, `{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`), send, telegram.ErrChat},
+		"a bot that was never started":  {answering(t, 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot can't initiate conversation with a user"}`), send, telegram.ErrNotStarted},
+		"too many calls":                {answering(t, 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 5"}`), send, telegram.ErrUnavailable},
+		"too many, for how long unsaid": {answering(t, 429, `{"ok":false,"error_code":429,"description":"Too Many Requests"}`), send, telegram.ErrNotTaken},
+		"a refused message":             {answering(t, 400, `{"ok":false,"error_code":400,"description":"Bad Request: message is too long"}`), send, telegram.ErrRefused},
+		"an error of Telegram's":        {answering(t, 500, `{"ok":false,"error_code":500,"description":"Internal"}`), me, telegram.ErrUnavailable},
+		"a page instead of JSON":        {answering(t, 502, `<html>Bad gateway</html>`), me, telegram.ErrUnavailable},
+		"an answer without end":         {answering(t, 200, `{"ok":true,"result":"`+strings.Repeat("a", 300<<10)+`"}`), me, telegram.ErrUnavailable},
+		"a result of another kind":      {answering(t, 200, `{"ok":true,"result":[]}`), me, telegram.ErrUnavailable},
+		"a user, not a bot":             {answering(t, 200, `{"ok":true,"result":{"id":5,"is_bot":false,"username":"someone"}}`), me, telegram.ErrUnavailable},
+		"nobody there":                  {telegram.NewClient(gone.URL), me, telegram.ErrUnavailable},
+		"a message nobody took":         {telegram.NewClient(gone.URL), send, telegram.ErrNotTaken},
+		"no answer in time":             {telegram.NewClient(slow.URL), me, telegram.ErrUnavailable},
+		"a redirect":                    {telegram.NewClient(redirecting.URL), me, telegram.ErrUnavailable},
+		"an address that is none":       {telegram.NewClient("http://bad host"), me, telegram.ErrUnavailable},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		err := c.call(ctx, c.client)
@@ -110,6 +114,10 @@ func TestAFailedCallSaysWhyWithoutTheToken(t *testing.T) {
 		if !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 			continue
+		}
+		// Only what surely was not taken may be sent again.
+		if again := errors.Is(err, telegram.ErrNotTaken); again && c.want != telegram.ErrNotTaken && name != "nobody there" && name != "an address that is none" && name != "too many calls" {
+			t.Errorf("%s: it is said to be not taken", name)
 		}
 		if s := err.Error(); strings.Contains(s, "AAtest") || strings.Contains(s, "123456789") {
 			t.Errorf("%s: the error gives the token: %s", name, s)

@@ -159,6 +159,12 @@ output-options:
     - makeAdminTelegramTestLink
     - sendAdminTelegramTestMessage
     - putAdminTelegramSignIn
+    - putAdminTelegramNotifications
+    - getProfileTelegram
+    - unlinkProfileTelegram
+    - startProfileTelegramLink
+    - verifyProfileTelegramLink
+    - putProfileTelegramNotifications
     - startTelegramSignIn
     - verifyTelegramSignIn
     - requestTelegramSmsCode

@@ -72,9 +72,11 @@ type GoogleSubscription struct {
 	LinkedPurchaseToken  string    `json:"linkedPurchaseToken"`
 	TestPurchase         *struct{} `json:"testPurchase"`
 	LineItems            []struct {
-		ProductID        string    `json:"productId"`
-		ExpiryTime       time.Time `json:"expiryTime"`
-		AutoRenewingPlan *struct {
+		ProductID string `json:"productId"`
+		// LatestSuccessfulOrderID is another one after each charge.
+		LatestSuccessfulOrderID string    `json:"latestSuccessfulOrderId"`
+		ExpiryTime              time.Time `json:"expiryTime"`
+		AutoRenewingPlan        *struct {
 			AutoRenewEnabled bool `json:"autoRenewEnabled"`
 		} `json:"autoRenewingPlan"`
 		OfferDetails *struct {

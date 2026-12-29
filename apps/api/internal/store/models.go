@@ -430,6 +430,8 @@ type SubscriptionEvent struct {
 	Source         string
 	EndsAt         *time.Time
 	At             time.Time
+	Paid           bool
+	Charge         *string
 }
 
 type SystemMarker struct {
@@ -438,9 +440,18 @@ type SystemMarker struct {
 }
 
 type TelegramAccount struct {
-	TelegramId int64
-	UserId     string
-	LinkedAt   time.Time
+	TelegramId      int64
+	UserId          string
+	LinkedAt        time.Time
+	BlockedAt       *time.Time
+	NotStarted      bool
+	ByNumber        bool
+	NewSignIn       bool
+	Premium         bool
+	GarmentAnalysis bool
+	MorningOutfit   bool
+	MorningMinute   int32
+	MorningCity     *string
 }
 
 type TelegramBot struct {
@@ -458,6 +469,34 @@ type TelegramBot struct {
 	TestChatId        *int64
 	TestChatName      *string
 	WebhookWorks      bool
+	SendAfter         *time.Time
+}
+
+type TelegramLink struct {
+	UserId        string
+	ID            string
+	FamilyId      string
+	StartHash     []byte
+	Language      string
+	OpenUntil     time.Time
+	TelegramId    *int64
+	CodeExpiresAt *time.Time
+	Attempts      int32
+}
+
+type TelegramNotice struct {
+	ID         int64
+	UserId     string
+	Kind       string
+	Key        string
+	Data       []byte
+	TelegramId *int64
+	State      string
+	Tries      int32
+	CreatedAt  time.Time
+	DueAt      time.Time
+	ExpiresAt  time.Time
+	EndedAt    *time.Time
 }
 
 type TelegramSignIn struct {

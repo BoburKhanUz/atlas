@@ -18,6 +18,7 @@ part 'app_features.g.dart';
 /// * [emailSignIn] - Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
 /// * [emailVerification] - Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 /// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+/// * [telegramNotifications] - A Telegram account can be linked in the profile and the bot sends notifications: the owner switched them on, and the bot is connected and its webhook works. Independent of telegramSignIn. Absent (older servers): off.
 @BuiltValue()
 abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The stylist chat takes new messages.
@@ -47,6 +48,10 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
   @BuiltValueField(wireName: r'buyingAdvisor')
   bool? get buyingAdvisor;
+
+  /// A Telegram account can be linked in the profile and the bot sends notifications: the owner switched them on, and the bot is connected and its webhook works. Independent of telegramSignIn. Absent (older servers): off.
+  @BuiltValueField(wireName: r'telegramNotifications')
+  bool? get telegramNotifications;
 
   AppFeatures._();
 
@@ -95,6 +100,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
       yield r'buyingAdvisor';
       yield serializers.serialize(object.buyingAdvisor, specifiedType: const FullType(bool));
     }
+    if (object.telegramNotifications != null) {
+      yield r'telegramNotifications';
+      yield serializers.serialize(object.telegramNotifications, specifiedType: const FullType(bool));
+    }
   }
 
   @override
@@ -141,6 +150,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
         case r'buyingAdvisor':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.buyingAdvisor = valueDes;
+          break;
+        case r'telegramNotifications':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.telegramNotifications = valueDes;
           break;
         default:
           unhandled.add(key);

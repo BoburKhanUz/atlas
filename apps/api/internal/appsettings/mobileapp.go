@@ -103,12 +103,15 @@ func validPolicyValue(key, value string) (valid, known bool) {
 	if valid, known := validBillingValue(key, value); known {
 		return valid, true
 	}
+	if slices.Contains(FeatureKeys, key) {
+		return value == "true" || value == "false", true
+	}
 	switch key {
 	case KeyLatestBuild:
 		return buildNumber.MatchString(value), true
 	case KeyReleaseNotes:
 		return validText(value, MaxReleaseNotes), true
-	case KeyMaintenanceEnabled, KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode, KeyFeatureBuyingAdvisor, KeyFeatureTelegramSignIn, KeyFeatureTelegramSignInIOS:
+	case KeyMaintenanceEnabled:
 		return value == "true" || value == "false", true
 	case KeyMaintenanceMessage:
 		return validText(value, MaxMaintenanceMessage), true

@@ -1032,6 +1032,9 @@ func TestClickPaysAnOrderOnce(t *testing.T) {
 	if e["tier"] != "premium" || e["state"] != "active" || e["source"] != "website" || e["plan"] != "monthly" {
 		t.Errorf("after the payment: %v", e)
 	}
+	if n := query[int](a, `SELECT count(*)::int FROM "SubscriptionEvent" WHERE paid AND kind = 'purchased'`); n != 1 {
+		t.Errorf("%d events say that a payment arrived, want 1", n)
+	}
 	endsNear(t, "Premium's end", e["endsAt"], time.Now().UTC().AddDate(0, 1, 0))
 	// Repeated: the same answer, nothing given twice.
 	if again := a.click(clickDone, clickForm("1", "1001", id, prepareID, "49000.00", "0", testClickSecret)); again.body["error"] != 0.0 || again.body["merchant_confirm_id"] != done.body["merchant_confirm_id"] {

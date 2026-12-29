@@ -165,11 +165,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		report, err := s.forecasts.Current(ctx, userID, *request.Lat, *request.Lon)
 		switch {
 		case err == nil:
-			conditions = &engine.Weather{
-				Temperature: &report.Temperature, FeelsLike: &report.FeelsLike, Condition: &report.Condition,
-				PrecipitationProbability: &report.PrecipitationProbability, Humidity: &report.Humidity,
-				WindSpeed: &report.WindSpeed, UVIndex: &report.UVIndex,
-			}
+			conditions = conditionsOf(report.Current)
 		case ctx.Err() != nil:
 			return Generated{}, fmt.Errorf("outfits: generate: %w", ctx.Err())
 		case errors.As(err, new(*weather.LimitedError)):
@@ -231,6 +227,15 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		s.record(ctx, userID, request.Occasion, len(generated.Outfits))
 	}
 	return generated, nil
+}
+
+// conditionsOf is the weather of a place as the engine reads it.
+func conditionsOf(w weather.Current) *engine.Weather {
+	return &engine.Weather{
+		Temperature: &w.Temperature, FeelsLike: &w.FeelsLike, Condition: &w.Condition,
+		PrecipitationProbability: &w.PrecipitationProbability, Humidity: &w.Humidity,
+		WindSpeed: &w.WindSpeed, UVIndex: &w.UVIndex,
+	}
 }
 
 // recordTimeout bounds the write of a generation's record: it runs inside

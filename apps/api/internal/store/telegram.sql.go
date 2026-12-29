@@ -57,6 +57,7 @@ ON CONFLICT (id) DO UPDATE SET
     "botId" = EXCLUDED."botId", username = EXCLUDED.username, name = EXCLUDED.name, token = EXCLUDED.token,
     "webhookSecretHash" = EXCLUDED."webhookSecretHash", "webhookSecret" = EXCLUDED."webhookSecret", "connectedAt" = atlas_now(),
     "webhookWorks" = true,
+    "sendAfter" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."sendAfter" END,
     "testCodeHash" = NULL, "testCodeExpiresAt" = NULL,
     "lastUpdateAt" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."lastUpdateAt" END,
     "testChatId" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."testChatId" END,
@@ -142,7 +143,7 @@ func (q *Queries) StartTelegramTest(ctx context.Context, arg StartTelegramTestPa
 }
 
 const telegramBot = `-- name: TelegramBot :one
-SELECT id, "botId", username, name, token, "webhookSecretHash", "webhookSecret", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName", "webhookWorks" FROM "TelegramBot" WHERE id = 1
+SELECT id, "botId", username, name, token, "webhookSecretHash", "webhookSecret", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName", "webhookWorks", "sendAfter" FROM "TelegramBot" WHERE id = 1
 `
 
 func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
@@ -163,6 +164,7 @@ func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
 		&i.TestChatId,
 		&i.TestChatName,
 		&i.WebhookWorks,
+		&i.SendAfter,
 	)
 	return i, err
 }

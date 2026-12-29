@@ -226,7 +226,14 @@ var routes = map[string]routeRule{
 	"POST /api/v1/profile/email/code":       {body: EmailCodeBody},
 	"POST /api/v1/profile/email/verify":     {body: EmailLinkVerifyBody},
 	"POST /api/v1/profile/password":         {body: PasswordChangeBody},
-	mediaRoute:                              {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
+
+	"GET /api/v1/profile/telegram":               {},
+	"DELETE /api/v1/profile/telegram":            {},
+	"POST /api/v1/profile/telegram/link":         {},
+	"POST /api/v1/profile/telegram/link/verify":  {body: TelegramLinkVerifyBody},
+	"PUT /api/v1/profile/telegram/notifications": {body: TelegramNotificationsBody},
+
+	mediaRoute: {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
 
 	"GET /api/v1/wardrobe/items":               {query: WardrobeListQuery},
 	"POST /api/v1/wardrobe/items":              {ai: true, request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
@@ -328,6 +335,7 @@ var routes = map[string]routeRule{
 	"PUT /api/admin/v1/telegram":                     {access: superAdminSession, body: AdminTelegramBody, versionExempt: true},
 	"POST /api/admin/v1/telegram/disconnect":         {access: superAdminSession, body: AdminCodeBody, versionExempt: true},
 	"PUT /api/admin/v1/telegram/sign-in":             {access: superAdminSession, body: AdminTelegramSignInBody, versionExempt: true},
+	"PUT /api/admin/v1/telegram/notifications":       {access: superAdminSession, body: AdminTelegramNotificationsBody, versionExempt: true},
 	"GET /api/admin/v1/telegram/webhook":             {access: adminSession, versionExempt: true},
 	"POST /api/admin/v1/telegram/test-link":          {access: superAdminSession, versionExempt: true},
 	"POST /api/admin/v1/telegram/test-message":       {access: superAdminSession, versionExempt: true},

@@ -836,3 +836,35 @@ func TestExpiredTelegramSignInsAreDeleted(t *testing.T) {
 		t.Errorf("attempts left: %s", got)
 	}
 }
+
+// So is an attempt to link a Telegram account in the profile; and what was
+// sent, or not sent, by the bot is kept a week for the count of the kinds.
+func TestTheBotsLinksAndNoticesAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	past, next := now.Add(-time.Millisecond), now.Add(time.Millisecond)
+	for _, id := range []string{"open", "open_over", "code", "code_over"} {
+		d.exec(`INSERT INTO "User" (id, email, name, "updatedAt") VALUES ($1, $1 || '@example.uz', 'N', now())`, id)
+	}
+	d.exec(`INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil", "telegramId", "codeExpiresAt")
+		SELECT id, id, id, sha256(id::bytea), 'uz', open, CASE WHEN code IS NOT NULL THEN 5 END, code
+		  FROM (VALUES ('open', $2::timestamp, NULL::timestamp), ('open_over', $3, NULL), ('code', $1, $2), ('code_over', $2, $3)) AS v (id, open, code)`, past, next, now)
+	week := now.Add(-7 * 24 * time.Hour)
+	d.exec(`INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt", state, "endedAt")
+		VALUES ('open', 'linked', 'old', $1, 'sent', $1), ('open', 'linked', 'new', $1, 'dropped', $2), ('open', 'linked', 'waiting', $1, 'waiting', NULL)`, week.Add(-time.Millisecond), week)
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.ExpiredTelegramLinks != 2 || report.OldTelegramNotices != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "TelegramLink"`); got != "code,open" {
+		t.Errorf("attempts left: %s", got)
+	}
+	if got := d.ids(`SELECT string_agg(key, ',' ORDER BY key) FROM "TelegramNotice"`); got != "new,waiting" {
+		t.Errorf("notices left: %s", got)
+	}
+}

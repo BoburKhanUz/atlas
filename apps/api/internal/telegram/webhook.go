@@ -59,7 +59,7 @@ const testPrefix = "test_"
 // TestLink is the address that opens the chat with the bot and starts it
 // with a test code.
 func TestLink(username, code string) string {
-	return "https://t.me/" + username + "?start=" + testPrefix + code
+	return BotLink(username) + "?start=" + testPrefix + code
 }
 
 // Limiter counts attempts (ratelimit.Limiter).
@@ -76,27 +76,30 @@ type Webhook struct {
 	support func(context.Context) (string, error)
 	// signInOn: signing in to the app through the bot is switched on.
 	signInOn func(context.Context) bool
-	queue    SignInQueue
-	log      *slog.Logger
+	// noticesOn: the notifications, and linking for them, are.
+	noticesOn func(context.Context) bool
+	queue     SignInQueue
+	log       *slog.Logger
 }
 
 // WebhookConfig is what a Webhook needs. Site is the site's public origin
 // and Support the support contact the bot names ("" for none). SignInOn says
-// whether signing in through the bot is switched on, and Queue takes the
-// messages of a sign-in.
+// whether signing in through the bot is switched on, NoticesOn whether its
+// notifications are, and Queue takes the messages that hold a code.
 type WebhookConfig struct {
-	Pool     *pgxpool.Pool
-	Limiter  Limiter
-	Site     string
-	Support  func(context.Context) (string, error)
-	SignInOn func(context.Context) bool
-	Queue    SignInQueue
-	Log      *slog.Logger
+	Pool      *pgxpool.Pool
+	Limiter   Limiter
+	Site      string
+	Support   func(context.Context) (string, error)
+	SignInOn  func(context.Context) bool
+	NoticesOn func(context.Context) bool
+	Queue     SignInQueue
+	Log       *slog.Logger
 }
 
 // NewWebhook is a Webhook.
 func NewWebhook(cfg WebhookConfig) *Webhook {
-	return &Webhook{pool: cfg.Pool, limiter: cfg.Limiter, site: cfg.Site, support: cfg.Support, signInOn: cfg.SignInOn, queue: cfg.Queue, log: cfg.Log}
+	return &Webhook{pool: cfg.Pool, limiter: cfg.Limiter, site: cfg.Site, support: cfg.Support, signInOn: cfg.SignInOn, noticesOn: cfg.NoticesOn, queue: cfg.Queue, log: cfg.Log}
 }
 
 // The parts of an update the bot reads.
@@ -175,7 +178,8 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 		w.log.WarnContext(ctx, "telegram: an update that cannot be read was dropped", "bytes", len(body))
 		return nil, nil
 	}
-	answer := u.Message != nil && private(u.Message)
+	written := u.Message != nil && private(u.Message)
+	answer := written
 	if answer {
 		// Counted before the transaction: the limiter has its own.
 		decision, err := w.limiter.Take(ctx, AnswersPerChat.For(strconv.FormatInt(u.Message.Chat.ID, 10)))
@@ -213,25 +217,42 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 		if err := q.TouchTelegramBot(ctx, botID); err != nil {
 			return fmt.Errorf("note the update's time: %w", err)
 		}
-		switch {
-		case answer:
-			if code, ok := testCode(u.Message.Text); ok {
-				text, err = linkTestChat(ctx, q, botID, u.Message, code)
-				return err
-			}
-			if signIn != nil {
-				var known bool
-				if said, known, err = w.take(ctx, tx, signIn); err != nil || !known {
+		if err := func() error {
+			switch {
+			case answer:
+				if code, ok := testCode(u.Message.Text); ok {
+					text, err = linkTestChat(ctx, q, botID, u.Message, code)
 					return err
 				}
-				// Nothing said here: a job says it.
-				text, answer = said.text, said.text != i18n.Text{}
+				if signIn != nil {
+					var known bool
+					if said, known, err = w.take(ctx, tx, signIn); err != nil || !known {
+						return err
+					}
+					// Nothing said here: a job says it.
+					text, answer = said.text, said.text != i18n.Text{}
+				}
+			case u.Member != nil && (u.Member.New.Status == "kicked" || u.Member.New.Status == "left"):
+				// The user blocked the bot: a test message would not arrive.
+				if _, err := q.ClearTelegramTestChat(ctx, store.ClearTelegramTestChatParams{BotID: botID, ChatID: &u.Member.Chat.ID}); err != nil {
+					return fmt.Errorf("clear the test chat: %w", err)
+				}
+				if err := q.MarkTelegramBlocked(ctx, store.MarkTelegramBlockedParams{TelegramID: u.Member.Chat.ID}); err != nil {
+					return fmt.Errorf("note that the bot is blocked: %w", err)
+				}
+			case u.Member != nil && u.Member.New.Status == "member":
+				if err := q.UnmarkTelegramBlocked(ctx, u.Member.Chat.ID); err != nil {
+					return fmt.Errorf("note that the bot is not blocked: %w", err)
+				}
 			}
-		case u.Member != nil && (u.Member.New.Status == "kicked" || u.Member.New.Status == "left"):
-			// The user blocked the bot: a test message would not arrive.
-			if _, err := q.ClearTelegramTestChat(ctx, store.ClearTelegramTestChatParams{BotID: botID, ChatID: &u.Member.Chat.ID}); err != nil {
-				return fmt.Errorf("clear the test chat: %w", err)
-			}
+			return nil
+		}(); err != nil || !written {
+			return err
+		}
+		// Whoever writes to the bot has not blocked it. Last: the attempt's
+		// row is taken before the Telegram account's, as in the profile.
+		if err := q.UnmarkTelegramBlocked(ctx, u.Message.From.ID); err != nil {
+			return fmt.Errorf("note that the bot is not blocked: %w", err)
 		}
 		return nil
 	})

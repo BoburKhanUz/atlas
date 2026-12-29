@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/choice_sheet.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -214,82 +215,16 @@ class ReminderSetting extends ConsumerWidget {
   Future<void> _chooseTime(BuildContext context, WidgetRef ref) async {
     unawaited(HapticFeedback.selectionClick());
     final current = ref.read(reminderControllerProvider).settings.time;
-    final chosen = await showModalBottomSheet<ReminderTime>(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.palette.surface,
-      barrierColor: context.palette.scrim,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (context) => _TimeSheet(current: current),
+    final chosen = await showChoiceSheet(
+      context,
+      title: context.l10n.reminderTimeTitle,
+      choices: ReminderTime.choices,
+      current: current,
+      label: (t) => t.label,
+      sheetKey: const Key('reminder.timeSheet'),
+      keyOf: (t) => Key('reminder.time.${t.label}'),
     );
     // The screen can be gone meanwhile (the session ended while the sheet was open).
     if (chosen != null && context.mounted) await ref.read(reminderControllerProvider.notifier).setTime(chosen);
-  }
-}
-
-class _TimeSheet extends StatelessWidget {
-  const _TimeSheet({required this.current});
-  final ReminderTime current;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-      child: Column(
-        key: const Key('reminder.timeSheet'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.xs),
-            child: Text(
-              context.l10n.reminderTimeTitle,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
-            ),
-          ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.md),
-              children: [
-                for (final t in ReminderTime.choices)
-                  Semantics(
-                    button: true,
-                    selected: t == current,
-                    label: t.label,
-                    excludeSemantics: true,
-                    child: InkWell(
-                      key: Key('reminder.time.${t.label}'),
-                      borderRadius: BorderRadius.circular(AtlasCards.inner),
-                      onTap: () => Navigator.of(context).pop(t),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 52),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                t.label,
-                                style: text.titleMedium?.copyWith(
-                                  fontWeight: t == current ? FontWeight.w800 : FontWeight.w600,
-                                  color: t == current ? context.palette.accent : context.palette.ink,
-                                ),
-                              ),
-                            ),
-                            if (t == current) LucideIcon(LucideGlyph.check, color: context.palette.accent),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

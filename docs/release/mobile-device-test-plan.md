@@ -97,6 +97,8 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | A57 | Sign-in through Telegram (TG2) | A server with a connected bot and "Telegram orqali kirish" on, a number without an account → the button → Telegram opens on the bot → "Start" → "Raqamni ulashish" → a code arrives; back in the app the steps and the code boxes wait → the code opens "Yana bir qadam". Again after signing out: the bot sends a code without asking for the number. Also on a phone without Telegram: the browser opens | NOT TESTED | NOT TESTED | |
 | A58 | Telegram, a number with an account (TG2) | An account made by SMS, a Telegram never used with it → after the bot's code the app says why one SMS is needed → its code signs in to the same account; next time no SMS. With "SMS orqali kirish" off: "SMS hozir ishlamayapti" and the way to the e-mail | NOT TESTED | NOT TESTED | |
 | A59 | Telegram, the app ended meanwhile (TG2) | While Telegram is in front, swipe the app away → open it → the same step is there and the code works; the same on the SMS code, with its countdown; after 15 minutes the first sign-in screen instead | NOT TESTED | NOT TESTED | |
+| A60 | Linking Telegram in the profile (TG3) | A server with a connected bot and the notifications on → Profile → "Telegram" → "Telegramni ulash" → Telegram opens on the bot → "Start" → a code arrives; swipe the app away and open it: the code step is there → the code links, and the bot says so. A second Lookly account with the same Telegram: "Bu Telegram band" | NOT TESTED | NOT TESTED | |
+| A61 | What the bot sends (TG3) | Morning outfit on, the time a few minutes ahead in half hours (05:00–12:00) → an outfit arrives; without shoes in the wardrobe none does. Block the bot, open the page: the notice; "Botni ochish" → "Start" → back: the notice is gone. "Uzish" → one last message, that it is unlinked, then none | NOT TESTED | NOT TESTED | |
 
 ## iOS
 
@@ -123,6 +125,7 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | I17 | Background removal (G4) | iOS 17+: add a garment on a plain and on a busy background → the preview shows it on a light background with a soft shadow, "Fonni olib tashlash" switched on; switching it off shows the original; upload either one → the wardrobe tile shows that version; it takes no more than a few seconds. A photo of a wall or a dark photo → the original, no switch, no error. iOS 16 or older (if a device is available) → the original, no switch, no message | NOT TESTED | |
 | I18 | Share an outfit (R2) | A55 on the iPhone; in the share sheet "Save Image" asks once with the photo-library text ("Lookly obraz rasmini Rasmlar (Photos) ilovasiga…") and the picture lands in Photos; deny → the sheet closes, no error | NOT TESTED | |
 | I19 | Sign-in through Telegram (TG2) | With "iPhone’da ham" on: A57–A59 on the iPhone, with Telegram installed and without it (Safari opens); off: no Telegram button | NOT TESTED | |
+| I20 | The profile's Telegram (TG3) | A60 and A61 on the iPhone, with Telegram installed and without it (Safari opens) | NOT TESTED | |
 
 ## Sign-off
 

@@ -406,9 +406,13 @@ void main() {
           'TELEGRAM_SIGN_IN_EXPIRED',
           'TELEGRAM_PROOF_REQUIRED',
           'TELEGRAM_NOT_LINKED',
+          'TELEGRAM_LINK_EXPIRED',
+          'TELEGRAM_ALREADY_LINKED',
+          'TELEGRAM_IN_USE',
+          'TELEGRAM_LAST_SIGN_IN',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 55); // 54 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 59); // 58 contract codes + unknown_default_open_api
     });
   });
 }

@@ -199,12 +199,7 @@ class TelegramSignIn extends Notifier<TelegramSignInState> {
   Future<void> open() async {
     final attempt = state.attempt;
     if (attempt == null) return;
-    var opened = false;
-    try {
-      opened = await ref.read(linkLauncherProvider)(attempt.url);
-    } on Object catch (e) {
-      AppLog.info('Telegram not opened (${e.runtimeType})');
-    }
+    final opened = await openLink(ref.read(linkLauncherProvider), attempt.url);
     if (!ref.mounted || state.attempt?.id != attempt.id || state.notOpened == !opened) return;
     state = TelegramSignInState(attempt: state.attempt, step: state.step, busy: state.busy, notOpened: !opened);
   }

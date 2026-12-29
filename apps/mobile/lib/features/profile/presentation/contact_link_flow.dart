@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/contact_code/contact_channel.dart';
 import '../../../core/contact_code/contact_code_flow.dart';
 import '../../../core/l10n/l10n.dart';
@@ -62,6 +64,9 @@ class ContactLinkFlow extends ContactCodeFlow {
   /// it cannot be read (it then loads again). The notifier is read afresh
   /// after the wait, as it is rebuilt when the user or the session changes.
   Future<ProfileData?> _readProfile() async {
+    // A new number unlinks Telegram, and so may an address confirmed for the
+    // first time.
+    unawaited(ref.read(telegramLinkProvider.notifier).readAnew());
     try {
       final profile = await ref.read(profileRepositoryProvider).get();
       if (ref.mounted) ref.read(profileProvider.notifier).replace(profile);

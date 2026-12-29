@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/logging/app_log.dart';
+import '../../../core/links/telegram_url.dart';
+import '../../../core/session/attempt_store.dart';
 import '../../../core/session/token_store.dart';
 
 /// Where a sign-in through Telegram stands. The first three are of an attempt
@@ -33,7 +34,7 @@ enum TelegramStep {
 /// server that this app started it; [url] opens it in the bot. Neither is
 /// ever shown or logged, and [toString] has neither.
 @immutable
-class TelegramAttempt {
+class TelegramAttempt implements StoredAttempt {
   const TelegramAttempt({
     required this.id,
     required this.secret,
@@ -48,7 +49,7 @@ class TelegramAttempt {
   final String secret;
   final Uri url;
 
-  /// After this the server has forgotten it.
+  @override
   final DateTime deadline;
   final TelegramStep step;
 
@@ -72,12 +73,12 @@ class TelegramAttempt {
   /// [text] as the bot's link for the attempt [id]; null when it is not
   /// `https://t.me/<bot>?start=<id>`, the only kind the app opens.
   static Uri? botLink(String text, {required String id}) {
-    final url = Uri.tryParse(text);
-    if (url == null || !url.isScheme('https') || url.host != 't.me' || url.port != 443) return null;
-    final start = url.queryParametersAll['start'];
-    return url.userInfo.isEmpty && start?.length == 1 && start!.single == id ? url : null;
+    final url = telegramUrl(text);
+    final start = url?.queryParametersAll['start'];
+    return start?.length == 1 && start!.single == id ? url : null;
   }
 
+  @override
   String encode() => jsonEncode({
     'attemptId': id,
     'secret': secret,
@@ -124,50 +125,17 @@ class TelegramAttempt {
   String toString() => 'TelegramAttempt(${step.name})';
 }
 
-/// Keeps the attempt that is under way in the app's secure storage: the phone
-/// may end the app while the user is in Telegram. A storage that does not
-/// work costs only that. Reads and writes run in the order they were asked
-/// for, so a removal is never overtaken by an earlier write.
+/// Keeps the attempt that is under way in the app's secure storage.
 class TelegramAttemptStore {
-  TelegramAttemptStore(this._kv);
-  final SecureKeyValueStore _kv;
+  TelegramAttemptStore(SecureKeyValueStore kv) : _store = AttemptStore(kv, decode: TelegramAttempt.decode);
+  final AttemptStore<TelegramAttempt> _store;
 
   static const _entry = 'atlas.telegram.signin.v1';
-  static const _patience = Duration(seconds: 5);
-
-  /// No attempt lasts longer: a deadline further ahead means that the phone's
-  /// clock was set back.
-  static const _longest = Duration(hours: 1);
-
-  Future<void> _last = Future.value();
 
   /// The attempt whose deadline is after [now]; anything else is removed.
-  Future<TelegramAttempt?> read(DateTime now) => _next('read', () async {
-    final raw = await _kv.read(_entry).timeout(_patience);
-    if (raw == null) return null;
-    final attempt = TelegramAttempt.decode(raw);
-    if (attempt != null && attempt.deadline.isAfter(now) && attempt.deadline.difference(now) <= _longest) {
-      return attempt;
-    }
-    await _kv.delete(_entry).timeout(_patience);
-    return null;
-  });
+  Future<TelegramAttempt?> read(DateTime now) => _store.read(_entry, now);
 
-  Future<void> save(TelegramAttempt attempt) =>
-      _next('saved', () => _kv.write(_entry, attempt.encode()).timeout(_patience));
+  Future<void> save(TelegramAttempt attempt) => _store.save(_entry, attempt);
 
-  Future<void> remove() => _next('removed', () => _kv.delete(_entry).timeout(_patience));
-
-  Future<T?> _next<T>(String what, Future<T?> Function() op) {
-    final done = _last.then<T?>((_) async {
-      try {
-        return await op();
-      } on Object catch (e) {
-        AppLog.warn('Telegram sign-in not $what (${e.runtimeType})');
-        return null;
-      }
-    });
-    _last = done;
-    return done;
-  }
+  Future<void> remove() => _store.remove(_entry);
 }

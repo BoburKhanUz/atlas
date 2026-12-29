@@ -27,7 +27,8 @@ been the only implementation since B7.6.
   transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
   in id order by `session.LockUserFamilies`). A password change while signed in (B9,
   `docs/plan/B9-email.md`) does the same with the reason `password_change`, except for the
-  caller's own family, which stays signed in. The first
+  caller's own family, which stays signed in. Each of the three also removes a Telegram account linked
+  in the profile (TG3): a session that ends may have linked it. The first
   confirmation of an address on an account whose address nobody had confirmed (AU,
   `docs/plan/AU-one-sign-in.md`) ends them with the reason `email_confirmed`: a sign-in with an
   e-mailed code ends all of them, before it makes its own; a confirmation in the profile
@@ -252,6 +253,10 @@ link, the number and the block are read again under the row's; when they changed
 transaction is rolled back and run again, three times at most (`SESSION_BUSY` after that). Whoever
 changes the number (`VerifyLink`, `secureForOwner`) holds the same row and removes the link there.
 What an older server leaves behind is in the plan ("Rolling the server back").
+
+Linking and unlinking in the profile (`telegramlink.go`, TG3) end no session: they lock the account's
+row `FOR UPDATE`, then its attempt (`TelegramLink`), then `TelegramAccount`. The bot's webhook takes no
+account's row; it touches the attempt first and `TelegramAccount` last, the same order.
 
 ## Operations
 

@@ -386,7 +386,14 @@ export type AdminTelegramBot = {
 /** Signing in to the app through the bot: the switches, whether the bot works, and how many accounts are linked. */
 export type AdminTelegramSignIn = { enabled: boolean; ios: boolean; working: boolean; linkedAccounts: number }
 
-export type AdminTelegram = { available: boolean; bot: AdminTelegramBot | null; signIn: AdminTelegramSignIn }
+/** The bot's notifications to the users who linked their Telegram; blockedAccounts of them blocked the bot. */
+export type AdminTelegramNotifications = {
+  enabled: boolean
+  kinds: { newSignIn: boolean; premium: boolean; morningOutfit: boolean; garmentAnalysis: boolean }
+  blockedAccounts: number
+}
+
+export type AdminTelegram = { available: boolean; bot: AdminTelegramBot | null; signIn: AdminTelegramSignIn; notifications: AdminTelegramNotifications }
 
 /** How Telegram sees the bot's webhook, asked from Telegram. */
 export type AdminTelegramWebhook = {

@@ -4,6 +4,7 @@ import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_session.dart';
 import 'screens_app.dart';
 
 /// A main screen of the app: its name, whether it is seen signed in, and
@@ -58,6 +59,28 @@ final mainScreens = <MainScreen>[
     signedIn: false,
     open: (a) => a.openTelegramRefused('TELEGRAM_NOT_LINKED', smsOn: false),
   ),
+  // TG3: the profile's Telegram.
+  (name: 'telegram_none', signedIn: true, open: (a) => a.openTelegram(profileTelegramJson())),
+  (name: 'telegram_link_code', signedIn: true, open: (a) => a.openTelegramLinking()),
+  (name: 'telegram_link_in_use', signedIn: true, open: (a) => a.openTelegramLinking('TELEGRAM_IN_USE')),
+  (
+    name: 'telegram_linked',
+    signedIn: true,
+    open: (a) => a.openTelegram(
+      profileTelegramJson(settings: telegramNoticesJson(morningOutfit: true, morningCity: 'tashkent')),
+    ),
+  ),
+  (
+    name: 'telegram_blocked',
+    signedIn: true,
+    open: (a) => a.openTelegram(profileTelegramJson(settings: telegramNoticesJson(), blocked: true)),
+  ),
+  (
+    name: 'telegram_only_way_in',
+    signedIn: true,
+    open: (a) => a.openTelegram(profileTelegramJson(settings: telegramNoticesJson(), canUnlink: false)),
+  ),
+  (name: 'telegram_unlink', signedIn: true, open: (a) => a.openTelegramUnlink()),
   (name: 'telegram_over', signedIn: false, open: (a) => a.openTelegramRefused('TELEGRAM_SIGN_IN_EXPIRED')),
 ];
 

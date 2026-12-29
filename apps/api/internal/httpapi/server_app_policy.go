@@ -66,9 +66,11 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// Signing in through the Telegram bot (TG2): the switches and a bot that
 	// works.
 	telegramSignIn := s.telegramSignInOn(ctx)
+	telegramNotifications := s.telegramNoticesOn(ctx)
 	body.Features = &contract.AppFeatures{
 		Stylist: !p.Features.StylistOff, ColorProfile: p.Features.ColorProfileOn, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
 		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor, TelegramSignIn: &telegramSignIn,
+		TelegramNotifications: &telegramNotifications,
 	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {

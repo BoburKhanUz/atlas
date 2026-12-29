@@ -12,7 +12,7 @@ type Status = {
   worker: { state: State; leaderUntil: string | null; beatAt: string | null }
   storage: { state: State; checkMs: number | null; checkedAt: string }
   openai: { state: State; calls: number; failed: number; medianMs: number | null }
-  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads' | 'stylist_end_abandoned_answers' | 'telegram_webhook_check'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
+  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads' | 'stylist_end_abandoned_answers' | 'telegram_webhook_check' | 'telegram_notices'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
   queue: { waiting: number; retrying: number; failed24h: number }
   versions: { server: string; schema: number; minAppVersion: string | null; android: string | null; ios: string | null }
   appPolicy: { state: State; policy: 'ok' | 'stale' | 'unavailable'; since: string | null; invalidKeys: string[] }
@@ -26,6 +26,7 @@ const JOB: Record<Status['jobs'][number]['kind'], string> = {
   wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
   stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
   telegram_webhook_check: 'Telegram bot aloqasini tekshirish',
+  telegram_notices: 'Telegram bildirishnomalarini yuborish',
 }
 const isStatus = (url: string) => new URL(url).pathname === '/api/admin/v1/status'
 
@@ -46,6 +47,7 @@ function sample(real: Status): Status {
       { kind: 'wardrobe_remove_rejected_uploads', intervalMinutes: 60, lastSuccessAt: '2026-12-05T10:05:00Z', state: 'ok' },
       { kind: 'stylist_end_abandoned_answers', intervalMinutes: 5, lastSuccessAt: '2026-12-05T10:08:00Z', state: 'ok' },
       { kind: 'telegram_webhook_check', intervalMinutes: 5, lastSuccessAt: '2026-12-05T10:26:00Z', state: 'ok' },
+      { kind: 'telegram_notices', intervalMinutes: 1, lastSuccessAt: '2026-12-05T10:29:00Z', state: 'ok' },
     ],
     queue: { waiting: 3, retrying: 1, failed24h: 1250 },
     versions: { server: '1.4.0', schema: 42, minAppVersion: null, android: '1.1.0', ios: null },
@@ -133,6 +135,7 @@ test.describe('admin system status', () => {
       'Kiyim deb tanilmagan rasmlarni o‘chirishHar 1 soatda05.12.2026 15:05Ishlayapti',
       'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlashHar 5 daqiqada05.12.2026 15:08Ishlayapti',
       'Telegram bot aloqasini tekshirishHar 5 daqiqada05.12.2026 15:26Ishlayapti',
+      'Telegram bildirishnomalarini yuborishHar 1 daqiqada05.12.2026 15:29Ishlayapti',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])

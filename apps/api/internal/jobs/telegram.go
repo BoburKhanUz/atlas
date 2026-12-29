@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"lookly/internal/notices"
 	"lookly/internal/telegram"
 )
 
@@ -23,6 +24,17 @@ const (
 	// bot's webhook works (and once at every start).
 	TelegramCheckInterval    = 5 * time.Minute
 	telegramCheckMaxAttempts = 3
+
+	// TelegramLinkQueue is of the codes that link an account in the profile
+	// (TG3). A worker released before them would take such a job from
+	// TelegramQueue for a sign-in that is over, and the code would be lost.
+	TelegramLinkQueue = "telegram_link"
+
+	// NoticesQueue is the notifications' own: a run may take most of its
+	// minute, and holds up no code of a sign-in.
+	NoticesQueue = "telegram_notices"
+	// TelegramNoticesInterval is how often what is due is found and sent.
+	TelegramNoticesInterval = time.Minute
 
 	// telegramSignInMaxAttempts bounds the attempts at one message: River's
 	// backoff puts the fourth about two minutes after the first, inside the
@@ -102,9 +114,41 @@ func (w *telegramCheckWorker) Timeout(*river.Job[TelegramCheckArgs]) time.Durati
 	return 30 * time.Second
 }
 
+// TelegramNotifier sends the bot's notifications (*notices.Service).
+type TelegramNotifier interface {
+	Run(ctx context.Context) error
+}
+
+// TelegramNoticesArgs is one run of the bot's notifications (TG3 design).
+type TelegramNoticesArgs struct{}
+
+// Kind names the job in River's tables.
+func (TelegramNoticesArgs) Kind() string { return "telegram_notices" }
+
+type telegramNoticesWorker struct {
+	river.WorkerDefaults[TelegramNoticesArgs]
+	notifier TelegramNotifier
+}
+
+// Work is one run. It is not tried again: the next minute's run goes on.
+func (w *telegramNoticesWorker) Work(ctx context.Context, _ *river.Job[TelegramNoticesArgs]) error {
+	return w.notifier.Run(ctx)
+}
+
+// Timeout bounds one run (River cancels it after this): it picks messages
+// for notices.RunTime, and the last ones end after it.
+func (w *telegramNoticesWorker) Timeout(*river.Job[TelegramNoticesArgs]) time.Duration {
+	return notices.RunTime + 45*time.Second
+}
+
 // TelegramSignInTx queues, inside tx, a message of the sign-in attempt whose
 // row is id: the job exists if and only if tx commits.
 func (q *Queue) TelegramSignInTx(ctx context.Context, tx pgx.Tx, id string, step telegram.Step) error {
-	_, err := q.client.InsertTx(ctx, tx, TelegramSignInArgs{AttemptID: id, Step: step}, nil)
+	args := TelegramSignInArgs{AttemptID: id, Step: step}
+	opts := args.InsertOpts()
+	if step == telegram.StepLink {
+		opts.Queue = TelegramLinkQueue
+	}
+	_, err := q.client.InsertTx(ctx, tx, args, &opts)
 	return explain(err)
 }

@@ -108,6 +108,21 @@ DELETE FROM "TelegramSignIn" WHERE id IN (
     SELECT id FROM "TelegramSignIn" WHERE coalesce("provenUntil", "codeExpiresAt", "openUntil") <= atlas_now()
      FOR UPDATE SKIP LOCKED);
 
+-- name: DeleteExpiredTelegramLinks :execrows
+-- Attempts to link a Telegram account in the profile, once they expired
+-- (TG3). One in use is skipped. No index: the table holds about an hour of
+-- attempts.
+DELETE FROM "TelegramLink" WHERE "userId" IN (
+    SELECT "userId" FROM "TelegramLink" WHERE coalesce("codeExpiresAt", "openUntil") <= atlas_now()
+     FOR UPDATE SKIP LOCKED);
+
+-- name: DeleteOldTelegramNotices :execrows
+-- The bot's messages a week after they ended (TG3): by then nothing they
+-- were about can come up again.
+DELETE FROM "TelegramNotice" WHERE id IN (
+    SELECT id FROM "TelegramNotice" WHERE "endedAt" < atlas_now() - interval '7 days'
+     FOR UPDATE SKIP LOCKED);
+
 -- name: DeleteOldTelegramUpdates :execrows
 -- The numbers of the updates of the Telegram bot after two days: Telegram
 -- keeps an update it could not deliver for one, so none comes again later.

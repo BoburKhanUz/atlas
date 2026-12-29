@@ -78,6 +78,32 @@ var (
 		"Вход через Telegram сейчас недоступен. Выберите в приложении другой способ входа.")
 )
 
+// Linking a Telegram account in the profile (link.go).
+var (
+	// textLinkCode: the warning comes first, as in textCode; who gives this
+	// code away lets another person's account write to them, and be theirs.
+	textLinkCode = i18n.T(
+		"Bu kodni hech kimga aytmang. U shu Telegramni Lookly hisobiga ulaydi, keyin bu Telegram o‘sha hisobga kira oladi. Kodni faqat o‘zingizning Lookly ilovangizga yozing.\n\nUlash kodi: %s\n\nKod 5 daqiqa amal qiladi. Ulashni o‘zingiz boshlamagan bo‘lsangiz, bu xabarga e’tibor bermang.",
+		"Never tell anyone this code. It links this Telegram to a Lookly account, and this Telegram can then sign in to that account. Type it only in your own Lookly app.\n\nLinking code: %s\n\nThe code works for 5 minutes. If you did not start linking yourself, ignore this message.",
+		"Никому не сообщайте этот код. Он привязывает этот Telegram к аккаунту Lookly, и потом с этого Telegram можно входить в тот аккаунт. Введите код только в своём приложении Lookly.\n\nКод привязки: %s\n\nКод действует 5 минут. Если вы не начинали привязку сами, не обращайте внимания на это сообщение.")
+	textLinkCodeSent = i18n.T(
+		"Kod yuborilgan: yuqoridagi xabarga qarang va uni Lookly ilovasiga yozing. Kod kelmagan yoki eskirgan bo‘lsa, ilovada Telegramni qaytadan ulang.",
+		"The code has been sent: see the message above and type it in the Lookly app. If it did not come or has expired, start linking Telegram again in the app.",
+		"Код отправлен: посмотрите сообщение выше и введите его в приложении Lookly. Если код не пришёл или устарел, начните привязку Telegram в приложении заново.")
+	textProfileLinkOver = i18n.T(
+		"Bu ulash havolasi endi amal qilmaydi. Lookly ilovasida Telegramni qaytadan ulang.",
+		"This link is no longer valid. Start linking Telegram again in the Lookly app.",
+		"Эта ссылка для привязки больше не действует. Начните привязку Telegram в приложении Lookly заново.")
+	textTooManyLinkCodes = i18n.T(
+		"Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring.",
+		"Too many codes were asked for today. Try again tomorrow.",
+		"Сегодня запрошено слишком много кодов. Попробуйте завтра.")
+	textLinkingOff = i18n.T(
+		"Telegramni ulash hozircha ishlamayapti. Keyinroq urinib ko‘ring.",
+		"Linking Telegram is not available right now. Please try later.",
+		"Привязка Telegram сейчас недоступна. Попробуйте позже.")
+)
+
 type command struct{ name, text string }
 
 type presentation struct {

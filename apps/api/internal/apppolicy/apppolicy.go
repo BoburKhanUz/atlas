@@ -157,6 +157,18 @@ func (c *Cache) TelegramSignInOn(ctx context.Context) bool {
 	return c.Current(ctx).Policy.Features.TelegramSignInOn
 }
 
+// TelegramNotificationsOn says whether the bot's notifications, and linking
+// a Telegram account for them, are switched on (TG3), and TelegramNotices
+// which kinds are sent. Off while no policy could be read.
+func (c *Cache) TelegramNotificationsOn(ctx context.Context) bool {
+	return c.Current(ctx).Policy.Features.TelegramNotificationsOn
+}
+
+// TelegramNotices are the kinds of message the bot sends now.
+func (c *Cache) TelegramNotices(ctx context.Context) appsettings.TelegramKinds {
+	return c.Current(ctx).Policy.Features.NoticesSent()
+}
+
 // StylistAllowed says whether the owner left the stylist on (P1.4): the
 // worker reads it before preparing an answer (B12 part 2).
 func (c *Cache) StylistAllowed(ctx context.Context) bool {

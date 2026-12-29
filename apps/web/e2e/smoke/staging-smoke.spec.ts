@@ -85,10 +85,13 @@ test.describe('staging smoke', () => {
         await expect
           .poll(
             async () => {
-              if ((await request.get(`/api/v1/wardrobe/items/${upload.id}`, { headers: auth })).status() === 200) return (outcome = 'item')
+              const isItem = async () => (await request.get(`/api/v1/wardrobe/items/${upload.id}`, { headers: auth })).status() === 200
+              if (await isItem()) return (outcome = 'item')
               const list = (await (await request.get('/api/v1/wardrobe/uploads', { headers: auth })).json()) as { uploads: Array<{ id: string; state: string; reason: string | null }> }
               const mine = list.uploads.find((u) => u.id === upload.id)
-              return (outcome = mine ? (mine.reason ? `${mine.state}: ${mine.reason}` : mine.state) : 'gone')
+              if (mine) return (outcome = mine.reason ? `${mine.state}: ${mine.reason}` : mine.state)
+              // Not in the list any more: it may have become an item between the two questions.
+              return (outcome = (await isItem()) ? 'item' : 'gone')
             },
             { message: `the analysis of ${g.synthetic}`, timeout: 60_000, intervals: [500, 1000, 2000] },
           )

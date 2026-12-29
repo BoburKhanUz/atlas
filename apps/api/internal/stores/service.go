@@ -239,6 +239,7 @@ func googleWord(sub GoogleSubscription, purchaseToken string, now time.Time, rev
 		Plan: plan, StartsAt: sub.StartTime, EndsAt: item.ExpiryTime, StoreState: sub.SubscriptionState, SignedAt: now,
 		AutoRenew: item.AutoRenewingPlan != nil && item.AutoRenewingPlan.AutoRenewEnabled && sub.SubscriptionState == googleActive,
 		RevokedAt: revokedAt, Environment: subscriptions.Production,
+		Charge: item.LatestSuccessfulOrderID, InGrace: sub.SubscriptionState == googleInGrace,
 	}
 	if sub.TestPurchase != nil {
 		w.Environment = subscriptions.Sandbox
@@ -297,7 +298,7 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 		Source: subscriptions.AppStore, ExternalID: t.OriginalTransactionID, ProductID: t.ProductID, Plan: plan,
 		StartsAt: time.UnixMilli(start).UTC(), EndsAt: time.UnixMilli(t.ExpiresDate).UTC(),
 		StoreState: "transaction", SignedAt: time.UnixMilli(t.SignedDate).UTC(),
-		Environment: subscriptions.Production,
+		Environment: subscriptions.Production, Charge: t.TransactionID,
 	}
 	if t.Environment == appleSandbox {
 		w.Environment = subscriptions.Sandbox
@@ -311,6 +312,7 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 		// In the billing grace period Apple still gives access.
 		if renewal.GracePeriodExpiresDate > t.ExpiresDate {
 			w.EndsAt = time.UnixMilli(renewal.GracePeriodExpiresDate).UTC()
+			w.InGrace = true
 		}
 	}
 	if t.RevocationDate > 0 {

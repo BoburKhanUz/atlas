@@ -328,6 +328,9 @@ func (s *Service) ResetPasswordWithCode(ctx context.Context, email, code, newPas
 		if err := q.DeleteResetCodesOfUser(ctx, row.ID); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
 		}
+		if err := unlinkProfileTelegram(ctx, q, row.ID); err != nil {
+			return err
+		}
 		userID = row.ID
 		families, err = session.RevokeUserFamilies(ctx, tx, row.ID, t)
 		return err
@@ -422,6 +425,9 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, current
 		}
 		if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
+		}
+		if err := unlinkProfileTelegram(ctx, q, userID); err != nil {
+			return err
 		}
 		var kept bool
 		families, kept, err = session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonPasswordChange)

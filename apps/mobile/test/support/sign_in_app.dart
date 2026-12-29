@@ -56,7 +56,7 @@ Map<String, Object?> telegramStartJson([int n = 1]) => {
 };
 
 /// The version answer with these ways to sign in.
-Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool? telegramOn}) => {
+Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool? telegramOn, bool? noticesOn}) => {
   'minimumVersion': null,
   'features': {
     'stylist': true,
@@ -64,6 +64,7 @@ Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool?
     'smsSignIn': smsOn,
     'emailSignIn': ?emailOn,
     'telegramSignIn': ?telegramOn,
+    'telegramNotifications': ?noticesOn,
   },
 };
 

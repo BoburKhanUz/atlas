@@ -218,7 +218,7 @@ func TestASuperAdminConnectsTheTelegramBot(t *testing.T) {
 	p := newTelegramPanel(t, apiOptions{})
 	got := p.bot(http.MethodGet, "", nil)
 	p.is(got, http.StatusOK, "")
-	if s := string(bytes.TrimSpace(got.raw)); s != `{"available":true,"bot":null,"signIn":{"enabled":false,"ios":false,"linkedAccounts":0,"working":false}}` {
+	if s := string(bytes.TrimSpace(got.raw)); s != `{"available":true,"bot":null,"notifications":{"blockedAccounts":0,"enabled":false,"kinds":{"garmentAnalysis":false,"morningOutfit":false,"newSignIn":false,"premium":false}},"signIn":{"enabled":false,"ios":false,"linkedAccounts":0,"working":false}}` {
 		t.Fatalf("before: %s", s)
 	}
 
@@ -468,6 +468,8 @@ func TestWhoMayManageTheBot(t *testing.T) {
 		{http.MethodPost, "/test-link", nil},
 		{http.MethodPost, "/test-message", nil},
 		{http.MethodPut, "/sign-in", map[string]any{"enabled": true, "ios": true}},
+		{http.MethodPut, "/notifications", map[string]any{"enabled": false, "kinds": map[string]any{
+			"newSignIn": false, "premium": false, "morningOutfit": false, "garmentAnalysis": false}}},
 	}
 	for _, r := range routes {
 		wantError(t, p.botAs(helper, r.method, r.path, r.body), http.StatusForbidden, "FORBIDDEN", "")

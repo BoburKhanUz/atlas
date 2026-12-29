@@ -124,6 +124,16 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED = co
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED = const ErrorResponseCodeEnum._(
   'TELEGRAM_NOT_LINKED',
 );
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_LINK_EXPIRED = const ErrorResponseCodeEnum._(
+  'TELEGRAM_LINK_EXPIRED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_ALREADY_LINKED = const ErrorResponseCodeEnum._(
+  'TELEGRAM_ALREADY_LINKED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_IN_USE = const ErrorResponseCodeEnum._('TELEGRAM_IN_USE');
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_LAST_SIGN_IN = const ErrorResponseCodeEnum._(
+  'TELEGRAM_LAST_SIGN_IN',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -238,6 +248,14 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED;
     case 'TELEGRAM_NOT_LINKED':
       return _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED;
+    case 'TELEGRAM_LINK_EXPIRED':
+      return _$errorResponseCodeEnum_TELEGRAM_LINK_EXPIRED;
+    case 'TELEGRAM_ALREADY_LINKED':
+      return _$errorResponseCodeEnum_TELEGRAM_ALREADY_LINKED;
+    case 'TELEGRAM_IN_USE':
+      return _$errorResponseCodeEnum_TELEGRAM_IN_USE;
+    case 'TELEGRAM_LAST_SIGN_IN':
+      return _$errorResponseCodeEnum_TELEGRAM_LAST_SIGN_IN;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -301,6 +319,10 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_TELEGRAM_SIGN_IN_EXPIRED,
     _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED,
     _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED,
+    _$errorResponseCodeEnum_TELEGRAM_LINK_EXPIRED,
+    _$errorResponseCodeEnum_TELEGRAM_ALREADY_LINKED,
+    _$errorResponseCodeEnum_TELEGRAM_IN_USE,
+    _$errorResponseCodeEnum_TELEGRAM_LAST_SIGN_IN,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -363,6 +385,10 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'TELEGRAM_SIGN_IN_EXPIRED': 'TELEGRAM_SIGN_IN_EXPIRED',
     'TELEGRAM_PROOF_REQUIRED': 'TELEGRAM_PROOF_REQUIRED',
     'TELEGRAM_NOT_LINKED': 'TELEGRAM_NOT_LINKED',
+    'TELEGRAM_LINK_EXPIRED': 'TELEGRAM_LINK_EXPIRED',
+    'TELEGRAM_ALREADY_LINKED': 'TELEGRAM_ALREADY_LINKED',
+    'TELEGRAM_IN_USE': 'TELEGRAM_IN_USE',
+    'TELEGRAM_LAST_SIGN_IN': 'TELEGRAM_LAST_SIGN_IN',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -420,6 +446,10 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'TELEGRAM_SIGN_IN_EXPIRED': 'TELEGRAM_SIGN_IN_EXPIRED',
     'TELEGRAM_PROOF_REQUIRED': 'TELEGRAM_PROOF_REQUIRED',
     'TELEGRAM_NOT_LINKED': 'TELEGRAM_NOT_LINKED',
+    'TELEGRAM_LINK_EXPIRED': 'TELEGRAM_LINK_EXPIRED',
+    'TELEGRAM_ALREADY_LINKED': 'TELEGRAM_ALREADY_LINKED',
+    'TELEGRAM_IN_USE': 'TELEGRAM_IN_USE',
+    'TELEGRAM_LAST_SIGN_IN': 'TELEGRAM_LAST_SIGN_IN',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

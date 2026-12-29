@@ -222,26 +222,30 @@ class WeatherCard extends ConsumerWidget {
   };
 }
 
-/// The manual city list (no geocoding service), above the tab bar: a white
-/// sheet, the title, one row per city with the chosen one marked.
+/// Chooses the city of the app's weather.
 Future<void> showCityPicker(BuildContext context, WidgetRef ref) async {
   final s = ref.read(weatherControllerProvider);
   final chosen = s.source == LocationSource.city ? s.city?.id : null;
   // Read before the sheet opens: the card that opened it may be gone when a
   // city is picked (the weather arrived meanwhile and Home shows its tile).
   final controller = ref.read(weatherControllerProvider.notifier);
-  final city = await showModalBottomSheet<City>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: context.palette.surface,
-    barrierColor: context.palette.scrim,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (context) => _CityList(chosen: chosen),
-  );
+  final city = await pickCity(context, chosen: chosen);
   if (city != null) await controller.chooseCity(city);
 }
+
+/// The manual city list (no geocoding service), above the tab bar: a white
+/// sheet, the title, one row per city with the [chosen] id's marked. Null when
+/// it was closed without a choice.
+Future<City?> pickCity(BuildContext context, {String? chosen}) => showModalBottomSheet<City>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  backgroundColor: context.palette.surface,
+  barrierColor: context.palette.scrim,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  builder: (context) => _CityList(chosen: chosen),
+);
 
 class _CityList extends StatelessWidget {
   const _CityList({required this.chosen});
