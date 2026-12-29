@@ -3,8 +3,8 @@
 Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", then "bot
 ochilgan tayyor" and "Kodini tayyor qil"). TG1 is built on the branch `claude/telegram-bot`
 (started at `81346d0b`, ADR 0026); not merged, not deployed. TG2's server and
-admin switch are built on `claude/telegram-sign-in` (migration 00028, "TG2 design" below); its app
-part is not. TG3 and TG4 are not started.
+admin switch are built on `claude/telegram-sign-in` (migration 00028, "TG2 design" below), its app
+part on `claude/telegram-sign-in-app`; neither merged nor deployed. TG3 and TG4 are not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
@@ -326,6 +326,29 @@ a step and not a trigger in the database: a trigger could remove the link when t
 changes, but not see that somebody proved the number by SMS on a server that does not record it.
 `phoneProven` needs nothing: an account the older server did not secure is secured at its next
 SMS sign-in on the newer one, at worst once without need.
+
+### The app (built 2026-12-29 on `claude/telegram-sign-in-app`)
+
+- **The button** "Telegram orqali kirish" stands on the first sign-in screen, whichever that is:
+  under "yoki" on the number, or on the address while SMS is off. While Telegram is the only way
+  in, a screen of its own (`/telegram`) offers only it; the closed screen is for no way at all.
+- **The steps** are one page, `/telegram/code`: the bot's code with three short steps and
+  "Telegramni ochish"; why one SMS is needed; the SMS code in the SMS sign-in's look; "SMS hozir
+  ishlamayapti" with the way to the e-mail (`TELEGRAM_NOT_LINKED`); and "Qaytadan boshlang".
+- **Back** leaves the attempt and deletes it, except from the SMS code: there it goes to the
+  explanation, and no second SMS is asked for while the first still counts down.
+- **Opened links.** Only an `https://t.me/` link is ever opened. The phone's own opener is asked
+  directly and says when it could not, so neither Android's package queries nor iOS's list of
+  schemes is needed, and no new package.
+- **After the app was ended**, the step is shown again but Telegram is not opened by itself.
+- **When the secure storage does not work** the sign-in goes on; it is only not restored.
+- **Which switch was off:** on `FEATURE_DISABLED` from the SMS routes the version check is read
+  again: Telegram off, the attempt is left; otherwise, also when that check gives no answer, SMS
+  is said not to work.
+- **Tests against the real server:** `apps/mobile/test/integration/backend_telegram_sign_in_test.dart`
+  with the stand-in for Telegram (`apps/web/e2e/telegram-fake.mjs`, `telegram-connect.mjs`); like
+  the other tests there they are run by hand, not in CI. A real bot and a phone: the device test
+  plan's A57 to A59.
 
 ### Safer defaults chosen here (the owner can change them)
 
