@@ -436,6 +436,27 @@ type SystemMarker struct {
 	Value time.Time
 }
 
+type TelegramBot struct {
+	ID                int16
+	BotId             int64
+	Username          string
+	Name              string
+	Token             string
+	WebhookSecretHash []byte
+	ConnectedAt       time.Time
+	LastUpdateAt      *time.Time
+	TestCodeHash      []byte
+	TestCodeExpiresAt *time.Time
+	TestChatId        *int64
+	TestChatName      *string
+}
+
+type TelegramUpdate struct {
+	BotId      int64
+	UpdateId   int64
+	ReceivedAt time.Time
+}
+
 type User struct {
 	ID              string
 	Email           *string

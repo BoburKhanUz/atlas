@@ -148,3 +148,9 @@ output-options:
     - correctPurchaseCheck
     - retryPurchaseCheck
     - addPurchaseCheckToWardrobe
+    - getAdminTelegram
+    - putAdminTelegram
+    - disconnectAdminTelegram
+    - getAdminTelegramWebhook
+    - makeAdminTelegramTestLink
+    - sendAdminTelegramTestMessage

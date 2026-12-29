@@ -681,7 +681,11 @@
           "ai_report.reviewed",
           "user.subscription_viewed",
           "subscriptions.listed",
-          "user.premium_ended"
+          "user.premium_ended",
+          "telegram.connected",
+          "telegram.disconnected",
+          "telegram.test_link_made",
+          "telegram.test_message_sent"
         ],
         "description": "An action the audit log records."
       },
@@ -3243,7 +3247,8 @@
               "PURCHASE_IN_USE",
               "PAYMENT_UNAVAILABLE",
               "WARDROBE_TOO_SMALL",
-              "AI_CONSENT_REQUIRED"
+              "AI_CONSENT_REQUIRED",
+              "TELEGRAM_UNAVAILABLE"
             ],
             "type": "string"
           },
@@ -10845,6 +10850,189 @@
           }
         }
       },
+      "AdminTelegramBot": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The connected Telegram bot. The token is never in an answer.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{4,32}$",
+            "description": "Without the @."
+          },
+          "name": {
+            "type": "string"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUpdateAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Telegram last sent an update; null: none yet."
+          },
+          "testChat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the chat the test messages go to; null until a test link was opened in the bot."
+          }
+        },
+        "required": [
+          "username",
+          "name",
+          "connectedAt",
+          "lastUpdateAt",
+          "testChat"
+        ]
+      },
+      "AdminTelegram": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Telegram bot's state (docs/plan/TG-telegram-bot.md).",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether a bot can be connected: the server has a public https address Telegram can call."
+          },
+          "bot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminTelegramBot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while no bot is connected."
+          }
+        },
+        "required": [
+          "available",
+          "bot"
+        ]
+      },
+      "AdminTelegramConnectRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A bot's name and token, as BotFather gave them.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "pattern": "^@?[A-Za-z0-9_]{5,32}$",
+            "description": "The bot's username; a leading @ is dropped."
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The bot's token. Stored sealed; never given back, logged or audited."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once."
+          }
+        },
+        "required": [
+          "username",
+          "token",
+          "code"
+        ]
+      },
+      "AdminTelegramCodeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A confirmation with the authenticator.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "AdminTelegramWebhook": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How Telegram sees the bot's webhook.",
+        "properties": {
+          "tokenValid": {
+            "type": "boolean",
+            "description": "false: the token no longer works (revoked in BotFather, or sealed with a key the server no longer has); the bot must be connected again."
+          },
+          "ours": {
+            "type": "boolean",
+            "description": "false: the bot's updates go to another server (the same bot was connected there), or nowhere."
+          },
+          "pendingUpdates": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Updates waiting to be sent to the server."
+          },
+          "lastErrorAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Telegram last failed to deliver an update; it stays after later ones arrive."
+          },
+          "lastErrorMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Telegram's own words for that failure."
+          }
+        },
+        "required": [
+          "tokenValid",
+          "ours",
+          "pendingUpdates",
+          "lastErrorAt",
+          "lastErrorMessage"
+        ]
+      },
+      "AdminTelegramTestLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A link that makes the chat it is opened in the test chat.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "https://t.me/<bot>?start=...; works once, for ten minutes."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "AppLanguageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -11849,6 +12037,66 @@
             "description": "The checked garment's pattern; null clears it."
           }
         }
+      },
+      "TelegramUpdate": {
+        "type": "object",
+        "description": "An Update of Telegram's Bot API; the bot reads the message and my_chat_member members only.",
+        "properties": {
+          "update_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "update_id"
+        ]
+      },
+      "TelegramReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Empty, or a call of the Bot API (method and its parameters).",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "sendMessage"
+            ]
+          },
+          "chat_id": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "link_preview_options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "is_disabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "is_disabled"
+            ]
+          }
+        }
+      },
+      "TelegramRefusal": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Why an update was not taken.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
       }
     },
     "securitySchemes": {
@@ -14001,6 +14249,663 @@
           }
         ],
         "summary": "Save the AI budget",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram": {
+      "get": {
+        "description": "The connected bot, or none. Reads the server's own record; how Telegram sees the webhook is GET /api/admin/v1/telegram/webhook.",
+        "operationId": "getAdminTelegram",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "The state"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "The Telegram bot's state",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      },
+      "put": {
+        "description": "Connects the bot the token belongs to, in place of the one there (a new token of the same bot, or another bot). Telegram is asked whose the token is: a token it does not know, or another bot's than the username, is 400 and nothing is saved. Then the authenticator's code is checked, and the bot's command menu, description and webhook are set. 409 when the server has no public https address. A Super Admin's; an Admin is refused with 403. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "operationId": "putAdminTelegram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTelegramConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "Connected: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "x-error-codes": [
+              "TELEGRAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Connect the Telegram bot",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/disconnect": {
+      "post": {
+        "description": "Removes the bot, its token and its webhook. 409 when none is connected. A Super Admin's, with the authenticator's code. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "operationId": "disconnectAdminTelegram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTelegramCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "Disconnected: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Disconnect the Telegram bot",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/webhook": {
+      "get": {
+        "description": "Asks Telegram now. 409 when no bot is connected; limited to 120 an hour per admin (429).",
+        "operationId": "getAdminTelegramWebhook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegramWebhook"
+                }
+              }
+            },
+            "description": "What Telegram answered"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "x-error-codes": [
+              "TELEGRAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "How Telegram sees the bot's webhook",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/telegram/test-link": {
+      "post": {
+        "description": "A link that opens the bot; the chat that starts the bot with it receives the test messages from then on. It works once, for ten minutes, and ends the link made before. 409 when no bot is connected. A Super Admin's. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "operationId": "makeAdminTelegramTestLink",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegramTestLink"
+                }
+              }
+            },
+            "description": "The link"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Make a test link",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/test-message": {
+      "post": {
+        "description": "Sends a test message to the test chat. 409 when no bot is connected, no test chat is linked, the chat blocked the bot (it is unlinked then), or the token no longer works. A Super Admin's. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "operationId": "sendAdminTelegramTestMessage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Sent"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "x-error-codes": [
+              "TELEGRAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Send a test message",
         "tags": [
           "admin"
         ],
@@ -25541,6 +26446,69 @@
         }
       }
     },
+    "/api/v1/telegram/webhook": {
+      "post": {
+        "operationId": "telegramWebhook",
+        "tags": [
+          "telegram"
+        ],
+        "security": [],
+        "summary": "The Telegram bot's updates",
+        "description": "Where Telegram sends the connected bot's updates. Checked with the secret set with the webhook (the header X-Telegram-Bot-Api-Secret-Token, compared in constant time); without it 401, whatever the body. An update is handled once. The answer is empty or the call Telegram is to make in reply (a sendMessage). Served by hand.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Telegram-Bot-Api-Secret-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramReply"
+                }
+              }
+            },
+            "description": "Taken: {} or the call to make"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramRefusal"
+                }
+              }
+            },
+            "description": "Not from the connected bot's webhook"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramRefusal"
+                }
+              }
+            },
+            "description": "Not handled; Telegram sends it again"
+          }
+        }
+      }
+    },
     "/api/admin/v1/payments": {
       "get": {
         "operationId": "getAdminPayments",
@@ -27834,6 +28802,10 @@
     {
       "name": "payments",
       "description": "Callbacks of the payment providers and the stores (B11), each in its own protocol, never the error envelope. Not part of the mobile app's client."
+    },
+    {
+      "name": "telegram",
+      "description": "The Telegram bot's webhook"
     }
   ]
 }

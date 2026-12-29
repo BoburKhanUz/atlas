@@ -50,6 +50,7 @@ func New(server contract.StrictServerInterface, log *slog.Logger, gate *Gate) ht
 	if s, ok := server.(*Server); ok {
 		mediaHandler = http.HandlerFunc(s.serveMedia)
 		s.handPayments(hand)
+		s.handTelegram(hand)
 	}
 	return wrap(routed(mux, mediaHandler, hand, gate), log, func(r *http.Request) budget {
 		if _, pattern := hand.Handler(r); pattern != "" {

@@ -290,6 +290,10 @@ var routes = map[string]routeRule{
 	googleRTDNRoute:                     {access: public, versionExempt: true, maintenanceExempt: true},
 	appleNotifyRoute:                    {access: public, versionExempt: true, maintenanceExempt: true},
 
+	// The Telegram bot's updates (TG1): Telegram's secret is checked in the
+	// handler, before the body is read.
+	telegramWebhookRoute: {access: public, versionExempt: true, maintenanceExempt: true, bodyLimit: TelegramBodyLimit},
+
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile
 	// app: no route of it is refused to an old app version.
@@ -312,6 +316,12 @@ var routes = map[string]routeRule{
 	"PUT /api/admin/v1/settings/support":             {access: superAdminSession, body: AdminSupportSettingsBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/stores":              {access: superAdminSession, body: AdminStoreSettingsBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/ai-budget":           {access: superAdminSession, body: AdminAIBudgetSettingsBody, versionExempt: true},
+	"GET /api/admin/v1/telegram":                     {access: adminSession, versionExempt: true},
+	"PUT /api/admin/v1/telegram":                     {access: superAdminSession, body: AdminTelegramBody, versionExempt: true},
+	"POST /api/admin/v1/telegram/disconnect":         {access: superAdminSession, body: AdminCodeBody, versionExempt: true},
+	"GET /api/admin/v1/telegram/webhook":             {access: adminSession, versionExempt: true},
+	"POST /api/admin/v1/telegram/test-link":          {access: superAdminSession, versionExempt: true},
+	"POST /api/admin/v1/telegram/test-message":       {access: superAdminSession, versionExempt: true},
 	"PUT /api/admin/v1/settings/mobile-app":          {access: superAdminSession, body: AdminMobileAppSettingsBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/mobile-app/android":  {access: superAdminSession, body: AdminPlatformPolicyBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/mobile-app/ios":      {access: superAdminSession, body: AdminPlatformPolicyBody, versionExempt: true},

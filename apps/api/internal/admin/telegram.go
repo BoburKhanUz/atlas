@@ -1,0 +1,395 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"lookly/internal/apierr"
+	"lookly/internal/i18n"
+	"lookly/internal/ratelimit"
+	"lookly/internal/store"
+	"lookly/internal/telegram"
+)
+
+// The Telegram bot in Tizim sozlamalari (docs/plan/TG-telegram-bot.md, ADR
+// 0026): a Super Admin connects the bot with its username and token, sends
+// a test message, replaces the token and disconnects the bot; every admin
+// sees its state. The token is never given back, and is in no audit entry.
+
+// TelegramPerAdmin limits everything about the bot that calls Telegram or
+// changes something together: a stolen session gets few guesses at the
+// authenticator's code. Every attempt that reaches the service counts.
+var TelegramPerAdmin = ratelimit.Rule{Name: "admin-telegram:admin", Limit: 30, Window: time.Hour}
+
+// TelegramChecksPerAdmin limits the questions to Telegram about the webhook.
+var TelegramChecksPerAdmin = ratelimit.Rule{Name: "admin-telegram-check:admin", Limit: 120, Window: time.Hour}
+
+// The audit log's actions on the bot.
+const (
+	ActionTelegramConnected    = "telegram.connected"
+	ActionTelegramDisconnected = "telegram.disconnected"
+	ActionTelegramTestLink     = "telegram.test_link_made"
+	ActionTelegramTestSent     = "telegram.test_message_sent"
+)
+
+// Messages about the bot.
+var (
+	MsgTelegramUsername = i18n.T("Bot nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin",
+		"The bot's name must be 5–32 Latin letters, digits or _", "Имя бота должно состоять из 5–32 латинских букв, цифр или _")
+	MsgTelegramToken = i18n.T("Token noto‘g‘ri. Uni BotFather bergan ko‘rinishda to‘liq kiriting",
+		"The token is not valid. Enter it in full, as BotFather gave it", "Неверный токен. Введите его полностью, как его выдал BotFather")
+	MsgTelegramOtherBot = i18n.T("Bu token boshqa botniki: @%s",
+		"This token belongs to another bot: @%s", "Этот токен принадлежит другому боту: @%s")
+	MsgTelegramNoAddress = i18n.T("Serverning ommaviy https manzili sozlanmagan, shuning uchun botni ulab bo‘lmaydi",
+		"The server has no public https address, so the bot cannot be connected", "У сервера не настроен публичный https-адрес, поэтому бота нельзя подключить")
+	MsgTelegramNotConnected = i18n.T("Bot ulanmagan", "The bot is not connected", "Бот не подключён")
+	MsgTelegramNoTestChat   = i18n.T("Avval sinov chatini ulang: havolani oching va botda «Boshlash» tugmasini bosing",
+		"First link a test chat: open the link and press Start in the bot", "Сначала подключите тестовый чат: откройте ссылку и нажмите «Запустить» в боте")
+	MsgTelegramChatGone = i18n.T("Xabar yetib bormadi: sinov chatida bot bloklangan. Chatni qayta ulang",
+		"The message was not delivered: the bot is blocked in the test chat. Link the chat again", "Сообщение не доставлено: бот заблокирован в тестовом чате. Подключите чат заново")
+	MsgTelegramReconnect = i18n.T("Bot tokeni endi yaroqsiz. Botni yangi token bilan qayta ulang",
+		"The bot's token is no longer valid. Connect the bot again with a new token", "Токен бота больше не действует. Подключите бота заново с новым токеном")
+)
+
+// TelegramAPI is what the panel asks of Telegram (*telegram.Client).
+type TelegramAPI interface {
+	Me(ctx context.Context, token telegram.Token) (telegram.Bot, error)
+	Describe(ctx context.Context, token telegram.Token) error
+	SetWebhook(ctx context.Context, token telegram.Token, url, secret string) error
+	DeleteWebhook(ctx context.Context, token telegram.Token) error
+	Webhook(ctx context.Context, token telegram.Token) (telegram.WebhookInfo, error)
+	Send(ctx context.Context, token telegram.Token, chatID int64, text string) error
+}
+
+// Telegram manages the bot.
+type Telegram struct {
+	service *Service
+	limiter Limiter
+	codes   Codes
+	api     TelegramAPI
+	tokens  telegram.Tokens
+	webhook string
+	log     *slog.Logger
+}
+
+// TelegramConfig is what a Telegram needs. WebhookURL is the address
+// Telegram is to send the updates to (telegram.WebhookURL); "" when the
+// server has none Telegram could call: no bot can be connected then.
+type TelegramConfig struct {
+	Service    *Service
+	Limiter    Limiter
+	Codes      Codes
+	API        TelegramAPI
+	Tokens     telegram.Tokens
+	WebhookURL string
+	Log        *slog.Logger
+}
+
+// NewTelegram is a Telegram.
+func NewTelegram(cfg TelegramConfig) *Telegram {
+	return &Telegram{service: cfg.Service, limiter: cfg.Limiter, codes: cfg.Codes, api: cfg.API, tokens: cfg.Tokens, webhook: cfg.WebhookURL, log: cfg.Log}
+}
+
+// TelegramBot is the connected bot as the panel shows it.
+type TelegramBot struct {
+	Username, Name string
+	ConnectedAt    time.Time
+	LastUpdateAt   *time.Time
+	TestChat       *string
+}
+
+// TelegramState is the bot's state: Available says whether a bot can be
+// connected at all; Bot is nil while none is.
+type TelegramState struct {
+	Available bool
+	Bot       *TelegramBot
+}
+
+// State reads the bot's state.
+func (t *Telegram) State(ctx context.Context) (TelegramState, error) {
+	out := TelegramState{Available: t.webhook != ""}
+	row, err := store.New(t.service.pool).TelegramBot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return out, fmt.Errorf("read the bot: %w", err)
+	}
+	out.Bot = &TelegramBot{Username: row.Username, Name: row.Name, ConnectedAt: row.ConnectedAt, LastUpdateAt: row.LastUpdateAt, TestChat: row.TestChatName}
+	return out, nil
+}
+
+// Connect connects the bot the token belongs to, in place of the one there:
+// with a new token of the same bot, or with another bot. Telegram says whose
+// the token is; it must be the bot named. Then the Super Admin's
+// authenticator code is checked, the bot's menu and description are set,
+// and last its webhook, so that a call that fails leaves the bot that was
+// there working. All of it is in one transaction, which holds only the
+// admin's own row and the lock of such changes while Telegram answers; what
+// fails rolls back and leaves the code unused.
+func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken, code string) (TelegramState, error) {
+	if t.webhook == "" {
+		return TelegramState{}, apierr.With(apierr.Conflict, MsgTelegramNoAddress)
+	}
+	if err := take(ctx, t.limiter, TelegramPerAdmin.For(who.AdminID)); err != nil {
+		return TelegramState{}, err
+	}
+	token, ok := telegram.ParseToken(rawToken)
+	if !ok {
+		return TelegramState{}, wrongToken()
+	}
+	bot, err := t.api.Me(ctx, token)
+	if errors.Is(err, telegram.ErrToken) {
+		return TelegramState{}, wrongToken()
+	}
+	if err != nil {
+		return TelegramState{}, t.unavailable(ctx, err)
+	}
+	if !strings.EqualFold(bot.Username, username) {
+		message := MsgTelegramOtherBot.Format(bot.Username)
+		return TelegramState{}, apierr.Validation(message, apierr.Detail{Path: "username", Message: message})
+	}
+	secret, hash := telegram.NewSecret()
+	var before *store.TelegramBot
+	err = pgx.BeginTxFunc(ctx, t.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := t.lock(ctx, tx, q, who, code)
+		if err != nil {
+			return err
+		}
+		before = row
+		if err := t.api.Describe(ctx, token); err != nil {
+			return t.unavailable(ctx, err)
+		}
+		if err := t.api.SetWebhook(ctx, token, t.webhook, secret); err != nil {
+			return t.unavailable(ctx, err)
+		}
+		if err := q.PutTelegramBot(ctx, store.PutTelegramBotParams{
+			BotID: bot.ID, Username: bot.Username, Name: clipped(bot.Name, 200), Token: t.tokens.Seal(token), WebhookSecretHash: hash,
+		}); err != nil {
+			return fmt.Errorf("store the bot: %w", err)
+		}
+		details := map[string]any{}
+		if row != nil {
+			details["replaced"] = "@" + row.Username
+		}
+		return audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramConnected, bot.ID, bot.Username, details))
+	})
+	if err != nil {
+		return TelegramState{}, err
+	}
+	if before != nil && before.BotId != bot.ID {
+		t.silence(ctx, before)
+	}
+	return t.State(ctx)
+}
+
+// Disconnect removes the bot and its token, once the Super Admin's code is
+// right, and then stops its updates. When Telegram does not answer the bot
+// is gone from here all the same: its updates are refused.
+func (t *Telegram) Disconnect(ctx context.Context, who Identity, code string) (TelegramState, error) {
+	if err := take(ctx, t.limiter, TelegramPerAdmin.For(who.AdminID)); err != nil {
+		return TelegramState{}, err
+	}
+	var before *store.TelegramBot
+	err := pgx.BeginTxFunc(ctx, t.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := t.lock(ctx, tx, q, who, code)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			return apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+		}
+		before = row
+		if err := q.DeleteTelegramBot(ctx); err != nil {
+			return fmt.Errorf("remove the bot: %w", err)
+		}
+		return audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramDisconnected, row.BotId, row.Username, nil))
+	})
+	if err != nil {
+		return TelegramState{}, err
+	}
+	t.silence(ctx, before)
+	return t.State(ctx)
+}
+
+// TelegramWebhook is how Telegram sees the webhook. Ours is false when the
+// bot's updates go somewhere else: the same bot was connected to another
+// server since. TokenValid is false when the token no longer works.
+type TelegramWebhook struct {
+	TokenValid bool
+	Ours       bool
+	Pending    int
+	ErrorAt    *time.Time
+	ErrorText  *string
+}
+
+// Webhook asks Telegram how the bot's webhook is doing.
+func (t *Telegram) Webhook(ctx context.Context, who Identity) (TelegramWebhook, error) {
+	if err := take(ctx, t.limiter, TelegramChecksPerAdmin.For(who.AdminID)); err != nil {
+		return TelegramWebhook{}, err
+	}
+	_, token, err := t.connected(ctx)
+	if errors.Is(err, telegram.ErrSealed) {
+		return TelegramWebhook{}, nil
+	}
+	if err != nil {
+		return TelegramWebhook{}, err
+	}
+	info, err := t.api.Webhook(ctx, token)
+	if errors.Is(err, telegram.ErrToken) {
+		return TelegramWebhook{}, nil
+	}
+	if err != nil {
+		return TelegramWebhook{}, t.unavailable(ctx, err)
+	}
+	out := TelegramWebhook{TokenValid: true, Ours: info.URL == t.webhook && t.webhook != "", Pending: info.Pending, ErrorAt: info.ErrorAt}
+	if info.ErrorAt != nil && info.ErrorText != "" {
+		out.ErrorText = &info.ErrorText
+	}
+	return out, nil
+}
+
+// TestLink makes a link that opens the bot and makes the chat it is opened
+// in the test chat; it works once, for ten minutes, and ends the one before.
+func (t *Telegram) TestLink(ctx context.Context, who Identity) (string, error) {
+	if err := take(ctx, t.limiter, TelegramPerAdmin.For(who.AdminID)); err != nil {
+		return "", err
+	}
+	code, hash := telegram.NewSecret()
+	var link string
+	err := pgx.BeginTxFunc(ctx, t.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := q.TelegramBot(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+		}
+		if err != nil {
+			return fmt.Errorf("read the bot: %w", err)
+		}
+		n, err := q.StartTelegramTest(ctx, store.StartTelegramTestParams{CodeHash: hash, BotID: row.BotId})
+		if err != nil {
+			return fmt.Errorf("store the test link: %w", err)
+		}
+		if n == 0 {
+			return apierr.With(apierr.Conflict, MsgTelegramNotConnected) // disconnected or replaced just now
+		}
+		link = telegram.TestLink(row.Username, code)
+		return audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramTestLink, row.BotId, row.Username, nil))
+	})
+	return link, err
+}
+
+// TestMessage sends a test message to the test chat.
+func (t *Telegram) TestMessage(ctx context.Context, who Identity) error {
+	if err := take(ctx, t.limiter, TelegramPerAdmin.For(who.AdminID)); err != nil {
+		return err
+	}
+	row, token, err := t.connected(ctx)
+	if errors.Is(err, telegram.ErrSealed) {
+		return apierr.With(apierr.Conflict, MsgTelegramReconnect)
+	}
+	if err != nil {
+		return err
+	}
+	if row.TestChatId == nil {
+		return apierr.With(apierr.Conflict, MsgTelegramNoTestChat)
+	}
+	q := store.New(t.service.pool)
+	switch err := t.api.Send(ctx, token, *row.TestChatId, telegram.TextTest.In(i18n.FromContext(ctx))); {
+	case errors.Is(err, telegram.ErrToken):
+		return apierr.With(apierr.Conflict, MsgTelegramReconnect)
+	case errors.Is(err, telegram.ErrChat):
+		if _, err := q.ClearTelegramTestChat(ctx, store.ClearTelegramTestChatParams{BotID: row.BotId, ChatID: row.TestChatId}); err != nil {
+			return fmt.Errorf("clear the test chat: %w", err)
+		}
+		return apierr.With(apierr.Conflict, MsgTelegramChatGone)
+	case err != nil:
+		return t.unavailable(ctx, err)
+	}
+	return audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramTestSent, row.BotId, row.Username, nil))
+}
+
+// lock serializes the changes of the bot, uses the Super Admin's code and
+// reads the bot that is there (nil: none).
+func (t *Telegram) lock(ctx context.Context, tx pgx.Tx, q *store.Queries, who Identity, code string) (*store.TelegramBot, error) {
+	if err := q.LockTelegramChange(ctx); err != nil {
+		return nil, fmt.Errorf("lock the bot's changes: %w", err)
+	}
+	ok, err := t.codes.UseCodeTx(ctx, tx, who.AdminID, code)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, apierr.Validation(MsgWrongCode, apierr.Detail{Path: "code", Message: MsgWrongCode})
+	}
+	row, err := q.TelegramBot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the bot: %w", err)
+	}
+	return &row, nil
+}
+
+// connected reads the connected bot and opens its token.
+func (t *Telegram) connected(ctx context.Context) (store.TelegramBot, telegram.Token, error) {
+	q := store.New(t.service.pool)
+	row, err := q.TelegramBot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, "", apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+	}
+	if err != nil {
+		return row, "", fmt.Errorf("read the bot: %w", err)
+	}
+	token, err := t.tokens.Open(ctx, q, row.Token)
+	return row, token, err
+}
+
+// silence stops the updates of a bot that is no longer connected. What
+// fails is logged: the bot's updates are refused here in any case.
+func (t *Telegram) silence(ctx context.Context, bot *store.TelegramBot) {
+	token, err := t.tokens.Open(ctx, store.New(t.service.pool), bot.Token)
+	if err == nil {
+		err = t.api.DeleteWebhook(ctx, token)
+	}
+	if err != nil {
+		t.log.WarnContext(ctx, "telegram: the webhook of the bot that was disconnected could not be removed", "bot", bot.Username, "err", err.Error())
+	}
+}
+
+// unavailable is the refusal when Telegram did not do what was asked; why
+// is in the log.
+func (t *Telegram) unavailable(ctx context.Context, err error) error {
+	t.log.WarnContext(ctx, "telegram: a call from the admin panel failed", "err", err.Error())
+	return apierr.New(apierr.TelegramUnavailable)
+}
+
+func wrongToken() error {
+	return apierr.Validation(MsgTelegramToken, apierr.Detail{Path: "token", Message: MsgTelegramToken})
+}
+
+// botEntry is an audit entry about the bot; the token is never in one.
+func botEntry(who Identity, action string, botID int64, username string, details map[string]any) Entry {
+	return Entry{
+		AdminID: who.AdminID, AdminEmail: who.Email, Action: action,
+		TargetType: "telegram_bot", TargetID: strconv.FormatInt(botID, 10), TargetLabel: "@" + username, Details: details, IP: who.IP,
+	}
+}
+
+// clipped is s cut to at most n characters.
+func clipped(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}

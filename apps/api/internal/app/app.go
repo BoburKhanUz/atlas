@@ -62,12 +62,14 @@ import (
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
+	"lookly/internal/sealing"
 	"lookly/internal/session"
 	"lookly/internal/sms"
 	"lookly/internal/storage"
 	"lookly/internal/stores"
 	"lookly/internal/stylist"
 	"lookly/internal/subscriptions"
+	"lookly/internal/telegram"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -206,6 +208,10 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Log:     log,
 	})
 	server := httpapi.NewServer(httpapi.Services{
+		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, log),
+		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
+			Pool: pool, Limiter: limiter, Site: cfg.PublicBaseURL, Support: SupportContact(settings), Log: log,
+		}),
 		Health:   health.New(pool, version, healthPingTimeout),
 		Accounts: users,
 		Sessions: sessions,
@@ -272,6 +278,38 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
 		MinAppVersion: cfg.MinAppVersion, Policy: appPolicy,
 	}), nil
+}
+
+// newAdminTelegram manages the Telegram bot: at Telegram itself, unless a
+// test names a stand-in (never on a deployed server).
+func newAdminTelegram(cfg config.Config, service *admin.Service, limiter *ratelimit.Limiter, codes *admin.Auth, log *slog.Logger) *admin.Telegram {
+	api, real := cfg.TelegramAPI, cfg.TelegramAPI == ""
+	if real {
+		api = telegram.API
+	}
+	webhook, _ := telegram.WebhookURL(cfg.PublicBaseURL, real)
+	return admin.NewTelegram(admin.TelegramConfig{
+		Service: service, Limiter: limiter, Codes: codes, API: telegram.NewClient(api),
+		Tokens:     telegram.NewTokens(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys}),
+		WebhookURL: webhook, Log: log,
+	})
+}
+
+// SupportContact is the contact the bot names: the support's Telegram, or
+// its e-mail when there is no Telegram.
+func SupportContact(settings *appsettings.Service) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		support, err := settings.Support(ctx)
+		switch {
+		case err != nil:
+			return "", err
+		case support.Telegram != nil:
+			return "@" + *support.Telegram, nil
+		case support.Email != nil:
+			return *support.Email, nil
+		}
+		return "", nil
+	}
 }
 
 // storeTimeout bounds one call to a store's API.
