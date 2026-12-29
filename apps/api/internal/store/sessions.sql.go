@@ -402,3 +402,17 @@ func (q *Queries) SessionUser(ctx context.Context, id string) (SessionUserRow, e
 	)
 	return i, err
 }
+
+const sharePhoneForSignIn = `-- name: SharePhoneForSignIn :one
+SELECT "phone" FROM "User" WHERE "id" = $1 FOR SHARE
+`
+
+// The account's number, held FOR SHARE while a sign-in by its SMS code
+// makes its family: the number may have been taken off the account since
+// the code was checked (ConfirmEmailTakeover, another number linked).
+func (q *Queries) SharePhoneForSignIn(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, sharePhoneForSignIn, id)
+	var phone *string
+	err := row.Scan(&phone)
+	return phone, err
+}

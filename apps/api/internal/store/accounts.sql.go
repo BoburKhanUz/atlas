@@ -54,28 +54,37 @@ func (q *Queries) CreateLegalConsent(ctx context.Context, arg CreateLegalConsent
 	return err
 }
 
-const createResetToken = `-- name: CreateResetToken :exec
+const createResetToken = `-- name: CreateResetToken :execrows
 INSERT INTO "PasswordResetToken" ("id", "userId", "tokenHash", "createdAt", "expiresAt")
-VALUES ($1, $2, $3, atlas_now(),
-        atlas_now() + make_interval(secs => $4::double precision))
+SELECT $1::text, u."id", $2::text, atlas_now(),
+       atlas_now() + make_interval(secs => $3::double precision)
+  FROM "User" u WHERE u."id" = $4 AND u."email" = $5::text FOR KEY SHARE OF u
 `
 
 type CreateResetTokenParams struct {
 	ID         string
-	UserID     string
 	TokenHash  string
 	TtlSeconds float64
+	UserID     string
+	Email      string
 }
 
-// A link that works from now (the database clock) for ttl_seconds.
-func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenParams) error {
-	_, err := q.db.Exec(ctx, createResetToken,
+// A link that works from now (the database clock) for ttl_seconds, made
+// only while the address it is mailed to is still the account's: replacing
+// the address (AU) ends the links made before it. KEY SHARE waits for a
+// replacement in flight and then sees its address.
+func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createResetToken,
 		arg.ID,
-		arg.UserID,
 		arg.TokenHash,
 		arg.TtlSeconds,
+		arg.UserID,
+		arg.Email,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createUser = `-- name: CreateUser :exec

@@ -69,11 +69,15 @@ SELECT "userId" FROM "PasswordResetToken" WHERE "tokenHash" = $1;
 -- name: LockResetToken :one
 SELECT "expiresAt" FROM "PasswordResetToken" WHERE "tokenHash" = $1 FOR UPDATE;
 
--- name: CreateResetToken :exec
--- A link that works from now (the database clock) for ttl_seconds.
+-- name: CreateResetToken :execrows
+-- A link that works from now (the database clock) for ttl_seconds, made
+-- only while the address it is mailed to is still the account's: replacing
+-- the address (AU) ends the links made before it. KEY SHARE waits for a
+-- replacement in flight and then sees its address.
 INSERT INTO "PasswordResetToken" ("id", "userId", "tokenHash", "createdAt", "expiresAt")
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(token_hash), atlas_now(),
-        atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision));
+SELECT sqlc.arg(id)::text, u."id", sqlc.arg(token_hash)::text, atlas_now(),
+       atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision)
+  FROM "User" u WHERE u."id" = sqlc.arg(user_id) AND u."email" = sqlc.arg(email)::text FOR KEY SHARE OF u;
 
 -- name: DeleteEarlierResetTokens :exec
 -- The user's links made before the given one (by time, then id), once that

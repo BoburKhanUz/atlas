@@ -159,7 +159,7 @@ func (s *Service) RequestRegisterCode(ctx context.Context, email string, lang i1
 	}
 	// The row and its job, or neither.
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		id, err := store.New(tx).AskRegisterCode(ctx, store.AskRegisterCodeParams{ID: platform.NewID(), Email: email, Ip: ip})
+		id, err := store.New(tx).AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeRegister, Email: email, Ip: ip})
 		if err != nil {
 			return fmt.Errorf("make the code's row: %w", err)
 		}

@@ -770,6 +770,15 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."UserConsent"`:                                      `0`,
 		`table public."UserConsent"`:                                     `r`,
 	})
+	// 00026_email_sign_in: an e-mail without a password, and the codes that
+	// sign in and that link an address (AU, docs/plan/AU-one-sign-in.md).
+	maps.Copy(want, map[string]string{
+		`constraint public."User"."User_password_check"`:          `CHECK ((("passwordHash" IS NULL) OR (email IS NOT NULL)))`,
+		`constraint public."EmailCode"."EmailCode_purpose_check"`: `CHECK ((purpose = ANY (ARRAY['register'::text, 'reset'::text, 'sign_in'::text, 'link'::text])))`,
+		`constraint public."EmailCode"."EmailCode_user_check"`:    `CHECK (((purpose = ANY (ARRAY['reset'::text, 'link'::text])) = ("userId" IS NOT NULL)))`,
+		`index public."EmailCode_link_key"`:                       `CREATE UNIQUE INDEX "EmailCode_link_key" ON public."EmailCode" USING btree ("userId") WHERE (purpose = 'link'::text)`,
+		`index public."EmailCode_purpose_email_key"`:              `CREATE UNIQUE INDEX "EmailCode_purpose_email_key" ON public."EmailCode" USING btree (purpose, email) WHERE (purpose <> 'link'::text)`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1622,6 +1631,127 @@ func TestTheEmailCodeMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 16))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00026 lets an account have an e-mail and no password, and adds the codes
+// that sign in with an address and that link one (AU,
+// docs/plan/AU-one-sign-in.md): what was there stays; a sign-in code is one
+// per address, a link code one per account whatever its address; rolling
+// back is refused while an account the old schema cannot hold exists, and
+// otherwise removes only the codes it cannot hold.
+func TestTheEmailSignInMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 25)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u2', '+998901234567', now());
+		INSERT INTO "EmailCode" (id, purpose, email, "userId", "expiresAt") VALUES ('old-reset', 'reset', 'old@test.local', 'u1', atlas_now()), ('old-register', 'register', 'new@test.local', NULL, atlas_now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "passwordHash" = NULL WHERE id = 'u1'`); err == nil {
+		t.Fatal("before 00026 an account with an e-mail could already lose its password: this test shows nothing")
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatalf("migrate up to 26: %v", err)
+	}
+	ids := func(sql string) string {
+		t.Helper()
+		var out string
+		if err := pool.QueryRow(ctx, sql).Scan(&out); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return out
+	}
+	const codes = `SELECT coalesce(string_agg(id, ' ' ORDER BY id), '') FROM "EmailCode"`
+	if got := ids(codes); got != "old-register old-reset" {
+		t.Errorf("the codes after the migration: %q", got)
+	}
+	if got := ids(`SELECT string_agg(concat_ws(':', id, email, phone, "passwordHash"), ' ' ORDER BY id) FROM "User"`); got != "u1:old@test.local:x u2:+998901234567" {
+		t.Errorf("the accounts after the migration: %q", got)
+	}
+
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "emailVerifiedAt", "updatedAt") VALUES ('u3', 'mail-only@test.local', now(), now())`); err != nil {
+		t.Errorf("an account with an e-mail and no password: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "passwordHash" = 'x' WHERE id = 'u2'`); err == nil || !strings.Contains(err.Error(), "User_password_check") {
+		t.Errorf("a password without an e-mail: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, "updatedAt") VALUES ('u4', now())`); err == nil || !strings.Contains(err.Error(), "User_identity_check") {
+		t.Errorf("an account without an e-mail and a number: %v", err)
+	}
+
+	insert := func(id, purpose, email string, userID any) error {
+		_, err := pool.Exec(ctx, `INSERT INTO "EmailCode" (id, purpose, email, "userId", "expiresAt") VALUES ($1, $2, $3, $4, atlas_now())`, id, purpose, email, userID)
+		return err
+	}
+	for _, ok := range []struct {
+		id, purpose, email string
+		userID             any
+	}{
+		{"s1", "sign_in", "old@test.local", nil},
+		{"s2", "sign_in", "free@test.local", nil},
+		{"l1", "link", "free@test.local", "u1"},
+		{"l2", "link", "free@test.local", "u2"}, // two accounts may ask for one address
+	} {
+		if err := insert(ok.id, ok.purpose, ok.email, ok.userID); err != nil {
+			t.Errorf("%s of %s for %v: %v", ok.purpose, ok.email, ok.userID, err)
+		}
+	}
+	for _, bad := range []struct {
+		name, purpose, email string
+		userID               any
+		constraint           string
+	}{
+		{"a second sign-in code", "sign_in", "old@test.local", nil, "EmailCode_purpose_email_key"},
+		{"a second registration code", "register", "new@test.local", nil, "EmailCode_purpose_email_key"},
+		{"a second reset code", "reset", "old@test.local", "u1", "EmailCode_purpose_email_key"},
+		{"a second link code of an account", "link", "other@test.local", "u1", "EmailCode_link_key"},
+		{"a sign-in code of an account", "sign_in", "x@test.local", "u1", "EmailCode_user_check"},
+		{"a link code of nobody", "link", "x@test.local", nil, "EmailCode_user_check"},
+		{"an unknown purpose", "other", "x@test.local", nil, "EmailCode_"},
+	} {
+		if err := insert("bad", bad.purpose, bad.email, bad.userID); err == nil || !strings.Contains(err.Error(), bad.constraint) {
+			t.Errorf("%s: %v, want %s", bad.name, err, bad.constraint)
+		}
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u2'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(codes); got != "l1 old-register old-reset s1 s2" {
+		t.Errorf("the codes after u2 went: %q", got)
+	}
+
+	// The old schema cannot hold an e-mail without a password: rolling back
+	// is refused, and changes nothing.
+	if _, err := p.DownTo(ctx, 25); err == nil || !strings.Contains(err.Error(), "User_password_check") {
+		t.Fatalf("roll back over an account without a password: %v", err)
+	}
+	if got := ids(codes); got != "l1 old-register old-reset s1 s2" {
+		t.Errorf("the codes after the refused roll back: %q", got)
+	}
+	if got := ids(`SELECT string_agg(id, ' ' ORDER BY id) FROM "User"`); got != "u1 u3" {
+		t.Errorf("the accounts after the refused roll back: %q", got)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u3'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 25); err != nil {
+		t.Fatalf("roll back to 00025: %v", err)
+	}
+	if got := ids(codes); got != "old-register old-reset" {
+		t.Errorf("the codes after the roll back: %q", got)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 25))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatalf("migrate up to 26 again: %v", err)
 	}
 }
 
