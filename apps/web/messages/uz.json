@@ -737,7 +737,7 @@
         "deliveryOk": "Ishlayapti",
         "tokenInvalid": "Token endi yaroqsiz. Botni yangi token bilan qayta ulang.",
         "elsewhere": "Bot xabarlari bu serverga kelmayapti: bot boshqa serverga ulangan bo‘lishi mumkin. Shu yerda ishlashi uchun tokenni qayta kiriting.",
-        "notDelivered": "Xabarlar yetib kelmayapti: Telegram bu serverga ulana olmayapti.",
+        "notDelivered": "Xabarlar yetib kelmayapti. Sababi “Oxirgi xato” qatorida.",
         "pending": "Navbatdagi xabarlar",
         "lastError": "Oxirgi xato",
         "connect": "Botni ulash",

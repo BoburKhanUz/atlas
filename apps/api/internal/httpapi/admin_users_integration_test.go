@@ -289,8 +289,9 @@ func noPrivateData(t *testing.T, what string, got answer, more ...string) {
 // it, and nothing else is excepted.
 func TestNoAdminAnswerCarriesAUsersPrivateData(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
-	token := a.signedInAdmin()
+	a := newTelegramPanel(t, apiOptions{})
+	a.connected() // a bot, for the questions about it to have an answer
+	token := a.token
 	phone := a.mobileRegister(nil)
 	id := a.userID(phone.email)
 	a.seedPrivateLife(id)

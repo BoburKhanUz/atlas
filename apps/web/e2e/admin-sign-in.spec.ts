@@ -127,6 +127,8 @@ test.describe('admin sign-in', () => {
   test('an ended session: the next request shows the sign-in with "Seans tugadi", then the same page again', async ({ page }) => {
     const admin = createSuperAdmin('ended')
     await firstSignIn(page, admin)
+    // The page's own first questions are answered: one still on its way would end the session before the click.
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
     await page.context().clearCookies() // as when the 30 idle minutes or the 12 hours run out
     await page.getByRole('button', { name: 'Bugun' }).click()
 

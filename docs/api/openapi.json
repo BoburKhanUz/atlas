@@ -14552,7 +14552,7 @@
     },
     "/api/admin/v1/telegram/disconnect": {
       "post": {
-        "description": "Removes the bot, its token and its webhook. 409 when none is connected. A Super Admin's, with the authenticator's code. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "description": "Removes the bot and its token, and its webhook unless the bot was connected to another server since. 409 when none is connected. A Super Admin's, with the authenticator's code. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
         "operationId": "disconnectAdminTelegram",
         "requestBody": {
           "content": {

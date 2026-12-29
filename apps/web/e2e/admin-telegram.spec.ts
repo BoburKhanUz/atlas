@@ -87,7 +87,7 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   await expect(page.getByRole('link', { name: 'Botni ochish' })).toHaveCount(0) // the same person again: used all the same
 
   // Telegram cannot reach the server: the card says so, not "works".
-  await page.request.post(`${TELEGRAM}/trouble`, { data: { pending_update_count: 3, last_error_date: 1798506000, last_error_message: 'Connection timed out' } })
+  await page.request.post(`${TELEGRAM}/trouble`, { data: { pending_update_count: 3, last_error_date: Math.floor(Date.now() / 1000) + 60, last_error_message: 'Connection timed out' } })
   await page.reload()
   await expect(fact(page, 'Telegram bot', 'Telegram bilan aloqa')).toContainText('Xabarlar yetib kelmayapti')
   await expect(card(page, 'Telegram bot')).toContainText('Connection timed out')

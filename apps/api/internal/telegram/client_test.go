@@ -54,7 +54,7 @@ func TestATokenDoesNotPrintItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, got := range map[string]string{
-		"%v": fmt.Sprintf("%v", token), "%s": fmt.Sprintf("%s", token), "%q": fmt.Sprintf("%q", token), "%#v": fmt.Sprintf("%#v", token),
+		"%v": fmt.Sprintf("%v", token), "String": token.String(), "%q": fmt.Sprintf("%q", token), "%#v": fmt.Sprintf("%#v", token),
 		"in a struct": fmt.Sprintf("%+v", struct{ T telegram.Token }{token}), "a log": log.String(), "JSON": string(encoded),
 	} {
 		if strings.Contains(got, "AAtest") || strings.Contains(got, "123456789") {

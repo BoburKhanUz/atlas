@@ -189,8 +189,8 @@ no key opens gets an internal error at the code step (fail closed, logged with t
 way out) and is recovered with `lookly admin reset`, which asks for a new
 authenticator.
 
-It seals the Telegram bot's token too (ADR 0026), and the token is resealed when it is next
-used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
+It seals the Telegram bot's token and its webhook's secret too (ADR 0026); both are resealed
+when the token is next used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
 key opens is not lost work: "Tokenni almashtirish" with the bot's token connects it again.
 
 ## Operations
