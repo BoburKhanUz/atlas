@@ -2,8 +2,9 @@
 
 Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", then "bot
 ochilgan tayyor" and "Kodini tayyor qil"). TG1 is built on the branch `claude/telegram-bot`
-(started at `81346d0b`, ADR 0026); not merged, not deployed. TG2 is in progress on
-`claude/telegram-sign-in` (its design: "TG2 design" below). TG3 and TG4 are not started.
+(started at `81346d0b`, ADR 0026); not merged, not deployed. TG2's server and
+admin switch are built on `claude/telegram-sign-in` (migration 00028, "TG2 design" below); its app
+part is not. TG3 and TG4 are not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
@@ -167,8 +168,9 @@ first in the answer of `sms-code`.
 4. **Code sent**, by a job: 5 minutes, five tries, once. The keyboard is removed.
 5. **Proven.** The right code either signs in and ends the attempt, or, for a known number,
    gives 10 minutes for the SMS proof. The code itself never makes a session after that.
-6. **Over.** The number, the Telegram id and the SMS code's hash are cleared at once when the
-   attempt is used; the row goes a day after its last deadline (maintenance).
+6. **Over.** The row, with the number, the Telegram id and the SMS code's hash, is deleted at
+   once when the attempt is used or its tries run out; one left to expire goes at the next
+   hourly cleanup.
 
 The code is `HMAC-SHA256(server key, purpose, attempt's row id)` cut to six digits. A job
 that is tried again therefore sends the same code, and neither the database nor a job's
@@ -179,8 +181,10 @@ The bot's texts and a new account's language are the `language` of `start`; a re
 that belongs to no attempt follows Telegram's `language_code`. The code's message says to
 type it only in Lookly, and that nobody from Lookly asks for it.
 
-A refusal (not a private chat's own contact, forwarded, not +998, an ended link, too many
-codes) is the webhook's own answer, as in TG1. What moves an attempt forward is a job
+A refusal (not the sender's own contact, forwarded, not +998, an ended link, too many codes) is
+the webhook's own answer, as in TG1. In a group the bot says nothing. While an attempt waits for
+the number, any other message is answered with "press the button". The warning is the first line
+of the code's message, "if you did not ask for this, ignore it" the last. What moves an attempt forward is a job
 queued in the transaction that records the update, so it is neither lost nor doubled.
 
 **No button back to the app.** The app has no link of its own today (no custom scheme, no
@@ -197,6 +201,13 @@ Looked up after the right code, in this order:
    then the consent step with the birth date, where under 18 is refused), and linked.
 3. The number has an account: the SMS proof, then sign-in and the link. It replaces the
    account's earlier Telegram account: one account has one Telegram account and the reverse.
+   The right code sent again (an app that lost the answer) gets the same answer, and no more time.
+
+It is looked up again at the SMS proof, and once more when the account's row is held: a number
+that went to another account signs in to that one, a number nobody has makes a new account, and
+a Telegram account that was linked to another user meanwhile ends the attempt
+(`TELEGRAM_SIGN_IN_EXPIRED`); its link is never taken away. Until the right code, neither the bot's
+words nor an answer to the app differ between a known number and a new one.
 
 A link stands on the account's number, so it goes when the number goes or changes:
 
@@ -204,11 +215,11 @@ A link stands on the account's number, so it goes when the number goes or change
 |---|---|
 | the number is changed (`VerifyLink`) | removed; the same number confirmed again keeps it |
 | the first e-mail confirmation secures the account (`secureForOwner`) | removed with the number, kept when the number is kept |
-| the account is deleted | removed (cascade), with the attempts of its number and Telegram id |
+| the account is deleted | removed (cascade); an attempt under way finds no link, and is over or makes a new account |
 | the demo account is reset | removed |
 | blocked by an admin | kept; every sign-in answers `ACCOUNT_BLOCKED` |
 | the bot is disconnected or replaced | kept: a Telegram id is the same for every bot |
-| a backup is restored | as at the time of the backup; it holds Telegram ids, and numbers of attempts of the last day |
+| a backup is restored | as at the time of the backup; it holds Telegram ids, and the numbers of attempts under way |
 
 ### Limits
 
@@ -226,12 +237,16 @@ cannot use up the owner's tries.
 
 ### The switch and "working"
 
-- Two settings, both off at first: `feature_telegram_sign_in` and
-  `feature_telegram_sign_in_ios`. iPhones need both. Turning the first on therefore does
-  not turn iPhones on by surprise (rule 4.8).
+- Two settings, both off at first: `features.telegramSignIn` and
+  `features.telegramSignInIos`. iPhones need both; theirs alone has no effect. Turning the first
+  on therefore does not turn iPhones on by surprise (rule 4.8).
 - `PUT /api/admin/v1/telegram/sign-in` (`enabled`, `ios`), a Super Admin's, audited as a
   setting. Turning on without a connected bot is 409; turning off always works. Replacing
   or disconnecting the bot leaves the settings; without a bot they have no effect.
+  `GET /api/admin/v1/telegram` shows them in `signIn`, with `working` and `linkedAccounts`.
+- Turned off while an attempt runs: every route answers `FEATURE_DISABLED` and the bot says that
+  the sign-in does not work now, within the 15 seconds the policy is read in. Nobody is signed in,
+  and no try is counted.
 - "The webhook works" is TG1's check: the token is valid and the webhook is ours. The version
   check must not ask Telegram, so the last answer is stored with the bot: written on
   connecting, by the panel's check, and by a job every five minutes. A refused token turns it

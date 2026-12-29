@@ -225,6 +225,22 @@ It seals the Telegram bot's token and its webhook's secret too (ADR 0026); both 
 when the token is next used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
 key opens is not lost work: "Tokenni almashtirish" with the bot's token connects it again.
 
+## Signing in through the Telegram bot
+
+`internal/accounts/telegramsignin.go` (TG2, `docs/plan/TG-telegram-bot.md`) is one transaction too:
+the proof, the account, the link and the family. Its locks, in order:
+
+1. the attempt's row (`TelegramSignIn`), `FOR UPDATE`. It belongs to no account, and no other
+   transaction takes it after a family or a user's row;
+2. the account's row: `FOR SHARE` when the Telegram account is linked, as a password sign-in;
+   `FOR NO KEY UPDATE` when the SMS proof links it, since the link is changed under it;
+3. the account's `TelegramAccount` row, and the new family.
+
+It holds no family lock: it ends no session. The account was looked up without a lock, so the
+link, the number and the block are read again under the row's; when they changed, the
+transaction is rolled back and run again, three times at most (`SESSION_BUSY` after that). Whoever
+changes the number (`VerifyLink`, `secureForOwner`) holds the same row and removes the link there.
+
 ## Operations
 
 The Go worker (`lookly worker`) runs the cleanup hourly and once at every start
@@ -249,6 +265,8 @@ Go (`apps/api`):
   cookies, the gate, and the recovery vectors' server side.
 - `internal/httpapi/email_takeover_integration_test.go` — the sign-in by e-mailed code:
   its lock order, its races, and the requests of whoever had an unconfirmed account before.
+- `internal/httpapi/telegram_sign_in_integration_test.go` — the sign-in through the Telegram bot:
+  its attacks by name, its races, its limits and the life of the link.
 - `internal/maintenance/maintenance_integration_test.go` — the cleanup, including its
   races with a refresh and a revocation.
 

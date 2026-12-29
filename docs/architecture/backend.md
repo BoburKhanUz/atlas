@@ -409,6 +409,22 @@ recorded answer those rules change, and adds vectors for the new rules.
     per mailbox from one client address and 30 per mailbox in all (without a trusted proxy
     only the 30); 20 an hour per client address (200 shared); wrong codes share the 30 an hour of the
     registration and reset codes.
+- **Sign-in through the Telegram bot** (TG2, "TG2 design" in `docs/plan/TG-telegram-bot.md`;
+  `accounts/telegramsignin.go`, `telegram/signin.go`), offered while `features.telegramSignIn` is
+  true for the platform: the owner's switch (iPhones have a second), a connected bot, and a webhook
+  that worked when Telegram was last asked (`TelegramBot.webhookWorks`):
+  - `POST /auth/telegram/start` gives the app a link for the bot and a secret of its own; the
+    database holds the hash of each. The bot takes the sender's own +998 contact, in a private chat,
+    and sends a six-digit code. A Telegram account already linked is asked for no number;
+  - the code is not stored: it is derived from the attempt's row id with a key of the server's, so
+    a job tried again sends the same one. `POST /auth/telegram/verify` takes it with the secret
+    only; it signs in the linked account or makes one for a new number;
+  - a number that has an account this Telegram account is not linked to needs one SMS code
+    (`/sms-code`, `/sms-verify`, for that attempt only), and is then linked in place of an earlier
+    Telegram account. Without SMS it is refused (`TELEGRAM_NOT_LINKED`);
+  - limits: 30 starts an hour per client address (300 shared), 10 codes a Tashkent day per Telegram
+    account and per number, wrong codes together with the SMS ones, the SMS proof under the SMS limits;
+  - the link (`TelegramAccount`) goes when the account's number goes or changes.
 - **An account without a password** (made by a code): a password sign-in fails like a wrong
   password, after the same comparisons; the password change is refused on its field; the
   password reset works and sets one. A password needs an e-mail (`User_password_check`), an
@@ -465,9 +481,11 @@ library only.
 | `storage_sweep` | the worker, hourly and at start | removes stored image files no image row names and older than an hour (`wardrobe.Sweeper`), each asked about once more just before it is removed; removes nothing and fails when it finds more of them than it may remove (by its own rule as many as the known files, at most 1000, always up to 50; or `STORAGE_SWEEP_MAX_REMOVALS` when that is set) or when the database holds no image row at all; names we never make are logged, never removed | 3 |
 | `wardrobe_analyse_upload` | an accepted upload or its retry, in its transaction (B12), queue `analysis` with 4 workers | analyses the upload's stored picture and makes it its item, or ends it rejected or failed (`wardrobe.Analyses`); an answer the provider gave that cannot be used (not the expected JSON, or a broken contract) ends it failed at once, and on the last attempt any failure does, with its unit back | 6 (waits 1, 16, 81, 256, 625 s) |
 | `wardrobe_remove_rejected_uploads` | the worker, hourly and at start | ends abandoned analyses (two hours, no live job) and removes rejected uploads older than a week, 500 of each a run; both parts run even when one fails | 3 |
+| `telegram_sign_in_message` | the webhook, in the update's transaction (TG2), queue `telegram` with 4 workers | sends the bot's question for the number or the code (`telegram.Messenger`); carries the attempt's row id and which message; nothing for an attempt that moved on or is over; cancelled when the person blocked the bot or the token no longer works | 4 (waits 1, 16, 81 s) |
+| `telegram_webhook_check` | the worker, every 5 minutes and at start | asks Telegram whether the bot's webhook works and keeps the answer; when Telegram cannot be reached, the last one stands | 3 |
 | `ai_budget_check` | the worker, every 15 minutes and at start | compares this Tashkent month's AI cost with the budget (`admin.BudgetWarner`, B8.4); at 70% or 90% e-mails each active Super Admin the warning of the highest threshold reached, once a month per threshold, each e-mail audited (`ai.budget_warning_sent`); one check at a time (an advisory lock); a warning not sent is tried at the next check; sends nothing (and logs it) without mail or while the cost is unknown | 3 |
 
-Job rows hold user and admin ids, never addresses or tokens. River keeps finished jobs for a day.
+Job rows hold user, admin and attempt ids, never addresses, numbers, codes or tokens. River keeps finished jobs for a day.
 
 ## Storage
 
@@ -970,7 +988,8 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   `TelegramBot`. A failure at Telegram is `TELEGRAM_UNAVAILABLE` (503). Telegram posts
   updates to `/api/v1/telegram/webhook`, which has no session: the secret in its header is
   the proof. It is exempt from the app's version and maintenance gates. Each update's number
-  is kept in `TelegramUpdate` for two days, so a repeat does nothing.
+  is kept in `TelegramUpdate` for two days, so a repeat does nothing. `/sign-in` turns the
+  sign-in through the bot on and off (below).
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who
@@ -1195,7 +1214,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
   `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9) and the
-  numbers of Telegram updates after 2 days (TG1), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  numbers of Telegram updates after 2 days (TG1), attempts to sign in through the bot once they
+  expired (TG2), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,
