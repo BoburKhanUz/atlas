@@ -19,3 +19,9 @@ fdb7d47ded15e6b7ea47d88bfb0523bd9dbaa7d6:apps/api/internal/admin/totp_test.go:ge
 # A made-up Click secret key ("Cl1ck-s3cret-KEY") in the Premium payments config
 # test: a fixture checked for parsing and masking, never a merchant key.
 32c1f146ca153be13c1f50229d0ba3fa0de8e278:apps/api/internal/config/payments_test.go:generic-api-key:25
+
+# The name of the app's secure-storage entry for a sign-in through Telegram
+# ("atlas.telegram.signin.v1"), in a constant that was called `key`: a name,
+# no key. A later commit renames the constant.
+47d890f53577051760cce1cadc87791363030e8e:apps/mobile/lib/features/auth/data/telegram_attempt.dart:generic-api-key:133
+eabde5f259006efc8513acebb6880034efb0c4d0:apps/mobile/lib/features/auth/data/telegram_attempt.dart:generic-api-key:133

@@ -130,7 +130,7 @@ class TelegramAttemptStore {
   TelegramAttemptStore(this._kv);
   final SecureKeyValueStore _kv;
 
-  static const key = 'atlas.telegram.signin.v1';
+  static const _entry = 'atlas.telegram.signin.v1';
   static const _patience = Duration(seconds: 5);
 
   /// No attempt lasts longer: a deadline further ahead means that the phone's
@@ -141,20 +141,20 @@ class TelegramAttemptStore {
 
   /// The attempt whose deadline is after [now]; anything else is removed.
   Future<TelegramAttempt?> read(DateTime now) => _next('read', () async {
-    final raw = await _kv.read(key).timeout(_patience);
+    final raw = await _kv.read(_entry).timeout(_patience);
     if (raw == null) return null;
     final attempt = TelegramAttempt.decode(raw);
     if (attempt != null && attempt.deadline.isAfter(now) && attempt.deadline.difference(now) <= _longest) {
       return attempt;
     }
-    await _kv.delete(key).timeout(_patience);
+    await _kv.delete(_entry).timeout(_patience);
     return null;
   });
 
   Future<void> save(TelegramAttempt attempt) =>
-      _next('saved', () => _kv.write(key, attempt.encode()).timeout(_patience));
+      _next('saved', () => _kv.write(_entry, attempt.encode()).timeout(_patience));
 
-  Future<void> remove() => _next('removed', () => _kv.delete(key).timeout(_patience));
+  Future<void> remove() => _next('removed', () => _kv.delete(_entry).timeout(_patience));
 
   Future<T?> _next<T>(String what, Future<T?> Function() op) {
     final done = _last.then<T?>((_) async {
