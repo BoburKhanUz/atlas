@@ -83,7 +83,7 @@ const SETTING_LABELS: Record<string, string> = {
   'features.telegramNotifications': 'Telegram bildirishnomalari',
   'telegram.notify.newSignIn': 'Telegram bildirishnomalari: yangi kirish',
   'telegram.notify.premium': 'Telegram bildirishnomalari: Premium va to‘lov',
-  'telegram.notify.morningOutfit': 'Telegram bildirishnomalari: tonggi obraz',
+  'telegram.notify.morningOutfit': 'Telegram bildirishnomalari: ertalabki obraz',
   'telegram.notify.garmentAnalysis': 'Telegram bildirishnomalari: kiyim tahlili',
   // Obuna va to‘lovlar (B11).
   'payments.audience': 'To‘lovlar kim uchun',
