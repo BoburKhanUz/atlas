@@ -6,7 +6,9 @@ request 14). TG2 (migration 00028, "TG2 design" below) is built on `claude/teleg
 (pull request 17); the owner approved its eight screens from pictures (2026-12-29, "Ha, oynalar
 ma'qul, davom et", then "Oynalar ma'qul"). Neither is deployed. TG3 ("TG3
 design" below, migration 00029): the server and the panel's switches are built on
-`claude/telegram-notifications`, the reviews and the app's part are open; TG4 is not started.
+`claude/telegram-notifications`, its reviews are open; the app's part is built on
+`claude/telegram-notifications-app`, its eight screens approved by the owner from pictures
+(2026-12-29, "Telegram oynalari ma'qul"). TG4 is not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
@@ -552,6 +554,37 @@ the links stay.
 4. Linking a second Telegram account needs the first to be unlinked.
 5. The city is stored on the server for those who ask for the morning outfit.
 6. No message about a garment before all photos sent are done, and one for all.
+
+### The app (built 2026-12-29 on `claude/telegram-notifications-app`)
+
+- **Approved by the owner** (2026-12-29, "Telegram oynalari ma'qul"), from pictures of the
+  profile's row, the page while nothing is linked, the code step, the linked account with its
+  switches, the morning outfit on, the bot blocked, the only way in, and the question before
+  unlinking. Their look and wording stay as pictured. Not shown to the owner: "Qaytadan
+  boshlang", "Bu Telegram band", the page while the switch is off, and the notices on the number
+  and e-mail steps.
+- **One page**, Profile → "Telegram" (`/profile/telegram`), shows how the account stands, and
+  while one is being linked, the step it is at. Nothing names the Telegram account, as the server
+  keeps only its id: the page says since when it is linked.
+- **While the notifications are switched off** nothing can be linked and the profile has no row,
+  except for who has an account linked already (also one linked at the sign-in): they still see
+  it, are told that the bot sends nothing now, and can unlink it. A linking under way ends.
+- **Linking:** the link is stored before Telegram opens, per user, and removed however the linking
+  ends. If the phone ended the app meanwhile, the code step opens again over the tabs; Telegram is
+  not opened by itself. Back from a step ends the linking. A lost answer, an expired linking and
+  "already linked" are settled by reading the account: linked is success. `TELEGRAM_IN_USE` says
+  that the Telegram account is another Lookly account's, never whose.
+- **The switches** show the user's choice at once and send one request at a time, the last choice
+  winning; a refusal puts them back with a message.
+- **The morning outfit** starts with the city of the app's weather, or asks for one; changing it
+  later does not change the app's weather. What the wardrobe needs, and that the city is stored on
+  the server, stand under the switch also before it is on.
+- **The bot cannot write** (`blocked`: the user blocked it, or never started a bot connected since):
+  the notice says that no messages come, with "Botni ochish". Its wording was changed after the
+  owner saw the picture, which said that the user had blocked the bot.
+- **The only way in:** in place of "Uzish" the page says why, with the way to "Kirish usullari".
+- **The number and e-mail steps** say beforehand that a new number, or the account's own address
+  confirmed for the first time, unlinks Telegram.
 
 ## Risks to settle
 

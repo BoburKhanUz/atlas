@@ -96,5 +96,5 @@ English term.
 | **Sign-in attempt** (Telegram) | — | One try to sign in through the Telegram bot: the link's id, the app's secret, and what was proven so far (`TelegramSignIn`). Gone when it is over. | session, ticket |
 | **Linked Telegram account** | Telegram ulangan hisob | The one Telegram account that signs an account in without an SMS and gets the bot's notifications (`TelegramAccount`). Linked by the number at the sign-in, or by hand in the profile. | Telegram user, connected bot |
 | **Notification** (Telegram) | Bildirishnoma | One message the bot sends to a linked Telegram account by itself: a new sign-in, Premium, the morning outfit, photos analysed (`TelegramNotice`). Not the reminder the phone shows (ADR 0014), nor a code. | push, alert, news |
-| **Morning outfit** | Tonggi obraz | The notification with the day's outfit for a chosen city, made by the engine without AI; not saved and not counted as a generation. | stylist's advice, daily look |
+| **Morning outfit** | Ertalabki obraz (the panel's log: tonggi obraz) | The notification with the day's outfit for a chosen city, made by the engine without AI; not saved and not counted as a generation. | stylist's advice, daily look |
 | **Test chat** | Sinov chati | The one Telegram chat, the admin's own, that the panel's test message goes to. | admin chat |

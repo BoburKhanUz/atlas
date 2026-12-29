@@ -137,6 +137,11 @@ kelishamiz.
     Kutiladi: yangi raqamda "Yana bir qadam" chiqadi. Hisobi bor raqamda bir marta SMS kod
     so‘raladi (SMS pullik, roziligingiz bilan). Telegramda turganda ilovani yopib
     tashlasangiz ham, qayta ochganda kod yoziladigan sahifa chiqadi.
+29. **Profilda Telegram** (A60–A61). Bot ulangan va bildirishnomalar yoqilgan bo‘lsa:
+    Profil → "Telegram" → "Telegramni ulash" → botda "Boshlash" → kelgan kodni ilovaga
+    yozing. Keyin "Ertalabki obraz" ni yoqib, vaqtini tanlang.
+    Kutiladi: "Telegram ulandi." chiqadi, tanlangan vaqtda bot bitta obraz yuboradi.
+    "Uzish" dan keyin bot boshqa yozmaydi.
 
 Kompyuter va maxsus dasturlar kerak bo‘lgan bandlarni (A02, A03, A10–A14, A22, A25–A27,
 A31, A32, A40, A44, A45) men yoki dasturchi alohida bajaradi, sizdan talab qilinmaydi.
