@@ -61,6 +61,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('PURCHASE_IN_USE', 409, ApiErrorKind.conflict, false),
   ('PAYMENT_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('WARDROBE_TOO_SMALL', 409, ApiErrorKind.conflict, false),
+  ('TELEGRAM_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('AI_CONSENT_REQUIRED', 403, ApiErrorKind.aiConsentRequired, true),
 ];
 

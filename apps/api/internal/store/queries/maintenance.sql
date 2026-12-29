@@ -100,6 +100,11 @@ DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME 
 -- every report goes with its account.
 DELETE FROM "AiReport" WHERE "reviewedAt" < (atlas_now() - interval '1 year') AT TIME ZONE 'UTC';
 
+-- name: DeleteOldTelegramUpdates :execrows
+-- The numbers of the updates of the Telegram bot after two days: Telegram
+-- keeps an update it could not deliver for one, so none comes again later.
+DELETE FROM "TelegramUpdate" WHERE "receivedAt" < atlas_now() - interval '2 days';
+
 -- name: DeleteEndedAdminSessions :execrows
 -- Admin sessions 30 days after they ended: revoked, or expired, whichever
 -- came first (LEAST skips a NULL revocation; "sign out everywhere" also

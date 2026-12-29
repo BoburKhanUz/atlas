@@ -37,6 +37,10 @@ describe('an audit entry’s details', () => {
     expect(auditDetails('subscriptions.listed', { page: 2, source: 'payme', state: 'trial' })).toEqual(['Manba: Payme', 'Holat: Bepul sinov', 'Sahifa: 2'])
     expect(auditDetails('user.subscription_viewed', {})).toEqual([])
   })
+  it('a bot connected in place of another: the earlier one', () => {
+    expect(auditDetails('telegram.connected', { replaced: '@old_bot' })).toEqual(['Oldingi bot: @old_bot'])
+    expect(auditDetails('telegram.connected', {})).toEqual([])
+  })
   it('nothing recorded: nothing shown; a key the panel does not know yet: as sent', () => {
     expect(auditDetails('admin.signed_in', {})).toEqual([])
     expect(auditDetails('user.deleted', { files: 3, mode: 'purge' })).toEqual(['files: 3', 'mode: purge'])

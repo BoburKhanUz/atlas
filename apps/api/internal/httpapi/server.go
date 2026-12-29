@@ -31,6 +31,7 @@ import (
 	"lookly/internal/stores"
 	"lookly/internal/stylist"
 	"lookly/internal/subscriptions"
+	"lookly/internal/telegram"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
 )
@@ -76,6 +77,10 @@ type Services struct {
 	AdminInsights *admin.InsightsService
 	// AdminSettings changes the settings' values (Tizim sozlamalari).
 	AdminSettings *admin.SettingsService
+	// AdminTelegram connects and manages the Telegram bot; Telegram takes
+	// the bot's updates (docs/plan/TG-telegram-bot.md).
+	AdminTelegram *admin.Telegram
+	Telegram      *telegram.Webhook
 	// AdminStatus reads the system status (Tizim holati).
 	AdminStatus *admin.SystemStatus
 	// AdminAccounts lists the admins and changes them for a Super Admin.

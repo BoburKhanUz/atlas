@@ -698,6 +698,41 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."WorkerHeartbeat_pkey"`:                                 `CREATE UNIQUE INDEX "WorkerHeartbeat_pkey" ON public."WorkerHeartbeat" USING btree (id)`,
 		`rows public."WorkerHeartbeat"`:                                       `0`,
 		`table public."WorkerHeartbeat"`:                                      `r`,
+		// 00025: the Telegram bot and the updates handled.
+		`column public."TelegramBot"."botId"`:                                   `bigint not null`,
+		`column public."TelegramBot"."connectedAt"`:                             `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramBot"."lastUpdateAt"`:                            `timestamp(3) without time zone`,
+		`column public."TelegramBot"."testChatId"`:                              `bigint`,
+		`column public."TelegramBot"."testChatName"`:                            `text`,
+		`column public."TelegramBot"."testCodeExpiresAt"`:                       `timestamp(3) without time zone`,
+		`column public."TelegramBot"."testCodeHash"`:                            `bytea`,
+		`column public."TelegramBot"."webhookSecretHash"`:                       `bytea not null`,
+		`column public."TelegramBot"."webhookSecret"`:                           `text not null`,
+		`column public."TelegramBot".id`:                                        `smallint not null default 1`,
+		`column public."TelegramBot".name`:                                      `text not null`,
+		`column public."TelegramBot".token`:                                     `text not null`,
+		`column public."TelegramBot".username`:                                  `text not null`,
+		`column public."TelegramUpdate"."botId"`:                                `bigint not null`,
+		`column public."TelegramUpdate"."receivedAt"`:                           `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramUpdate"."updateId"`:                             `bigint not null`,
+		`constraint public."TelegramBot"."TelegramBot_botId_check"`:             `CHECK (("botId" > 0))`,
+		`constraint public."TelegramBot"."TelegramBot_id_check"`:                `CHECK ((id = 1))`,
+		`constraint public."TelegramBot"."TelegramBot_name_check"`:              `CHECK ((char_length(name) <= 200))`,
+		`constraint public."TelegramBot"."TelegramBot_pkey"`:                    `PRIMARY KEY (id)`,
+		`constraint public."TelegramBot"."TelegramBot_testChat_check"`:          `CHECK (((("testChatId" IS NULL) = ("testChatName" IS NULL)) AND (("testChatName" IS NULL) OR (char_length("testChatName") <= 200))))`,
+		`constraint public."TelegramBot"."TelegramBot_testCode_check"`:          `CHECK (((("testCodeHash" IS NULL) = ("testCodeExpiresAt" IS NULL)) AND (("testCodeHash" IS NULL) OR (octet_length("testCodeHash") = 32))))`,
+		`constraint public."TelegramBot"."TelegramBot_token_check"`:             `CHECK (((token ~~ 'v1.%'::text) AND (char_length(token) <= 1000)))`,
+		`constraint public."TelegramBot"."TelegramBot_username_check"`:          `CHECK ((username ~ '^[A-Za-z0-9_]{4,32}$'::text))`,
+		`constraint public."TelegramBot"."TelegramBot_webhookSecretHash_check"`: `CHECK ((octet_length("webhookSecretHash") = 32))`,
+		`constraint public."TelegramBot"."TelegramBot_webhookSecret_check"`:     `CHECK ((("webhookSecret" ~~ 'v1.%'::text) AND (char_length("webhookSecret") <= 1000)))`,
+		`constraint public."TelegramUpdate"."TelegramUpdate_pkey"`:              `PRIMARY KEY ("botId", "updateId")`,
+		`index public."TelegramBot_pkey"`:                                       `CREATE UNIQUE INDEX "TelegramBot_pkey" ON public."TelegramBot" USING btree (id)`,
+		`index public."TelegramUpdate_pkey"`:                                    `CREATE UNIQUE INDEX "TelegramUpdate_pkey" ON public."TelegramUpdate" USING btree ("botId", "updateId")`,
+		`index public."TelegramUpdate_receivedAt_idx"`:                          `CREATE INDEX "TelegramUpdate_receivedAt_idx" ON public."TelegramUpdate" USING btree ("receivedAt")`,
+		`rows public."TelegramBot"`:                                             `0`,
+		`rows public."TelegramUpdate"`:                                          `0`,
+		`table public."TelegramBot"`:                                            `r`,
+		`table public."TelegramUpdate"`:                                         `r`,
 	})
 	// 00023_subscription_environment: where a grant's money came from, and
 	// a purchase known by it too (P1-D, docs/plan/H1-P1.md).
@@ -1999,6 +2034,52 @@ func TestTheWorkerHeartbeatMigrationKeepsOneRowAndRollsBack(t *testing.T) {
 	// And up again: the Up runs on the database it rolled back.
 	if _, err := p.UpTo(ctx, 22); err != nil {
 		t.Fatalf("migrate up to 22 again: %v", err)
+	}
+}
+
+// One bot at most, its token only sealed, and nothing half stored; rolling
+// back leaves nothing of it.
+func TestTheTelegramBotMigrationKeepsOneBotAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 24)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("migrate up to 25: %v", err)
+	}
+	const insert = `INSERT INTO "TelegramBot" (id, "botId", username, name, token, "webhookSecretHash", "webhookSecret") VALUES `
+	if _, err := pool.Exec(ctx, insert+`(1, 42, 'lookly_bot', 'Lookly', 'v1.a.b', sha256('s'), 'v1.c.d')`); err != nil {
+		t.Fatalf("the bot: %v", err)
+	}
+	for name, sql := range map[string]string{
+		"a second bot":                insert + `(2, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
+		"the same row again":          insert + `(1, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
+		"a token as Telegram gave it": `UPDATE "TelegramBot" SET token = '42:abcdef'`,
+		"a username with an @":        `UPDATE "TelegramBot" SET username = '@lookly_bot'`,
+		"a secret that is no hash":    `UPDATE "TelegramBot" SET "webhookSecretHash" = 'secret'`,
+		"a secret in clear":           `UPDATE "TelegramBot" SET "webhookSecret" = 'secret'`,
+		"a test code with no end":     `UPDATE "TelegramBot" SET "testCodeHash" = sha256('c')`,
+		"a test chat with no name":    `UPDATE "TelegramBot" SET "testChatId" = 7`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "TelegramUpdate" ("botId", "updateId") VALUES (42, 1), (43, 1), (42, 2)`); err != nil {
+		t.Errorf("the updates of two bots: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "TelegramUpdate" ("botId", "updateId") VALUES (42, 1)`); err == nil {
+		t.Error("stored one update twice")
+	}
+
+	if _, err := p.DownTo(ctx, 24); err != nil {
+		t.Fatalf("roll back to 00024: %v", err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 24)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("migrate up to 25 again: %v", err)
 	}
 }
 

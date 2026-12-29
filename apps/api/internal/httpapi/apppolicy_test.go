@@ -275,6 +275,7 @@ func TestTheContractDocumentsMaintenanceWhereTheGateChecks(t *testing.T) {
 		"POST /api/v1/client-errors",
 		"POST /api/v1/payments/apple/notifications", "POST /api/v1/payments/click/complete", "POST /api/v1/payments/click/prepare",
 		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme",
+		"POST /api/v1/telegram/webhook",
 	}
 	if !slices.Equal(app, want) {
 		t.Errorf("the app's maintenance-exempt routes %v, want %v", app, want)

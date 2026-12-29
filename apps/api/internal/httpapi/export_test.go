@@ -69,11 +69,12 @@ func MaintenanceExemptRoutes() []string {
 }
 
 // ServedRoutes are the patterns the generated router registers, and the
-// routes served by hand (the media route, the payment callbacks).
+// routes served by hand (the media route, the payment callbacks,
+// the Telegram bot's webhook).
 func ServedRoutes() []string {
 	m := &recordingMux{}
 	contract.HandlerWithOptions(contract.NewStrictHandler(nil, nil), contract.StdHTTPServerOptions{BaseRouter: m})
-	return append(append(m.patterns, mediaRoute), paymentRoutes...)
+	return append(append(m.patterns, mediaRoute, telegramWebhookRoute), paymentRoutes...)
 }
 
 type recordingMux struct{ patterns []string }

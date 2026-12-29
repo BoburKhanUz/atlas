@@ -81,7 +81,7 @@ export type AuditEntry = {
   at: string
   actor: { kind: 'admin' | 'command' | 'server' | 'unknown'; id: string | null; name: string | null; email: string }
   action: AuditAction
-  target: { type: 'user' | 'admin' | 'setting'; id: string | null; label: string | null } | null
+  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot'; id: string | null; label: string | null } | null
   details: Record<string, unknown>
   ip: string | null
 }
@@ -369,3 +369,27 @@ export type AdminUserSubscription = {
   test: boolean
   events: { kind: SubscriptionEventKind; source: SubscriptionSource; endsAt: string | null; at: string; test: boolean }[]
 }
+
+/** The Telegram bot (docs/plan/TG-telegram-bot.md); the token is in no answer. */
+export type AdminTelegramBot = {
+  username: string
+  name: string
+  connectedAt: string
+  lastUpdateAt: string | null
+  testChat: string | null
+  /** A test link waits to be opened. */
+  testLink: boolean
+}
+
+export type AdminTelegram = { available: boolean; bot: AdminTelegramBot | null }
+
+/** How Telegram sees the bot's webhook, asked from Telegram. */
+export type AdminTelegramWebhook = {
+  tokenValid: boolean
+  ours: boolean
+  pendingUpdates: number
+  lastErrorAt: string | null
+  lastErrorMessage: string | null
+}
+
+export type AdminTelegramTestLink = { url: string }

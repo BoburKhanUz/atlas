@@ -181,4 +181,14 @@ void main() {
     dropAdminApi(spec);
     expect((spec['paths']! as Map).keys.toList(), before);
   });
+
+  test('leaves out what is not the app\'s: the website\'s billing, the payment callbacks and Telegram\'s call', () {
+    final spec = _load()! as Map<String, Object?>;
+    final before = (spec['paths']! as Map<String, Object?>).keys.toList();
+    dropWebOnlyApi(spec);
+    final after = (spec['paths']! as Map<String, Object?>).keys.toList();
+    final dropped = before.toSet().difference(after.toSet());
+    expect(dropped, contains('/api/v1/telegram/webhook'));
+    expect(dropped.map((p) => p.split('/')[3]).toSet(), {'billing', 'payments', 'telegram'});
+  });
 }
