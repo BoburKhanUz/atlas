@@ -78,6 +78,8 @@ const SETTING_LABELS: Record<string, string> = {
   'features.smsSignIn': 'SMS orqali kirish',
   'features.emailVerification': 'Emailni kod bilan tasdiqlash',
   'features.buyingAdvisor': 'Xarid maslahati',
+  'features.telegramSignIn': 'Telegram orqali kirish',
+  'features.telegramSignInIos': 'Telegram orqali kirish: iPhone',
   // Obuna va to‘lovlar (B11).
   'payments.audience': 'To‘lovlar kim uchun',
   'payments.testAccounts': 'Sinov hisoblari',

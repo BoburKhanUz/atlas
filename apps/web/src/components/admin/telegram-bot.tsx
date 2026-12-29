@@ -2,19 +2,20 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Bot, ExternalLink, Send } from 'lucide-react'
+import { Bot, ExternalLink, KeyRound, Send } from 'lucide-react'
 import { adminGet, adminSend, errorText } from '@/lib/admin/api'
 import { tashkentDateTime } from '@/lib/admin/format'
+import { signInLocked, signInRequest, signInTrouble, SIGN_IN_SWITCHES, type SignInSwitch } from '@/lib/admin/telegram'
 import type { AdminTelegram, AdminTelegramBot, AdminTelegramTestLink, AdminTelegramWebhook } from '@/lib/admin/types'
 import { Dialog } from './dialog'
-import { Row } from './settings-fields'
-import { Card, Field, FormError, LoadError, Note, Notice, Pill, PrimaryButton, Skeleton } from './ui'
+import { Row, Switch } from './settings-fields'
+import { Card, Field, FormDone, FormError, LoadError, Note, Notice, Pill, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
  * Tizim sozlamalari → Telegram bot (docs/plan/TG-telegram-bot.md, ADR 0026). A Super Admin connects the bot with the
  * name and token BotFather gave, confirmed with the authenticator's code, sends a test message to their own chat,
- * replaces the token and disconnects the bot. An Admin sees the state only. The token goes to the server once and
+ * replaces the token and disconnects the bot, and offers signing in to the app through it (TG2). An Admin sees the state only. The token goes to the server once and
  * never comes back; the page forgets it when the dialog closes.
  */
 
@@ -48,6 +49,13 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
     setTold(null)
     setDialog(which)
   }
+  // What Telegram just said of the bot also decides whether the app is offered the sign-in.
+  const asked = useCallback(
+    (working: boolean) => {
+      if (working !== state.signIn.working) onState({ ...state, signIn: { ...state.signIn, working } })
+    },
+    [state, onState],
+  )
   return (
     <div className="flex flex-col gap-4">
       <Notice notice={told} />
@@ -56,7 +64,7 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
           <div className="-mt-2">
             <Pill tone={bot ? 'success' : 'muted'}>{bot ? t('connected') : t('notConnected')}</Pill>
           </div>
-          {bot ? <BotFacts key={bot.connectedAt} bot={bot} /> : <p className="text-[15px] text-muted-foreground">{t('intro')}</p>}
+          {bot ? <BotFacts key={bot.connectedAt} bot={bot} onAsked={asked} /> : <p className="text-[15px] text-muted-foreground">{t('intro')}</p>}
           {!available && <Note>{t('unavailable')}</Note>}
           {editable ? (
             <div className="flex flex-wrap gap-2">
@@ -73,6 +81,7 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
             <Note>{t('readOnly')}</Note>
           )}
         </Card>
+        <SignInCard state={state} editable={editable} onState={onState} />
         {bot && editable && <TestCard key={bot.connectedAt} bot={bot} onState={onState} />}
       </div>
       {editable && (
@@ -101,7 +110,7 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
   )
 }
 
-function BotFacts({ bot }: { bot: AdminTelegramBot }) {
+function BotFacts({ bot, onAsked }: { bot: AdminTelegramBot; onAsked: (working: boolean) => void }) {
   const t = useTranslations('admin.settings.bot')
   const quiet = (text: string) => <span className="font-normal text-muted-foreground">{text}</span>
   return (
@@ -114,15 +123,19 @@ function BotFacts({ bot }: { bot: AdminTelegramBot }) {
         <Row label={t('connectedAt')}>{tashkentDateTime(bot.connectedAt)}</Row>
         <Row label={t('lastUpdate')}>{bot.lastUpdateAt ? tashkentDateTime(bot.lastUpdateAt) : quiet(t('noUpdate'))}</Row>
       </dl>
-      <Delivery lastUpdateAt={bot.lastUpdateAt} />
+      <Delivery lastUpdateAt={bot.lastUpdateAt} onAsked={onAsked} />
     </div>
   )
 }
 
 /** How Telegram sees the bot: asked from Telegram, so it comes after the rest of the card. */
-function Delivery({ lastUpdateAt }: { lastUpdateAt: string | null }) {
+function Delivery({ lastUpdateAt, onAsked }: { lastUpdateAt: string | null; onAsked: (working: boolean) => void }) {
   const t = useTranslations('admin.settings.bot')
   const { result, retry } = useAdminData<AdminTelegramWebhook>('/telegram/webhook')
+  const working = result.state === 'ready' ? result.data.tokenValid && result.data.ours : null
+  useEffect(() => {
+    if (working !== null) onAsked(working)
+  }, [working, onAsked])
   if (result.state === 'loading')
     return (
       <dl className="border-t border-border/70">
@@ -147,6 +160,81 @@ function Delivery({ lastUpdateAt }: { lastUpdateAt: string | null }) {
         </Row>
       )}
     </dl>
+  )
+}
+
+/**
+ * Signing in to the app through the bot: a switch saved as soon as it is turned, and the iPhones' own. Turning the main
+ * one off asks first, naming who can no longer sign in. Nothing is turned on while no bot is connected.
+ */
+function SignInCard({ state, editable, onState }: { state: AdminTelegram; editable: boolean; onState: (next: AdminTelegram) => void }) {
+  const t = useTranslations('admin.settings')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const { signIn } = state
+  const trouble = signInTrouble(state)
+  const label = { enabled: t('bot.signInEnabled'), ios: t('bot.signInIos') }
+  const hint = { enabled: t('bot.signInEnabledHint'), ios: t('bot.signInIosHint') }
+  const send = async (key: SignInSwitch, on: boolean) => {
+    setBusy(true)
+    setError(null)
+    setDone(false)
+    try {
+      onState(await adminSend<AdminTelegram>('PUT', '/telegram/sign-in', signInRequest(signIn, key, on)))
+      setDone(true)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+      setAsking(false)
+    }
+  }
+  return (
+    <Card title={t('bot.signInTitle')} icon={KeyRound}>
+      <p className="text-[15px] text-muted-foreground">{t('bot.signInIntro')}</p>
+      {trouble && <Note>{t(`bot.${trouble}`)}</Note>}
+      {editable ? (
+        <div className="flex flex-col divide-y divide-border/70">
+          {SIGN_IN_SWITCHES.map((key) => (
+            <div key={key} className="py-2 first:pt-0">
+              <Switch
+                label={label[key]}
+                hint={hint[key]}
+                checked={signIn[key]}
+                disabled={busy || signInLocked(state, key)}
+                onChange={(on) => (key === 'enabled' && !on ? setAsking(true) : void send(key, on))}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <dl>
+          {SIGN_IN_SWITCHES.map((key) => (
+            <Row key={key} label={label[key]}>
+              {signIn[key] ? t('on') : t('off')}
+            </Row>
+          ))}
+        </dl>
+      )}
+      <dl className="border-t border-border/70">
+        <Row label={t('bot.signInLinked')}>{signIn.linkedAccounts}</Row>
+      </dl>
+      <FormError message={error} />
+      <FormDone message={done ? t('saved') : null} />
+      <Dialog open={asking} title={t('confirmTitle')} tone="danger" busy={busy} onClose={() => setAsking(false)}>
+        <p className="text-[15px]">{t('bot.signInOff')}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <PrimaryButton type="button" variant="outline" onClick={() => setAsking(false)} disabled={busy}>
+            {t('cancel')}
+          </PrimaryButton>
+          <PrimaryButton type="button" variant="destructive" disabled={busy} onClick={() => void send('enabled', false)}>
+            {t('confirmOff')}
+          </PrimaryButton>
+        </div>
+      </Dialog>
+    </Card>
   )
 }
 

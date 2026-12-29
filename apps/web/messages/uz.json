@@ -764,7 +764,17 @@
         "sendTest": "Sinov xabari yuborish",
         "sending": "Yuborilmoqda…",
         "doneTest": "Sinov xabari yuborildi.",
-        "readOnly": "Botni faqat Super Admin boshqaradi."
+        "readOnly": "Botni faqat Super Admin boshqaradi.",
+        "signInTitle": "Telegram orqali kirish",
+        "signInIntro": "Foydalanuvchi ilovadan botga o‘tadi, raqamini Telegramning o‘z tugmasi bilan ulashadi va bot yuborgan 6 xonali kodni ilovaga yozadi. Bu bepul. Raqamda hisob bo‘lsa, birinchi safar SMS kod ham so‘raladi, shuning uchun SMS orqali kirish ham yoqilgani ma’qul.",
+        "signInEnabled": "Telegram orqali kirish",
+        "signInEnabledHint": "Boshida o‘chiq. Bosilgan zahoti saqlanadi va 15 soniya ichida kuchga kiradi.",
+        "signInIos": "iPhone’da ham",
+        "signInIosHint": "Faqat yuqoridagisi ham yoqilganda ishlaydi. App Store tekshiruvida bu kirish usuliga e’tiroz bildirilsa, uni faqat iPhone uchun o‘chirib qo‘ying.",
+        "signInNoBot": "Avval botni ulang: usiz bu kirish usulini yoqib bo‘lmaydi va u ilovada ko‘rinmaydi.",
+        "signInNotWorking": "Hozir ilovada ko‘rinmaydi: bot bilan aloqa ishlamayapti. Aloqa har 5 daqiqada qayta tekshiriladi.",
+        "signInLinked": "Telegram ulangan hisoblar",
+        "signInOff": "Foydalanuvchilar Telegram orqali kira olmaydi, boshlangan kirishlar ham to‘xtaydi. SMS orqali kirish ham o‘chiq bo‘lsa, e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi."
       },
       "unsavedTab": "saqlanmagan o‘zgarish bor",
       "unsaved": "{count} ta o‘zgarish saqlanmagan",
