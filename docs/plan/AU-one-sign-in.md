@@ -90,10 +90,25 @@ switch. `GET /api/v1/app/version` says so in `features.emailSignIn`; an app that
 | What | Limit |
 |---|---|
 | A new code for one mailbox | 60 seconds after the last |
-| Codes to one mailbox | 10 a day (Tashkent) |
+| Codes to one mailbox, asked for from one network address | 10 a day (Tashkent) |
+| Codes to one mailbox in all | 30 a day (Tashkent) |
 | Requests from one network address | 20 an hour (200 an hour for all without a trusted proxy) |
 | Wrong codes from one network address | 30 an hour, with the registration and reset codes (`EmailVerifyPerAddress`) |
 | A code | 10 minutes, 5 wrong tries, works once |
+
+Without a trusted proxy every client looks alike, so only the 30 a day apply to a mailbox.
+
+What a stranger can still do, and why it is accepted:
+
+- With several network addresses they can use up a mailbox's 30 codes, and its owner cannot sign
+  in by e-mail until midnight. A session that is open is not touched, and a linked number still
+  signs in. No limit at all would let anybody flood the mailbox.
+- By asking again and again they can hold the 60 seconds between codes, for at most 10 codes from
+  one address.
+- Whoever types five wrong codes ends a live code of somebody else; the owner asks for another.
+  The wrong-code limit (30 an hour from one address) bounds it.
+- SMS has the same shape, with 5 codes a day per number (`B9.md`): a stranger can use those up from
+  one address. That limit also bounds the cost of messages and is not changed here.
 
 ### Accounts without a password
 

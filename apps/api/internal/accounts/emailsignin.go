@@ -23,9 +23,14 @@ import (
 
 // The limits of the sign-in and link codes, counted together; every request
 // that passes validation counts. Wrong codes share EmailVerifyPerAddress.
+// A mailbox's day is counted for each client address, so that a stranger who
+// asks for codes to it does not lock its owner out, and in all, so that many
+// clients cannot flood it. Without a trusted proxy every client looks alike:
+// only the limit in all applies.
 var (
 	SignInCodePerMailboxResend = ratelimit.Rule{Name: "email-code:sign-in:mailbox:resend", Limit: 1, Window: EmailCodeResend}
-	SignInCodePerMailboxDay    = ratelimit.Rule{Name: "email-code:sign-in:mailbox:day", Limit: 10}
+	SignInCodePerMailboxClient = ratelimit.Rule{Name: "email-code:sign-in:mailbox-client:day", Limit: 10}
+	SignInCodePerMailboxDay    = ratelimit.Rule{Name: "email-code:sign-in:mailbox:day", Limit: 30}
 	SignInCodePerAddress       = ratelimit.Rule{Name: "email-code:sign-in:address", Limit: 20, Window: time.Hour}
 	SignInCodeShared           = ratelimit.Rule{Name: "email-code:sign-in:shared", Limit: 200, Window: time.Hour}
 )
@@ -99,11 +104,29 @@ func holdCaller(ctx context.Context, tx pgx.Tx, sessionID, userID string) (strin
 	return family, err
 }
 
+// takeSignInCodeLimits counts a request for a sign-in or link code to email
+// against its limits (takeSteps) and returns the hits taken.
+func (s *Service) takeSignInCodeLimits(ctx context.Context, email string, c Client) ([]ratelimit.Hit, error) {
+	now, err := store.New(s.pool).PhoneClock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the database clock: %w", err)
+	}
+	steps := []limitStep{{SignInCodePerMailboxResend.For(email), msgResendTooSoon}}
+	if c.HasAddr {
+		// A client's address holds no "|": the two parts cannot run together.
+		steps = append(steps, limitStep{dayHit(SignInCodePerMailboxClient, now, ratelimit.AddressSubject(c.Addr)+"|"+email), msgMailboxDayUsed})
+	}
+	return s.takeSteps(ctx, append(steps,
+		limitStep{dayHit(SignInCodePerMailboxDay, now, email), msgMailboxDayUsed},
+		limitStep{perClient(c, SignInCodePerAddress, SignInCodeShared), apierr.RateLimited.Message()},
+	))
+}
+
 // askSignInCode counts a request for a sign-in or link code and, in one
 // session-protocol transaction, makes its row (ask) and queues the job that
 // mails the code.
 func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(pgx.Tx) (string, error)) (EmailCodeSent, error) {
-	hits, err := s.takeEmailCodeLimits(ctx, email, c, SignInCodePerMailboxResend, SignInCodePerMailboxDay, SignInCodePerAddress, SignInCodeShared)
+	hits, err := s.takeSignInCodeLimits(ctx, email, c)
 	if err != nil {
 		return EmailCodeSent{}, err
 	}

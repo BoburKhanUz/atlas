@@ -449,12 +449,12 @@ func TestSignInAndLinkCodesShareTheirLimits(t *testing.T) {
 	}
 
 	// 60 seconds between codes to one mailbox, whichever of the two.
-	a.is(a.askEmailCode(email, "10.0.0.1"), http.StatusOK, "")
+	a.is(a.askEmailCode(email, "10.0.0.3"), http.StatusOK, "")
 	clock.add(20 * time.Second)
 	limited("a link code too soon", link(email, "10.0.0.2"), msgResendSoon, 40*time.Second)
 	limited("a sign-in code too soon", a.askEmailCode(strings.ToUpper(email), "10.0.0.2"), msgResendSoon, 40*time.Second)
 
-	// Ten a day for one mailbox, the two together.
+	// Ten a day for one mailbox from one client, the two together.
 	for i := range 9 {
 		clock.add(61 * time.Second)
 		ask := link
@@ -465,10 +465,20 @@ func TestSignInAndLinkCodesShareTheirLimits(t *testing.T) {
 	}
 	clock.add(61 * time.Second)
 	midnight := time.Date(2026, 12, 29, 19, 0, 0, 0, time.UTC)
-	limited("the eleventh, to sign in", a.askEmailCode(email, "10.0.0.4"), msgMailboxDay, midnight.Sub(clock.now))
-	limited("the eleventh, to link", link(email, "10.0.0.4"), msgMailboxDay, midnight.Sub(clock.now))
-	if n := len(a.queued(signInCodeJob)); n != 10 {
-		t.Errorf("%d jobs for ten codes", n)
+	limited("the eleventh, to sign in", a.askEmailCode(email, "10.0.0.3"), msgMailboxDay, midnight.Sub(clock.now))
+	limited("the eleventh, to link", link(email, "10.0.0.3"), msgMailboxDay, midnight.Sub(clock.now))
+	// That client has used up its own day only: the mailbox's owner still gets
+	// codes, and the client still gets them for another mailbox.
+	a.is(a.askEmailCode(a.newEmail(), "10.0.0.3"), http.StatusOK, "")
+	// Thirty a day for the mailbox, whoever asks.
+	for i := range 20 {
+		a.is(a.askEmailCode(email, "10.0.1."+strconv.Itoa(1+i/10)), http.StatusOK, "")
+		clock.add(61 * time.Second)
+	}
+	limited("the thirty-first, to sign in", a.askEmailCode(email, "10.0.0.4"), msgMailboxDay, midnight.Sub(clock.now))
+	limited("the thirty-first, to link", link(email, "10.0.0.4"), msgMailboxDay, midnight.Sub(clock.now))
+	if n := len(a.queued(signInCodeJob)); n != 31 {
+		t.Errorf("%d jobs for 31 codes", n)
 	}
 	// The other kinds of code have limits of their own.
 	a.is(a.do(call{path: resetCodePath, mobile: true, body: map[string]any{"email": email}}), http.StatusOK, "")
@@ -506,6 +516,24 @@ func TestWithoutATrustedProxyTheSignInCodeLimitIsShared(t *testing.T) {
 		}
 	}
 	a.is(a.askEmailCode(a.newEmail(), "10.0.0.9"), http.StatusTooManyRequests, apierr.RateLimited)
+}
+
+// Without a trusted proxy nobody's address is known: one mailbox has its
+// thirty a day and no smaller share that everybody would use up together.
+func TestWithoutATrustedProxyAMailboxHasThirtyCodesADay(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	clock := startClock(t, a, time.Date(2026, 12, 29, 17, 0, 0, 0, time.UTC))
+	email := a.newEmail()
+	for range 30 {
+		a.is(a.askEmailCode(email, "10.0.0.9"), http.StatusOK, "")
+		clock.add(61 * time.Second)
+	}
+	got := a.askEmailCode(email, "10.0.0.10")
+	a.is(got, http.StatusTooManyRequests, apierr.RateLimited)
+	if got.body["error"] != msgMailboxDay {
+		t.Errorf("the thirty-first: %s", got.raw)
+	}
 }
 
 // Wrong sign-in and link codes count in the bucket of the registration and

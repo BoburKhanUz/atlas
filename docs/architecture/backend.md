@@ -400,8 +400,9 @@ recorded answer those rules change, and adds vectors for the new rules.
     account's own. Another account's address is `CONFLICT`, only after the right code. The
     reset links and codes of a replaced address are deleted, and a reset link whose job runs
     later is stored only while the address it goes to is still the account's;
-  - limits of the two kinds of code together: one a minute and 10 a Tashkent day per mailbox,
-    20 an hour per client address (200 shared); wrong codes share the 30 an hour of the
+  - limits of the two kinds of code together: one a minute per mailbox; per Tashkent day 10
+    per mailbox from one client address and 30 per mailbox in all (without a trusted proxy
+    only the 30); 20 an hour per client address (200 shared); wrong codes share the 30 an hour of the
     registration and reset codes.
 - **An account without a password** (made by a code): a password sign-in fails like a wrong
   password, after the same comparisons; the password change is refused on its field; the
