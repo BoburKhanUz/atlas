@@ -22,6 +22,32 @@ lawyer the facts below and ask for the new wording; do not write it yourself.
   one-time code (to sign in, link the address, register or reset a password), not only a reset
   link.
 
+Section by section, what the new sign-in makes untrue or incomplete (checked against the code on
+2026-12-29):
+
+- **Privacy, section 2, the account.** The draft names the phone number as the only way to an
+  account without a password. An account made with a code sent to an e-mail address has none either.
+- **Privacy, section 2, the codes.** Only SMS codes are described. Codes also go by e-mail: six
+  digits, valid for 10 minutes, for signing in, linking an address, registering in an older app and
+  resetting a password. The code itself is not stored, only a keyed hash of it. The record, with the
+  address it was sent to, is deleted when the code is used, otherwise by the regular clean-up once a
+  day has passed since it expired.
+- **Privacy, section 2, the IP address.** The draft says it is not stored. The IP address a code was
+  asked from is stored in the code's record, for SMS and for e-mail alike, until that record is
+  deleted. The request limits keep only a keyed hash of it.
+- **Privacy, section 3, account security.** The purposes name confirming the phone number by SMS and
+  resetting the password. Signing in, and confirming an e-mail address, by a mailed code are missing.
+- **Privacy, section 4, the mail service.** The draft says it gets the address and a one-time link,
+  for password resets only. It also gets the codes above.
+- **Privacy, section 6, the user's rights.** Only the phone number is said to be linked and replaced
+  in the profile. The e-mail address can be too. Neither can be taken away without replacing it. When
+  an account's own unconfirmed address is confirmed for the first time, its phone number is taken off
+  and can be linked again.
+- **Terms, section 2.** It speaks of registering, of the consent box at registration, of a birth date
+  that may be left out, and of keeping one's password secret. The app has no registration and no
+  password: a new number or address makes the account, and the step after it asks for the birth date
+  (required) and has the box. What must be kept secret now is the code.
+
 ## Where the texts live
 
 | File | What |
