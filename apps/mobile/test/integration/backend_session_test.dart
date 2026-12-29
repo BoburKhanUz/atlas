@@ -1,11 +1,15 @@
 // Real-backend integration: the mobile session stack against a running
-// ATLAS backend (apps/web). Skipped unless ATLAS_IT_BASE_URL is set.
+// Lookly backend (apps/api) with its worker. Skipped unless ATLAS_IT_BASE_URL
+// and ATLAS_IT_MAIL_OUTBOX are set.
 //
 // Run against a local, disposable backend only (never staging/production):
-//   ACCESS_TOKEN_TTL_SECONDS=10 next dev -p 3100   (disposable itest_* database)
-//   ATLAS_IT_BASE_URL=http://127.0.0.1:3100 \
+//   ACCESS_TOKEN_TTL_SECONDS=10 MAIL_TRANSPORT=outbox MAIL_OUTBOX_DIR=<dir> \
+//     lookly serve, and lookly worker beside it   (disposable itest_* database)
+//   ATLAS_IT_BASE_URL=http://127.0.0.1:3100 ATLAS_IT_MAIL_OUTBOX=<dir> \
 //   ATLAS_IT_PSQL="psql -h /path/to/socket -p 55433 -U atlas -d itest_mobile33" \
 //   flutter test test/integration/backend_session_test.dart
+// The accounts are made as the app makes them, by signing in with a code
+// e-mailed to a new address: ATLAS_IT_MAIL_OUTBOX is where the codes are read.
 // ATLAS_IT_PSQL (optional) enables the SESSION_EXPIRED case, which moves a
 // session family's absolute expiry into the past in that test database.
 import 'dart:convert';
@@ -15,10 +19,12 @@ import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart' show MeResponse;
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/legal/ai_consents.dart';
 import 'package:atlas_mobile/core/legal/legal_document_kind.dart';
 import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
+import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
@@ -26,6 +32,7 @@ import 'package:atlas_mobile/core/session/session_controller.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/session/token_store.dart';
+import 'package:atlas_mobile/features/auth/data/sign_in_code_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +42,37 @@ import '../support/fake_session.dart' show MemorySecureStore;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
 final _psql = Platform.environment['ATLAS_IT_PSQL'];
-final _skip = _base == null ? 'set ATLAS_IT_BASE_URL to run against a local backend' : null;
+final _outbox = Platform.environment['ATLAS_IT_MAIL_OUTBOX'];
+
+/// Why the tests that need an account are skipped; null to run them.
+final backendSkip = _base == null || _outbox == null
+    ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_MAIL_OUTBOX to run against a local backend'
+    : null;
+
+/// The newest six-digit code e-mailed to [email] that is not [old] mail's
+/// (the backend's job makes and mails it in the background; it is never
+/// stored, so the mail is the only place to read it).
+Future<String> mailedCode(String email, {int old = 0}) async {
+  for (var i = 0; i < 200; i++) {
+    final mails = mailsTo(email);
+    if (mails.length > old) return RegExp(r'\b\d{6}\b').firstMatch(mails.last)![0]!;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  throw StateError('no code e-mail for $email');
+}
+
+/// The texts of the mails to [email], oldest first.
+List<String> mailsTo(String email) {
+  final files = [
+    for (final f in Directory(_outbox!).listSync().whereType<File>())
+      if (f.path.endsWith('.json')) f,
+  ]..sort((a, b) => a.path.compareTo(b.path)); // named by the time
+  return [
+    for (final f in files)
+      if (f.readAsStringSync() case final json when json.isNotEmpty)
+        if (jsonDecode(json) case {'to': final String to, 'text': final String text} when to == email) text,
+  ];
+}
 
 /// Counts requests per path on the real HTTP adapter.
 class CountingAdapter implements HttpClientAdapter {
@@ -97,20 +134,34 @@ class Device {
   int get refreshCalls => authAdapter.counts['/api/v1/auth/refresh'] ?? 0;
   SessionTokens? get stored => kv.stored;
 
-  /// Registers with consent to the backend's current legal documents, read
-  /// through the app's own repository (as the register screen does), and
-  /// then gives both AI consents (as the sheet before the first AI function
-  /// does) unless [aiConsents] is false.
-  Future<void> register({required String email, required String password, String? name, bool aiConsents = true}) async {
+  /// Signs in as the app does: asks for a code to [email], reads it from the
+  /// mail and sends it. The server mails an address a code at most once a
+  /// minute, so a second sign-in with it waits the rest of that minute.
+  Future<void> signIn(String email) async {
+    final repository = SignInCodeRepository(client);
+    final old = mailsTo(email).length;
+    try {
+      await repository.requestCode(ContactChannel.email, email);
+    } on ApiHttpFailure catch (f) {
+      if (f.code != ApiErrorCode.rateLimited || f.retryAfter == null) rethrow;
+      await Future<void>.delayed(f.retryAfter! + const Duration(seconds: 1));
+      await repository.requestCode(ContactChannel.email, email);
+    }
+    await session.signInWithEmail(
+      email: email,
+      code: await mailedCode(email, old: old),
+    );
+  }
+
+  /// Makes an account by signing in with a new address, passes the consent
+  /// step with the backend's current legal documents and an adult's birth
+  /// date, and then gives both AI consents (as the sheet before the first
+  /// AI function does) unless [aiConsents] is false.
+  Future<void> signUp(String email, {bool aiConsents = true}) async {
+    await signIn(email);
     final repository = LegalRepository(client);
     final legal = await repository.get();
-    await session.register(
-      email: email,
-      password: password,
-      name: name,
-      acceptedLegalVersion: legal.version,
-      birthDate: DateTime(1998, 3, 15),
-    );
+    await repository.accept(version: legal.version, birthDate: DateTime(1998, 3, 15));
     if (!aiConsents) return;
     for (final purpose in ConsentPurpose.values) {
       await repository.changeConsent(purpose, acceptedLegalVersion: legal.version);
@@ -144,20 +195,19 @@ Future<(int, Map<String, Object?>)> rawPost(String path, Object body, {bool mobi
 }
 
 String _email() => 'mobile-it-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 20)}@test.local';
-const _password = 'it-password-123';
 
 Future<Device> registered() async {
   final d = Device();
   await d.session.restore();
-  await d.register(email: _email(), password: _password, name: 'IT');
+  await d.signUp(_email());
   return d;
 }
 
 Future<void> waitForAccessExpiry() => Future<void>.delayed(const Duration(seconds: 11));
 
 void main() {
-  group('real backend', skip: _skip, () {
-    test('register → mobile session stored securely → authenticated /me', () async {
+  group('real backend', skip: backendSkip, () {
+    test('a new address → mobile session stored securely → authenticated /me', () async {
       final d = await registered();
       expect(d.session.state, isA<Authenticated>());
       final s = d.stored!;
@@ -175,13 +225,9 @@ void main() {
       final legal = await LegalRepository(d.client).get();
       expect(legal.version, isNotEmpty);
       expect(legal.documents.keys, unorderedEquals(LegalDocumentKind.values));
+      await d.signIn(_email());
       await expectLater(
-        d.session.register(
-          email: _email(),
-          password: _password,
-          acceptedLegalVersion: '2000-01-01',
-          birthDate: DateTime(1998, 3, 15),
-        ),
+        LegalRepository(d.client).accept(version: '2000-01-01', birthDate: DateTime(1998, 3, 15)),
         throwsA(
           isA<ApiHttpFailure>().having(
             (f) => f.fieldErrors.map((e) => e.path),
@@ -190,25 +236,52 @@ void main() {
           ),
         ),
       );
-      expect(d.session.state, const Unauthenticated());
-      expect(d.kv.values, isEmpty);
+      expect((await LegalRepository(d.client).standing()).consentRequired, isTrue);
     });
 
-    test('login → /me; wrong password is UNAUTHORIZED and stores nothing', () async {
+    test('a wrong code is EMAIL_CODE_INVALID and stores nothing; the right one signs in, once', () async {
+      final email = _email();
+      final d = Device();
+      await d.session.restore();
+      final sent = await SignInCodeRepository(d.client).requestCode(ContactChannel.email, email);
+      expect(sent.contact, email);
+      expect(sent.resendAfter, const Duration(seconds: 60));
+      final code = await mailedCode(email);
+      Matcher refused(ApiErrorCode why) => throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', why));
+      await expectLater(
+        d.session.signInWithEmail(email: email, code: code == '000000' ? '111111' : '000000'),
+        refused(ApiErrorCode.emailCodeInvalid),
+      );
+      expect(d.kv.values, isEmpty);
+      await d.session.signInWithEmail(email: email, code: code);
+      expect(d.session.state, isA<Authenticated>());
+      final other = Device();
+      await other.session.restore();
+      await expectLater(
+        other.session.signInWithEmail(email: email, code: code),
+        refused(ApiErrorCode.emailCodeExpired),
+      );
+      // Within the minute no second code goes to the address.
+      await expectLater(
+        SignInCodeRepository(d.client).requestCode(ContactChannel.email, email),
+        refused(ApiErrorCode.rateLimited),
+      );
+    });
+
+    test('the same address on a second device: the same account, with nothing to accept again', () async {
       final email = _email();
       final a = Device();
       await a.session.restore();
-      await a.register(email: email, password: _password);
+      await a.signUp(email);
       final b = Device();
       await b.session.restore();
-      await expectLater(b.session.login(email: email, password: 'wrong-password'), throwsA(isA<ApiHttpFailure>()));
-      expect(b.kv.values, isEmpty);
-      await b.session.login(email: email, password: _password);
-      expect(b.session.state, isA<Authenticated>());
+      await b.signIn(email);
       final me = await b.me();
       expect(me, isA<MeResponse>());
       expect((me as MeResponse).user.email, email);
-    });
+      expect(me.user.id, a.stored!.user.id);
+      expect((await LegalRepository(b.client).standing()).consentRequired, isFalse);
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('access expiry → one refresh → rotated pair stored; the 90-day limit does not move', () async {
       final d = await registered();
@@ -311,15 +384,15 @@ void main() {
     });
 
     test('CLIENT_MISMATCH: a web session token presented in mobile mode → sign-in', () async {
+      final a = await registered();
+      // A web sign-in: the refresh token arrives as an HttpOnly cookie.
       final email = _email();
-      final a = Device();
-      await a.session.restore();
-      await a.register(email: email, password: _password);
-      // Web login: the refresh token arrives as an HttpOnly cookie.
+      await SignInCodeRepository(a.client).requestCode(ContactChannel.email, email);
+      final code = await mailedCode(email);
       final client = HttpClient();
-      final req = await client.postUrl(Uri.parse('$_base/api/v1/auth/login'));
+      final req = await client.postUrl(Uri.parse('$_base/api/v1/auth/email/verify'));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'email': email, 'password': _password}));
+      req.write(jsonEncode({'email': email, 'code': code}));
       final res = await req.close();
       await res.drain<void>();
       client.close();

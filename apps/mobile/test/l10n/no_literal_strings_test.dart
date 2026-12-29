@@ -59,7 +59,6 @@ const notUserText = <String, Set<String>>{
     'Dec',
   },
   // Reasons written to the app's log only.
-  'lib/features/auth/presentation/email_code_state.dart': {'e-mail code not sent', 'e-mail code not accepted'},
   'lib/features/outfits/presentation/generate_controller.dart': {
     'not read further: the app left the screen',
     'still pending after a minute; not read further',

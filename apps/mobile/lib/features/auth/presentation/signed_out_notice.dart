@@ -10,12 +10,10 @@ import '../../../core/session/providers.dart';
 import '../../../core/support/support_contacts.dart';
 import '../../../core/widgets/form_scaffold.dart';
 
-/// Why the user is signed out, for the first sign-in screen (the e-mail
-/// sign-in, or the phone screen while SMS sign-in is on, R3): the session
-/// expired, the account was blocked (with the support contacts, keyed under
-/// [supportKeyPrefix]), an account deletion that could not be confirmed
-/// ended the session, or the password was reset (in the success tone: done,
-/// not a warning). Null when there is nothing to say.
+/// Why the user is signed out, for the sign-in screens: the session expired,
+/// the account was blocked (with the support contacts, keyed under
+/// [supportKeyPrefix]), or an account deletion that could not be confirmed
+/// ended the session. Null when there is nothing to say.
 Widget? signedOutNotice(WidgetRef ref, {required String supportKeyPrefix}) {
   final state = ref.watch(authStateProvider);
   final reason = switch (state) {
@@ -30,13 +28,13 @@ Widget? signedOutNotice(WidgetRef ref, {required String supportKeyPrefix}) {
   return AuthNotice(
     key: const Key('auth.signedOutNotice'),
     message: message,
-    tone: !maybeDeleted && reason == SignedOutReason.passwordReset ? AuthNoticeTone.success : AuthNoticeTone.info,
-    footer: !maybeDeleted && reason == SignedOutReason.blocked ? supportContacts(supportKeyPrefix) : null,
+    tone: AuthNoticeTone.info,
+    footer: !maybeDeleted && reason == SignedOutReason.blocked
+        // How to reach support, under the notice of a blocked account.
+        ? Padding(
+            padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
+            child: SupportContactLinks(keyPrefix: supportKeyPrefix),
+          )
+        : null,
   );
 }
-
-/// How to reach support, under the notice of a blocked account.
-Widget supportContacts(String keyPrefix) => Padding(
-  padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
-  child: SupportContactLinks(keyPrefix: keyPrefix),
-);

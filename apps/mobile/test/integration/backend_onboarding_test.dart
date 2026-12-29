@@ -1,4 +1,4 @@
-// Real-backend integration for onboarding: register → onboarding → GET
+// Real-backend integration for onboarding: a new account → onboarding → GET
 // /profile. Skipped unless ATLAS_IT_BASE_URL is set (local, disposable
 // backend only — see backend_session_test.dart).
 import 'dart:io';
@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_session.dart' show MemorySecureStore;
-import 'backend_session_test.dart' show Device, registered;
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
 
@@ -43,13 +43,13 @@ Future<void> settle(OnboardingGate gate) async {
 }
 
 void main() {
-  group('real backend: onboarding', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
-    test('register → onboarding required → Finish (one PATCH) → GET /profile has the answers', () async {
+  group('real backend: onboarding', skip: backendSkip, () {
+    test('a new account → onboarding required → Finish (one PATCH) → GET /profile has the answers', () async {
       final d = Device();
       final c = containerFor(d);
       final gate = c.read(onboardingGateProvider);
       await d.session.restore();
-      await d.register(email: 'onb-${DateTime.now().microsecondsSinceEpoch}@test.local', password: 'it-password-123');
+      await d.signUp('onb-${DateTime.now().microsecondsSinceEpoch}@test.local');
       await settle(gate);
       expect(gate.status, OnboardingStatus.required, reason: 'a new account has no preferences');
 

@@ -1,0 +1,563 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:atlas_mobile/core/app_policy/providers.dart';
+import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/features/profile/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_fonts.dart';
+import '../../support/auth_look.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+import '../../support/sign_in_app.dart' show phoneCodeJson, versionJson, versionPath;
+import 'profile_fixtures.dart';
+import 'profile_screens_test.dart' show ProfileApp;
+
+/// "Kirish usullari" (docs/plan/AU-one-sign-in.md): the number and the address
+/// of the account, linked, changed or confirmed by a code, on the fake
+/// backend with the real start check telling the app which codes can be sent.
+const _phone = ContactChannel.phone;
+const _email = ContactChannel.email;
+
+Finder _key(String k) => find.byKey(Key(k));
+
+/// What differs between the two methods; the tests of what they share run
+/// for both.
+typedef _Method = ({
+  ContactChannel channel,
+  String route,
+  String codeRoute,
+  String askPath,
+  String verifyPath,
+  String typed,
+  String sent,
+  String shown,
+  String oldOne,
+  String oldShown,
+  String linkTitle,
+  String changeTitle,
+  String sentLine,
+  String done,
+  String off,
+  String wrong,
+});
+
+const _methods = <_Method>[
+  (
+    channel: _phone,
+    route: AtlasRoutes.profilePhone,
+    codeRoute: AtlasRoutes.profilePhoneCode,
+    askPath: P.phoneLinkCode,
+    verifyPath: P.phoneLinkVerify,
+    typed: '+998 90 123-45-67',
+    sent: '+998901234567',
+    shown: '+998 90 123 45 67',
+    oldOne: '+998935550011',
+    oldShown: '+998 93 555 00 11',
+    linkTitle: 'Telefon raqamni ulash',
+    changeTitle: 'Raqamni o‘zgartirish',
+    sentLine: '+998 90 123 45 67 raqamiga 6 xonali kod yubordik.',
+    done: 'Telefon raqami ulandi.',
+    off: 'Telefon raqamni ulash hozir ishlamayapti.',
+    wrong: 'PHONE_CODE_INVALID',
+  ),
+  (
+    channel: _email,
+    route: AtlasRoutes.profileEmail,
+    codeRoute: AtlasRoutes.profileEmailCode,
+    askPath: P.emailLinkCode,
+    verifyPath: P.emailLinkVerify,
+    typed: ' Yangi@Test.local ',
+    sent: 'yangi@test.local',
+    shown: 'yangi@test.local',
+    oldOne: 'eski@test.local',
+    oldShown: 'eski@test.local',
+    linkTitle: 'Emailni ulash',
+    changeTitle: 'Emailni o‘zgartirish',
+    sentLine: 'yangi@test.local manziliga 6 xonali kod yubordik.',
+    done: 'Email tasdiqlandi.',
+    off: 'Emailni ulash hozir ishlamayapti.',
+    wrong: 'EMAIL_CODE_INVALID',
+  ),
+];
+
+class _App {
+  _App(this.tester) : app = ProfileApp(tester);
+  final WidgetTester tester;
+  final ProfileApp app;
+
+  /// What the server holds for the account; the link sets it.
+  String? phone;
+  String? email;
+
+  Future<void> start({bool sms = true, bool? mail = true, String? phone, String? email}) async {
+    this.phone = phone;
+    this.email = email;
+    final b = app.h.backend;
+    b.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: sms, emailOn: mail));
+    b.handlers[P.profile] = (_) => JsonReply(200, profileJson(email: this.email, phone: this.phone));
+    Map<String, Object?> body(SentRequest r) => jsonDecode(r.bodyText) as Map<String, Object?>;
+    b.handlers.putIfAbsent(
+      P.phoneLinkCode,
+      () =>
+          (_) => JsonReply(200, phoneCodeJson()),
+    );
+    b.handlers.putIfAbsent(
+      P.emailLinkCode,
+      () =>
+          (r) => JsonReply(200, emailCodeJson(body(r)['email']! as String)),
+    );
+    b.handlers.putIfAbsent(
+      P.phoneLinkVerify,
+      () => (r) {
+        this.phone = body(r)['phone'] as String?;
+        return JsonReply(200, {'phone': this.phone});
+      },
+    );
+    b.handlers.putIfAbsent(
+      P.emailLinkVerify,
+      () => (r) {
+        this.email = body(r)['email'] as String?;
+        return JsonReply(200, {'email': this.email});
+      },
+    );
+    await app.start(realUpdateCheck: true);
+  }
+
+  /// Starts with [m]'s contact [value] (none by default) and the other one
+  /// known, and opens "Kirish usullari" from the profile.
+  Future<void> openMethods(_Method m, {String? value}) async {
+    await start(
+      phone: m.channel == _phone ? value : '+998977770000',
+      email: m.channel == _email ? value : 'boshqa@test.local',
+    );
+    await openFromProfile();
+  }
+
+  Future<void> openFromProfile() async {
+    await tester.scrollUntilVisible(_key('profile.signInMethods'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+    await app.open(_key('profile.signInMethods'));
+    expect(path, AtlasRoutes.profileSignInMethods);
+  }
+
+  /// Where the user is: the top page (a pushed page does not change the URI).
+  String get path => app.router.routerDelegate.currentConfiguration.last.matchedLocation;
+
+  String value(ContactChannel channel) =>
+      tester.widget<Text>(_key('signInMethods.${channel.name}.value')).data!.replaceAll('\u200B', '');
+
+  Future<void> openStep(ContactChannel channel) => app.open(_key('signInMethods.${channel.name}.change'));
+
+  /// Types the number or the address and asks for a code.
+  Future<void> askCode(_Method m, [String? typed]) async {
+    await tester.enterText(_key(m.channel == _phone ? 'phone.number' : 'email.address'), typed ?? m.typed);
+    await app.open(_key('${m.channel.name}.submit'));
+  }
+
+  Future<void> sendCode(String code) async {
+    await tester.enterText(_key('code.field'), code);
+    await app.open(_key('code.submit'));
+  }
+
+  Finder inCard(ContactChannel channel, String text) =>
+      find.descendant(of: _key('signInMethods.${channel.name}'), matching: find.text(text));
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  group('the page', () {
+    testWidgets('opened from the profile: each method with its value or "Ulanmagan", and what can be done', (
+      tester,
+    ) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local');
+      await t.openFromProfile();
+      expect(find.text('Kirish usullari'), findsOneWidget);
+      expect(t.value(_phone), 'Ulanmagan');
+      expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+      expect(t.value(_email), 'a@test.local');
+      expect(t.inCard(_email, 'O‘zgartirish'), findsOneWidget);
+      expect(find.textContaining('arol'), findsNothing, reason: 'no password any more');
+      await t.app.open(_key('signInMethods.back'));
+      expect(t.path, AtlasRoutes.profile);
+    });
+
+    testWidgets('a phone-only account: the number grouped, the address can be linked', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011');
+      await t.openFromProfile();
+      expect(t.value(_phone), '+998 93 555 00 11');
+      expect(t.inCard(_phone, 'O‘zgartirish'), findsOneWidget);
+      expect(t.value(_email), 'Ulanmagan');
+      expect(t.inCard(_email, 'Ulash'), findsOneWidget);
+    });
+
+    testWidgets('an action only while the server can send that code: SMS off', (tester) async {
+      final t = _App(tester);
+      await t.start(sms: false, email: 'a@test.local');
+      await t.openFromProfile();
+      expect(t.value(_phone), 'Ulanmagan');
+      expect(_key('signInMethods.phone.change'), findsNothing);
+      expect(_key('signInMethods.email.change'), findsOneWidget);
+    });
+
+    testWidgets('an older server without e-mail codes: the address without an action', (tester) async {
+      final t = _App(tester);
+      await t.start(mail: null, email: 'a@test.local');
+      await t.openFromProfile();
+      expect(t.value(_email), 'a@test.local');
+      expect(_key('signInMethods.email.change'), findsNothing);
+      expect(_key('signInMethods.phone.change'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader hears which method each action is about; targets ≥ 48', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final t = _App(tester);
+      await t.start();
+      await t.openFromProfile();
+      for (final (channel, label) in [(_phone, 'Telefon raqami'), (_email, 'Email')]) {
+        final link = find.descendant(
+          of: _key('signInMethods.${channel.name}'),
+          matching: find.bySemanticsLabel('Ulash'),
+        );
+        expect(tester.getSemantics(link).hint, label);
+        expect(tester.getSize(_key('signInMethods.${channel.name}.change')).height, greaterThanOrEqualTo(48));
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the profile cannot be read: said so, and "Qayta urinish" loads it', (tester) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local');
+      await t.openFromProfile();
+      final works = t.app.h.backend.handlers[P.profile]!;
+      t.app.h.backend.handlers[P.profile] = (_) => JsonReply(500, errorBody('INTERNAL'));
+      t.app.container.invalidate(profileProvider);
+      await t.app.settle();
+      expect(_key('signInMethods.error'), findsOneWidget);
+      t.app.h.backend.handlers[P.profile] = works;
+      await t.app.open(find.text('Qayta urinish'));
+      expect(t.value(_email), 'a@test.local');
+    });
+  });
+
+  for (final m in _methods) {
+    group('the ${m.channel.name}', () {
+      for (final (old, what, title) in [(null, 'linked', m.linkTitle), (m.oldOne, 'changed', m.changeTitle)]) {
+        testWidgets('$what with the right code: back on the page showing it, with the notice', (tester) async {
+          final t = _App(tester);
+          await t.openMethods(m, value: old);
+          expect(t.value(m.channel), old == null ? 'Ulanmagan' : m.oldShown);
+          await t.openStep(m.channel);
+          expect(t.path, m.route);
+          expect(find.text(title), findsOneWidget);
+          // No sign-in extras on the linking screen.
+          expect(find.text('yoki'), findsNothing);
+          expect(find.textContaining('Foydalanish shartlari', findRichText: true), findsNothing);
+          await t.askCode(m);
+
+          final ask = t.app.h.backend.to(m.askPath).single;
+          expect(jsonDecode(ask.bodyText), {m.channel.name: m.sent});
+          expect(t.app.h.bearers(m.askPath), ['Bearer ${access(1)}']);
+          expect(t.path, m.codeRoute);
+          expect(
+            find.byWidgetPredicate(
+              (w) => w is Text && (w.data ?? w.textSpan!.toPlainText()).replaceAll('\u200B', '') == m.sentLine,
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Tasdiqlash'), findsOneWidget);
+
+          await t.sendCode('275093');
+          final verify = t.app.h.backend.to(m.verifyPath).single;
+          expect(jsonDecode(verify.bodyText), {m.channel.name: m.sent, 'code': '275093'});
+          expect(t.app.h.bearers(m.verifyPath), ['Bearer ${access(1)}']);
+          expect(t.path, AtlasRoutes.profileSignInMethods);
+          expect(find.text(m.done), findsOneWidget);
+          expect(t.value(m.channel), m.shown);
+          expect(t.inCard(m.channel, 'O‘zgartirish'), findsOneWidget);
+          await t.app.open(_key('signInMethods.back'));
+          expect(t.path, AtlasRoutes.profile);
+        });
+      }
+
+      testWidgets('a wrong code: the server\'s message under the boxes, still on the code step', (tester) async {
+        final t = _App(tester);
+        const message = 'Kod noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin.';
+        t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(400, errorBody(m.wrong, error: message));
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        await t.sendCode('000000');
+        expect(t.path, m.codeRoute);
+        expect(tester.widget<Text>(_key('code.rejected')).data, message);
+        expect(find.text(m.done), findsNothing);
+      });
+
+      testWidgets('the account\'s own one (VALIDATION_ERROR): the server\'s field message, no code step', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        const own = 'Bu hisobingizga allaqachon bog‘langan.';
+        t.app.h.backend.handlers[m.askPath] = (_) => JsonReply(
+          400,
+          errorBody(
+            'VALIDATION_ERROR',
+            error: 'So‘rov ma’lumotlari noto‘g‘ri.',
+            details: [
+              {'path': m.channel.name, 'message': own},
+            ],
+          ),
+        );
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        expect(t.path, m.route);
+        expect(find.descendant(of: _key('${m.channel.name}.error'), matching: find.text(own)), findsOneWidget);
+        expect(find.text('So‘rov ma’lumotlari noto‘g‘ri.'), findsNothing);
+      });
+
+      testWidgets('switched off meanwhile (FEATURE_DISABLED): back on the page, told so, the action gone', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        t.app.h.backend.handlers[m.askPath] = (_) => JsonReply(503, errorBody('FEATURE_DISABLED'));
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        expect(t.path, AtlasRoutes.profileSignInMethods);
+        expect(find.text(m.off), findsOneWidget);
+        expect(_key('signInMethods.${m.channel.name}.change'), findsNothing);
+      });
+
+      testWidgets('switched off at the code step: back on the page, told so', (tester) async {
+        final t = _App(tester);
+        t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(503, errorBody('FEATURE_DISABLED'));
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        await t.sendCode('275093');
+        expect(t.path, AtlasRoutes.profileSignInMethods);
+        expect(find.text(m.off), findsOneWidget);
+        expect(find.text(m.done), findsNothing);
+      });
+
+      for (final step in ['first', 'code']) {
+        testWidgets('switched off and the version check told the app, on the $step step: back on the page, told so', (
+          tester,
+        ) async {
+          final t = _App(tester);
+          await t.openMethods(m);
+          await t.openStep(m.channel);
+          if (step == 'code') await t.askCode(m);
+          t.app.h.backend.handlers[versionPath] = (_) =>
+              JsonReply(200, versionJson(smsOn: m.channel != _phone, emailOn: m.channel != _email));
+          unawaited(t.app.container.read(appPolicyRepositoryProvider).get());
+          await t.app.settle();
+          await tester.pump(const Duration(seconds: 1));
+          await t.app.settle();
+          expect(t.path, AtlasRoutes.profileSignInMethods);
+          expect(find.text(m.off), findsOneWidget);
+          expect(_key('signInMethods.${m.channel.name}.change'), findsNothing);
+        });
+
+        testWidgets('the $step step fits a 320×568 phone at the 1.6 text cap; targets ≥ 48', (tester) async {
+          tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+          tester.view.devicePixelRatio = 3;
+          tester.view.padding = const FakeViewPadding(top: 20 * 3);
+          tester.view.viewPadding = const FakeViewPadding(top: 20 * 3);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final t = _App(tester);
+          await t.openMethods(m, value: m.oldOne);
+          expect(tester.takeException(), isNull);
+          await t.openStep(m.channel);
+          if (step == 'code') await t.askCode(m);
+          expect(t.path, step == 'code' ? m.codeRoute : m.route);
+          expect(tester.takeException(), isNull);
+          final keys = step == 'code'
+              ? ['auth.back', 'code.submit', 'code.changeContact']
+              : ['auth.back', m.channel == _phone ? 'phone.number' : 'email.address', '${m.channel.name}.submit'];
+          for (final key in keys) {
+            await tester.ensureVisible(_key(key));
+            await tester.pump();
+            final size = tester.getSize(_key(key));
+            expect(size.height, greaterThanOrEqualTo(48), reason: key);
+            expect(size.width, greaterThanOrEqualTo(48), reason: key);
+          }
+        });
+      }
+
+      testWidgets('back from the code to the first step: what was typed is still there', (tester) async {
+        final t = _App(tester);
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        await t.app.open(_key('code.changeContact'));
+        expect(t.path, m.route);
+        final typed = tester.widget<TextField>(find.byType(TextField)).controller!.text;
+        expect(typed.trim().toLowerCase(), m.channel == _phone ? '90 123 45 67' : m.sent);
+        await t.app.open(_key('auth.back'));
+        expect(t.path, AtlasRoutes.profileSignInMethods);
+      });
+
+      testWidgets('linked, but the profile is not read again at once: still told so, and it loads again', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        await t.openMethods(m);
+        final works = t.app.h.backend.handlers[P.profile]!;
+        var failNext = false;
+        t.app.h.backend.handlers[P.profile] = (r) {
+          if (!failNext) return works(r);
+          failNext = false;
+          return JsonReply(500, errorBody('INTERNAL_ERROR'));
+        };
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        final reads = t.app.h.backend.calls(P.profile);
+        failNext = true;
+        await t.sendCode('275093');
+        expect(t.path, AtlasRoutes.profileSignInMethods);
+        expect(find.text(m.done), findsOneWidget);
+        expect(t.app.h.backend.calls(P.profile), reads + 2, reason: 'the failed read, then the reload');
+        expect(t.value(m.channel), m.shown);
+      });
+
+      testWidgets('back does nothing while the code is checked; then linked', (tester) async {
+        final t = _App(tester);
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        final gate = t.app.h.backend.gates[m.verifyPath] = Gate();
+        await tester.enterText(_key('code.field'), '275093');
+        await tester.tap(_key('code.submit'));
+        await tester.pump();
+        // The back chevron says so too: switched off and dimmed.
+        expect(tester.widget<IconButton>(_key('auth.back')).onPressed, isNull);
+        expect(
+          tester.widget<Opacity>(find.ancestor(of: _key('auth.back'), matching: find.byType(Opacity)).first).opacity,
+          0.5,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(t.path, m.codeRoute);
+        gate.open();
+        await t.app.settle();
+        await tester.pump(const Duration(seconds: 1));
+        await t.app.settle();
+        expect(t.path, AtlasRoutes.profileSignInMethods);
+        expect(find.text(m.done), findsOneWidget);
+      });
+
+      testWidgets('its steps share the sign-in\'s look: the logo and the chevron on one row, its picture, a 40 pt '
+          'title, the 56 pt pill', (tester) async {
+        useRoomyPhone(tester);
+        final t = _App(tester);
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        expectAuthLook(tester, pillKey: '${m.channel.name}.submit');
+        final logo = _key('${m.channel.name}.logo');
+        final picture = _key('${m.channel.name}.illustration');
+        expect((tester.getCenter(_key('auth.back')).dy - tester.getCenter(logo).dy).abs(), lessThan(1));
+        final image = tester.widget<Image>(picture);
+        expect((image.image as AssetImage).assetName, switch (m.channel) {
+          _phone => 'assets/illustrations/sms_bubble.webp',
+          _email => 'assets/illustrations/envelope.webp',
+        });
+        expect(image.excludeFromSemantics, isTrue);
+        expect(tester.getRect(picture).bottom, lessThan(tester.getRect(find.text(m.linkTitle)).top));
+        // The code step shows the same picture at the same size.
+        final size = tester.getSize(picture);
+        await t.askCode(m);
+        expect(tester.getSize(_key('code.illustration')), size);
+        expectAuthLook(tester, pillKey: 'code.submit');
+      });
+
+      test('the screens close while the code is checked (the session moved the user away): the profile still learns of '
+          'the link', () async {
+        final h = SessionHarness(stored: livePair(1));
+        var linked = false;
+        h.backend.handlers[P.profile] = (_) => JsonReply(
+          200,
+          profileJson(
+            email: linked && m.channel == _email ? m.sent : null,
+            phone: linked && m.channel == _phone ? m.sent : null,
+          ),
+        );
+        h.backend.handlers[m.askPath] = (_) =>
+            JsonReply(200, m.channel == _phone ? phoneCodeJson() : emailCodeJson(m.sent));
+        h.backend.handlers[m.verifyPath] = (_) {
+          linked = true;
+          return JsonReply(200, {m.channel.name: m.sent});
+        };
+        final c = ProviderContainer(overrides: appOverrides(h));
+        addTearDown(c.dispose);
+        await h.session.restore();
+        c.listen(profileProvider, (_, _) {});
+        final flow = contactLinkFlowProvider(m.channel);
+        final screens = c.listen(flow, (_, _) {});
+        await c.read(flow.notifier).request(m.typed);
+        final gate = h.backend.gates[m.verifyPath] = Gate();
+        final verify = c.read(flow.notifier).verify('275093');
+        screens.close();
+        await Future<void>.delayed(Duration.zero);
+        gate.open();
+        await verify;
+        String? now() => switch (m.channel) {
+          _phone => c.read(profileProvider).profile?.phone,
+          _email => c.read(profileProvider).profile?.email,
+        };
+        for (var i = 0; i < 20 && now() != m.sent; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(now(), m.sent);
+      });
+    });
+  }
+
+  testWidgets('a number of another account (PHONE_IN_USE): told so on the code step, where it can be changed', (
+    tester,
+  ) async {
+    final m = _methods.first;
+    final t = _App(tester);
+    t.app.h.backend.handlers[m.verifyPath] = (_) =>
+        JsonReply(409, errorBody('PHONE_IN_USE', error: 'Bu raqam boshqa hisobga tegishli.'));
+    await t.openMethods(m);
+    await t.openStep(m.channel);
+    await t.askCode(m);
+    await t.sendCode('275093');
+    expect(t.path, m.codeRoute);
+    expect(
+      find.descendant(of: _key('code.error'), matching: find.text('Bu telefon raqami boshqa hisobga bog‘langan.')),
+      findsOneWidget,
+    );
+    expect(find.text(m.done), findsNothing);
+    await t.app.open(_key('code.changeContact'));
+    expect(t.path, m.route);
+  });
+
+  testWidgets('an address of another account (CONFLICT): the server\'s message on the code step, where it can be '
+      'changed', (tester) async {
+    final m = _methods.last;
+    final t = _App(tester);
+    const message = 'Bu email boshqa hisobga bog‘langan.';
+    t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(409, errorBody('CONFLICT', error: message));
+    await t.openMethods(m);
+    await t.openStep(m.channel);
+    await t.askCode(m);
+    await t.sendCode('275093');
+    expect(t.path, m.codeRoute);
+    expect(find.descendant(of: _key('code.error'), matching: find.text(message)), findsOneWidget);
+    expect(find.text(m.done), findsNothing);
+    await t.app.open(_key('code.changeContact'));
+    expect(t.path, m.route);
+  });
+}

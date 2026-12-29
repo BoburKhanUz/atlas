@@ -74,7 +74,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
     300 shared).
   - A wrong code is `EMAIL_CODE_INVALID` with the tries left.
   - An expired, used or ended code, none, or an address without an account is `EMAIL_CODE_EXPIRED`.
-- **In the app:** "Parolni unutdingizmi?" now uses the code instead of the link.
+- **In the app (until AU, 2026-12-29, removed the app's password screens; `AU-one-sign-in.md`):**
+  "Parolni unutdingizmi?" uses the code instead of the link.
   - **Step 1:** the existing screen with the e-mail field.
   - **Step 2:** the code screen (`m8-password-reset-code.jpg`): six boxes, the resend timer, the new
     password and its repeat, and "Parolni saqlash".

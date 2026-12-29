@@ -87,7 +87,7 @@ void main() {
     expect(find.byKey(const Key('intro.skip')), findsNothing, reason: 'the last slide has no skip');
 
     await tap(tester, 'intro.next');
-    expect(path(c), AtlasRoutes.login);
+    expect(path(c), AtlasRoutes.emailSignIn);
     expect(h.kv.values[IntroGate.storageKey], 'seen');
 
     // The next launch on this phone goes straight to sign-in.
@@ -95,14 +95,14 @@ void main() {
     final h2 = SessionHarness();
     h2.kv.values.addAll(h.kv.values);
     final (_, c2) = await pumpApp(tester, harness: h2);
-    expect(path(c2), AtlasRoutes.login);
+    expect(path(c2), AtlasRoutes.emailSignIn);
   });
 
   testWidgets('"O‘tkazib yuborish" leads to sign-in and counts as seen', (tester) async {
     final (h, c) = await pumpApp(tester);
     expect(path(c), AtlasRoutes.intro);
     await tap(tester, 'intro.skip');
-    expect(path(c), AtlasRoutes.login);
+    expect(path(c), AtlasRoutes.emailSignIn);
     expect(h.kv.values[IntroGate.storageKey], 'seen');
   });
 
@@ -130,7 +130,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'slide ${i + 1}');
       await tap(tester, 'intro.next');
     }
-    expect(path(c), AtlasRoutes.login);
+    expect(path(c), AtlasRoutes.emailSignIn);
   });
 
   testWidgets('a small Android phone at text 1.6: no slide title breaks inside a word', (tester) async {

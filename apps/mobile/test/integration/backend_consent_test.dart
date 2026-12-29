@@ -18,9 +18,8 @@ import 'package:atlas_mobile/features/stylist/data/stylist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_http.dart' show FakeNetwork;
-import 'backend_session_test.dart' show Device;
+import 'backend_session_test.dart' show backendSkip, Device;
 
-final _base = Platform.environment['ATLAS_IT_BASE_URL'];
 final _psql = Platform.environment['ATLAS_IT_PSQL'];
 
 Future<void> _sql(String query) async {
@@ -43,10 +42,7 @@ void main() {
     () async {
       final d = Device();
       await d.session.restore();
-      await d.register(
-        email: 'mobile-consent-${DateTime.now().microsecondsSinceEpoch}@test.local',
-        password: 'it-password-123',
-      );
+      await d.signUp('mobile-consent-${DateTime.now().microsecondsSinceEpoch}@test.local');
       final refusals = RefusalSignal();
       addTearDown(refusals.dispose);
       final client = AtlasApiClient(dio: d.client.dio, network: FakeNetwork(), consentRefusals: refusals);
@@ -67,7 +63,7 @@ void main() {
       final items = await client.call((api) => api.getWardrobeApi().listWardrobeItems());
       expect(items.items, isEmpty);
     },
-    skip: _base == null || _psql == null ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_PSQL to run' : null,
+    skip: _psql == null ? 'set ATLAS_IT_PSQL to run' : backendSkip,
   );
 
   test(
@@ -75,11 +71,7 @@ void main() {
     () async {
       final d = Device();
       await d.session.restore();
-      await d.register(
-        email: 'mobile-ai-consent-${DateTime.now().microsecondsSinceEpoch}@test.local',
-        password: 'it-password-123',
-        aiConsents: false,
-      );
+      await d.signUp('mobile-ai-consent-${DateTime.now().microsecondsSinceEpoch}@test.local', aiConsents: false);
       final legal = LegalRepository(d.client);
       const both = ConsentPurpose.values;
       expect((await legal.consents()).missing, both);
@@ -100,50 +92,39 @@ void main() {
       expect(withdrawn.of(ConsentPurpose.crossBorder).withdrawnAt, isNotNull);
       await expectLater(ask(), refused);
     },
-    skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null,
+    skip: backendSkip,
   );
 
-  test(
-    'an account without a birth date (a phone sign-in): held until an adult date is sent with the acceptance',
-    () async {
-      final d = Device();
-      await d.session.restore();
-      await d.register(
-        email: 'mobile-no-date-${DateTime.now().microsecondsSinceEpoch}@test.local',
-        password: 'it-password-123',
-        aiConsents: false,
-      );
-      await _sql('UPDATE "User" SET "birthDate" = NULL WHERE "id" = \'${d.stored!.user.id}\'');
-      final legal = LegalRepository(d.client);
-      final held = await legal.standing();
-      expect((held.consentRequired, held.age), (true, AgeStatus.missing));
+  test('a new account has no birth date: held until an adult date is sent with the acceptance', () async {
+    final d = Device();
+    await d.session.restore();
+    await d.signUp('mobile-no-date-${DateTime.now().microsecondsSinceEpoch}@test.local', aiConsents: false);
+    await _sql('UPDATE "User" SET "birthDate" = NULL WHERE "id" = \'${d.stored!.user.id}\'');
+    final legal = LegalRepository(d.client);
+    final held = await legal.standing();
+    expect((held.consentRequired, held.age), (true, AgeStatus.missing));
 
-      final version = (await legal.get()).version;
-      final onBirthDate = throwsA(
-        isA<ApiHttpFailure>().having((f) => f.fieldErrors.map((e) => e.path), 'fields', contains('birthDate')),
-      );
-      await expectLater(legal.accept(version: version), onBirthDate);
-      final now = DateTime.now();
-      await expectLater(legal.accept(version: version, birthDate: DateTime(now.year - 17)), onBirthDate);
-      expect((await legal.standing()).consentRequired, isTrue);
+    final version = (await legal.get()).version;
+    final onBirthDate = throwsA(
+      isA<ApiHttpFailure>().having((f) => f.fieldErrors.map((e) => e.path), 'fields', contains('birthDate')),
+    );
+    await expectLater(legal.accept(version: version), onBirthDate);
+    final now = DateTime.now();
+    await expectLater(legal.accept(version: version, birthDate: DateTime(now.year - 17)), onBirthDate);
+    expect((await legal.standing()).consentRequired, isTrue);
 
-      await legal.accept(version: version, birthDate: DateTime(1998, 3, 15));
-      final free = await legal.standing();
-      expect((free.consentRequired, free.age), (false, AgeStatus.ok));
-      expect((await legal.consents()).missing, ConsentPurpose.values);
-    },
-    skip: _base == null || _psql == null ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_PSQL to run' : null,
-  );
+    await legal.accept(version: version, birthDate: DateTime(1998, 3, 15));
+    final free = await legal.standing();
+    expect((free.consentRequired, free.age), (false, AgeStatus.ok));
+    expect((await legal.consents()).missing, ConsentPurpose.values);
+  }, skip: _psql == null ? 'set ATLAS_IT_PSQL to run' : backendSkip);
 
   test(
     'texts changed before onboarding was done: onboarding is decided after they are accepted, not skipped',
     () async {
       final d = Device();
       await d.session.restore();
-      await d.register(
-        email: 'mobile-consent-onboarding-${DateTime.now().microsecondsSinceEpoch}@test.local',
-        password: 'it-password-123',
-      );
+      await d.signUp('mobile-consent-onboarding-${DateTime.now().microsecondsSinceEpoch}@test.local');
       await _sql('UPDATE "LegalConsent" SET "version" = \'2020-01-01.1\' WHERE "userId" = \'${d.stored!.user.id}\'');
       final refusals = RefusalSignal();
       addTearDown(refusals.dispose);
@@ -166,6 +147,6 @@ void main() {
       await _until(() => onboarding.status != OnboardingStatus.checking);
       expect(onboarding.status, OnboardingStatus.required, reason: 'a new account has no preferences yet');
     },
-    skip: _base == null || _psql == null ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_PSQL to run' : null,
+    skip: _psql == null ? 'set ATLAS_IT_PSQL to run' : backendSkip,
   );
 }

@@ -6,7 +6,7 @@ import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
 /// app last learned it: [AppFeatures.defaults] until the server says
-/// otherwise (the sections on, SMS sign-in off).
+/// otherwise (the sections on, both ways to sign in off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
 ///   the maintenance checks): no request of its own.
@@ -16,8 +16,9 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. While
 ///   all are on nothing is asked: the server's refusal is what tells the
 ///   app.
-/// - SMS sign-in is never rechecked: it is hidden while off, so no screen
-///   waits for it; the next answer of the version check brings it back.
+/// - The ways to sign in (SMS, e-mail) are not rechecked here: each is hidden
+///   while off, and the next answer of the version check brings it back.
+///   With neither on, the closed sign-in screen asks by itself.
 class FeatureSwitches extends Notifier<AppFeatures> {
   static const recheckEvery = Duration(seconds: 30);
 

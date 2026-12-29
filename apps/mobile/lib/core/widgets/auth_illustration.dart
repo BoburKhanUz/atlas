@@ -10,7 +10,7 @@ import 'lucide_icon.dart';
 /// short phone or at large text. Both sides are given, so its place is kept
 /// while it decodes. Decoration only: a screen reader skips it.
 class AuthIllustration extends StatelessWidget {
-  /// A picture cut whole from a mockup ([smsBubble], [resetEnvelope]).
+  /// A picture cut whole from a mockup ([smsBubble], [envelope]).
   const AuthIllustration(this.asset, {super.key, this.pictureKey}) : glyph = null;
 
   /// A screen with no mockup of its own: [glyph] drawn in the mockups'
@@ -20,8 +20,9 @@ class AuthIllustration extends StatelessWidget {
   /// The SMS code's chat bubble (`design/m8-sms-code-error.jpg`).
   static const smsBubble = 'assets/illustrations/sms_bubble.webp';
 
-  /// The password reset's envelope (`design/m8-password-reset-code.jpg`).
-  static const resetEnvelope = 'assets/illustrations/reset_envelope.webp';
+  /// The envelope of everything e-mailed (cut from the owner's mockup of the
+  /// former password reset, `design/m8-password-reset-code.jpg`).
+  static const envelope = 'assets/illustrations/envelope.webp';
 
   /// The SMS mockup's circle and sparkles without the bubble.
   static const sparkles = 'assets/illustrations/circle_sparkles.webp';

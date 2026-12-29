@@ -26,7 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_location.dart';
 import '../support/fake_session.dart' show MemorySecureStore;
-import 'backend_session_test.dart' show Device, registered;
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
@@ -72,7 +72,7 @@ ProviderContainer appRun(Device d) {
 }
 
 void main() {
-  group('real backend: stylist', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: stylist', skip: backendSkip, () {
     test('new conversation → the message is stored at once; the worker stores the (mock) answer after it', () async {
       final d = await registered();
       final repo = StylistRepository(d.client);

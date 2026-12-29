@@ -1,3 +1,4 @@
+import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,8 @@ final mainScreens = <MainScreen>[
     },
   ),
   (name: 'consents', signedIn: true, open: (a) => a.go(AtlasRoutes.profileConsents)),
-  (name: 'sign_in', signedIn: false, open: (a) => a.go(AtlasRoutes.login)),
-  (name: 'register', signedIn: false, open: (a) => a.go(AtlasRoutes.register)),
+  (name: 'sign_in_methods', signedIn: true, open: (a) => a.openSignInMethods()),
+  (name: 'sign_in_phone', signedIn: false, open: (a) => a.openSignIn(ContactChannel.phone)),
+  (name: 'sign_in_email', signedIn: false, open: (a) => a.openSignIn(ContactChannel.email)),
+  (name: 'sign_in_code', signedIn: false, open: (a) => a.openEmailCode()),
 ];

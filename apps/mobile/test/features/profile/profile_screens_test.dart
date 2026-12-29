@@ -8,7 +8,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
-import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
@@ -375,7 +375,7 @@ void main() {
     await app.tap(find.byKey(const Key('delete.confirm')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.text('Hisobingiz o‘chirildi.'), findsOneWidget);
     expect(app.h.backend.calls(P.account), 1);
     expect(app.h.backend.calls(P.logout), 0);

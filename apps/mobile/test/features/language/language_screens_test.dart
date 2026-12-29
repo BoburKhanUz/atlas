@@ -143,7 +143,7 @@ void main() {
       final h = SessionHarness();
       h.kv.values[AppLanguageController.storageKey] = 'en';
       final (_, c) = await pumpApp(tester, harness: h, showIntro: false);
-      expect(path(c), AtlasRoutes.login);
+      expect(path(c), AtlasRoutes.emailSignIn);
       expect(find.byType(LanguageScreen), findsNothing);
     });
 

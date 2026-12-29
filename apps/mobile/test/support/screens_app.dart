@@ -6,9 +6,13 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/home/providers.dart';
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
+import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/subscription/providers.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
@@ -26,6 +30,7 @@ import 'app_fonts.dart';
 import 'fake_http.dart';
 import 'fake_session.dart';
 import 'premium_fixtures.dart';
+import 'sign_in_app.dart' show supportPath, versionJson, versionPath;
 
 /// The fixed moment of every screen picture: 2026-10-05 10:00 UTC (15:00 in
 /// Tashkent), the day the fixtures were made. The screens show times in the
@@ -285,6 +290,41 @@ class ScreensApp {
     await settle();
     await tester.pump(const Duration(seconds: 1));
     await settle();
+  }
+
+  /// The first sign-in step of [channel], with both ways to sign in on.
+  Future<void> openSignIn(ContactChannel channel) {
+    container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+    return go(switch (channel) {
+      ContactChannel.phone => AtlasRoutes.phoneSignIn,
+      ContactChannel.email => AtlasRoutes.emailSignIn,
+    });
+  }
+
+  /// The code step of the e-mail sign-in, a code on its way.
+  Future<void> openEmailCode() async {
+    await openSignIn(ContactChannel.email);
+    h.backend.script(P.emailCode, [JsonReply(200, emailCodeJson('aziza@example.com'))]);
+    await tester.enterText(find.byKey(const Key('email.address')), 'aziza@example.com');
+    await tap(find.byKey(const Key('email.submit')));
+  }
+
+  /// "Kirish usullari" of an account with a number and an address, both of
+  /// which can be changed.
+  Future<void> openSignInMethods() async {
+    h.backend.handlers[P.profile] = (_) =>
+        JsonReply(200, profileJson(email: 'aziza@example.com', phone: '+998901234567'));
+    container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+    await go(AtlasRoutes.profileSignInMethods);
+  }
+
+  /// The closed sign-in: the owner switched both ways off.
+  Future<void> closeSignIn() async {
+    h.backend.handlers[supportPath] = (_) =>
+        JsonReply(200, {'email': 'support@lookly.uz', 'telegram': 'lookly_uz', 'faqUrl': null});
+    h.backend.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: false, emailOn: false));
+    container.read(featureSwitchesProvider.notifier).apply(const AppFeatures());
+    await go(AtlasRoutes.signInClosed);
   }
 
   Future<void> tap(Finder f) async {

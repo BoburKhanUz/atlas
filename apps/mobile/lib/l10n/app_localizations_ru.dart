@@ -589,9 +589,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signedOutAccountDeleted => 'Ваш аккаунт удалён.';
 
   @override
-  String get signedOutPasswordReset => 'Пароль обновлён. Войдите с новым паролем.';
-
-  @override
   String get errorForbidden => 'Это действие недоступно.';
 
   @override
@@ -1297,7 +1294,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileLinkPhone => 'Привязать номер телефона';
 
   @override
-  String get profileChangePassword => 'Сменить пароль';
+  String get profileLinkEmail => 'Привязать эл. почту';
+
+  @override
+  String get profileConfirmEmail => 'Подтвердить эл. почту';
+
+  @override
+  String get signInMethodsTitle => 'Способы входа';
+
+  @override
+  String get signInMethodsIntro => 'Вы входите в Lookly по привязанному номеру или эл. почте.';
+
+  @override
+  String get signInMethodNone => 'Не привязано';
+
+  @override
+  String get signInMethodUnconfirmed => 'Не подтверждено';
+
+  @override
+  String get signInMethodLink => 'Привязать';
+
+  @override
+  String get signInMethodChange => 'Изменить';
 
   @override
   String get profileAbout => 'О приложении и помощь';
@@ -1311,11 +1329,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String profileWithLookly(String since) {
     return 'В Lookly с $since';
-  }
-
-  @override
-  String profilePhoneLabel(String number) {
-    return 'Номер телефона: $number';
   }
 
   @override
@@ -2706,26 +2719,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get introNext => 'Далее';
 
   @override
-  String get registerTitle => 'Создать аккаунт';
-
-  @override
-  String get registerSubtitle => 'Готово за минуту — ваш первый образ уже ждёт.';
-
-  @override
   String get authEmail => 'Эл. почта';
-
-  @override
-  String get authPassword => 'Пароль';
-
-  @override
-  String get registerConsentRequired =>
-      'Чтобы зарегистрироваться, подтвердите, что вам есть 18 лет, и примите Условия использования и Политику конфиденциальности.';
-
-  @override
-  String get authWithPhone => 'По номеру телефона';
-
-  @override
-  String get registerHaveAccount => 'Уже есть аккаунт?';
 
   @override
   String get authSignIn => 'Войти';
@@ -2792,37 +2786,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewCorrect => 'Верно';
 
   @override
-  String get passwordCurrentRequired => 'Введите текущий пароль';
-
-  @override
-  String get passwordChanged => 'Пароль изменён';
-
-  @override
-  String get passwordCurrent => 'Текущий пароль';
-
-  @override
-  String get passwordNew => 'Новый пароль';
-
-  @override
-  String get passwordRepeat => 'Повторите новый пароль';
-
-  @override
-  String get authForgot => 'Забыли пароль?';
-
-  @override
-  String get loginTitle => 'Добро пожаловать';
-
-  @override
-  String get loginSubtitle => 'Войдите — ваш гардероб и образы уже ждут.';
-
-  @override
   String get loginWithPhone => 'Войти по номеру телефона';
 
   @override
-  String get loginNoAccount => 'Нет аккаунта?';
-
-  @override
-  String get loginSignUp => 'Зарегистрируйтесь';
+  String get signInTitle => 'Вход в Lookly';
 
   @override
   String get errorTitle => 'Что-то пошло не так';
@@ -2874,22 +2841,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get consentDecline => 'Не согласен(-на) — удалить аккаунт';
-
-  @override
-  String get forgotTitle => 'Сброс пароля';
-
-  @override
-  String get forgotBodyKnown => 'Мы отправим 6-значный код на адрес вашего аккаунта — с ним вы зададите новый пароль.';
-
-  @override
-  String get forgotBody =>
-      'Введите адрес эл. почты: мы отправим на него 6-значный код, с ним вы зададите новый пароль.';
-
-  @override
-  String get forgotSend => 'Отправить код';
-
-  @override
-  String get forgotBackToSignIn => 'Вернуться ко входу';
 
   @override
   String get legalPrivacy => 'Политика конфиденциальности';
@@ -2967,22 +2918,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get resetSave => 'Сохранить пароль';
-
-  @override
-  String get registerCodeTitle => 'Подтвердите эл. почту';
-
-  @override
   String get phoneLinkConfirm => 'Подтвердить';
 
   @override
-  String get registerChangeEmail => 'Изменить эл. почту';
-
-  @override
-  String get passwordHide => 'Скрыть пароль';
-
-  @override
-  String get passwordShow => 'Показать пароль';
+  String get codeChangeEmail => 'Изменить эл. почту';
 
   @override
   String get tabHome => 'Главная';
@@ -2991,7 +2930,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneLinked => 'Номер телефона привязан.';
 
   @override
+  String get emailConfirmed => 'Эл. почта подтверждена.';
+
+  @override
   String get phoneSmsCode => 'Мы отправим SMS-код на ваш номер.';
+
+  @override
+  String get emailCodeLine => 'Мы отправим 6-значный код на вашу эл. почту.';
+
+  @override
+  String get emailExample => 'you@example.com';
 
   @override
   String get authOr => 'или';
@@ -3006,21 +2954,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get authEmailInvalid => 'Адрес эл. почты выглядит неверно';
 
   @override
-  String get authPasswordRequired => 'Введите пароль';
-
-  @override
-  String get authPasswordTooLong => 'Пароль слишком длинный';
-
-  @override
   String get weatherStripHint => 'Сменить город или местоположение';
-
-  @override
-  String resetCodeSent(String email) {
-    return 'Мы отправили код на $email. Введите код и новый пароль.';
-  }
-
-  @override
-  String get registerCodeSentTo => 'Мы отправили код на этот адрес:';
 
   @override
   String get notFoundTitle => 'Страница не найдена';
@@ -3116,24 +3050,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get passwordRules => 'Пароль должен быть не короче 8 символов и содержать букву и цифру.';
-
-  @override
-  String get passwordMismatch => 'Пароли не совпадают.';
-
-  @override
-  String get passwordRuleLength => 'Не меньше 8 символов';
-
-  @override
-  String get passwordRuleMix => 'Буква и цифра';
-
-  @override
-  String get passwordRuleMet => 'выполнено';
-
-  @override
-  String get passwordRuleNotMet => 'ещё не выполнено';
-
-  @override
   String get codeTitle => 'Введите код из SMS';
 
   @override
@@ -3144,6 +3060,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String codeSent(String phone) {
     return 'Мы отправили 6-значный код на номер $phone.';
+  }
+
+  @override
+  String get emailCodeTitle => 'Введите код из письма';
+
+  @override
+  String emailCodeRequested(String email) {
+    return 'Код запрошен на адрес $email.';
+  }
+
+  @override
+  String emailCodeSent(String email) {
+    return 'Мы отправили 6-значный код на адрес $email.';
   }
 
   @override
@@ -3160,7 +3089,25 @@ class AppLocalizationsRu extends AppLocalizations {
       'При отправке SMS возникла проблема. Если код придёт, введите его; если нет, запросите новый чуть позже.';
 
   @override
+  String get codeMayArrive => 'Ответ не пришёл. Если код придёт, введите его; если нет, запросите новый чуть позже.';
+
+  @override
   String get phoneSwitchedOff => 'Вход по номеру телефона сейчас недоступен.';
+
+  @override
+  String get emailSwitchedOff => 'Вход по эл. почте сейчас недоступен.';
+
+  @override
+  String get signInConnecting => 'Подключение…';
+
+  @override
+  String get signInNotConnected => 'Не удалось подключиться';
+
+  @override
+  String get signInClosedTitle => 'Вход временно закрыт';
+
+  @override
+  String get signInClosedBody => 'Отправка кодов временно не работает. Попробуйте чуть позже.';
 
   @override
   String get supportTelegram => 'Написать в Telegram';
@@ -3187,16 +3134,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeResend => 'Отправить код ещё раз';
 
   @override
-  String get authWrongCredentials => 'Неверная эл. почта или пароль.';
-
-  @override
-  String get authEmailTaken => 'Эта эл. почта уже зарегистрирована. Воспользуйтесь страницей входа.';
-
-  @override
   String get codeEmailLabel => 'Код из письма';
-
-  @override
-  String get resetCodeExpired => 'Код устарел или уже использован. Проверьте адрес эл. почты и запросите новый код.';
 
   @override
   String get signedOutMaybeDeleted => 'Возможно, ваш аккаунт удалён. Если войти не получается, значит, он удалён.';
@@ -3228,6 +3166,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneLinkOff => 'Привязка номера телефона сейчас недоступна.';
+
+  @override
+  String get emailLinkOff => 'Привязка эл. почты сейчас недоступна.';
 
   @override
   String get illustrationWeddingQuestion => 'Что надеть на свадьбу?';

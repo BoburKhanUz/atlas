@@ -22,38 +22,38 @@ List<AuthState> recordStates(SessionHarness h) {
 }
 
 void main() {
-  group('login', () {
-    test('success: mobile header, credentials in the body, pair stored BEFORE Authenticated', () async {
+  group('sign-in by e-mail', () {
+    test('success: mobile header, address and code in the body, pair stored BEFORE Authenticated', () async {
       final h = SessionHarness();
       await h.session.restore();
       expect(h.session.state, const Unauthenticated());
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
       var storedWhenAuthenticated = false;
       h.session.addListener(() {
         if (h.session.state is Authenticated) storedWhenAuthenticated = h.kv.stored?.refreshToken == refresh(1);
       });
       final states = recordStates(h);
 
-      await h.session.login(email: 'a@test.local', password: 'secret-pw');
+      await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
 
-      final r = h.backend.to(P.login).single;
+      final r = h.backend.to(P.emailVerify).single;
       expect(r.header('X-Atlas-Client'), 'mobile');
       expect(r.header('Authorization'), isNull);
       expect(r.header('Cookie'), isNull);
-      expect(bodyOf(r), {'email': 'a@test.local', 'password': 'secret-pw', 'deviceName': 'Test device'});
+      expect(bodyOf(r), {'email': 'a@test.local', 'code': '123456', 'deviceName': 'Test device', 'language': 'uz'});
       expect(states, [const Authenticating(), isA<Authenticated>()]);
       expect(storedWhenAuthenticated, isTrue);
       expect(await h.session.currentAccessToken(), access(1));
       expect(h.kv.stored?.sessionExpiresAt, t0.add(const Duration(days: 90)));
     });
 
-    test('wrong credentials (401 UNAUTHORIZED): failure, no refresh, state back to signed out', () async {
+    test('a wrong code (EMAIL_CODE_INVALID): failure, no refresh, state back to signed out', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [JsonReply(401, errorBody('UNAUTHORIZED', error: 'Email yoki parol noto‘g‘ri'))]);
+      h.backend.script(P.emailVerify, [JsonReply(400, errorBody('EMAIL_CODE_INVALID'))]);
       await expectLater(
-        h.session.login(email: 'a@test.local', password: 'x'),
-        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.unauthorized)),
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
+        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.emailCodeInvalid)),
       );
       expect(h.backend.calls(P.refresh), 0);
       expect(h.session.state, const Unauthenticated());
@@ -63,7 +63,7 @@ void main() {
     test('validation failure (400) carries the field errors', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [
+      h.backend.script(P.emailVerify, [
         JsonReply(
           400,
           errorBody(
@@ -75,7 +75,7 @@ void main() {
         ),
       ]);
       await expectLater(
-        h.session.login(email: 'bad', password: 'x'),
+        h.session.signInWithEmail(email: 'bad', code: '123456'),
         throwsA(isA<ApiHttpFailure>().having((f) => f.fieldErrors.single.path, 'field', 'email')),
       );
       expect(h.session.state, const Unauthenticated());
@@ -84,8 +84,11 @@ void main() {
     test('network failure: NoNetwork when the device is offline, nothing stored', () async {
       final h = SessionHarness(online: false);
       await h.session.restore();
-      h.backend.script(P.login, [TransportFailure(DioExceptionType.connectionError)]);
-      await expectLater(h.session.login(email: 'a@test.local', password: 'x'), throwsA(isA<NoNetworkFailure>()));
+      h.backend.script(P.emailVerify, [TransportFailure(DioExceptionType.connectionError)]);
+      await expectLater(
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
+        throwsA(isA<NoNetworkFailure>()),
+      );
       expect(h.session.state, const Unauthenticated());
       expect(h.kv.values, isEmpty);
     });
@@ -93,19 +96,22 @@ void main() {
     test('server error (500): failure, not authenticated', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [JsonReply(500, errorBody('INTERNAL'))]);
-      await expectLater(h.session.login(email: 'a@test.local', password: 'x'), throwsA(isA<ApiHttpFailure>()));
+      h.backend.script(P.emailVerify, [JsonReply(500, errorBody('INTERNAL'))]);
+      await expectLater(
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
+        throwsA(isA<ApiHttpFailure>()),
+      );
       expect(h.session.state, const Unauthenticated());
     });
 
     test('a 200 without tokens (web-mode body) is a contract failure, not a session', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [
+      h.backend.script(P.emailVerify, [
         JsonReply(200, {'user': sessionUserJson()}),
       ]);
       await expectLater(
-        h.session.login(email: 'a@test.local', password: 'x'),
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
         throwsA(isA<UnexpectedResponseFailure>()),
       );
       expect(h.session.state, const Unauthenticated());
@@ -115,12 +121,15 @@ void main() {
     test('secure storage failure: NOT authenticated, the new server session is logged out', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
       h.backend.script(P.logout, [
         JsonReply(200, {'ok': true}),
       ]);
       h.kv.failWrites = true;
-      await expectLater(h.session.login(email: 'a@test.local', password: 'x'), throwsA(isA<SecureStorageFailure>()));
+      await expectLater(
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
+        throwsA(isA<SecureStorageFailure>()),
+      );
       expect(h.session.state, const Unauthenticated());
       expect(await h.session.currentAccessToken(), isNull);
       await pumpEventQueue();
@@ -132,89 +141,20 @@ void main() {
       h.backend.script(P.refresh, [JsonReply(401, errorBody('REFRESH_REUSED'))]);
       await h.session.restore();
       expect(h.session.state, const SessionExpired(SignedOutReason.reused));
-      h.backend.script(P.login, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
-      await expectLater(h.session.login(email: 'a@test.local', password: 'x'), throwsA(isA<ApiFailure>()));
+      h.backend.script(P.emailVerify, [JsonReply(400, errorBody('EMAIL_CODE_INVALID'))]);
+      await expectLater(h.session.signInWithEmail(email: 'a@test.local', code: '123456'), throwsA(isA<ApiFailure>()));
       expect(h.session.state, const SessionExpired(SignedOutReason.reused));
     });
   });
 
-  group('register', () {
-    test('201 with a mobile session: stored and authenticated (same as login)', () async {
-      final h = SessionHarness();
-      await h.session.restore();
-      h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      await h.session.register(
-        email: 'new@test.local',
-        password: 'long-enough',
-        name: 'Ali',
-        acceptedLegalVersion: '2026-10-17',
-        birthDate: DateTime(1998, 3, 5),
-      );
-      final r = h.backend.to(P.register).single;
-      expect(r.header('X-Atlas-Client'), 'mobile');
-      expect(bodyOf(r), {
-        'email': 'new@test.local',
-        'password': 'long-enough',
-        'name': 'Ali',
-        'deviceName': 'Test device',
-        'acceptedLegalVersion': '2026-10-17',
-        'ageConfirmed': true,
-        // A calendar date, zero-padded: the contract's format "date".
-        'birthDate': '1998-03-05',
-        // The app's language, kept with the new account (M3).
-        'language': 'uz',
-      });
-      expect(h.session.state, isA<Authenticated>());
-      expect(h.kv.stored?.refreshToken, refresh(1));
-    });
-
-    test('409 CONFLICT (email taken): failure, not authenticated', () async {
-      final h = SessionHarness();
-      await h.session.restore();
-      h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
-      await expectLater(
-        h.session.register(
-          email: 'a@test.local',
-          password: 'long-enough',
-          acceptedLegalVersion: 'v',
-          birthDate: DateTime(1998, 3, 15),
-        ),
-        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.conflict)),
-      );
-      expect(h.session.state, const Unauthenticated());
-    });
-
-    test('no name: omitted; the AI consents not given: sent as not given', () async {
-      final h = SessionHarness();
-      await h.session.restore();
-      h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      await h.session.register(
-        email: 'n@test.local',
-        password: 'long-enough',
-        acceptedLegalVersion: 'v',
-        birthDate: DateTime(1998, 3, 15),
-      );
-      final body = bodyOf(h.backend.to(P.register).single);
-      expect(body.containsKey('name'), isFalse);
-      expect(body['birthDate'], '1998-03-15');
-      expect(body['ageConfirmed'], isTrue);
-      expect(body.keys, isNot(anyOf(contains('aiProcessingConsent'), contains('crossBorderConsent'))));
-    });
-  });
-
-  test('registration and a phone sign-in send the language the app shows (M3)', () async {
+  test('a sign-in sends the language the app shows (M3), by e-mail and by phone', () async {
     final h = SessionHarness();
     await h.session.restore();
     h.language.value = AppLanguage.ru;
     addTearDown(() => AppStrings.use(AppLanguage.uz.locale));
-    h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-    await h.session.register(
-      email: 'new@test.local',
-      password: 'long-enough',
-      acceptedLegalVersion: 'v',
-      birthDate: DateTime(1998, 3, 15),
-    );
-    expect(bodyOf(h.backend.to(P.register).single)['language'], 'ru');
+    h.backend.script(P.emailVerify, [JsonReply(201, pairJson(1))]);
+    await h.session.signInWithEmail(email: 'new@test.local', code: '123456');
+    expect(bodyOf(h.backend.to(P.emailVerify).single)['language'], 'ru');
 
     final p = SessionHarness();
     await p.session.restore();
@@ -613,9 +553,9 @@ void main() {
     test('sign-in: the blocked text, nothing stored, still signed out', () async {
       final h = SessionHarness();
       await h.session.restore();
-      h.backend.script(P.login, [JsonReply(403, errorBody('ACCOUNT_BLOCKED', error: 'Hisobingiz bloklangan'))]);
+      h.backend.script(P.emailVerify, [JsonReply(403, errorBody('ACCOUNT_BLOCKED', error: 'Hisobingiz bloklangan'))]);
       await expectLater(
-        h.session.login(email: 'a@test.local', password: 'right-pw'),
+        h.session.signInWithEmail(email: 'a@test.local', code: '123456'),
         throwsA(
           isA<ApiHttpFailure>()
               .having((f) => f.code, 'code', ApiErrorCode.accountBlocked)
@@ -713,8 +653,8 @@ void main() {
           .then<Object>((r) => r, onError: (Object e) => e);
       await pumpEventQueue();
       await h.session.logout();
-      h.backend.script(P.login, [JsonReply(200, pairJson(2))]);
-      await h.session.login(email: 'b@test.local', password: 'other-pw');
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(2))]);
+      await h.session.signInWithEmail(email: 'b@test.local', code: '123456');
       gate.open();
       final result = await pending;
       expect(result, isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.accountBlocked));

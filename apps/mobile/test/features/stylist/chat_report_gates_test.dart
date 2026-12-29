@@ -1,5 +1,5 @@
 import 'package:atlas_mobile/core/navigation/routes.dart';
-import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,7 +39,7 @@ void main() {
     final app = await _reporting(tester, JsonReply(401, errorBody('UNAUTHORIZED')));
     app.h.backend.script(P.refresh, [JsonReply(401, errorBody('SESSION_REVOKED'))]);
     await _send(tester, app);
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(_key('aiReport.sheet'), findsNothing);
     expect(app.h.kv.stored, isNull, reason: 'no session left on the phone');
   });
@@ -47,7 +47,7 @@ void main() {
   testWidgets('the account blocked (403 ACCOUNT_BLOCKED): sign-in with the reason, no sheet', (tester) async {
     final app = await _reporting(tester, JsonReply(403, errorBody('ACCOUNT_BLOCKED')));
     await _send(tester, app);
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.text('Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.'), findsOneWidget);
     expect(_key('aiReport.sheet'), findsNothing);
   });

@@ -30,11 +30,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_session.dart' show MemorySecureStore;
 import 'analysed_upload.dart';
-import 'backend_session_test.dart' show Device, rawPost, registered;
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
-const _password = 'it-profile-pw-123';
 
 String _email() => 'mobile-it-p-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 20)}@test.local';
 
@@ -88,12 +87,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
-  group('real backend: profile', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: profile', skip: backendSkip, () {
     test('GET → PATCH name + preferences → GET shows the server truth', () async {
       final d = await registered();
       final repo = ProfileRepository(d.client);
       final before = await repo.get();
-      expect(before.name, 'IT');
+      expect(before.name, isNull);
       expect(before.favoriteColors, isEmpty);
       final draft = before
           .toDraft()
@@ -146,7 +145,7 @@ void main() {
     });
   });
 
-  group('real backend: colour profile', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: colour profile', skip: backendSkip, () {
     test('not analysed → a real JPEG analysis → analysed (GET), with disclaimer', () async {
       final d = await registered();
       final repo = ColorProfileRepository(d.client);
@@ -195,20 +194,21 @@ void main() {
     });
   });
 
-  group('real backend: account deletion', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
-    test('DELETE → confirmed; repeat → 404; other sessions die; login fails; media gone; others unaffected', () async {
+  group('real backend: account deletion', skip: backendSkip, () {
+    test('DELETE → confirmed; repeat → 404; other sessions die; its address makes a new account; media gone; others unaffected', () async {
       final email = _email();
       final a = Device();
       await a.session.restore();
-      await a.register(email: email, password: _password);
+      await a.signUp(email);
       final b = Device(); // the same account on a second device
       await b.session.restore();
-      await b.session.login(email: email, password: _password);
+      await b.signIn(email);
       final item = await analysedUpload(WardrobeRepository(a.client), UploadJob.create(prepared()));
       final mediaUrl = item.primaryImage!.url;
       final other = await registered();
       final otherItem = await analysedUpload(WardrobeRepository(other.client), UploadJob.create(prepared()));
 
+      final aId = a.stored!.user.id;
       final c = appRun(a);
       c.listen(deleteAccountControllerProvider, (_, _) {});
       await c.read(deleteAccountControllerProvider.notifier).delete(typed: deleteConfirmationWord);
@@ -226,8 +226,10 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 11)); // B's access token expires
       await b.me();
       expect(b.session.state, isNot(isA<Authenticated>()), reason: 'B cannot refresh: every session was deleted');
-      final (status, _) = await rawPost('/api/v1/auth/login', {'email': email, 'password': _password});
-      expect(status, 401, reason: 'the account no longer exists');
+      final anew = Device();
+      await anew.session.restore();
+      await anew.signIn(email);
+      expect(anew.stored!.user.id, isNot(aId), reason: 'the address makes a new account');
 
       final media = await attempt(
         () => other.client.dio.get<List<int>>(mediaUrl, options: Options(responseType: ResponseType.bytes)),

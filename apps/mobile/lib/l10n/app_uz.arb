@@ -221,7 +221,6 @@
   "signedOutEnded": "Sessiya tugadi. Iltimos, qayta kiring.",
   "signedOutStorage": "Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.",
   "signedOutAccountDeleted": "Hisobingiz o‘chirildi.",
-  "signedOutPasswordReset": "Parol yangilandi. Yangi parol bilan kiring.",
   "errorForbidden": "Bu amalga ruxsat yo‘q.",
   "errorNotFound": "Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.",
   "errorPayloadTooLarge": "Rasm juda katta. 8 MB dan kichik rasm tanlang.",
@@ -607,8 +606,21 @@
   "profileStyles": "Uslub",
   "profileColors": "Ranglar",
   "profileEditPreferences": "Afzalliklarni tahrirlash",
-  "profileLinkPhone": "Telefon raqamni bog‘lash",
-  "profileChangePassword": "Parolni o‘zgartirish",
+  "profileLinkPhone": "Telefon raqamni ulash",
+  "profileLinkEmail": "Emailni ulash",
+  "profileConfirmEmail": "Emailni tasdiqlash",
+  "signInMethodsTitle": "Kirish usullari",
+  "signInMethodsIntro": "Lookly’ga ulangan raqam yoki email bilan kirasiz.",
+  "signInMethodNone": "Ulanmagan",
+  "@signInMethodNone": {
+    "description": "A sign-in method (phone number or e-mail) the account does not have."
+  },
+  "signInMethodUnconfirmed": "Tasdiqlanmagan",
+  "@signInMethodUnconfirmed": {
+    "description": "Under an e-mail address its owner has not confirmed with a code."
+  },
+  "signInMethodLink": "Ulash",
+  "signInMethodChange": "O‘zgartirish",
   "profileAbout": "Ilova haqida va yordam",
   "profileSignOut": "Chiqish",
   "profileEnterName": "Ismingizni kiriting",
@@ -616,14 +628,6 @@
   "@profileWithLookly": {
     "placeholders": {
       "since": {
-        "type": "String"
-      }
-    }
-  },
-  "profilePhoneLabel": "Telefon raqami: {number}",
-  "@profilePhoneLabel": {
-    "placeholders": {
-      "number": {
         "type": "String"
       }
     }
@@ -1402,13 +1406,7 @@
   "introOutfitBody": "Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.",
   "introStylistBody": "Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.",
   "introNext": "Keyingisi",
-  "registerTitle": "Hisob yaratish",
-  "registerSubtitle": "Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.",
   "authEmail": "Email",
-  "authPassword": "Parol",
-  "registerConsentRequired": "Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
-  "authWithPhone": "Telefon raqam bilan",
-  "registerHaveAccount": "Hisobingiz bormi?",
   "authSignIn": "Kirish",
   "aboutTitle": "Ilova haqida",
   "aboutTagline": "Shaxsiy AI stilist",
@@ -1434,17 +1432,8 @@
   },
   "reviewCorrected": "Siz tuzatgansiz",
   "reviewCorrect": "To‘g‘ri",
-  "passwordCurrentRequired": "Hozirgi parolni kiriting",
-  "passwordChanged": "Parol o‘zgartirildi",
-  "passwordCurrent": "Hozirgi parol",
-  "passwordNew": "Yangi parol",
-  "passwordRepeat": "Yangi parolni takrorlang",
-  "authForgot": "Parolni unutdingizmi?",
-  "loginTitle": "Xush kelibsiz",
-  "loginSubtitle": "Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.",
   "loginWithPhone": "Telefon raqam bilan kirish",
-  "loginNoAccount": "Hisobingiz yo‘qmi?",
-  "loginSignUp": "Ro‘yxatdan o‘ting",
+  "signInTitle": "Lookly’ga kirish",
   "errorTitle": "Nimadir xato ketdi",
   "errorMessage": "Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.",
   "offlineTitle": "Internet aloqasi yo‘q",
@@ -1474,11 +1463,6 @@
   "consentRequired": "Davom etish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
   "consentAccept": "Qabul qilaman",
   "consentDecline": "Rozi emasman — hisobni o‘chirish",
-  "forgotTitle": "Parolni tiklash",
-  "forgotBodyKnown": "Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.",
-  "forgotBody": "Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.",
-  "forgotSend": "Kod yuborish",
-  "forgotBackToSignIn": "Kirishga qaytish",
   "legalPrivacy": "Maxfiylik siyosati",
   "legalTerms": "Foydalanish shartlari",
   "legalTermsLink": "Foydalanish shartlari",
@@ -1546,32 +1530,22 @@
       }
     }
   },
-  "resetSave": "Parolni saqlash",
-  "registerCodeTitle": "Emailingizni tasdiqlang",
   "phoneLinkConfirm": "Tasdiqlash",
-  "registerChangeEmail": "Emailni o‘zgartirish",
-  "passwordHide": "Parolni yashirish",
-  "passwordShow": "Parolni ko‘rsatish",
+  "codeChangeEmail": "Emailni o‘zgartirish",
   "tabHome": "Bosh sahifa",
-  "phoneLinked": "Telefon raqami bog‘landi.",
+  "phoneLinked": "Telefon raqami ulandi.",
+  "emailConfirmed": "Email tasdiqlandi.",
   "phoneSmsCode": "Raqamingizga SMS kod yuboramiz.",
+  "emailCodeLine": "Emailingizga 6 xonali kod yuboramiz.",
+  "emailExample": "siz@example.com",
+  "@emailExample": {
+    "description": "The example address in the empty e-mail field."
+  },
   "authOr": "yoki",
   "phoneWithEmail": "Email bilan kirish",
   "authEmailRequired": "Emailni kiriting",
   "authEmailInvalid": "Email noto‘g‘ri ko‘rinishda",
-  "authPasswordRequired": "Parolni kiriting",
-  "authPasswordTooLong": "Parol juda uzun",
   "weatherStripHint": "Shahar yoki joylashuvni o‘zgartirish",
-  "resetCodeSent": "{email} manziliga kod yubordik. Kodni va yangi parolni kiriting.",
-  "@resetCodeSent": {
-    "description": "The address is shown in bold.",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "registerCodeSentTo": "Kodni quyidagi manzilga yubordik:",
   "notFoundTitle": "Sahifa topilmadi",
   "notFoundMessage": "Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.",
   "notFoundHome": "Bosh sahifaga",
@@ -1634,12 +1608,6 @@
       }
     }
   },
-  "passwordRules": "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.",
-  "passwordMismatch": "Parollar bir xil emas.",
-  "passwordRuleLength": "Kamida 8 ta belgi",
-  "passwordRuleMix": "Harf va raqam",
-  "passwordRuleMet": "bajarildi",
-  "passwordRuleNotMet": "hali bajarilmagan",
   "codeTitle": "SMS kodni kiriting",
   "codeRequested": "{phone} raqamiga kod so‘raldi.",
   "@codeRequested": {
@@ -1659,11 +1627,45 @@
       }
     }
   },
+  "emailCodeTitle": "Emaildagi kodni kiriting",
+  "emailCodeRequested": "{email} manziliga kod so‘raldi.",
+  "@emailCodeRequested": {
+    "description": "The address is shown in bold.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "emailCodeSent": "{email} manziliga 6 xonali kod yubordik.",
+  "@emailCodeSent": {
+    "description": "The address is shown in bold.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "codeChangeNumber": "Raqamni o‘zgartirish",
   "phoneIncomplete": "Telefon raqamini to‘liq kiriting: 9 ta raqam.",
   "codeIncomplete": "Kod 6 ta raqamdan iborat bo‘lishi kerak.",
   "smsMayArrive": "SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.",
+  "codeMayArrive": "Javob kelmadi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.",
+  "@codeMayArrive": {
+    "description": "A code was asked for by SMS or e-mail and the server's answer did not come in time."
+  },
   "phoneSwitchedOff": "Telefon raqam bilan kirish hozir ishlamayapti.",
+  "emailSwitchedOff": "Email bilan kirish hozir ishlamayapti.",
+  "signInConnecting": "Ulanmoqda…",
+  "@signInConnecting": {
+    "description": "The first screen while the app asks the server which ways to sign in it has."
+  },
+  "signInNotConnected": "Ulanib bo‘lmadi",
+  "signInClosedTitle": "Kirish hozircha yopiq",
+  "@signInClosedTitle": {
+    "description": "The server can send codes neither by SMS nor by e-mail."
+  },
+  "signInClosedBody": "Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
   "supportTelegram": "Telegram orqali yozish",
   "supportEmail": "Email orqali yozish",
   "supportFaq": "Ko‘p so‘raladigan savollar",
@@ -1672,10 +1674,7 @@
   "codeWrong": "Kod noto‘g‘ri",
   "bannerUnreachable": "Serverga ulanib bo‘lmayapti",
   "codeResend": "Kodni qayta yuborish",
-  "authWrongCredentials": "Email yoki parol noto‘g‘ri.",
-  "authEmailTaken": "Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.",
   "codeEmailLabel": "Email kod",
-  "resetCodeExpired": "Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.",
   "signedOutMaybeDeleted": "Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.",
   "splashLoading": "Lookly yuklanmoqda",
   "shareCardTagline": "Kiyimlaringizdan obraz yig‘adi",
@@ -1698,7 +1697,8 @@
     }
   },
   "shareFailed": "Rasmni tayyorlab bo‘lmadi. Qayta urinib ko‘ring.",
-  "phoneLinkOff": "Telefon raqamni bog‘lash hozir ishlamayapti.",
+  "phoneLinkOff": "Telefon raqamni ulash hozir ishlamayapti.",
+  "emailLinkOff": "Emailni ulash hozir ishlamayapti.",
   "illustrationWeddingQuestion": "To‘yga nima kiyay?",
   "@illustrationWeddingQuestion": {
     "description": "The question bubble in the intro's stylist picture."
