@@ -105,16 +105,16 @@ provider that counts its calls; the migration against a database at 00023.
 Every gate in `CLAUDE.md` for the server, the web and the app is green; both review axes
 and the security gate have no open blocking finding; CI is green on the pull request.
 
-## Where the work stands (2026-12-28, paused by the owner)
+## Status
 
-Done: every slice, two reviews of the server part and two of the app part (0 blocking;
-the confirmed findings are fixed with tests), the five device journeys on a desktop build
-against the Go server (5 of 5), and the real-server app tests (62 of 64; the two
-"lost answer" stylist tests time out the same way without this change).
+Built, reviewed and tested; the pull request to `main` is open and not merged, nothing is
+deployed. On `7a21053f` every CI job passed (GitHub Actions run 52271559757), the iOS
+build and both device-journey jobs included. Two reviews of the server part and two of the
+app part: 0 blocking, the confirmed findings are fixed with tests.
 
-Left, in this order:
-
-1. One complete run of the app suite on the last commit.
-2. Fresh runs of the Go suites (unit and integration, `-race -timeout 50m`) and the web
-   suites; the last ones passed at `54e3b95b`, and the server has not changed since.
-3. The pull request to `main` (no merge), its CI, and the report to the owner.
+- The real-server app tests (`apps/mobile/test/integration`, not in CI) pass 62 of 64
+  against a local server. The two "lost answer" stylist tests time out the same way
+  without this change; they are left as they are and need their own fix.
+- Not verified: real phones, live AI, staging, production.
+- Open: the owner's approval of the app's screens; the lawyer's look at the consent
+  sentences.
