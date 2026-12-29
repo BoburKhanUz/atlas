@@ -48,6 +48,12 @@ the repository or a chat.
 
 After a change, run one backup by hand to check it: `sudo deploy/backup.sh`.
 
+**Without backups, staging only** (owner decision, 2026-12-29): `LOOKLY_BACKUPS=off` in a
+staging server's `deploy/server.env`. A deployment then makes no backup and says so, the
+daily timer is off after the next setup run and the monitor's `backup` alert is silent.
+Nothing can be restored there. Production refuses the value, and any other value than
+empty or `off` is refused everywhere.
+
 ## What one backup does
 
 `deploy/backup.sh` (by hand, or by the timer) runs `deploy/backup/backup.sh` in the backup

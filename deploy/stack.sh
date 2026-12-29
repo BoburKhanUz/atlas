@@ -52,6 +52,15 @@ stack_env() {
   sed -n 's/^LOOKLY_ENV=//p' "$1"
 }
 
+# stack_backups_off <server.env>: whether this server makes no backups: a
+# staging server whose last LOOKLY_BACKUPS line is "off" (owner decision,
+# 2026-12-29). Never production, whatever the file says; any other value
+# leaves the backups on (deploy/server-env-check.sh refuses it by name).
+stack_backups_off() {
+  [ "$(stack_env "$1" 2>/dev/null)" = staging ] &&
+    [ "$(sed -n 's/^LOOKLY_BACKUPS=//p' "$1" | tail -n 1)" = off ]
+}
+
 # stack_target_matches <server's LOOKLY_ENV> <request's target>: whether a deploy
 # request may run on this server (deploy/remote-deploy.sh). The request without
 # a target, the one the deploy workflow sent before production existed and the

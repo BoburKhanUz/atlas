@@ -251,6 +251,9 @@ for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging 
   { cat "$shim_dir/production.env"; printf '%s\n' "$extra"; } >deploy/server.env
   check "server-env-check refuses complete production settings with '$extra' added" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
 done
+sed 's/^LOOKLY_BACKUPS=.*/LOOKLY_BACKUPS=off/' "$shim_dir/production.env" >deploy/server.env
+check "server-env-check refuses production without backups (LOOKLY_BACKUPS=off), and stack_backups_off says no" sh -c 'grep -qx LOOKLY_BACKUPS=off deploy/server.env && . deploy/stack.sh &&
+  ! stack_backups_off deploy/server.env && ! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
 sed 's/^LOOKLY_ENV=production$/LOOKLY_ENV=staging/' "$shim_dir/production.env" >deploy/server.env
 check "server-env-check refuses staging settings with production's backup destination" sh -c '! deploy/server-env-check.sh deploy/server.env 2>/dev/null'
 rm -f deploy/server.env

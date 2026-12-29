@@ -49,6 +49,11 @@ case "$env" in
 esac
 # The containers' memory limits (deploy/stack.sh), each named when malformed.
 stack_memory "$file" >/dev/null || exit 1
+case "$env:$(sed -n 's/^LOOKLY_BACKUPS=//p' "$file" | tail -n 1)" in
+  staging: | production: | staging:off) ;;
+  production:off) problem "LOOKLY_BACKUPS=off is for staging only: production is never deployed without a backup (docs/deploy/backups.md)" ;;
+  *) problem "LOOKLY_BACKUPS must be empty, or off on staging (docs/deploy/backups.md)" ;;
+esac
 remote=$(setting LOOKLY_BACKUP_REMOTE)
 if [ -n "$remote" ]; then
   case "${remote%/}" in
