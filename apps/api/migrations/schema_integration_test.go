@@ -876,6 +876,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."TelegramLink_id_key"`:                                        `CREATE UNIQUE INDEX "TelegramLink_id_key" ON public."TelegramLink" USING btree (id)`,
 		`index public."TelegramLink_pkey"`:                                          `CREATE UNIQUE INDEX "TelegramLink_pkey" ON public."TelegramLink" USING btree ("userId")`,
 		`index public."TelegramLink_startHash_key"`:                                 `CREATE UNIQUE INDEX "TelegramLink_startHash_key" ON public."TelegramLink" USING btree ("startHash")`,
+		`index public."WardrobeUpload_ended_updatedAt_idx"`:                         `CREATE INDEX "WardrobeUpload_ended_updatedAt_idx" ON public."WardrobeUpload" USING btree ("updatedAt") WHERE (state <> 'analysing'::text)`,
 		`index public."TelegramNotice_endedAt_idx"`:                                 `CREATE INDEX "TelegramNotice_endedAt_idx" ON public."TelegramNotice" USING btree ("endedAt") WHERE ("endedAt" IS NOT NULL)`,
 		`index public."TelegramNotice_open_dueAt_idx"`:                              `CREATE INDEX "TelegramNotice_open_dueAt_idx" ON public."TelegramNotice" USING btree ("dueAt") WHERE ("endedAt" IS NULL)`,
 		`index public."TelegramNotice_pkey"`:                                        `CREATE UNIQUE INDEX "TelegramNotice_pkey" ON public."TelegramNotice" USING btree (id)`,

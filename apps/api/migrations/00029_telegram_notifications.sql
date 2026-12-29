@@ -35,7 +35,7 @@
 -- another one than before. The events there, and those of an older server,
 -- say nothing of either.
 --
--- The two indexes find what is new without reading whole tables; building
+-- The three indexes find what is new without reading whole tables; building
 -- them locks writes to the tables for as long as that takes.
 --
 -- The server's transactions take these tables in more than one order, so the
@@ -49,7 +49,7 @@ DO $$
 BEGIN
     FOR try IN 1..600 LOOP
         BEGIN
-            LOCK TABLE public."SessionFamily", public."User" IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+            LOCK TABLE public."SessionFamily", public."User", public."WardrobeUpload" IN SHARE ROW EXCLUSIVE MODE NOWAIT;
             LOCK TABLE public."SubscriptionEvent", public."TelegramBot", public."TelegramAccount" IN ACCESS EXCLUSIVE MODE NOWAIT;
             RETURN;
         EXCEPTION WHEN lock_not_available THEN
@@ -121,6 +121,7 @@ ALTER TABLE public."SubscriptionEvent" ADD COLUMN paid boolean DEFAULT false NOT
 
 CREATE INDEX "SessionFamily_createdAt_idx" ON public."SessionFamily" USING btree ("createdAt");
 CREATE INDEX "SubscriptionEvent_at_idx" ON public."SubscriptionEvent" USING btree (at);
+CREATE INDEX "WardrobeUpload_ended_updatedAt_idx" ON public."WardrobeUpload" USING btree ("updatedAt") WHERE (state <> 'analysing'::text);
 
 -- +goose Down
 -- The links stay and go on signing in, those made in the profile too. What
@@ -132,7 +133,7 @@ DO $$
 BEGIN
     FOR try IN 1..600 LOOP
         BEGIN
-            LOCK TABLE public."SessionFamily", public."User", public."SubscriptionEvent", public."TelegramBot", public."TelegramAccount",
+            LOCK TABLE public."SessionFamily", public."User", public."WardrobeUpload", public."SubscriptionEvent", public."TelegramBot", public."TelegramAccount",
                 public."TelegramLink", public."TelegramNotice" IN ACCESS EXCLUSIVE MODE NOWAIT;
             RETURN;
         EXCEPTION WHEN lock_not_available THEN
@@ -142,6 +143,7 @@ BEGIN
     RAISE lock_not_available USING MESSAGE = 'the tables are in use: run the migration again';
 END $$;
 -- +goose StatementEnd
+DROP INDEX public."WardrobeUpload_ended_updatedAt_idx";
 DROP INDEX public."SubscriptionEvent_at_idx";
 ALTER TABLE public."SubscriptionEvent" DROP COLUMN paid, DROP COLUMN charge;
 DROP INDEX public."SessionFamily_createdAt_idx";
