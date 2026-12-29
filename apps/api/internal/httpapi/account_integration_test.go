@@ -1618,6 +1618,9 @@ func (brokenQueue) ResetCodeMail(context.Context, string) error {
 func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
 	return errors.New("the queue is closed")
 }
+func (brokenQueue) SignInCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
+	return errors.New("the queue is closed")
+}
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {
 	return errors.New("the queue is closed")
 }

@@ -42,8 +42,8 @@ const (
 
 // The limits of the e-mail codes. Every request for a code that passes
 // validation counts; the per-address daily limits end at Tashkent midnight
-// (dayHit). Wrong codes count per client address, registration and the
-// reset by code together: a try is counted before the code is compared and
+// (dayHit). Wrong codes count per client address, every operation that takes
+// an e-mailed code together: a try is counted before the code is compared and
 // given back unless the code was wrong. The shared buckets apply when the
 // client's address is not known (no trusted proxy).
 var (
@@ -85,6 +85,8 @@ var (
 const (
 	emailPurposeRegister = "register"
 	emailPurposeReset    = "reset"
+	emailPurposeSignIn   = "sign_in"
+	emailPurposeLink     = "link"
 )
 
 func emailHashPurpose(purpose string) string { return "email:" + purpose }
@@ -152,11 +154,7 @@ func (s *Service) RequestRegisterCode(ctx context.Context, email string, lang i1
 	if taken {
 		return EmailCodeSent{}, apierr.With(apierr.Conflict, msgEmailTaken)
 	}
-	var ip *string
-	if c.HasAddr {
-		a := c.Addr.String()
-		ip = &a
-	}
+	ip := c.address()
 	// The row and its job, or neither.
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		id, err := store.New(tx).AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeRegister, Email: email, Ip: ip})
@@ -238,14 +236,27 @@ func (s *Service) tryEmailCode(ctx context.Context, q *store.Queries, purpose, e
 	if (row.UserId == nil && userID != "") || (row.UserId != nil && *row.UserId != userID) {
 		return codeExpired, 0, nil
 	}
+	return s.judgeEmailTry(ctx, q, lockedEmailCode{id: row.ID, hash: row.CodeHash, attempts: row.Attempts, expired: row.Expired}, purpose, email, userID, code)
+}
+
+// lockedEmailCode is a code's row, locked by the caller.
+type lockedEmailCode struct {
+	id       string
+	hash     *string
+	attempts int32
+	expired  bool
+}
+
+// judgeEmailTry decides a try on a locked e-mail code (see tryEmailCode).
+func (s *Service) judgeEmailTry(ctx context.Context, q *store.Queries, row lockedEmailCode, purpose, email, userID, code string) (codeOutcome, int, error) {
 	return judgeTry(codeTry{
-		expired: row.Expired || row.CodeHash == nil, attempts: row.Attempts, maxTries: EmailCodeMaxTries,
-		count: func() (int32, error) { return q.CountEmailCodeTry(ctx, row.ID) },
+		expired: row.expired || row.hash == nil, attempts: row.attempts, maxTries: EmailCodeMaxTries,
+		count: func() (int32, error) { return q.CountEmailCodeTry(ctx, row.id) },
 		right: func() bool {
-			return row.CodeHash != nil && sameHash(*row.CodeHash, hashCode(s.codeKey, emailHashPurpose(purpose), email, userID, code))
+			return row.hash != nil && sameHash(*row.hash, hashCode(s.codeKey, emailHashPurpose(purpose), email, userID, code))
 		},
-		end: func() error { return q.EndEmailCode(ctx, row.ID) },
-		use: func() error { return q.DeleteEmailCode(ctx, row.ID) },
+		end: func() error { return q.EndEmailCode(ctx, row.id) },
+		use: func() error { return q.DeleteEmailCode(ctx, row.id) },
 	})
 }
 
@@ -358,7 +369,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, current
 	} else if err != nil {
 		return fmt.Errorf("load the user's password: %w", err)
 	}
-	// An account made by phone sign-in has no password (and no e-mail).
+	// An account made by a code, by SMS or e-mail (AU), has no password.
 	if row.PasswordHash == nil || row.Email == nil {
 		return apierr.Validation(MsgNoPassword, apierr.Detail{Path: "currentPassword", Message: MsgNoPassword})
 	}

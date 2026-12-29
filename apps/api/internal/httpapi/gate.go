@@ -205,6 +205,8 @@ var routes = map[string]routeRule{
 	"POST /api/v1/auth/password/reset":      {access: public, body: PasswordResetBody},
 	"POST /api/v1/auth/phone/code":          {access: public, body: PhoneCodeBody},
 	"POST /api/v1/auth/phone/verify":        {access: public, body: PhoneVerifyBody},
+	"POST /api/v1/auth/email/code":          {access: public, body: EmailCodeBody},
+	"POST /api/v1/auth/email/verify":        {access: public, body: EmailVerifyBody},
 	"POST /api/v1/auth/register/code":       {access: public, body: RegisterCodeBody},
 	"POST /api/v1/auth/password/code":       {access: public, body: PasswordCodeBody},
 	"POST /api/v1/auth/password/reset-code": {access: public, body: PasswordResetCodeBody},
@@ -217,6 +219,8 @@ var routes = map[string]routeRule{
 	"PATCH /api/v1/profile":                 {body: ProfilePatchBody},
 	"POST /api/v1/profile/phone/code":       {body: PhoneCodeBody},
 	"POST /api/v1/profile/phone/verify":     {body: PhoneLinkVerifyBody},
+	"POST /api/v1/profile/email/code":       {body: EmailCodeBody},
+	"POST /api/v1/profile/email/verify":     {body: EmailLinkVerifyBody},
 	"POST /api/v1/profile/password":         {body: PasswordChangeBody},
 	mediaRoute:                              {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
 

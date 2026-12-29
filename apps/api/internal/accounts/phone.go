@@ -249,11 +249,7 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID string
 		return CodeSent{}, err
 	}
 	hash := s.codeHash(purpose, phone, userID, code)
-	var ip *string
-	if c.HasAddr {
-		a := c.Addr.String()
-		ip = &a
-	}
+	ip := c.address()
 	q := store.New(s.pool)
 	ttl := PhoneCodeTTL.Seconds()
 	var id string
@@ -479,15 +475,14 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 	if created {
 		s.log.InfoContext(ctx, "phone sign-in: account created", "userId", user.ID, "phone", platform.MaskPhone(phone))
 	}
-	// No password is involved (StartOptions.PasswordHash unset): the code
-	// was the proof, and it is used up.
-	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
-	if err != nil {
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == foreignKeyViolation {
-			// The account was deleted after the code was checked.
-			return session.User{}, session.Issued{}, false, apierr.New(apierr.PhoneCodeExpired)
-		}
+	// No password is involved: the code was the proof, and it is used up.
+	// The session is made only while the number is still the account's: the
+	// account may have been deleted since, or its address's owner have
+	// taken it back (VerifyEmailSignIn), which takes the number off it.
+	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, Phone: &phone})
+	if errors.Is(err, session.ErrPhoneChanged) {
+		return session.User{}, session.Issued{}, false, apierr.New(apierr.PhoneCodeExpired)
+	} else if err != nil {
 		return session.User{}, session.Issued{}, false, err
 	}
 	return user, issued, created, nil

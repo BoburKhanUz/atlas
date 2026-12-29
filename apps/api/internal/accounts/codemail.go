@@ -47,6 +47,16 @@ var (
 	resetCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: parolingiz o‘zgarmaydi.",
 		"The code is valid for 10 minutes. If you did not ask for it, please ignore this email: your password will not change.",
 		"Код действует 10 минут. Если вы его не запрашивали, проигнорируйте это письмо: ваш пароль не изменится.")
+	signInCodeSubject = i18n.T("Lookly: kirish kodi", "Lookly: your sign-in code", "Lookly: код для входа")
+	signInCodeLine    = i18n.T("Lookly’ga kirish uchun kodingiz: %s", "Your code to sign in to Lookly: %s", "Ваш код для входа в Lookly: %s")
+	signInCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.",
+		"The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email.",
+		"Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто проигнорируйте это письмо.")
+	linkCodeSubject = i18n.T("Lookly: emailni bog‘lash kodi", "Lookly: code to link your email", "Lookly: код для привязки email")
+	linkCodeLine    = i18n.T("Bu emailni Lookly hisobiga bog‘lash uchun kod: %s", "Your code to link this email to a Lookly account: %s", "Код для привязки этого email к аккаунту Lookly: %s")
+	linkCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email bog‘lanmaydi.",
+		"The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email: your address will not be linked.",
+		"Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, проигнорируйте это письмо: ваш email не будет привязан.")
 )
 
 // RegisterCodeEmail is the registration code's message in lang
@@ -64,8 +74,23 @@ func ResetCodeEmail(to, code string, lang i18n.Lang) mail.Message {
 	})
 }
 
+// SignInCodeEmail is the message of a sign-in code (AU, as above).
+func SignInCodeEmail(to, code string, lang i18n.Lang) mail.Message {
+	return codeMessage(to, signInCodeSubject.In(lang), []string{
+		mailHello.In(lang), signInCodeLine.Format(code).In(lang), signInCodeNote.In(lang),
+	})
+}
+
+// LinkCodeEmail is the message of a code that links the address to an
+// account (AU, as above).
+func LinkCodeEmail(to, code string, lang i18n.Lang) mail.Message {
+	return codeMessage(to, linkCodeSubject.In(lang), []string{
+		mailHello.In(lang), linkCodeLine.Format(code).In(lang), linkCodeNote.In(lang),
+	})
+}
+
 // CodeMailer makes e-mail codes and mails them: the worker's side of a
-// request for a registration or password reset code. It stores only the
+// request for a registration, password reset, sign-in or link code. It stores only the
 // code's keyed hash, and never logs the code or the address.
 type CodeMailer struct {
 	pool    *pgxpool.Pool
@@ -142,6 +167,49 @@ func (m *CodeMailer) SendRegisterCode(ctx context.Context, codeID string, lang i
 		return fmt.Errorf("send registration code %s: %w", codeID, mail.HideRecipient(err, email))
 	}
 	m.log.InfoContext(ctx, "registration code sent", "codeId", codeID)
+	return nil
+}
+
+// SendSignInCode makes a code for the sign-in or link code row codeID (AU),
+// stores its hash and mails it in lang, as SendRegisterCode. Whether the
+// address has an account is not looked at: a sign-in code works either way,
+// and a link code tells only once it is used. A row that asks for another
+// address by now gets nothing: its newer request has its own job.
+func (m *CodeMailer) SendSignInCode(ctx context.Context, codeID string, lang i18n.Lang, requestedAt time.Time) error {
+	if codeID == "" || m.stale(ctx, "sign-in code", requestedAt) {
+		return nil
+	}
+	q := store.New(m.pool)
+	row, err := q.SignInEmailCode(ctx, codeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // removed since the request: used, cleaned up, or its account went
+	} else if err != nil {
+		return fmt.Errorf("load sign-in code %s: %w", codeID, err)
+	}
+	userID, message := "", SignInCodeEmail
+	if row.Purpose == emailPurposeLink {
+		message = LinkCodeEmail
+	}
+	if row.UserId != nil {
+		userID = *row.UserId
+	}
+	code, err := newCode()
+	if err != nil {
+		return err
+	}
+	hash := hashCode(m.codeKey, emailHashPurpose(row.Purpose), row.Email, userID, code)
+	stored, err := q.PutSignInEmailCode(ctx, store.PutSignInEmailCodeParams{ID: codeID, Email: row.Email, CodeHash: hash, TtlSeconds: EmailCodeTTL.Seconds()})
+	if err != nil {
+		return fmt.Errorf("store sign-in code %s: %w", codeID, err)
+	}
+	if stored == 0 {
+		return nil
+	}
+	if err := m.sender.Send(ctx, message(row.Email, code, lang)); err != nil {
+		m.unsent(ctx, "sign-in code", codeID, hash)
+		return fmt.Errorf("send sign-in code %s: %w", codeID, mail.HideRecipient(err, row.Email))
+	}
+	m.log.InfoContext(ctx, "sign-in code sent", "codeId", codeID, "purpose", row.Purpose)
 	return nil
 }
 

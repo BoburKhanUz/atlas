@@ -54,15 +54,18 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// SMS sign-in (B9) is offered only when the switch is on and the
 	// server can send.
 	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
-	// The e-mail code at registration (B9) likewise: the switch and mail.
+	// E-mail sign-in (AU) has no switch: it is there when the server can
+	// send mail.
+	emailSignIn := s.s.Accounts.MailEnabled()
+	// The e-mail code at registration (B9): the switch and mail.
 	emailCode := p.Features.EmailCodeOn && s.s.Accounts.MailEnabled()
 	// The buying advisor (BA2): its entry points show while its switch is
 	// on and the vision AI is not switched off (without it every new check
 	// is refused with AI_UNAVAILABLE).
 	buyingAdvisor := p.Features.BuyingAdvisorOn && !p.Features.VisionAIOff
 	body.Features = &contract.AppFeatures{
-		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailVerification: &emailCode,
-		BuyingAdvisor: &buyingAdvisor,
+		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
+		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor,
 	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {

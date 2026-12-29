@@ -116,6 +116,10 @@ output-options:
     - verifyPhoneCode
     - requestPhoneLinkCode
     - verifyPhoneLink
+    - requestEmailCode
+    - verifyEmailCode
+    - requestEmailLinkCode
+    - verifyEmailLink
     - requestRegisterCode
     - requestPasswordResetCode
     - resetPasswordWithCode
