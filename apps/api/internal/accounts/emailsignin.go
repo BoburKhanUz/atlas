@@ -288,8 +288,7 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 // in the profile: anybody could have registered it with their address and a
 // password of their own, and waited. Every session but keep ends (the one
 // that confirms; "" for a sign-in, whose session is not made yet), the
-// password and the number go, with the Telegram account linked through the
-// number; and what startOver takes. The caller holds the account's families
+// password and the number go, with the linked Telegram account; and what startOver takes. The caller holds the account's families
 // and row. It returns how many families ended.
 //
 // keepNumber: the code was sent to another address than the registered one
@@ -299,7 +298,8 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 // address has no other number: an unproven one comes only with an account
 // the Telegram bot made, whose addresses are all confirmed when they are
 // added, so that such an account never comes here (secureByNumber is its
-// own first proof).
+// own first proof). A Telegram account linked through the number stays with
+// it.
 func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string, keepNumber bool) (int, error) {
 	q := store.New(tx)
 	families, _, err := session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonEmailConfirmed)
@@ -309,11 +309,14 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep st
 	if err := q.ConfirmEmailTakeover(ctx, store.ConfirmEmailTakeoverParams{ID: userID, KeepNumber: keepNumber}); err != nil {
 		return 0, fmt.Errorf("confirm the address: %w", err)
 	}
-	if !keepNumber {
-		// A Telegram account linked through the number goes with it.
-		if err := q.UnlinkTelegram(ctx, userID); err != nil {
-			return 0, fmt.Errorf("remove the Telegram account: %w", err)
-		}
+	// A Telegram account linked through the number goes with it. One linked
+	// in the profile goes always: a session that now ends may have done it.
+	unlink := q.UnlinkTelegram
+	if keepNumber {
+		unlink = q.UnlinkTelegramNotByNumber
+	}
+	if err := unlink(ctx, userID); err != nil {
+		return 0, fmt.Errorf("remove the Telegram account: %w", err)
 	}
 	return families, startOver(ctx, q, userID, t)
 }
@@ -331,6 +334,9 @@ func startOver(ctx context.Context, q *store.Queries, userID string, t time.Time
 	}
 	if err := q.DeleteLinkCodesOfUser(ctx, userID); err != nil {
 		return fmt.Errorf("delete the user's link codes: %w", err)
+	}
+	if err := q.DeleteTelegramLinkOfUser(ctx, userID); err != nil {
+		return fmt.Errorf("end the user's attempt to link a Telegram account: %w", err)
 	}
 	return legal.StartOver(ctx, q, userID, t)
 }

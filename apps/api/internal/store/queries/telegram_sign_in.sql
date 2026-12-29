@@ -125,3 +125,10 @@ SELECT count(*) FROM "TelegramAccount";
 -- replaced since it was asked.
 UPDATE "TelegramBot" SET "webhookWorks" = sqlc.arg(works)
  WHERE id = 1 AND "botId" = sqlc.arg(bot_id) AND "connectedAt" = sqlc.arg(connected_at) AND "webhookWorks" <> sqlc.arg(works);
+
+-- name: UnlinkTelegramNotByNumber :exec
+-- Removes a link that does not stand on the account's number: one made in
+-- the profile, or of an account without a number. The caller holds the
+-- user's row.
+DELETE FROM "TelegramAccount" t USING "User" u
+ WHERE t."userId" = sqlc.arg(user_id) AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL);

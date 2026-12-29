@@ -151,6 +151,23 @@ func (q *Queries) DeleteExpiredResetTokens(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredTelegramLinks = `-- name: DeleteExpiredTelegramLinks :execrows
+DELETE FROM "TelegramLink" WHERE "userId" IN (
+    SELECT "userId" FROM "TelegramLink" WHERE coalesce("codeExpiresAt", "openUntil") <= atlas_now()
+     FOR UPDATE SKIP LOCKED)
+`
+
+// Attempts to link a Telegram account in the profile, once they expired
+// (TG3). One in use is skipped. No index: the table holds about an hour of
+// attempts.
+func (q *Queries) DeleteExpiredTelegramLinks(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredTelegramLinks)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredTelegramSignIns = `-- name: DeleteExpiredTelegramSignIns :execrows
 DELETE FROM "TelegramSignIn" WHERE id IN (
     SELECT id FROM "TelegramSignIn" WHERE coalesce("provenUntil", "codeExpiresAt", "openUntil") <= atlas_now()
@@ -298,6 +315,22 @@ DELETE FROM "Session"
 // that are not themselves deleted below. SKIP LOCKED for the same reason.
 func (q *Queries) DeleteOldRotatedSessions(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldRotatedSessions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldTelegramNotices = `-- name: DeleteOldTelegramNotices :execrows
+DELETE FROM "TelegramNotice" WHERE id IN (
+    SELECT id FROM "TelegramNotice" WHERE "endedAt" < atlas_now() - interval '7 days'
+     FOR UPDATE SKIP LOCKED)
+`
+
+// The bot's messages a week after they ended (TG3): by then nothing they
+// were about can come up again.
+func (q *Queries) DeleteOldTelegramNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldTelegramNotices)
 	if err != nil {
 		return 0, err
 	}

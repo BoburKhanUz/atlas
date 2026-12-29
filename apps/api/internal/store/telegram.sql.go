@@ -142,7 +142,7 @@ func (q *Queries) StartTelegramTest(ctx context.Context, arg StartTelegramTestPa
 }
 
 const telegramBot = `-- name: TelegramBot :one
-SELECT id, "botId", username, name, token, "webhookSecretHash", "webhookSecret", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName", "webhookWorks" FROM "TelegramBot" WHERE id = 1
+SELECT id, "botId", username, name, token, "webhookSecretHash", "webhookSecret", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName", "webhookWorks", "sendAfter" FROM "TelegramBot" WHERE id = 1
 `
 
 func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
@@ -163,6 +163,7 @@ func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
 		&i.TestChatId,
 		&i.TestChatName,
 		&i.WebhookWorks,
+		&i.SendAfter,
 	)
 	return i, err
 }

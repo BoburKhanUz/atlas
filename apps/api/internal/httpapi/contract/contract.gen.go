@@ -1653,6 +1653,10 @@ const (
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TELEGRAMALREADYLINKED    ErrorResponseCode = "TELEGRAM_ALREADY_LINKED"
+	TELEGRAMINUSE            ErrorResponseCode = "TELEGRAM_IN_USE"
+	TELEGRAMLASTSIGNIN       ErrorResponseCode = "TELEGRAM_LAST_SIGN_IN"
+	TELEGRAMLINKEXPIRED      ErrorResponseCode = "TELEGRAM_LINK_EXPIRED"
 	TELEGRAMNOTLINKED        ErrorResponseCode = "TELEGRAM_NOT_LINKED"
 	TELEGRAMPROOFREQUIRED    ErrorResponseCode = "TELEGRAM_PROOF_REQUIRED"
 	TELEGRAMSIGNINEXPIRED    ErrorResponseCode = "TELEGRAM_SIGN_IN_EXPIRED"
@@ -1754,6 +1758,14 @@ func (e ErrorResponseCode) Valid() bool {
 	case SMSUNAVAILABLE:
 		return true
 	case SUBSCRIPTIONACTIVE:
+		return true
+	case TELEGRAMALREADYLINKED:
+		return true
+	case TELEGRAMINUSE:
+		return true
+	case TELEGRAMLASTSIGNIN:
+		return true
+	case TELEGRAMLINKEXPIRED:
 		return true
 	case TELEGRAMNOTLINKED:
 		return true
@@ -3300,6 +3312,57 @@ func (e SubscriptionState) Valid() bool {
 	case SubscriptionStateRefunded:
 		return true
 	case SubscriptionStateTrial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TelegramCity.
+const (
+	Andijan   TelegramCity = "andijan"
+	Bukhara   TelegramCity = "bukhara"
+	Fergana   TelegramCity = "fergana"
+	Gulistan  TelegramCity = "gulistan"
+	Jizzakh   TelegramCity = "jizzakh"
+	Karshi    TelegramCity = "karshi"
+	Namangan  TelegramCity = "namangan"
+	Navoi     TelegramCity = "navoi"
+	Nukus     TelegramCity = "nukus"
+	Samarkand TelegramCity = "samarkand"
+	Tashkent  TelegramCity = "tashkent"
+	Termez    TelegramCity = "termez"
+	Urgench   TelegramCity = "urgench"
+)
+
+// Valid indicates whether the value is a known member of the TelegramCity enum.
+func (e TelegramCity) Valid() bool {
+	switch e {
+	case Andijan:
+		return true
+	case Bukhara:
+		return true
+	case Fergana:
+		return true
+	case Gulistan:
+		return true
+	case Jizzakh:
+		return true
+	case Karshi:
+		return true
+	case Namangan:
+		return true
+	case Navoi:
+		return true
+	case Nukus:
+		return true
+	case Samarkand:
+		return true
+	case Tashkent:
+		return true
+	case Termez:
+		return true
+	case Urgench:
 		return true
 	default:
 		return false
@@ -5808,6 +5871,9 @@ type AdminTelegram struct {
 	// Bot null while no bot is connected.
 	Bot nullable.Nullable[AdminTelegramBot] `json:"bot"`
 
+	// Notifications The bot's notifications (docs/plan/TG-telegram-bot.md, TG3 design).
+	Notifications AdminTelegramNotifications `json:"notifications"`
+
 	// SignIn Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).
 	SignIn AdminTelegramSignIn `json:"signIn"`
 }
@@ -5846,6 +5912,26 @@ type AdminTelegramConnectRequest struct {
 
 	// Username The bot's username; a leading @ is dropped.
 	Username string `json:"username"`
+}
+
+// AdminTelegramNotifications The bot's notifications (docs/plan/TG-telegram-bot.md, TG3 design).
+type AdminTelegramNotifications struct {
+	// BlockedAccounts How many of the linked accounts (signIn.linkedAccounts) blocked the bot.
+	BlockedAccounts int `json:"blockedAccounts"`
+
+	// Enabled The main switch. The app offers linking and the notifications while it is on, a bot is connected and its webhook works.
+	Enabled bool `json:"enabled"`
+
+	// Kinds Which kinds of message the bot sends now (the owner's switches). The app shows only these; the user's own choice is in notifications.
+	Kinds TelegramNoticeKinds `json:"kinds"`
+}
+
+// AdminTelegramNotificationsRequest The switches of the bot's notifications.
+type AdminTelegramNotificationsRequest struct {
+	Enabled bool `json:"enabled"`
+
+	// Kinds Which kinds of message the bot sends now (the owner's switches). The app shows only these; the user's own choice is in notifications.
+	Kinds TelegramNoticeKinds `json:"kinds"`
 }
 
 // AdminTelegramSignIn Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).
@@ -6202,6 +6288,9 @@ type AppFeatures struct {
 
 	// Stylist The stylist chat takes new messages.
 	Stylist bool `json:"stylist"`
+
+	// TelegramNotifications A Telegram account can be linked in the profile and the bot sends notifications: the owner switched them on, and the bot is connected and its webhook works. Independent of telegramSignIn. Absent (older servers): off.
+	TelegramNotifications *bool `json:"telegramNotifications,omitempty"`
 
 	// TelegramSignIn Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
 	TelegramSignIn *bool `json:"telegramSignIn,omitempty"`
@@ -7266,6 +7355,36 @@ type ProfileRow struct {
 	UserId string `json:"userId"`
 }
 
+// ProfileTelegram The Telegram account linked to the user's account (docs/plan/TG-telegram-bot.md, TG3 design).
+type ProfileTelegram struct {
+	// Blocked The user blocked the bot in Telegram, so nothing is sent. Opening botUrl and pressing Start (or unblocking the bot) ends it.
+	Blocked bool `json:"blocked"`
+
+	// BotUrl https://t.me/<bot>; null while no bot is connected.
+	BotUrl nullable.Nullable[string] `json:"botUrl"`
+
+	// CanUnlink Unlinking would leave another way in. False while none is linked.
+	CanUnlink bool `json:"canUnlink"`
+
+	// Linked A Telegram account is linked.
+	Linked bool `json:"linked"`
+
+	// LinkedAt Since when; null while none is linked.
+	LinkedAt nullable.Nullable[time.Time] `json:"linkedAt"`
+
+	// Notifications What the user chose; null while none is linked.
+	Notifications nullable.Nullable[TelegramNotifications] `json:"notifications"`
+
+	// Offered Which kinds of message the bot sends now (the owner's switches). The app shows only these; the user's own choice is in notifications.
+	Offered TelegramNoticeKinds `json:"offered"`
+}
+
+// ProfileTelegramLinkVerifyRequest defines model for ProfileTelegramLinkVerifyRequest.
+type ProfileTelegramLinkVerifyRequest struct {
+	// Code The six digits the bot sent. Anything else is refused on field `code`.
+	Code string `json:"code"`
+}
+
 // ProfileUser defines model for ProfileUser.
 type ProfileUser struct {
 	// BirthDate YYYY-MM-DD; null when the user has not given it
@@ -7861,6 +7980,54 @@ type TelegramAttemptRequest struct {
 	Secret string `json:"secret"`
 }
 
+// TelegramCity A regional centre of Uzbekistan, by the id the app keeps it under.
+type TelegramCity string
+
+// TelegramLinkStart A link that opens the bot to link a Telegram account. Never in a log or an error report.
+type TelegramLinkStart struct {
+	// ExpiresInSeconds How long the bot's code can be typed at the latest: ten minutes to open the link and five for the code.
+	ExpiresInSeconds int `json:"expiresInSeconds"`
+
+	// Url https://t.me/<bot>?start=ln_…: open it in Telegram.
+	Url string `json:"url"`
+}
+
+// TelegramNoticeKinds Which kinds of message the bot sends now (the owner's switches). The app shows only these; the user's own choice is in notifications.
+type TelegramNoticeKinds struct {
+	// GarmentAnalysis The photos sent to the wardrobe are analysed.
+	GarmentAnalysis bool `json:"garmentAnalysis"`
+
+	// MorningOutfit The morning outfit with today's weather.
+	MorningOutfit bool `json:"morningOutfit"`
+
+	// NewSignIn A new sign-in to the account.
+	NewSignIn bool `json:"newSignIn"`
+
+	// Premium A payment for Premium received, and Premium that ends within three days and does not renew itself.
+	Premium bool `json:"premium"`
+}
+
+// TelegramNotifications What the bot sends to the user. A new link has newSignIn and premium on, the others off, and morningTime 08:00.
+type TelegramNotifications struct {
+	// GarmentAnalysis The photos sent to the wardrobe are analysed.
+	GarmentAnalysis bool `json:"garmentAnalysis"`
+
+	// MorningCity The city whose weather it is made for. Kept on the server only while morningOutfit is on; null otherwise (a city sent with morningOutfit false is not kept).
+	MorningCity nullable.Nullable[TelegramCity] `json:"morningCity"`
+
+	// MorningOutfit The morning outfit with today's weather. On, morningCity is needed. A morning on which no outfit can be made (the wardrobe has no top with a bottom, or no dress, or no shoes) brings no message.
+	MorningOutfit bool `json:"morningOutfit"`
+
+	// MorningTime When, by Tashkent time: from 05:00 to 12:00 in half hours.
+	MorningTime string `json:"morningTime"`
+
+	// NewSignIn A new sign-in to the account.
+	NewSignIn bool `json:"newSignIn"`
+
+	// Premium A payment for Premium received, and Premium that ends within three days and does not renew itself.
+	Premium bool `json:"premium"`
+}
+
 // TelegramSignInStart A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.
 type TelegramSignInStart struct {
 	// AttemptId Names the attempt; it is also in the link.
@@ -8454,6 +8621,9 @@ type PutAdminTelegramJSONRequestBody = AdminTelegramConnectRequest
 // DisconnectAdminTelegramJSONRequestBody defines body for DisconnectAdminTelegram for application/json ContentType.
 type DisconnectAdminTelegramJSONRequestBody = AdminTelegramCodeRequest
 
+// PutAdminTelegramNotificationsJSONRequestBody defines body for PutAdminTelegramNotifications for application/json ContentType.
+type PutAdminTelegramNotificationsJSONRequestBody = AdminTelegramNotificationsRequest
+
 // PutAdminTelegramSignInJSONRequestBody defines body for PutAdminTelegramSignIn for application/json ContentType.
 type PutAdminTelegramSignInJSONRequestBody = AdminTelegramSignInRequest
 
@@ -8567,6 +8737,12 @@ type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
 
 // VerifyPhoneLinkJSONRequestBody defines body for VerifyPhoneLink for application/json ContentType.
 type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
+
+// VerifyProfileTelegramLinkJSONRequestBody defines body for VerifyProfileTelegramLink for application/json ContentType.
+type VerifyProfileTelegramLinkJSONRequestBody = ProfileTelegramLinkVerifyRequest
+
+// PutProfileTelegramNotificationsJSONRequestBody defines body for PutProfileTelegramNotifications for application/json ContentType.
+type PutProfileTelegramNotificationsJSONRequestBody = TelegramNotifications
 
 // CreatePurchaseCheckMultipartRequestBody defines body for CreatePurchaseCheck for multipart/form-data ContentType.
 type CreatePurchaseCheckMultipartRequestBody CreatePurchaseCheckMultipartBody
@@ -8958,6 +9134,9 @@ type ServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// PutAdminTelegramNotifications Turn the Telegram bot's notifications on or off
+	// (PUT /api/admin/v1/telegram/notifications)
+	PutAdminTelegramNotifications(w http.ResponseWriter, r *http.Request)
 	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
 	// (PUT /api/admin/v1/telegram/sign-in)
 	PutAdminTelegramSignIn(w http.ResponseWriter, r *http.Request)
@@ -9159,6 +9338,21 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
+	// UnlinkProfileTelegram Unlink the Telegram account
+	// (DELETE /api/v1/profile/telegram)
+	UnlinkProfileTelegram(w http.ResponseWriter, r *http.Request)
+	// GetProfileTelegram The Telegram account linked to the signed-in account, and what the bot sends to it
+	// (GET /api/v1/profile/telegram)
+	GetProfileTelegram(w http.ResponseWriter, r *http.Request)
+	// StartProfileTelegramLink Begin linking a Telegram account to the signed-in account
+	// (POST /api/v1/profile/telegram/link)
+	StartProfileTelegramLink(w http.ResponseWriter, r *http.Request)
+	// VerifyProfileTelegramLink Link the Telegram account with the bot's code
+	// (POST /api/v1/profile/telegram/link/verify)
+	VerifyProfileTelegramLink(w http.ResponseWriter, r *http.Request)
+	// PutProfileTelegramNotifications Choose what the bot sends
+	// (PUT /api/v1/profile/telegram/notifications)
+	PutProfileTelegramNotifications(w http.ResponseWriter, r *http.Request)
 	// ListPurchaseChecks The user's purchase checks of the last 7 days (Oxirgi tekshiruvlar)
 	// (GET /api/v1/purchase-checks)
 	ListPurchaseChecks(w http.ResponseWriter, r *http.Request)
@@ -10174,6 +10368,20 @@ func (siw *ServerInterfaceWrapper) DisconnectAdminTelegram(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DisconnectAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminTelegramNotifications operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminTelegramNotifications(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminTelegramNotifications(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11645,6 +11853,76 @@ func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// UnlinkProfileTelegram operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkProfileTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkProfileTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProfileTelegram operation middleware
+func (siw *ServerInterfaceWrapper) GetProfileTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProfileTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartProfileTelegramLink operation middleware
+func (siw *ServerInterfaceWrapper) StartProfileTelegramLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartProfileTelegramLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyProfileTelegramLink operation middleware
+func (siw *ServerInterfaceWrapper) VerifyProfileTelegramLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyProfileTelegramLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutProfileTelegramNotifications operation middleware
+func (siw *ServerInterfaceWrapper) PutProfileTelegramNotifications(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutProfileTelegramNotifications(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPurchaseChecks operation middleware
 func (siw *ServerInterfaceWrapper) ListPurchaseChecks(w http.ResponseWriter, r *http.Request) {
 
@@ -12454,6 +12732,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.PutAdminTelegram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/disconnect", wrapper.DisconnectAdminTelegram)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram/sign-in", wrapper.PutAdminTelegramSignIn)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram/notifications", wrapper.PutAdminTelegramNotifications)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram/webhook", wrapper.GetAdminTelegramWebhook)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-link", wrapper.MakeAdminTelegramTestLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-message", wrapper.SendAdminTelegramTestMessage)
@@ -12535,6 +12814,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/verify", wrapper.VerifyEmailCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/profile/telegram", wrapper.UnlinkProfileTelegram)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/profile/telegram", wrapper.GetProfileTelegram)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/telegram/link", wrapper.StartProfileTelegramLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/telegram/link/verify", wrapper.VerifyProfileTelegramLink)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/profile/telegram/notifications", wrapper.PutProfileTelegramNotifications)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/code", wrapper.RequestEmailLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/verify", wrapper.VerifyEmailLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ai-reports", wrapper.ReportAiContent)
@@ -16688,6 +16972,136 @@ func (response DisconnectAdminTelegram429JSONResponse) VisitDisconnectAdminTeleg
 type DisconnectAdminTelegram500JSONResponse ErrorResponse
 
 func (response DisconnectAdminTelegram500JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotificationsRequestObject struct {
+	Body *PutAdminTelegramNotificationsJSONRequestBody
+}
+
+type PutAdminTelegramNotificationsResponseObject interface {
+	VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminTelegramNotifications200JSONResponse AdminTelegram
+
+func (response PutAdminTelegramNotifications200JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications400JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications400JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications401JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications401JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications403JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications403JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications409JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications409JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications413JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications413JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminTelegramNotifications429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminTelegramNotifications429ResponseHeaders
+}
+
+func (response PutAdminTelegramNotifications429JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramNotifications500JSONResponse ErrorResponse
+
+func (response PutAdminTelegramNotifications500JSONResponse) VisitPutAdminTelegramNotificationsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -24999,6 +25413,721 @@ func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w ht
 	return err
 }
 
+type UnlinkProfileTelegramRequestObject struct {
+}
+
+type UnlinkProfileTelegramResponseObject interface {
+	VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error
+}
+
+type UnlinkProfileTelegram200JSONResponse ProfileTelegram
+
+func (response UnlinkProfileTelegram200JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram401JSONResponse ErrorResponse
+
+func (response UnlinkProfileTelegram401JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram403JSONResponse ErrorResponse
+
+func (response UnlinkProfileTelegram403JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram409JSONResponse ErrorResponse
+
+func (response UnlinkProfileTelegram409JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram426JSONResponse ErrorResponse
+
+func (response UnlinkProfileTelegram426JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UnlinkProfileTelegram429JSONResponse struct {
+	Body    ErrorResponse
+	Headers UnlinkProfileTelegram429ResponseHeaders
+}
+
+func (response UnlinkProfileTelegram429JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram500JSONResponse ErrorResponse
+
+func (response UnlinkProfileTelegram500JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkProfileTelegram503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UnlinkProfileTelegram503JSONResponse struct {
+	Body    ErrorResponse
+	Headers UnlinkProfileTelegram503ResponseHeaders
+}
+
+func (response UnlinkProfileTelegram503JSONResponse) VisitUnlinkProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegramRequestObject struct {
+}
+
+type GetProfileTelegramResponseObject interface {
+	VisitGetProfileTelegramResponse(w http.ResponseWriter) error
+}
+
+type GetProfileTelegram200JSONResponse ProfileTelegram
+
+func (response GetProfileTelegram200JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegram401JSONResponse ErrorResponse
+
+func (response GetProfileTelegram401JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegram403JSONResponse ErrorResponse
+
+func (response GetProfileTelegram403JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegram426JSONResponse ErrorResponse
+
+func (response GetProfileTelegram426JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegram500JSONResponse ErrorResponse
+
+func (response GetProfileTelegram500JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfileTelegram503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetProfileTelegram503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetProfileTelegram503ResponseHeaders
+}
+
+func (response GetProfileTelegram503JSONResponse) VisitGetProfileTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLinkRequestObject struct {
+}
+
+type StartProfileTelegramLinkResponseObject interface {
+	VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error
+}
+
+type StartProfileTelegramLink200JSONResponse TelegramLinkStart
+
+func (response StartProfileTelegramLink200JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink401JSONResponse ErrorResponse
+
+func (response StartProfileTelegramLink401JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink403JSONResponse ErrorResponse
+
+func (response StartProfileTelegramLink403JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink409JSONResponse ErrorResponse
+
+func (response StartProfileTelegramLink409JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink426JSONResponse ErrorResponse
+
+func (response StartProfileTelegramLink426JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartProfileTelegramLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartProfileTelegramLink429ResponseHeaders
+}
+
+func (response StartProfileTelegramLink429JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink500JSONResponse ErrorResponse
+
+func (response StartProfileTelegramLink500JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProfileTelegramLink503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartProfileTelegramLink503JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartProfileTelegramLink503ResponseHeaders
+}
+
+func (response StartProfileTelegramLink503JSONResponse) VisitStartProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLinkRequestObject struct {
+	Body *VerifyProfileTelegramLinkJSONRequestBody
+}
+
+type VerifyProfileTelegramLinkResponseObject interface {
+	VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error
+}
+
+type VerifyProfileTelegramLink200JSONResponse ProfileTelegram
+
+func (response VerifyProfileTelegramLink200JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink400JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink400JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink401JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink401JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink403JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink403JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink409JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink409JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink413JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink413JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink426JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink426JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyProfileTelegramLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyProfileTelegramLink429ResponseHeaders
+}
+
+func (response VerifyProfileTelegramLink429JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink500JSONResponse ErrorResponse
+
+func (response VerifyProfileTelegramLink500JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyProfileTelegramLink503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyProfileTelegramLink503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyProfileTelegramLink503ResponseHeaders
+}
+
+func (response VerifyProfileTelegramLink503JSONResponse) VisitVerifyProfileTelegramLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotificationsRequestObject struct {
+	Body *PutProfileTelegramNotificationsJSONRequestBody
+}
+
+type PutProfileTelegramNotificationsResponseObject interface {
+	VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error
+}
+
+type PutProfileTelegramNotifications200JSONResponse ProfileTelegram
+
+func (response PutProfileTelegramNotifications200JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications400JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications400JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications401JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications401JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications403JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications403JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications409JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications409JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications413JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications413JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications426JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications426JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutProfileTelegramNotifications429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutProfileTelegramNotifications429ResponseHeaders
+}
+
+func (response PutProfileTelegramNotifications429JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications500JSONResponse ErrorResponse
+
+func (response PutProfileTelegramNotifications500JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProfileTelegramNotifications503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutProfileTelegramNotifications503JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutProfileTelegramNotifications503ResponseHeaders
+}
+
+func (response PutProfileTelegramNotifications503JSONResponse) VisitPutProfileTelegramNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPurchaseChecksRequestObject struct {
 }
 
@@ -28974,6 +30103,9 @@ type StrictServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(ctx context.Context, request DisconnectAdminTelegramRequestObject) (DisconnectAdminTelegramResponseObject, error)
+	// PutAdminTelegramNotifications Turn the Telegram bot's notifications on or off
+	// (PUT /api/admin/v1/telegram/notifications)
+	PutAdminTelegramNotifications(ctx context.Context, request PutAdminTelegramNotificationsRequestObject) (PutAdminTelegramNotificationsResponseObject, error)
 	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
 	// (PUT /api/admin/v1/telegram/sign-in)
 	PutAdminTelegramSignIn(ctx context.Context, request PutAdminTelegramSignInRequestObject) (PutAdminTelegramSignInResponseObject, error)
@@ -29175,6 +30307,21 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
+	// UnlinkProfileTelegram Unlink the Telegram account
+	// (DELETE /api/v1/profile/telegram)
+	UnlinkProfileTelegram(ctx context.Context, request UnlinkProfileTelegramRequestObject) (UnlinkProfileTelegramResponseObject, error)
+	// GetProfileTelegram The Telegram account linked to the signed-in account, and what the bot sends to it
+	// (GET /api/v1/profile/telegram)
+	GetProfileTelegram(ctx context.Context, request GetProfileTelegramRequestObject) (GetProfileTelegramResponseObject, error)
+	// StartProfileTelegramLink Begin linking a Telegram account to the signed-in account
+	// (POST /api/v1/profile/telegram/link)
+	StartProfileTelegramLink(ctx context.Context, request StartProfileTelegramLinkRequestObject) (StartProfileTelegramLinkResponseObject, error)
+	// VerifyProfileTelegramLink Link the Telegram account with the bot's code
+	// (POST /api/v1/profile/telegram/link/verify)
+	VerifyProfileTelegramLink(ctx context.Context, request VerifyProfileTelegramLinkRequestObject) (VerifyProfileTelegramLinkResponseObject, error)
+	// PutProfileTelegramNotifications Choose what the bot sends
+	// (PUT /api/v1/profile/telegram/notifications)
+	PutProfileTelegramNotifications(ctx context.Context, request PutProfileTelegramNotificationsRequestObject) (PutProfileTelegramNotificationsResponseObject, error)
 	// ListPurchaseChecks The user's purchase checks of the last 7 days (Oxirgi tekshiruvlar)
 	// (GET /api/v1/purchase-checks)
 	ListPurchaseChecks(ctx context.Context, request ListPurchaseChecksRequestObject) (ListPurchaseChecksResponseObject, error)
@@ -30470,6 +31617,37 @@ func (sh *strictHandler) DisconnectAdminTelegram(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DisconnectAdminTelegramResponseObject); ok {
 		if err := validResponse.VisitDisconnectAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminTelegramNotifications operation middleware
+func (sh *strictHandler) PutAdminTelegramNotifications(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminTelegramNotificationsRequestObject
+
+	var body PutAdminTelegramNotificationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminTelegramNotifications(ctx, request.(PutAdminTelegramNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminTelegramNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminTelegramNotificationsResponseObject); ok {
+		if err := validResponse.VisitPutAdminTelegramNotificationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32404,6 +33582,140 @@ func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyPhoneLinkResponseObject); ok {
 		if err := validResponse.VisitVerifyPhoneLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlinkProfileTelegram operation middleware
+func (sh *strictHandler) UnlinkProfileTelegram(w http.ResponseWriter, r *http.Request) {
+	var request UnlinkProfileTelegramRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnlinkProfileTelegram(ctx, request.(UnlinkProfileTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlinkProfileTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlinkProfileTelegramResponseObject); ok {
+		if err := validResponse.VisitUnlinkProfileTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProfileTelegram operation middleware
+func (sh *strictHandler) GetProfileTelegram(w http.ResponseWriter, r *http.Request) {
+	var request GetProfileTelegramRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProfileTelegram(ctx, request.(GetProfileTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProfileTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProfileTelegramResponseObject); ok {
+		if err := validResponse.VisitGetProfileTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartProfileTelegramLink operation middleware
+func (sh *strictHandler) StartProfileTelegramLink(w http.ResponseWriter, r *http.Request) {
+	var request StartProfileTelegramLinkRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartProfileTelegramLink(ctx, request.(StartProfileTelegramLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartProfileTelegramLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartProfileTelegramLinkResponseObject); ok {
+		if err := validResponse.VisitStartProfileTelegramLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyProfileTelegramLink operation middleware
+func (sh *strictHandler) VerifyProfileTelegramLink(w http.ResponseWriter, r *http.Request) {
+	var request VerifyProfileTelegramLinkRequestObject
+
+	var body VerifyProfileTelegramLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyProfileTelegramLink(ctx, request.(VerifyProfileTelegramLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyProfileTelegramLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyProfileTelegramLinkResponseObject); ok {
+		if err := validResponse.VisitVerifyProfileTelegramLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutProfileTelegramNotifications operation middleware
+func (sh *strictHandler) PutProfileTelegramNotifications(w http.ResponseWriter, r *http.Request) {
+	var request PutProfileTelegramNotificationsRequestObject
+
+	var body PutProfileTelegramNotificationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutProfileTelegramNotifications(ctx, request.(PutProfileTelegramNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutProfileTelegramNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutProfileTelegramNotificationsResponseObject); ok {
+		if err := validResponse.VisitPutProfileTelegramNotificationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

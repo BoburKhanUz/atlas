@@ -3252,7 +3252,11 @@
               "TELEGRAM_UNAVAILABLE",
               "TELEGRAM_SIGN_IN_EXPIRED",
               "TELEGRAM_PROOF_REQUIRED",
-              "TELEGRAM_NOT_LINKED"
+              "TELEGRAM_NOT_LINKED",
+              "TELEGRAM_LINK_EXPIRED",
+              "TELEGRAM_ALREADY_LINKED",
+              "TELEGRAM_IN_USE",
+              "TELEGRAM_LAST_SIGN_IN"
             ],
             "type": "string"
           },
@@ -8289,6 +8293,10 @@
           "buyingAdvisor": {
             "type": "boolean",
             "description": "The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off."
+          },
+          "telegramNotifications": {
+            "type": "boolean",
+            "description": "A Telegram account can be linked in the profile and the bot sends notifications: the owner switched them on, and the bot is connected and its webhook works. Independent of telegramSignIn. Absent (older servers): off."
           }
         },
         "required": [
@@ -11124,12 +11132,16 @@
           },
           "signIn": {
             "$ref": "#/components/schemas/AdminTelegramSignIn"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/AdminTelegramNotifications"
           }
         },
         "required": [
           "available",
           "bot",
-          "signIn"
+          "signIn",
+          "notifications"
         ]
       },
       "AdminTelegramSignIn": {
@@ -12388,6 +12400,234 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "ProfileTelegram": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Telegram account linked to the user's account (docs/plan/TG-telegram-bot.md, TG3 design).",
+        "properties": {
+          "linked": {
+            "type": "boolean",
+            "description": "A Telegram account is linked."
+          },
+          "linkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when; null while none is linked."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "The user blocked the bot in Telegram, so nothing is sent. Opening botUrl and pressing Start (or unblocking the bot) ends it."
+          },
+          "botUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "https://t.me/<bot>; null while no bot is connected."
+          },
+          "canUnlink": {
+            "type": "boolean",
+            "description": "Unlinking would leave another way in. False while none is linked."
+          },
+          "offered": {
+            "$ref": "#/components/schemas/TelegramNoticeKinds"
+          },
+          "notifications": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelegramNotifications"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the user chose; null while none is linked."
+          }
+        },
+        "required": [
+          "linked",
+          "linkedAt",
+          "blocked",
+          "botUrl",
+          "canUnlink",
+          "offered",
+          "notifications"
+        ]
+      },
+      "TelegramNoticeKinds": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Which kinds of message the bot sends now (the owner's switches). The app shows only these; the user's own choice is in notifications.",
+        "properties": {
+          "newSignIn": {
+            "type": "boolean",
+            "description": "A new sign-in to the account."
+          },
+          "premium": {
+            "type": "boolean",
+            "description": "A payment for Premium received, and Premium that ends within three days and does not renew itself."
+          },
+          "morningOutfit": {
+            "type": "boolean",
+            "description": "The morning outfit with today's weather."
+          },
+          "garmentAnalysis": {
+            "type": "boolean",
+            "description": "The photos sent to the wardrobe are analysed."
+          }
+        },
+        "required": [
+          "newSignIn",
+          "premium",
+          "morningOutfit",
+          "garmentAnalysis"
+        ]
+      },
+      "TelegramNotifications": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the bot sends to the user. A new link has newSignIn and premium on, the others off, and morningTime 08:00.",
+        "properties": {
+          "newSignIn": {
+            "type": "boolean",
+            "description": "A new sign-in to the account."
+          },
+          "premium": {
+            "type": "boolean",
+            "description": "A payment for Premium received, and Premium that ends within three days and does not renew itself."
+          },
+          "garmentAnalysis": {
+            "type": "boolean",
+            "description": "The photos sent to the wardrobe are analysed."
+          },
+          "morningOutfit": {
+            "type": "boolean",
+            "description": "The morning outfit with today's weather. On, morningCity is needed. A morning on which no outfit can be made (the wardrobe has no top with a bottom, or no dress, or no shoes) brings no message."
+          },
+          "morningTime": {
+            "type": "string",
+            "pattern": "^((0[5-9]|1[01]):(00|30)|12:00)$",
+            "description": "When, by Tashkent time: from 05:00 to 12:00 in half hours."
+          },
+          "morningCity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelegramCity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The city whose weather it is made for. Kept on the server only while morningOutfit is on; null otherwise (a city sent with morningOutfit false is not kept)."
+          }
+        },
+        "required": [
+          "newSignIn",
+          "premium",
+          "garmentAnalysis",
+          "morningOutfit",
+          "morningTime",
+          "morningCity"
+        ]
+      },
+      "TelegramCity": {
+        "type": "string",
+        "enum": [
+          "tashkent",
+          "samarkand",
+          "bukhara",
+          "andijan",
+          "namangan",
+          "fergana",
+          "nukus",
+          "karshi",
+          "termez",
+          "jizzakh",
+          "gulistan",
+          "navoi",
+          "urgench"
+        ],
+        "description": "A regional centre of Uzbekistan, by the id the app keeps it under."
+      },
+      "TelegramLinkStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A link that opens the bot to link a Telegram account. Never in a log or an error report.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "https://t.me/<bot>?start=ln_…: open it in Telegram."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How long the bot's code can be typed at the latest: ten minutes to open the link and five for the code."
+          }
+        },
+        "required": [
+          "url",
+          "expiresInSeconds"
+        ]
+      },
+      "ProfileTelegramLinkVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits the bot sent. Anything else is refused on field `code`."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "AdminTelegramNotifications": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The bot's notifications (docs/plan/TG-telegram-bot.md, TG3 design).",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The main switch. The app offers linking and the notifications while it is on, a bot is connected and its webhook works."
+          },
+          "kinds": {
+            "$ref": "#/components/schemas/TelegramNoticeKinds"
+          },
+          "blockedAccounts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many of the linked accounts (signIn.linkedAccounts) blocked the bot."
+          }
+        },
+        "required": [
+          "enabled",
+          "kinds",
+          "blockedAccounts"
+        ]
+      },
+      "AdminTelegramNotificationsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The switches of the bot's notifications.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "kinds": {
+            "$ref": "#/components/schemas/TelegramNoticeKinds"
+          }
+        },
+        "required": [
+          "enabled",
+          "kinds"
         ]
       }
     },
@@ -15020,6 +15260,144 @@
           }
         ],
         "summary": "Turn signing in through the Telegram bot on or off",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/notifications": {
+      "put": {
+        "description": "The main switch and one for each kind, all off at first. The main switch also offers linking a Telegram account in the app's profile. Turning any on is refused with 409 while no bot is connected; turning off always works. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each switch that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "operationId": "putAdminTelegramNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTelegramNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "Saved: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Turn the Telegram bot's notifications on or off",
         "tags": [
           "admin"
         ],
@@ -26043,6 +26421,747 @@
             "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/telegram": {
+      "get": {
+        "operationId": "getProfileTelegram",
+        "summary": "The Telegram account linked to the signed-in account, and what the bot sends to it",
+        "description": "Answers also while features.telegramNotifications is off (docs/plan/TG-telegram-bot.md, TG3 design). The linked Telegram account is not named: the server keeps only its id.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileTelegram"
+                }
+              }
+            },
+            "description": "The state now"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "x-error-codes": [
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkProfileTelegram",
+        "summary": "Unlink the Telegram account",
+        "description": "The settings go with the link; the sessions stay. Unlinked already is a success. Refused with TELEGRAM_LAST_SIGN_IN when the account would keep no way in: neither a number proven by SMS while SMS sign-in works, nor a confirmed e-mail address while the server sends mail. Works also while features.telegramNotifications is off.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileTelegram"
+                }
+              }
+            },
+            "description": "Not linked: the state now"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_LAST_SIGN_IN",
+            "x-error-codes": [
+              "TELEGRAM_LAST_SIGN_IN"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (60 changes an hour per user, with the settings)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/telegram/link": {
+      "post": {
+        "operationId": "startProfileTelegramLink",
+        "summary": "Begin linking a Telegram account to the signed-in account",
+        "description": "Gives a link that opens the bot. The first Telegram account that opens it gets a six-digit code from the bot, in the account's language; the code is typed in the app, in the session that asked for the link (verifyProfileTelegramLink). The link alone links nobody. A new link ends the one before. An account that has a Telegram account linked is refused with TELEGRAM_ALREADY_LINKED: unlink it first. Off (FEATURE_DISABLED) unless GET /api/v1/app/version says features.telegramNotifications.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkStart"
+                }
+              }
+            },
+            "description": "The link"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_ALREADY_LINKED",
+            "x-error-codes": [
+              "TELEGRAM_ALREADY_LINKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (10 an hour per user)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/telegram/link/verify": {
+      "post": {
+        "operationId": "verifyProfileTelegramLink",
+        "summary": "Link the Telegram account with the bot's code",
+        "description": "The code works five minutes, five tries, once, and only in the session that began. A wrong one is PHONE_CODE_INVALID with the tries left; TELEGRAM_LINK_EXPIRED when there is nothing to go on with: begin again. After the right code, a Telegram account that is linked to another Lookly account is refused with TELEGRAM_IN_USE (which account is never said) and stays where it is. The linked Telegram account signs in to this account while features.telegramSignIn is on. It is unlinked when the account's number changes or is removed.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileTelegramLinkVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileTelegram"
+                }
+              }
+            },
+            "description": "Linked: the state now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | TELEGRAM_LINK_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "TELEGRAM_LINK_EXPIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_ALREADY_LINKED | TELEGRAM_IN_USE",
+            "x-error-codes": [
+              "TELEGRAM_ALREADY_LINKED",
+              "TELEGRAM_IN_USE"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (30 wrong codes an hour per user)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/telegram/notifications": {
+      "put": {
+        "operationId": "putProfileTelegramNotifications",
+        "summary": "Choose what the bot sends",
+        "description": "Replaces all the settings. CONFLICT when no Telegram account is linked. Works also while features.telegramNotifications is off; a kind the owner does not offer now can be chosen and is sent once they do.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramNotifications"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileTelegram"
+                }
+              }
+            },
+            "description": "Saved: the state now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (60 changes an hour per user, with unlinking)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
               "SESSION_BUSY",
               "MAINTENANCE"
             ],

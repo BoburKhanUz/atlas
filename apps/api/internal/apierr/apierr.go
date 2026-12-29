@@ -74,6 +74,10 @@ const (
 	TelegramSignInExpired Code = "TELEGRAM_SIGN_IN_EXPIRED"
 	TelegramProofRequired Code = "TELEGRAM_PROOF_REQUIRED"
 	TelegramNotLinked     Code = "TELEGRAM_NOT_LINKED"
+	TelegramLinkExpired   Code = "TELEGRAM_LINK_EXPIRED"
+	TelegramAlreadyLinked Code = "TELEGRAM_ALREADY_LINKED"
+	TelegramInUse         Code = "TELEGRAM_IN_USE"
+	TelegramLastSignIn    Code = "TELEGRAM_LAST_SIGN_IN"
 )
 
 type entry struct {
@@ -220,6 +224,19 @@ var table = map[Code]entry{
 	TelegramNotLinked: {http.StatusConflict, i18n.T("Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.",
 		"This number already has an account, but this Telegram is not linked to it. Please sign in another way.",
 		"С этим номером уже есть аккаунт, но этот Telegram к нему не привязан. Войдите другим способом.")},
+	// Linking in the profile (TG3).
+	TelegramLinkExpired: {http.StatusBadRequest, i18n.T("Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
+		"Linking Telegram has expired or is not valid. Please start again.",
+		"Время привязки Telegram истекло, или она недействительна. Начните заново.")},
+	TelegramAlreadyLinked: {http.StatusConflict, i18n.T("Hisobingizga boshqa Telegram ulangan. Avval uni uzing.",
+		"Another Telegram is linked to your account. Unlink it first.",
+		"К вашему аккаунту привязан другой Telegram. Сначала отвяжите его.")},
+	TelegramInUse: {http.StatusConflict, i18n.T("Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.",
+		"This Telegram is linked to another Lookly account. Unlink it there, or link another Telegram.",
+		"Этот Telegram привязан к другому аккаунту Lookly. Отвяжите его там или привяжите другой Telegram.")},
+	TelegramLastSignIn: {http.StatusConflict, i18n.T("Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
+		"Without Telegram you could not sign in to your account. First link an email or confirm your number with an SMS code.",
+		"Без Telegram вы не сможете войти в аккаунт. Сначала привяжите email или подтвердите номер кодом из SMS.")},
 }
 
 // order is the contract's order (for Codes).
@@ -229,7 +246,7 @@ var order = []Code{
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 	WardrobeTooSmall,
-	TelegramUnavailable, TelegramSignInExpired, TelegramProofRequired, TelegramNotLinked,
+	TelegramUnavailable, TelegramSignInExpired, TelegramProofRequired, TelegramNotLinked, TelegramLinkExpired, TelegramAlreadyLinked, TelegramInUse, TelegramLastSignIn,
 }
 
 // Codes returns every code, in the contract's order.

@@ -116,6 +116,17 @@ type TelegramState struct {
 	Available bool
 	Bot       *TelegramBot
 	SignIn    TelegramSignIn
+	// Notifications are the bot's messages to the linked accounts.
+	Notifications TelegramNotifications
+}
+
+// TelegramNotifications are the switches of the bot's notifications, the
+// main one and each kind's own, and how many of the linked accounts blocked
+// the bot.
+type TelegramNotifications struct {
+	Enabled         bool
+	Kinds           appsettings.TelegramKinds
+	BlockedAccounts int
 }
 
 // TelegramSignIn is signing in to the app through the bot: its two switches
@@ -141,6 +152,11 @@ func (t *Telegram) State(ctx context.Context) (TelegramState, error) {
 		return out, fmt.Errorf("count the linked accounts: %w", err)
 	}
 	out.SignIn.LinkedAccounts = int(linked)
+	blocked, err := q.CountBlockedTelegramAccounts(ctx)
+	if err != nil {
+		return out, fmt.Errorf("count the accounts that blocked the bot: %w", err)
+	}
+	out.Notifications = TelegramNotifications{Enabled: policy.Features.TelegramNotificationsOn, Kinds: policy.Features.TelegramNotices, BlockedAccounts: int(blocked)}
 	row, err := q.TelegramBot(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
@@ -168,6 +184,34 @@ func (t *Telegram) SetSignIn(ctx context.Context, who Identity, enabled, ios boo
 	if _, err := t.settings.Save(ctx, who, map[string]*string{
 		appsettings.KeyFeatureTelegramSignIn: &main, appsettings.KeyFeatureTelegramSignInIOS: &iphones,
 	}); err != nil {
+		return TelegramState{}, err
+	}
+	return t.State(ctx)
+}
+
+// SetNotifications saves the switches of the bot's notifications, as
+// SetSignIn those of the sign-in.
+func (t *Telegram) SetNotifications(ctx context.Context, who Identity, enabled bool, kinds appsettings.TelegramKinds) (TelegramState, error) {
+	before, err := t.State(ctx)
+	if err != nil {
+		return TelegramState{}, err
+	}
+	now := before.Notifications
+	turnsOn := (enabled && !now.Enabled) || (kinds.NewSignIn && !now.Kinds.NewSignIn) || (kinds.Premium && !now.Kinds.Premium) ||
+		(kinds.MorningOutfit && !now.Kinds.MorningOutfit) || (kinds.GarmentAnalysis && !now.Kinds.GarmentAnalysis)
+	if before.Bot == nil && turnsOn {
+		return TelegramState{}, apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+	}
+	values := map[string]*string{}
+	for key, on := range map[string]bool{
+		appsettings.KeyFeatureTelegramNotifications: enabled,
+		appsettings.KeyTelegramNewSignIn:            kinds.NewSignIn, appsettings.KeyTelegramPremium: kinds.Premium,
+		appsettings.KeyTelegramMorningOutfit: kinds.MorningOutfit, appsettings.KeyTelegramGarmentAnalysis: kinds.GarmentAnalysis,
+	} {
+		value := strconv.FormatBool(on)
+		values[key] = &value
+	}
+	if _, err := t.settings.Save(ctx, who, values); err != nil {
 		return TelegramState{}, err
 	}
 	return t.State(ctx)

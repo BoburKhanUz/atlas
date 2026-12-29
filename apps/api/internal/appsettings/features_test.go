@@ -124,11 +124,16 @@ func TestTheBuyingAdvisorIsOffUnlessTurnedOn(t *testing.T) {
 }
 
 // Sign-in through the Telegram bot (TG2) is off unless stored as "true"; the
-// iPhones have a switch of their own.
-func TestTheTelegramSignInSwitchesAreOffUnlessTurnedOn(t *testing.T) {
+// iPhones have a switch of their own. So are its notifications (TG3).
+func TestTheTelegramSwitchesAreOffUnlessTurnedOn(t *testing.T) {
 	t.Parallel()
 	for key, want := range map[string]appsettings.Features{
 		appsettings.KeyFeatureTelegramSignIn: {TelegramSignInOn: true}, appsettings.KeyFeatureTelegramSignInIOS: {TelegramSignInIOSOn: true},
+		appsettings.KeyFeatureTelegramNotifications: {TelegramNotificationsOn: true},
+		appsettings.KeyTelegramNewSignIn:            {TelegramNotices: appsettings.TelegramKinds{NewSignIn: true}},
+		appsettings.KeyTelegramPremium:              {TelegramNotices: appsettings.TelegramKinds{Premium: true}},
+		appsettings.KeyTelegramMorningOutfit:        {TelegramNotices: appsettings.TelegramKinds{MorningOutfit: true}},
+		appsettings.KeyTelegramGarmentAnalysis:      {TelegramNotices: appsettings.TelegramKinds{GarmentAnalysis: true}},
 	} {
 		if got := appsettings.PolicyFrom(map[string]string{key: "true"}).Features; got != want {
 			t.Errorf("%s stored as true: %+v", key, got)
@@ -142,5 +147,18 @@ func TestTheTelegramSignInSwitchesAreOffUnlessTurnedOn(t *testing.T) {
 				t.Errorf("%s %q: named invalid %v", key, v, invalid)
 			}
 		}
+	}
+}
+
+// A kind of message is sent only while the main switch is on too.
+func TestNoNoticeIsSentWhileTheMainSwitchIsOff(t *testing.T) {
+	t.Parallel()
+	f := appsettings.Features{TelegramNotices: appsettings.TelegramKinds{Premium: true}}
+	if got := f.NoticesSent(); got != (appsettings.TelegramKinds{}) {
+		t.Errorf("off: %+v", got)
+	}
+	f.TelegramNotificationsOn = true
+	if got := f.NoticesSent(); got != (appsettings.TelegramKinds{Premium: true}) {
+		t.Errorf("on: %+v", got)
 	}
 }

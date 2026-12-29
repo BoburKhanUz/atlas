@@ -435,6 +435,19 @@ func (q *Queries) UnlinkTelegram(ctx context.Context, userid string) error {
 	return err
 }
 
+const unlinkTelegramNotByNumber = `-- name: UnlinkTelegramNotByNumber :exec
+DELETE FROM "TelegramAccount" t USING "User" u
+ WHERE t."userId" = $1 AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL)
+`
+
+// Removes a link that does not stand on the account's number: one made in
+// the profile, or of an account without a number. The caller holds the
+// user's row.
+func (q *Queries) UnlinkTelegramNotByNumber(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, unlinkTelegramNotByNumber, userID)
+	return err
+}
+
 const unlinkTelegramOfOtherPhone = `-- name: UnlinkTelegramOfOtherPhone :exec
 DELETE FROM "TelegramAccount" t USING "User" u
  WHERE t."userId" = $1 AND u.id = t."userId" AND u.phone IS DISTINCT FROM $2::text

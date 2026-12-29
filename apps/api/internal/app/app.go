@@ -211,7 +211,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, adminSettings, log),
 		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
 			Pool: pool, Limiter: limiter, Site: cfg.PublicBaseURL, Support: SupportContact(settings), Log: log,
-			SignInOn: appPolicy.TelegramSignInOn, Queue: queue,
+			SignInOn: appPolicy.TelegramSignInOn, NoticesOn: appPolicy.TelegramNotificationsOn, Queue: queue,
 		}),
 		Health:   health.New(pool, version, healthPingTimeout),
 		Accounts: users,

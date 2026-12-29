@@ -489,7 +489,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
 			Pool: pool, Limiter: limiter, Site: "https://lookly.example",
 			Support: app.SupportContact(appsettings.New(pool, log, o.settingsEnv())), Log: log,
-			SignInOn: a.policy.TelegramSignInOn, Queue: signInQueue,
+			SignInOn: a.policy.TelegramSignInOn, NoticesOn: a.policy.TelegramNotificationsOn, Queue: signInQueue,
 		}),
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),

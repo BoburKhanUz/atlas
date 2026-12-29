@@ -822,6 +822,64 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."TelegramAccount"`:                                         `r`,
 		`table public."TelegramSignIn"`:                                          `r`,
 	})
+	// 00029_telegram_notifications: what a linked user chose to receive, the
+	// attempts to link in the profile, and the messages to send (TG3).
+	maps.Copy(want, map[string]string{
+		`column public."TelegramAccount"."blockedAt"`:                               `timestamp(3) without time zone`,
+		`column public."TelegramAccount"."byNumber"`:                                `boolean not null default true`,
+		`column public."TelegramAccount"."garmentAnalysis"`:                         `boolean not null default false`,
+		`column public."TelegramAccount"."morningCity"`:                             `text`,
+		`column public."TelegramAccount"."morningMinute"`:                           `integer not null default 480`,
+		`column public."TelegramAccount"."morningOutfit"`:                           `boolean not null default false`,
+		`column public."TelegramAccount"."newSignIn"`:                               `boolean not null default true`,
+		`column public."TelegramAccount".premium`:                                   `boolean not null default true`,
+		`column public."TelegramBot"."sendAfter"`:                                   `timestamp(3) without time zone`,
+		`column public."TelegramLink"."codeExpiresAt"`:                              `timestamp(3) without time zone`,
+		`column public."TelegramLink"."familyId"`:                                   `text not null`,
+		`column public."TelegramLink"."openUntil"`:                                  `timestamp(3) without time zone not null`,
+		`column public."TelegramLink"."startHash"`:                                  `bytea not null`,
+		`column public."TelegramLink"."telegramId"`:                                 `bigint`,
+		`column public."TelegramLink"."userId"`:                                     `text not null`,
+		`column public."TelegramLink".attempts`:                                     `integer not null default 0`,
+		`column public."TelegramLink".id`:                                           `text not null`,
+		`column public."TelegramLink".language`:                                     `text not null`,
+		`column public."TelegramNotice"."createdAt"`:                                `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramNotice"."dueAt"`:                                    `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramNotice"."endedAt"`:                                  `timestamp(3) without time zone`,
+		`column public."TelegramNotice"."expiresAt"`:                                `timestamp(3) without time zone not null`,
+		`column public."TelegramNotice"."userId"`:                                   `text not null`,
+		`column public."TelegramNotice".data`:                                       `jsonb not null default '{}'::jsonb`,
+		`column public."TelegramNotice".id`:                                         `bigint not null identity a`,
+		`column public."TelegramNotice".key`:                                        `text not null`,
+		`column public."TelegramNotice".kind`:                                       `text not null`,
+		`column public."TelegramNotice".state`:                                      `text not null default 'waiting'::text`,
+		`column public."TelegramNotice".tries`:                                      `integer not null default 0`,
+		`constraint public."TelegramAccount"."TelegramAccount_morningCity_check"`:   `CHECK (("morningOutfit" = ("morningCity" IS NOT NULL)))`,
+		`constraint public."TelegramAccount"."TelegramAccount_morningMinute_check"`: `CHECK (((("morningMinute" >= 300) AND ("morningMinute" <= 720)) AND (("morningMinute" % 30) = 0)))`,
+		`constraint public."TelegramLink"."TelegramLink_code_check"`:                `CHECK ((("telegramId" IS NULL) = ("codeExpiresAt" IS NULL)))`,
+		`constraint public."TelegramLink"."TelegramLink_language_check"`:            `CHECK ((language = ANY (ARRAY['uz'::text, 'en'::text, 'ru'::text])))`,
+		`constraint public."TelegramLink"."TelegramLink_pkey"`:                      `PRIMARY KEY ("userId")`,
+		`constraint public."TelegramLink"."TelegramLink_startHash_check"`:           `CHECK ((octet_length("startHash") = 32))`,
+		`constraint public."TelegramLink"."TelegramLink_userId_fkey"`:               `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."TelegramNotice"."TelegramNotice_kind_check"`:            `CHECK ((kind = ANY (ARRAY['linked'::text, 'sign_in'::text, 'payment'::text, 'premium_end'::text, 'morning'::text, 'analysis'::text])))`,
+		`constraint public."TelegramNotice"."TelegramNotice_pkey"`:                  `PRIMARY KEY (id)`,
+		`constraint public."TelegramNotice"."TelegramNotice_state_check"`:           `CHECK (((state = ANY (ARRAY['waiting'::text, 'sending'::text, 'sent'::text, 'dropped'::text, 'unsure'::text])) AND (("endedAt" IS NULL) = (state = ANY (ARRAY['waiting'::text, 'sending'::text])))))`,
+		`constraint public."TelegramNotice"."TelegramNotice_userId_fkey"`:           `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."SessionFamily_createdAt_idx"`:                                `CREATE INDEX "SessionFamily_createdAt_idx" ON public."SessionFamily" USING btree ("createdAt")`,
+		`index public."SubscriptionEvent_at_idx"`:                                   `CREATE INDEX "SubscriptionEvent_at_idx" ON public."SubscriptionEvent" USING btree (at)`,
+		`index public."TelegramLink_id_key"`:                                        `CREATE UNIQUE INDEX "TelegramLink_id_key" ON public."TelegramLink" USING btree (id)`,
+		`index public."TelegramLink_pkey"`:                                          `CREATE UNIQUE INDEX "TelegramLink_pkey" ON public."TelegramLink" USING btree ("userId")`,
+		`index public."TelegramLink_startHash_key"`:                                 `CREATE UNIQUE INDEX "TelegramLink_startHash_key" ON public."TelegramLink" USING btree ("startHash")`,
+		`index public."TelegramNotice_endedAt_idx"`:                                 `CREATE INDEX "TelegramNotice_endedAt_idx" ON public."TelegramNotice" USING btree ("endedAt") WHERE ("endedAt" IS NOT NULL)`,
+		`index public."TelegramNotice_open_dueAt_idx"`:                              `CREATE INDEX "TelegramNotice_open_dueAt_idx" ON public."TelegramNotice" USING btree ("dueAt") WHERE ("endedAt" IS NULL)`,
+		`index public."TelegramNotice_pkey"`:                                        `CREATE UNIQUE INDEX "TelegramNotice_pkey" ON public."TelegramNotice" USING btree (id)`,
+		`index public."TelegramNotice_userId_key_key"`:                              `CREATE UNIQUE INDEX "TelegramNotice_userId_key_key" ON public."TelegramNotice" USING btree ("userId", key)`,
+		`rows public."TelegramLink"`:                                                `0`,
+		`rows public."TelegramNotice"`:                                              `0`,
+		`table public."TelegramLink"`:                                               `r`,
+		`table public."TelegramNotice"`:                                             `r`,
+		`table public."TelegramNotice_id_seq"`:                                      `S`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2524,5 +2582,78 @@ func TestTheTelegramSignInMigrationKeepsOneLinkAndRollsBack(t *testing.T) {
 	}
 	if _, err := p.UpTo(ctx, 28); err != nil {
 		t.Fatalf("migrate up to 28 again: %v", err)
+	}
+}
+
+// 00029 adds what a linked user chose to receive, the attempts to link in
+// the profile and the messages to send (TG3). A server from before it keeps
+// linking; the links made before get a new link's settings.
+func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 28)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	number := func(sql string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	exec(`INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u1', '+998901234567', now()), ('u2', '+998901234568', now())`)
+	exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000001, 'u1')`)
+	if _, err := p.UpTo(ctx, 29); err != nil {
+		t.Fatalf("migrate up to 29: %v", err)
+	}
+	exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000002, 'u2')`) // as an older server links
+	if n := number(`SELECT count(*) FROM "TelegramAccount" WHERE "newSignIn" AND premium AND NOT "garmentAnalysis" AND NOT "morningOutfit"
+		AND "morningMinute" = 480 AND "morningCity" IS NULL AND "blockedAt" IS NULL AND "byNumber"`); n != 2 {
+		t.Errorf("%d links have a new link's settings, want 2", n)
+	}
+	const notice = `INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt") VALUES `
+	exec(notice + `('u1', 'sign_in', 'sign-in:1', now()), ('u2', 'sign_in', 'sign-in:1', now())`)
+	exec(`INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil") VALUES ('u1', 'l1', 'f1', sha256('1'), 'uz', now())`)
+	set := func(what string) string { return `UPDATE "TelegramAccount" SET ` + what }
+	for name, sql := range map[string]string{
+		"a morning before five":             set(`"morningMinute" = 270`),
+		"a morning after noon":              set(`"morningMinute" = 750`),
+		"a morning between the half hours":  set(`"morningMinute" = 495`),
+		"a morning outfit without its city": set(`"morningOutfit" = true`),
+		"a city without a morning outfit":   set(`"morningCity" = 'tashkent'`),
+		"one thing told twice":              notice + `('u1', 'sign_in', 'sign-in:1', now())`,
+		"a kind there is not":               notice + `('u1', 'news', 'n', now())`,
+		"a message of nobody":               notice + `('u3', 'sign_in', 's', now())`,
+		"a message sent with no end":        `UPDATE "TelegramNotice" SET state = 'sent'`,
+		"a message waiting after its end":   `UPDATE "TelegramNotice" SET "endedAt" = now()`,
+		"two attempts of one user":          `INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil") VALUES ('u1', 'l2', 'f1', sha256('2'), 'uz', now())`,
+		"a code to no Telegram account":     `UPDATE "TelegramLink" SET "codeExpiresAt" = now()`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	exec(set(`"morningOutfit" = true, "morningCity" = 'tashkent', "morningMinute" = 720 WHERE "userId" = 'u1'`))
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	if n := number(`SELECT (SELECT count(*) FROM "TelegramNotice") * 10 + (SELECT count(*) FROM "TelegramLink")`); n != 10 {
+		t.Errorf("after the user is gone: %d, want the other user's message only", n)
+	}
+	if _, err := p.DownTo(ctx, 28); err != nil {
+		t.Fatalf("roll back to 28: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "TelegramAccount"`); n != 1 {
+		t.Errorf("%d links after the roll back, want u2's", n)
+	}
+	exec(`DELETE FROM "User"`) // the test's own rows
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 28)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 29); err != nil {
+		t.Fatalf("migrate up to 29 again: %v", err)
 	}
 }

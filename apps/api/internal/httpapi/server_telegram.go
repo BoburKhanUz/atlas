@@ -10,6 +10,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"lookly/internal/admin"
+	"lookly/internal/appsettings"
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/telegram"
 )
@@ -121,6 +122,23 @@ func (s *Server) PutAdminTelegramSignIn(ctx context.Context, request contract.Pu
 	return contract.PutAdminTelegramSignIn200JSONResponse(adminTelegramOf(state)), nil
 }
 
+// PutAdminTelegramNotifications saves the switches of the bot's
+// notifications (as above).
+func (s *Server) PutAdminTelegramNotifications(ctx context.Context, request contract.PutAdminTelegramNotificationsRequestObject) (contract.PutAdminTelegramNotificationsResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	k := request.Body.Kinds
+	state, err := s.s.AdminTelegram.SetNotifications(ctx, who, request.Body.Enabled, appsettings.TelegramKinds{
+		NewSignIn: k.NewSignIn, Premium: k.Premium, MorningOutfit: k.MorningOutfit, GarmentAnalysis: k.GarmentAnalysis,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminTelegramNotifications200JSONResponse(adminTelegramOf(state)), nil
+}
+
 // GetAdminTelegramWebhook is how Telegram sees the webhook now.
 func (s *Server) GetAdminTelegramWebhook(ctx context.Context, _ contract.GetAdminTelegramWebhookRequestObject) (contract.GetAdminTelegramWebhookResponseObject, error) {
 	who, err := s.adminSignedIn(ctx)
@@ -165,6 +183,8 @@ func (s *Server) SendAdminTelegramTestMessage(ctx context.Context, _ contract.Se
 func adminTelegramOf(state admin.TelegramState) contract.AdminTelegram {
 	out := contract.AdminTelegram{Available: state.Available, Bot: nullable.NewNullNullable[contract.AdminTelegramBot](), SignIn: contract.AdminTelegramSignIn{
 		Enabled: state.SignIn.Enabled, Ios: state.SignIn.IOS, Working: state.SignIn.Working, LinkedAccounts: state.SignIn.LinkedAccounts,
+	}, Notifications: contract.AdminTelegramNotifications{
+		Enabled: state.Notifications.Enabled, Kinds: telegramKindsOf(state.Notifications.Kinds), BlockedAccounts: state.Notifications.BlockedAccounts,
 	}}
 	if b := state.Bot; b != nil {
 		out.Bot = nullable.NewNullableWithValue(contract.AdminTelegramBot{
