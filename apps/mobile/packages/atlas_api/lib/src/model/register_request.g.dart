@@ -12,6 +12,8 @@ class _$RegisterRequest extends RegisterRequest {
   @override
   final bool? ageConfirmed;
   @override
+  final bool? guardianConsent;
+  @override
   final String? deviceName;
   @override
   final String email;
@@ -20,9 +22,11 @@ class _$RegisterRequest extends RegisterRequest {
   @override
   final String password;
   @override
-  final bool? guardianConsent;
+  final bool? aiProcessingConsent;
   @override
-  final Date? birthDate;
+  final bool? crossBorderConsent;
+  @override
+  final Date birthDate;
   @override
   final String? emailCode;
   @override
@@ -34,12 +38,14 @@ class _$RegisterRequest extends RegisterRequest {
   _$RegisterRequest._({
     required this.acceptedLegalVersion,
     this.ageConfirmed,
+    this.guardianConsent,
     this.deviceName,
     required this.email,
     this.name,
     required this.password,
-    this.guardianConsent,
-    this.birthDate,
+    this.aiProcessingConsent,
+    this.crossBorderConsent,
+    required this.birthDate,
     this.emailCode,
     this.language,
   }) : super._();
@@ -55,11 +61,13 @@ class _$RegisterRequest extends RegisterRequest {
     return other is RegisterRequest &&
         acceptedLegalVersion == other.acceptedLegalVersion &&
         ageConfirmed == other.ageConfirmed &&
+        guardianConsent == other.guardianConsent &&
         deviceName == other.deviceName &&
         email == other.email &&
         name == other.name &&
         password == other.password &&
-        guardianConsent == other.guardianConsent &&
+        aiProcessingConsent == other.aiProcessingConsent &&
+        crossBorderConsent == other.crossBorderConsent &&
         birthDate == other.birthDate &&
         emailCode == other.emailCode &&
         language == other.language;
@@ -70,11 +78,13 @@ class _$RegisterRequest extends RegisterRequest {
     var _$hash = 0;
     _$hash = $jc(_$hash, acceptedLegalVersion.hashCode);
     _$hash = $jc(_$hash, ageConfirmed.hashCode);
+    _$hash = $jc(_$hash, guardianConsent.hashCode);
     _$hash = $jc(_$hash, deviceName.hashCode);
     _$hash = $jc(_$hash, email.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, password.hashCode);
-    _$hash = $jc(_$hash, guardianConsent.hashCode);
+    _$hash = $jc(_$hash, aiProcessingConsent.hashCode);
+    _$hash = $jc(_$hash, crossBorderConsent.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jc(_$hash, emailCode.hashCode);
     _$hash = $jc(_$hash, language.hashCode);
@@ -87,11 +97,13 @@ class _$RegisterRequest extends RegisterRequest {
     return (newBuiltValueToStringHelper(r'RegisterRequest')
           ..add('acceptedLegalVersion', acceptedLegalVersion)
           ..add('ageConfirmed', ageConfirmed)
+          ..add('guardianConsent', guardianConsent)
           ..add('deviceName', deviceName)
           ..add('email', email)
           ..add('name', name)
           ..add('password', password)
-          ..add('guardianConsent', guardianConsent)
+          ..add('aiProcessingConsent', aiProcessingConsent)
+          ..add('crossBorderConsent', crossBorderConsent)
           ..add('birthDate', birthDate)
           ..add('emailCode', emailCode)
           ..add('language', language))
@@ -110,6 +122,10 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
   bool? get ageConfirmed => _$this._ageConfirmed;
   set ageConfirmed(bool? ageConfirmed) => _$this._ageConfirmed = ageConfirmed;
 
+  bool? _guardianConsent;
+  bool? get guardianConsent => _$this._guardianConsent;
+  set guardianConsent(bool? guardianConsent) => _$this._guardianConsent = guardianConsent;
+
   String? _deviceName;
   String? get deviceName => _$this._deviceName;
   set deviceName(String? deviceName) => _$this._deviceName = deviceName;
@@ -126,9 +142,13 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
   String? get password => _$this._password;
   set password(String? password) => _$this._password = password;
 
-  bool? _guardianConsent;
-  bool? get guardianConsent => _$this._guardianConsent;
-  set guardianConsent(bool? guardianConsent) => _$this._guardianConsent = guardianConsent;
+  bool? _aiProcessingConsent;
+  bool? get aiProcessingConsent => _$this._aiProcessingConsent;
+  set aiProcessingConsent(bool? aiProcessingConsent) => _$this._aiProcessingConsent = aiProcessingConsent;
+
+  bool? _crossBorderConsent;
+  bool? get crossBorderConsent => _$this._crossBorderConsent;
+  set crossBorderConsent(bool? crossBorderConsent) => _$this._crossBorderConsent = crossBorderConsent;
 
   Date? _birthDate;
   Date? get birthDate => _$this._birthDate;
@@ -151,11 +171,13 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
     if ($v != null) {
       _acceptedLegalVersion = $v.acceptedLegalVersion;
       _ageConfirmed = $v.ageConfirmed;
+      _guardianConsent = $v.guardianConsent;
       _deviceName = $v.deviceName;
       _email = $v.email;
       _name = $v.name;
       _password = $v.password;
-      _guardianConsent = $v.guardianConsent;
+      _aiProcessingConsent = $v.aiProcessingConsent;
+      _crossBorderConsent = $v.crossBorderConsent;
       _birthDate = $v.birthDate;
       _emailCode = $v.emailCode;
       _language = $v.language;
@@ -187,12 +209,14 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
             'acceptedLegalVersion',
           ),
           ageConfirmed: ageConfirmed,
+          guardianConsent: guardianConsent,
           deviceName: deviceName,
           email: BuiltValueNullFieldError.checkNotNull(email, r'RegisterRequest', 'email'),
           name: name,
           password: BuiltValueNullFieldError.checkNotNull(password, r'RegisterRequest', 'password'),
-          guardianConsent: guardianConsent,
-          birthDate: birthDate,
+          aiProcessingConsent: aiProcessingConsent,
+          crossBorderConsent: crossBorderConsent,
+          birthDate: BuiltValueNullFieldError.checkNotNull(birthDate, r'RegisterRequest', 'birthDate'),
           emailCode: emailCode,
           language: language,
         );

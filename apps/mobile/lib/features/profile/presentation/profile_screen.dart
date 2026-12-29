@@ -251,6 +251,13 @@ class ProfileScreen extends ConsumerWidget {
                           divider: true,
                           onTap: () => context.push(AtlasRoutes.legal(kind)),
                         ),
+                      LooklySettingsRow(
+                        key: const Key('profile.consents'),
+                        glyph: LucideGlyph.shieldCheck,
+                        label: context.l10n.consentsTitle,
+                        divider: true,
+                        onTap: () => context.push(AtlasRoutes.profileConsents),
+                      ),
                     ],
                   ),
                 ),

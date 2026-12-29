@@ -22,7 +22,7 @@ void main() {
   ConsentGate gate(Future<bool> Function() consentRequired, {Duration timeout = const Duration(seconds: 6)}) {
     final g = ConsentGate(
       session: h.session,
-      consentRequired: consentRequired,
+      standing: () async => AccountStanding(consentRequired: await consentRequired()),
       refusals: refusals.stream,
       checkTimeout: timeout,
     );
@@ -105,5 +105,52 @@ void main() {
     answer.complete(true);
     await pumpEventQueue();
     expect(g.status, ConsentStatus.none);
+  });
+
+  group('what the birth date says', () {
+    ConsentGate asking(Future<AccountStanding> Function() standing) {
+      final g = ConsentGate(session: h.session, standing: standing, refusals: refusals.stream);
+      addTearDown(g.dispose);
+      return g;
+    }
+
+    test('comes with the check; the acceptance ends it', () async {
+      final g = asking(() async => const AccountStanding(consentRequired: true, age: AgeStatus.missing));
+      expect(g.age, AgeStatus.ok);
+      await h.session.restore();
+      await pumpEventQueue();
+      expect((g.status, g.age), (ConsentStatus.required, AgeStatus.missing));
+      g.markAccepted();
+      expect((g.status, g.age), (ConsentStatus.notRequired, AgeStatus.ok));
+    });
+
+    test('a refusal does not say why: the server is asked once for a group of them', () async {
+      var asked = 0;
+      var standing = const AccountStanding(consentRequired: false);
+      final g = asking(() async {
+        asked++;
+        return standing;
+      });
+      await h.session.restore();
+      await pumpEventQueue();
+      standing = const AccountStanding(consentRequired: true, age: AgeStatus.underAge);
+      refusals
+        ..add(null)
+        ..add(null)
+        ..add(null);
+      await pumpEventQueue();
+      expect((g.status, g.age), (ConsentStatus.required, AgeStatus.underAge));
+      expect(asked, 2);
+    });
+
+    test('the answer of the user who left is dropped', () async {
+      final server = Completer<AccountStanding>();
+      final g = asking(() => server.future);
+      await h.session.restore();
+      await h.session.logout();
+      server.complete(const AccountStanding(consentRequired: true, age: AgeStatus.underAge));
+      await pumpEventQueue();
+      expect((g.status, g.age), (ConsentStatus.none, AgeStatus.ok));
+    });
   });
 }

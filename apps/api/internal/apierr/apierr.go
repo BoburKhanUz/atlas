@@ -48,6 +48,7 @@ const (
 	ResetTokenInvalid        Code = "RESET_TOKEN_INVALID"
 	PasswordResetUnavailable Code = "PASSWORD_RESET_UNAVAILABLE"
 	ConsentRequired          Code = "CONSENT_REQUIRED"
+	AiConsentRequired        Code = "AI_CONSENT_REQUIRED"
 	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
 	AccountBlocked           Code = "ACCOUNT_BLOCKED"
 	Maintenance              Code = "MAINTENANCE"
@@ -144,6 +145,10 @@ var table = map[Code]entry{
 	ConsentRequired: {http.StatusForbidden, i18n.T("Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.",
 		"The Privacy Policy and the Terms of Use have been updated. Please review and accept them to continue.",
 		"Политика конфиденциальности и Условия использования обновлены. Чтобы продолжить, ознакомьтесь с ними и примите их.")},
+	// The two AI consents (A1, ADR 0024); each is given in the app's profile.
+	AiConsentRequired: {http.StatusForbidden, i18n.T("Bu imkoniyat uchun ma’lumotlaringizni sun’iy intellekt xizmatida qayta ishlashga va chet elga uzatishga rozilik kerak.",
+		"This feature needs your consent to processing by the AI service and to the transfer of your data abroad.",
+		"Для этой функции нужно ваше согласие на обработку данных сервисом искусственного интеллекта и на их передачу за границу.")},
 	AppUpdateRequired: {http.StatusUpgradeRequired, i18n.T("Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.",
 		"A new version of the app is out. Please update the app to continue.",
 		"Вышла новая версия приложения. Чтобы продолжить, обновите приложение.")},
@@ -201,7 +206,7 @@ var table = map[Code]entry{
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AiConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
 	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,

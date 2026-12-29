@@ -735,7 +735,7 @@ func TestAnAccountWithoutAPasswordCannotChangeIt(t *testing.T) {
 	a, box := phoneAPI(t, apiOptions{})
 	got := a.phoneSignIn(box, testPhone)
 	bearer := got.text("accessToken")
-	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "guardianConsent": true}}), http.StatusOK, "")
+	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "ageConfirmed": true, "birthDate": "2000-05-17"}}), http.StatusOK, "")
 	refusedOnly(t, a.do(call{path: passwordPath, mobile: true, bearer: bearer, body: map[string]any{"currentPassword": "biror-parol-1", "newPassword": nextPassword}}), "currentPassword", msgNoPassword)
 	// The consent gate comes first for an account that has not accepted.
 	fresh := a.phoneSignIn(box, "+998935550022")

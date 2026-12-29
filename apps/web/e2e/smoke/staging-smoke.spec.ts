@@ -62,7 +62,7 @@ test.describe('staging smoke', () => {
       expect(anonymous.status()).toBe(401)
       const res = mode.account
         ? await request.post('/api/v1/auth/login', { headers: MOBILE, data: { email: user.email, password: user.password } })
-        : await request.post('/api/v1/auth/register', { headers: MOBILE, data: { ...user, acceptedLegalVersion: legalVersion, ageConfirmed: true } })
+        : await request.post('/api/v1/auth/register', { headers: MOBILE, data: { ...user, acceptedLegalVersion: legalVersion, ageConfirmed: true, birthDate: '1990-05-17', aiProcessingConsent: true, crossBorderConsent: true } })
       expect(res.status(), 'sign in').toBe(mode.account ? 200 : 201)
       const { accessToken } = (await res.json()) as { accessToken: string }
       auth = { ...MOBILE, Authorization: `Bearer ${accessToken}` }

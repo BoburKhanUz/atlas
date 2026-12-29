@@ -71,7 +71,8 @@ func (a *CheckAnalyses) Analyse(ctx context.Context, checkID string, last bool) 
 		written = a.end(ctx, check, CheckRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
 	case errors.As(err, &failure) && failure.Final:
 		// An answer that cannot be used, or the AI refused (the owner's
-		// switch, the rollout): asking again would not help.
+		// switch, the rollout, the user's consent): asking again would not
+		// help.
 		written = a.end(ctx, check, CheckFailed, ReasonAIUnavailable, false, failure.Refund)
 	default:
 		return a.retry(ctx, check, last, err)

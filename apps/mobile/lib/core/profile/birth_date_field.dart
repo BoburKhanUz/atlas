@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,22 +9,26 @@ import '../design/tokens.dart';
 import '../format/app_date.dart';
 import '../l10n/l10n.dart';
 import '../widgets/form_scaffold.dart';
+import '../widgets/lookly_confirm_dialog.dart';
 import '../widgets/lookly_pill_button.dart';
 import '../widgets/lucide_icon.dart';
 import 'birth_date_rules.dart';
 import 'providers.dart';
 
-/// Lookly is for people of 13 or older (owner decision, 2026-12-03); the
+/// Lookly is for people of 18 or older (owner decision, 2026-12-28); the
 /// server refuses a younger birth date with the same words.
 String get tooYoungMessage => AppStrings.current.birthTooYoung;
 
-/// An optional birth date (registration, the profile): a field that opens a
-/// picker with day, month and year wheels in Uzbek; a cross clears it. The
-/// value is a calendar date (local midnight); null when not given; the form
-/// holds it ([value], [onChanged]). A date of someone under 13 is said
-/// under the field ([tooYoungMessage]) unless it is the one already
-/// [accepted]; the form checks it with [tooYoungToSend] before sending. Its keys start with [keyPrefix] (`<prefix>.birthDate`,
-/// `<prefix>.birthDate.clear`). The name stands above the field, so it wraps
+/// The birth date (registration, the consent step, the profile): a field
+/// that opens a picker with day, month and year wheels. The value is a
+/// calendar date (local midnight), null until chosen; the form holds it
+/// ([value], [onChanged]) and requires it. Its key is
+/// `<keyPrefix>.birthDate`.
+///
+/// Where the date is first given ([neutral]) the field never says which
+/// dates are refused: the form does, once the date is confirmed. In the
+/// profile a date of someone under 18 is said under the field
+/// ([tooYoungMessage]) unless it is the one already [accepted]. The name stands above the field, so it wraps
 /// instead of being cut at a large text size: on registration's page
 /// (`design/m8-register-short.jpg`) a white field with a hint, as the
 /// e-mail and password above it; with [titled] (the profile editor's cards)
@@ -39,24 +42,26 @@ class BirthDateField extends ConsumerWidget {
     this.enabled = true,
     this.errorText,
     this.titled = false,
+    this.neutral = false,
     this.accepted,
   });
 
   final String keyPrefix;
   final bool titled;
+  final bool neutral;
 
   /// The date the server already holds (the profile editor): not judged
-  /// again, so the under-13 message never shows for it.
+  /// again, so the under-18 message never shows for it.
   final DateTime? accepted;
   final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
+  final ValueChanged<DateTime> onChanged;
   final bool enabled;
 
   /// The server's refusal of the date, when it has one (shown when the
   /// date itself is old enough).
   final String? errorText;
 
-  static String get _label => AppStrings.current.birthLabelOptional;
+  static String get _label => AppStrings.current.birthLabel;
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final today = tashkentToday(ref.read(birthDateClockProvider)());
@@ -68,7 +73,8 @@ class BirthDateField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = this.value;
     final text = Theme.of(context).textTheme;
-    final tooYoung = tooYoungToSend(value, tashkentToday(ref.watch(birthDateClockProvider)()), accepted: accepted);
+    final tooYoung =
+        !neutral && tooYoungToSend(value, tashkentToday(ref.watch(birthDateClockProvider)()), accepted: accepted);
     return Semantics(
       button: true,
       label: _label,
@@ -77,15 +83,11 @@ class BirthDateField extends ConsumerWidget {
       enabled: enabled,
       excludeSemantics: true,
       onTap: enabled ? () => _pick(context, ref) : null,
-      // The cross is inside the excluded part: its action is offered here.
-      customSemanticsActions: value == null || !enabled
-          ? null
-          : {CustomSemanticsAction(label: context.l10n.birthClear): () => onChanged(null)},
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (titled)
-            Text(context.l10n.birthLabel, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary))
+            Text(_label, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary))
           else
             AuthFieldLabel(_label),
           const SizedBox(height: AtlasSpacing.xs),
@@ -96,23 +98,13 @@ class BirthDateField extends ConsumerWidget {
   }
 
   Widget _field(BuildContext context, WidgetRef ref, DateTime? value, bool tooYoung, TextTheme text) {
-    final clear = value == null || !enabled
-        ? null
-        : IconButton(
-            key: Key('$keyPrefix.birthDate.clear'),
-            tooltip: context.l10n.birthClear,
-            icon: LucideIcon(LucideGlyph.x, size: 22, color: context.palette.textSecondary),
-            onPressed: () => onChanged(null),
-          );
     final decoration = titled
-        ? _titledDecoration(context, clear, empty: value == null)
+        ? _titledDecoration(context, empty: value == null)
         : authFieldDecoration(
             glyph: LucideGlyph.calendar,
-            // Only while empty: hidden behind a date it would still be laid
-            // out (and split) beside the clear button at a large text size.
+            // Only while empty: hidden behind a date it would still be laid out.
             hintText: value == null ? context.l10n.birthPick : null,
             helperText: context.l10n.birthHidden,
-            suffixIcon: clear,
           );
     return InkWell(
       key: Key('$keyPrefix.birthDate'),
@@ -138,34 +130,49 @@ class BirthDateField extends ConsumerWidget {
   static String get _helper => AppStrings.current.birthHelper;
 
   /// The profile editor's field: lilac, no border, as its name field.
-  /// The hint only while empty: hidden behind a date it would still be laid
-  /// out (and split) beside the clear button at a large text size.
-  static InputDecoration _titledDecoration(BuildContext context, Widget? clear, {required bool empty}) =>
-      InputDecoration(
-        hintText: empty ? AppStrings.current.birthNotChosen : null,
-        helperText: _helper,
-        helperMaxLines: 3,
-        filled: true,
-        fillColor: context.palette.lilac,
-        border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-        enabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-        disabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-        prefixIcon: Align(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
-            child: LucideIcon(LucideGlyph.calendar, size: 22, color: context.palette.textSecondary),
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        suffixIcon: clear,
-      );
+  /// The hint only while empty: hidden behind a date it would still be laid out.
+  static InputDecoration _titledDecoration(BuildContext context, {required bool empty}) => InputDecoration(
+    hintText: empty ? AppStrings.current.birthNotChosen : null,
+    helperText: _helper,
+    helperMaxLines: 3,
+    filled: true,
+    fillColor: context.palette.lilac,
+    border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    enabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    disabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    prefixIcon: Align(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
+        child: LucideIcon(LucideGlyph.calendar, size: 22, color: context.palette.textSecondary),
+      ),
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+  );
 }
+
+/// Asks whether [date] is right before it is held against the user (a slip
+/// of a wheel would close registration for a day). It does not say why it
+/// asks. True: the date is theirs.
+Future<bool> confirmBirthDate(BuildContext context, DateTime date) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierColor: context.palette.scrim,
+      builder: (context) => LooklyConfirmDialog(
+        title: context.l10n.birthConfirmTitle,
+        message: context.l10n.birthConfirmMessage(fullDate(date)),
+        confirmLabel: context.l10n.birthConfirmYes,
+        confirmKey: const Key('birthDate.confirm'),
+      ),
+    ) ??
+    false;
 
 /// The picker sheet: the date it shows on top, day / month / year wheels,
 /// "Tayyor". Returns the chosen date, or null when dismissed. A date after
 /// [today] becomes [today]; a day past the month's end becomes its last day.
+/// Without [initial] the wheels only have to start somewhere: "Tayyor" waits
+/// until one has been turned, so the starting date is never sent as an answer.
 Future<DateTime?> showBirthDatePicker(BuildContext context, {required DateTime? initial, required DateTime today}) =>
     showModalBottomSheet<DateTime>(
       context: context,
@@ -174,14 +181,18 @@ Future<DateTime?> showBirthDatePicker(BuildContext context, {required DateTime? 
       backgroundColor: context.palette.background,
       builder: (context) => _BirthDateSheet(
         initial: initial ?? DateTime(today.year - 20),
+        chosen: initial != null,
         today: DateTime(today.year, today.month, today.day),
       ),
     );
 
 class _BirthDateSheet extends StatefulWidget {
-  const _BirthDateSheet({required this.initial, required this.today});
+  const _BirthDateSheet({required this.initial, required this.chosen, required this.today});
 
   final DateTime initial;
+
+  /// [initial] is the user's own date, not just a place to start.
+  final bool chosen;
   final DateTime today;
 
   @override
@@ -192,6 +203,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
   late int _year = widget.initial.year;
   late int _month = widget.initial.month;
   late int _day = widget.initial.day;
+  late bool _chosen = widget.chosen;
   // Day and month wheels loop (after 31 comes 1, after dekabr yanvar): a
   // wheel item is a value's index plus any multiple of the count.
   late final _days = FixedExtentScrollController(initialItem: _day - 1);
@@ -219,7 +231,10 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
 
   void _changed(VoidCallback change) {
     final before = _dayCount;
-    setState(change);
+    setState(() {
+      change();
+      _chosen = true;
+    });
     HapticFeedback.selectionClick();
     final count = _dayCount;
     if (count == before) return;
@@ -316,7 +331,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
             Semantics(
               liveRegion: true,
               child: Text(
-                fullDate(_date),
+                _chosen ? fullDate(_date) : context.l10n.birthPick,
                 key: const Key('birthDate.value'),
                 textAlign: TextAlign.center,
                 style: text.bodyLarge?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700),
@@ -382,7 +397,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
               key: const Key('birthDate.done'),
               label: context.l10n.commonDone,
               expand: true,
-              onPressed: () => Navigator.pop(context, _date),
+              onPressed: _chosen ? () => Navigator.pop(context, _date) : null,
             ),
           ],
         ),

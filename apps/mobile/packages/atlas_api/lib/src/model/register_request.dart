@@ -14,13 +14,15 @@ part 'register_request.g.dart';
 ///
 /// Properties:
 /// * [acceptedLegalVersion] - The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
-/// * [ageConfirmed] - Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+/// * [ageConfirmed] - The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
+/// * [guardianConsent] - Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
 /// * [deviceName] - Mobile only: a label for the device in the session list (ignored for web).
 /// * [email]
 /// * [name]
 /// * [password] - A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
-/// * [guardianConsent] - The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-/// * [birthDate] - Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
+/// * [aiProcessingConsent] - Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+/// * [crossBorderConsent] - Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+/// * [birthDate] - The birth date, YYYY-MM-DD, required: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
 /// * [emailCode] - The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, \"Emailga yuborilgan kodni kiriting.\"; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\"
 /// * [language] - The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
 @BuiltValue()
@@ -29,10 +31,14 @@ abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequest
   @BuiltValueField(wireName: r'acceptedLegalVersion')
   String get acceptedLegalVersion;
 
-  /// Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-  @Deprecated('ageConfirmed has been deprecated')
+  /// The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
   @BuiltValueField(wireName: r'ageConfirmed')
   bool? get ageConfirmed;
+
+  /// Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+  @Deprecated('guardianConsent has been deprecated')
+  @BuiltValueField(wireName: r'guardianConsent')
+  bool? get guardianConsent;
 
   /// Mobile only: a label for the device in the session list (ignored for web).
   @BuiltValueField(wireName: r'deviceName')
@@ -48,13 +54,17 @@ abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequest
   @BuiltValueField(wireName: r'password')
   String get password;
 
-  /// The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-  @BuiltValueField(wireName: r'guardianConsent')
-  bool? get guardianConsent;
+  /// Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+  @BuiltValueField(wireName: r'aiProcessingConsent')
+  bool? get aiProcessingConsent;
 
-  /// Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
+  /// Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+  @BuiltValueField(wireName: r'crossBorderConsent')
+  bool? get crossBorderConsent;
+
+  /// The birth date, YYYY-MM-DD, required: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
   @BuiltValueField(wireName: r'birthDate')
-  Date? get birthDate;
+  Date get birthDate;
 
   /// The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, \"Emailga yuborilgan kodni kiriting.\"; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\"
   @BuiltValueField(wireName: r'emailCode')
@@ -94,6 +104,10 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
       yield r'ageConfirmed';
       yield serializers.serialize(object.ageConfirmed, specifiedType: const FullType(bool));
     }
+    if (object.guardianConsent != null) {
+      yield r'guardianConsent';
+      yield serializers.serialize(object.guardianConsent, specifiedType: const FullType(bool));
+    }
     if (object.deviceName != null) {
       yield r'deviceName';
       yield serializers.serialize(object.deviceName, specifiedType: const FullType(String));
@@ -106,14 +120,16 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
     }
     yield r'password';
     yield serializers.serialize(object.password, specifiedType: const FullType(String));
-    if (object.guardianConsent != null) {
-      yield r'guardianConsent';
-      yield serializers.serialize(object.guardianConsent, specifiedType: const FullType(bool));
+    if (object.aiProcessingConsent != null) {
+      yield r'aiProcessingConsent';
+      yield serializers.serialize(object.aiProcessingConsent, specifiedType: const FullType(bool));
     }
-    if (object.birthDate != null) {
-      yield r'birthDate';
-      yield serializers.serialize(object.birthDate, specifiedType: const FullType(Date));
+    if (object.crossBorderConsent != null) {
+      yield r'crossBorderConsent';
+      yield serializers.serialize(object.crossBorderConsent, specifiedType: const FullType(bool));
     }
+    yield r'birthDate';
+    yield serializers.serialize(object.birthDate, specifiedType: const FullType(Date));
     if (object.emailCode != null) {
       yield r'emailCode';
       yield serializers.serialize(object.emailCode, specifiedType: const FullType(String));
@@ -149,6 +165,10 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.ageConfirmed = valueDes;
           break;
+        case r'guardianConsent':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.guardianConsent = valueDes;
+          break;
         case r'deviceName':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.deviceName = valueDes;
@@ -165,9 +185,13 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.password = valueDes;
           break;
-        case r'guardianConsent':
+        case r'aiProcessingConsent':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
-          result.guardianConsent = valueDes;
+          result.aiProcessingConsent = valueDes;
+          break;
+        case r'crossBorderConsent':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.crossBorderConsent = valueDes;
           break;
         case r'birthDate':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(Date)) as Date;

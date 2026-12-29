@@ -121,7 +121,7 @@ describe('the panel names every value the contract sends', () => {
   it('users: status, block reasons (in the dialog’s order) and the kind of client', () => {
     expect(USER_STATUS_LABELS).toEqual({ active: 'Faol', blocked: 'Bloklangan' })
     expect(Object.keys(USER_STATUS_LABELS).sort()).toEqual([...enumOf('AdminUserStatus')].sort())
-    expect(BLOCK_REASON_LABELS).toEqual({ spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', other: 'Boshqa' })
+    expect(BLOCK_REASON_LABELS).toEqual({ spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', underage: '18 yoshga to‘lmagan', other: 'Boshqa' })
     expect(Object.keys(BLOCK_REASON_LABELS)).toEqual(schemas.AdminBlockRequest.properties.reason.enum)
     expect(CLIENT_LABELS).toEqual({ mobile: 'Ilova', web: 'Veb' })
     expect(Object.keys(CLIENT_LABELS)).toEqual(schemas.AdminUserCard.properties.user.properties.lastClient.anyOf[0].enum)

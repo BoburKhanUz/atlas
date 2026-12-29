@@ -240,7 +240,7 @@ void main() {
       // 8 December 2026, 22:00 in Tashkent (17:00 UTC).
       final clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 17));
 
-      test('read as a calendar date; set, changed and cleared each send only "birthDate"', () async {
+      test('read as a calendar date; a changed one sends only "birthDate"', () async {
         final p = Profile(extra: [clock])..profileReply = JsonReply(200, profileJson(birthDate: '1998-03-15'));
         await p.start();
         final e = await p.editor();
@@ -249,11 +249,8 @@ void main() {
 
         e.edit((d) => d.withBirthDate(DateTime(2000, 1, 2)));
         await e.save();
-        e.edit((d) => d.withBirthDate(null));
-        await e.save();
         expect(p.patchRequests.map((r) => jsonDecode(r.bodyText)), [
           {'birthDate': '2000-01-02'},
-          {'birthDate': null},
         ]);
       });
 
@@ -274,28 +271,28 @@ void main() {
         expect(q.edit.status, ProfileEditStatus.saved);
       });
 
-      test('under 13 today in Tashkent → nothing sent; 13 today → sent', () async {
+      test('under 18 today in Tashkent → nothing sent; 18 today → sent', () async {
         final p = Profile(extra: [clock]);
         await p.start();
         final e = await p.editor();
-        // 13 tomorrow (9 December): refused here, as the server would.
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        // 18 tomorrow (9 December): refused here, as the server would.
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 9)));
         expect(e.tooYoung(p.edit.draft!), isTrue);
         await e.save();
         expect(p.patchRequests, isEmpty);
         expect(p.edit.status, ProfileEditStatus.editing);
 
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 8)));
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 8)));
         expect(e.tooYoung(p.edit.draft!), isFalse);
         await e.save();
-        expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2013-12-08'});
+        expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2008-12-08'});
       });
 
-      test('a stored date that reads under 13 (device clock behind) does not block other changes', () async {
-        // The server accepted 2013-12-08 (13 on 8 December 2026); the phone's
-        // clock says 1 June 2026, so the stored date looks under 13 here.
+      test('a stored date that reads under 18 (device clock behind) does not block other changes', () async {
+        // The server accepted 2008-12-08 (18 on 8 December 2026); the phone's
+        // clock says 1 June 2026, so the stored date looks under 18 here.
         final behind = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 6, 1, 7));
-        final p = Profile(extra: [behind])..profileReply = JsonReply(200, profileJson(birthDate: '2013-12-08'));
+        final p = Profile(extra: [behind])..profileReply = JsonReply(200, profileJson(birthDate: '2008-12-08'));
         await p.start();
         final e = await p.editor();
         expect(e.tooYoung(p.edit.draft!), isFalse, reason: 'unchanged: the server already accepted it');
@@ -303,12 +300,12 @@ void main() {
         await e.save();
         expect(jsonDecode(p.patchRequests.single.bodyText), {'name': 'Dilnoza'});
 
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 9)));
         expect(e.tooYoung(p.edit.draft!), isTrue, reason: 'a changed date is checked');
       });
 
       test("the server's refusal on birthDate is the field's message; other refusals are not", () async {
-        const message = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+        const message = 'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.';
         final p = Profile(extra: [clock])
           ..patchReplies = [
             JsonReply(

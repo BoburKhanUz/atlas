@@ -196,9 +196,14 @@ table with the contract's `security` fields for every route served.
    reset or an account deletion takes effect at once (the Next.js API kept accepting the
    token until it expired, up to 15 minutes). A rotated session's token stays good until
    it expires, so requests in flight during a refresh are not refused.
-3. **Consent.** Unless the route is exempt, none of the user's consents being at least
-   the minimum version answers `CONSENT_REQUIRED` (`internal/legal`; the versions and
-   their ordering equal the TypeScript ones, by test).
+3. **Consent and age** (ADR 0024). Unless the route is exempt, an account none of whose
+   acceptances is at least the minimum version, or that has no birth date or one of
+   someone under 18, answers `CONSENT_REQUIRED` (`legal.Service.Standing`; the versions
+   and their ordering equal the TypeScript ones, by test). A route that sends something
+   to the AI service (`routeRule.ai`: an item, its retry, a purchase check, its retry,
+   a stylist message, its retry) then needs both AI consents in force, else
+   `AI_CONSENT_REQUIRED`, before the body is read. Both answers come from one read. The
+   AI client asks again before every request (Consents for each purpose, below).
 4. **Request body.** For routes with a body rule (`internal/httpapi/bodies.go`) the raw
    body is judged as the Next.js API's schema judged it, and the generated decoder then
    reads its canonical form: only the known members, normalised. The same members are
@@ -232,13 +237,15 @@ and the rate limiter.
 
 - **Registration** checks the limit, then creates the user, the profile, the preferences
   and the consent record in one transaction, then starts a session. The request carries
-  the consent box `guardianConsent: true` (since 2026-12-03: the terms, the privacy
-  policy and, for a minor, a parent's or guardian's consent) or, from app versions
-  released before it, `ageConfirmed: true`; the consent row records each as sent
-  (`guardianConsent` column, migration 00003). An optional `birthDate` (YYYY-MM-DD, a
-  real date from 1900-01-01 to today in Tashkent, of someone at least 13 that day in
-  Tashkent: `OldEnough`, the age going up on the month and day of birth; owner decision
-  2026-12-03) is stored on the user's row; a younger one is refused on `birthDate`. Two registrations of
+  the consent box `ageConfirmed: true` (the terms, the privacy policy and being 18 or
+  older) or, from the apps released between 2026-12-03 and 2026-12-28,
+  `guardianConsent: true`; the consent row records each as sent
+  (`guardianConsent` column, migration 00003). `birthDate` is required (YYYY-MM-DD, a
+  real date from 1900-01-01 to today in Tashkent, of someone at least 18 that day in
+  Tashkent: `legal.OldEnough`, the age going up on the month and day of birth; owner
+  decision 2026-12-28) and stored on the user's row; without one, or with a younger one,
+  the registration is refused on `birthDate`. The optional `aiProcessingConsent` and
+  `crossBorderConsent` are recorded in the same transaction when true. Two registrations of
   one email at once give one `201` and `CONFLICT` for the rest, never a partial account
   (tested with four at once). Ids and times are written by Go: ids in the shape of
   Prisma's cuid (`platform.NewID`), times from the database clock in UTC.
@@ -269,8 +276,8 @@ and the rate limiter.
 
 Behaviour and decisions: `docs/plan/B3.md`. Request bodies are judged as the Next.js
 schemas judged them (`testdata/golden/account-validation.json`), except where the owner
-changed a rule since (the new-password rule, the consent box, the birth date: B9, brought
-forward on 2026-12-03); `internal/httpapi/bodies_owner_test.go` restates, by name, each
+changed a rule since (the new-password rule, B9, brought forward on 2026-12-03; the
+consent box and the birth date, A1); `internal/httpapi/bodies_owner_test.go` restates, by name, each
 recorded answer those rules change, and adds vectors for the new rules.
 
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
@@ -283,13 +290,48 @@ recorded answer those rules change, and adds vectors for the new rules.
   (`apps/web/src/instrumentation.ts`); steps in `docs/release/legal-update.md`.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
   row per user and version; the user's row is locked while the check and the insert run.
-  The same box as at registration: `guardianConsent: true` or `ageConfirmed: true`,
-  otherwise `VALIDATION_ERROR` on `guardianConsent`.
+  The same box as at registration, otherwise `VALIDATION_ERROR` on `ageConfirmed` (on
+  `guardianConsent` when that one was sent and is not true). An account without a birth
+  date (a phone sign-in, one made before A1) gives it here, an adult's, in the same
+  transaction; another date than the stored one is refused, and an account whose stored
+  date is a minor's stays held whatever is sent. The AI consents can come with it;
+  each counts against the hourly limit on giving (below). Over it the whole request is
+  refused with 429 and nothing is recorded, not even the acceptance: half a consent step
+  would look finished. A request without the consents is never limited, so the texts can
+  always be accepted.
   The consent check of the gate reads the 20 newest consents of a user.
+  `GET /auth/me` says why an account is held in `ageStatus` (`ok`, `missing`,
+  `under_age`), never the date.
+- **Consents for each purpose** (`internal/legal/purposes.go`, ADR 0024): `ai_processing`
+  and `cross_border`, each given and withdrawn on its own.
+  - `UserConsent` holds one row per consent given: kind, version of the texts, when and
+    through which channel (web, android, ios, mobile when the app names no platform,
+    server for the demo account; the app's version when named) it was given and
+    withdrawn. At most one row per user and kind is open (a partial unique index). One
+    given to a newer version closes the old row with `replacedAt`, which is not a
+    withdrawal. Rows go only with the account. The channel is what the request says of
+    itself: evidence, never the ground of a decision.
+  - `GET /consents` and `PUT /consents/{kind}` are served although the account is held
+    at the consent step, so a withdrawal waits for nothing; giving there answers
+    `CONSENT_REQUIRED`. One account gives at most 30 in an hour, here and at the consent
+    step together; a withdrawal is never counted or refused. A change locks the user's
+    row, and is dated when it is written, not when its transaction began, so a withdrawal
+    that waited is never dated before the consent it ends.
+  - `Standing.AIAllowed` is the one answer for the gate and the workers: both in force
+    (given to texts that still count), the account there, not blocked and an adult's, read
+    in one statement. The AI client asks it before **every request to the provider**, its
+    own retry and the correction of an invalid answer included: each request carries an
+    `ai.Permit` (`ai.Consented.Permit`), and one without a permit is not sent. No: nothing
+    more is sent, the work ends at once and its unit goes back with the reason
+    `consent_missing`, also when an earlier request of it was already answered. An error:
+    nothing is sent and the job tries again (`consent_error`).
+    `POST /outfits/generate` asks too, and answers with the engine's outfits alone.
+  - Another kind: the constraint `UserConsent_kind_check` in a migration, `legal.Kinds`
+    and the contract's `ConsentKind`; a test compares the three.
 - **Profile** (`internal/profile`): the read returns the stored rows and the preferences
   with their lists as lists, and the user's `birthDate` (YYYY-MM-DD or `null`) beside
-  `createdAt`; the change takes `birthDate` (a date by the registration's rule, or `null`
-  to clear it) and answers with it. The birth date is read by one query
+  `createdAt`; the change takes `birthDate` (a date by the registration's rule; it is
+  changed, never cleared) and answers with it. The birth date is read by one query
   (`ProfileUserByID`) for the profile only: it is never logged and never given to an AI
   provider (the AI reads `UserProfile`, never the user's row); deleting the account
   deletes it with the row; the change applies name, profile fields and preferences in

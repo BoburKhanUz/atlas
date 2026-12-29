@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/profile"
 )
@@ -43,13 +44,43 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	box := consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent)
-	err := s.s.Legal.Accept(ctx, id.UserID, request.Body.AcceptedLegalVersion, box)
-	if errors.Is(err, legal.ErrNoUser) {
+	accepted := legal.Acceptance{
+		Version: request.Body.AcceptedLegalVersion,
+		Box:     consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent),
+		Consents: legal.Given{
+			AIProcessing: isSet(request.Body.AiProcessingConsent), CrossBorder: isSet(request.Body.CrossBorderConsent),
+			Channel: consentChannel(requestFrom(ctx)),
+		},
+	}
+	if text := request.Body.BirthDate; text != nil {
+		d, err := parseBirthDate(*text)
+		if err != nil {
+			return nil, err
+		}
+		accepted.BirthDate = &d
+	}
+	// Each consent given counts against the account's limit on giving; over
+	// it nothing of the request is recorded, the acceptance included. Without
+	// a consent the request is never counted.
+	if given := accepted.Consents.Count(); given > 0 {
+		if err := s.takeGrants(ctx, id.UserID, given); err != nil {
+			return nil, err
+		}
+	}
+	onBirthDate := func(message i18n.Text) error {
+		return apierr.Validation(message, apierr.Detail{Path: "birthDate", Message: message})
+	}
+	switch err := s.s.Legal.Accept(ctx, id.UserID, accepted); {
+	case errors.Is(err, legal.ErrNoUser):
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
-	}
-	if err != nil {
+	case errors.Is(err, legal.ErrBirthDateMissing):
+		return nil, onBirthDate(msgBirthDateMissing)
+	case errors.Is(err, legal.ErrBirthDateDiffers):
+		return nil, onBirthDate(msgBirthDateDiffers)
+	case errors.Is(err, legal.ErrUnderAge):
+		return nil, onBirthDate(msgBirthDateTooYoung)
+	case err != nil:
 		return nil, err
 	}
 	return contract.AcceptLegalDocuments200JSONResponse{Ok: true}, nil
@@ -87,15 +118,12 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		return nil, apierr.New(apierr.Unauthorized)
 	}
 	change := profile.Change{Name: request.Body.Name}
-	if request.Body.BirthDate.IsSpecified() {
-		change.BirthDate.Set = true
-		if text, err := request.Body.BirthDate.Get(); err == nil { // an error means null
-			d, err := parseBirthDate(text)
-			if err != nil {
-				return nil, err
-			}
-			change.BirthDate.Value = &d
+	if text := request.Body.BirthDate; text != nil {
+		d, err := parseBirthDate(*text)
+		if err != nil {
+			return nil, err
 		}
+		change.BirthDate = &d
 	}
 	if p := request.Body.Profile; p != nil {
 		if setsColouring(p.SkinTone) || setsColouring(p.SkinUndertone) || setsColouring(p.HairColor) || setsColouring(p.EyeColor) {

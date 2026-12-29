@@ -67,7 +67,7 @@ MAXFIYLIK
 BILISH MUHIM
 • Lookly bepul. AI funksiyalarida kunlik foydalanish limitlari bor.
 • AI tavsiyalari maslahat xarakterida va xato bo‘lishi mumkin.
-• Lookly 13 yoshdan katta foydalanuvchilar uchun. 13–17 yoshdagilar ota-onasi yoki vasiysi roziligi bilan foydalanadi.
+• Lookly 18 yoshga to‘lgan foydalanuvchilar uchun.
 
 Savol va takliflar: support@lookly.uz
 ```
@@ -88,7 +88,7 @@ Facts behind the text (where each claim is checked):
 | Share an outfit as one picture through the share sheet | R2 (real share sheet on a phone still to be checked: A55) |
 | Not sold, no ads; EXIF/GPS removed; delete in the app | privacy policy (`apps/api/internal/legal/documents.json`), `docs/release/mobile-release-readiness.md` |
 | Daily AI limits; advice may be wrong | terms ("AI cheklovlari") |
-| 13+, 13–17 with consent | terms and privacy policy ("Voyaga yetmaganlar") |
+| 18 and older | owner decision 2026-12-28 (`docs/plan/A1-adults-and-consents.md`); the terms and the privacy policy follow with the lawyer's text |
 
 Owner's choices in the text:
 
@@ -111,7 +111,7 @@ Owner's choices in the text:
 | Account deletion URL (Data safety, account deletion) | `https://lookly.uz/delete-account` | `apps/web/src/app/(legal)/delete-account/page.tsx` |
 | Ads | No ads | No ad SDK in `pubspec.yaml`; policy: "reklama uchun ishlatmaymiz" |
 | In-app purchases | None at launch | Subscriptions come in a later update (B11); the listing changes then |
-| App access (for reviewers) | Sign-in required: give the demo account | `lookly demo-seed` (B7.8, `apps/api/README.md`); its e-mail and password go only into the console, never into the repository |
+| App access (for reviewers) | Sign-in required: give the demo account | `lookly demo-seed` (B7.8, `apps/api/README.md`); its e-mail and password go only into the console, never into the repository. A demo account made before A1 is seeded again with `--apply --reset`, or the reviewer meets the consent step (`deploy/demo/README.md`) |
 
 Before submitting, **egasi tekshirsin**:
 

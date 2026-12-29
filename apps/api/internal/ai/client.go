@@ -201,7 +201,8 @@ func (c *Client) TextProviderOf(feature Feature) (provider, model string) {
 func (c *Client) VisionProvider() (provider, model string) { return c.vision.Name(), c.vision.Model() }
 
 // GenerateText asks the provider of a text feature (StylistChat or
-// OutfitExplanation). The error is an *Error, the last attempt's.
+// OutfitExplanation). The error is an *Error, the last attempt's, or the
+// Permit's (ErrNotPermitted, ErrPermitUnread).
 func (c *Client) GenerateText(ctx context.Context, feature Feature, request TextRequest) (TextResult, error) {
 	provider, ok := c.text[feature]
 	if !ok {
@@ -212,7 +213,7 @@ func (c *Client) GenerateText(ctx context.Context, feature Feature, request Text
 		request.Timeout = route.Timeout
 	}
 	var result TextResult
-	err := c.run(ctx, Attempt{Feature: feature, Provider: provider.Name(), Model: provider.Model(), Text: &request}, route.Price, func() (Usage, error) {
+	err := c.run(ctx, Attempt{Feature: feature, Provider: provider.Name(), Model: provider.Model(), Text: &request}, request.Permit, route.Price, func() (Usage, error) {
 		var err error
 		result, err = provider.Generate(ctx, request)
 		return result.Metadata.Usage, err
@@ -220,13 +221,14 @@ func (c *Client) GenerateText(ctx context.Context, feature Feature, request Text
 	return result, err
 }
 
-// AnalyzeImage asks the vision provider for a feature.
+// AnalyzeImage asks the vision provider for a feature; its errors are
+// GenerateText's.
 func (c *Client) AnalyzeImage(ctx context.Context, feature Feature, request VisionRequest) (VisionResult, error) {
 	if request.Timeout == 0 {
 		request.Timeout = c.settings.Timeout
 	}
 	var result VisionResult
-	err := c.run(ctx, Attempt{Feature: feature, Provider: c.vision.Name(), Model: c.vision.Model(), Vision: &request}, c.settings.Price, func() (Usage, error) {
+	err := c.run(ctx, Attempt{Feature: feature, Provider: c.vision.Name(), Model: c.vision.Model(), Vision: &request}, request.Permit, c.settings.Price, func() (Usage, error) {
 		var err error
 		result, err = c.vision.AnalyzeImage(ctx, request)
 		return result.Metadata.Usage, err
@@ -234,15 +236,21 @@ func (c *Client) AnalyzeImage(ctx context.Context, feature Feature, request Visi
 	return result, err
 }
 
-// run makes the attempts (each one through the gate, when there is one)
-// and records the call.
-func (c *Client) run(ctx context.Context, call Attempt, price *config.AIPrice, attempt func() (Usage, error)) error {
+// run makes the attempts, each one permitted (and through the gate, when
+// there is one), and records the call: what the provider was asked, so
+// nothing when the permit stopped the first attempt.
+func (c *Client) run(ctx context.Context, call Attempt, permit Permit, price *config.AIPrice, attempt func() (Usage, error)) error {
 	feature, provider, model := call.Feature, call.Provider, call.Model
 	started := c.now()
 	var usage Usage
 	var outcomes []string
 	refused := 0
+	var stopped, answered error
 	attempts, err := c.retrier.do(ctx, func() (err error) {
+		if stopped = permit.Check(ctx); stopped != nil {
+			refused++
+			return stopped
+		}
 		if c.gate != nil {
 			if refusal := c.gate.Admit(ctx, call); refusal != nil {
 				refused++
@@ -250,6 +258,7 @@ func (c *Client) run(ctx context.Context, call Attempt, price *config.AIPrice, a
 			}
 		}
 		usage, err = attempt()
+		answered = err
 		outcomes = append(outcomes, outcomeOf(err))
 		if c.gate != nil {
 			c.gate.Attempted(ctx, outcomeOf(err), usage)
@@ -258,7 +267,13 @@ func (c *Client) run(ctx context.Context, call Attempt, price *config.AIPrice, a
 	})
 	// A refused attempt never reached the provider.
 	attempts -= refused
+	if stopped != nil && attempts == 0 {
+		return stopped
+	}
 	record := CallRecord{Feature: feature, Provider: provider, Model: model, Outcome: "ok", Latency: c.now().Sub(started), Attempts: attempts, AttemptOutcomes: outcomes}
+	if stopped != nil {
+		err = answered // the call ended with its last attempt's failure
+	}
 	if err != nil {
 		record.Outcome = "error"
 		var failure *Error
@@ -269,6 +284,9 @@ func (c *Client) run(ctx context.Context, call Attempt, price *config.AIPrice, a
 		record.Usage, record.Price = usage, price
 	}
 	c.recorder.RecordCall(ctx, record)
+	if stopped != nil {
+		return stopped
+	}
 	return err
 }
 

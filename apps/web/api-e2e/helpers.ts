@@ -5,7 +5,8 @@ import { LEGAL_VERSION } from '../src/lib/legal/version'
 import { expect, type Api } from './fixtures'
 
 export const PASSWORD = 'api-e2e-Passw0rd!'
-export const CONSENT = { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true }
+/** An adult who accepts the current legal texts and gives both AI consents (docs/plan/A1-adults-and-consents.md). */
+export const CONSENT = { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true, birthDate: '1990-05-17', aiProcessingConsent: true, crossBorderConsent: true }
 
 let seq = 0
 export function uniqueUser(label = 'u') {

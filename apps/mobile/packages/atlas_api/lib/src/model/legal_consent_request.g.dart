@@ -13,11 +13,24 @@ class _$LegalConsentRequest extends LegalConsentRequest {
   final bool? ageConfirmed;
   @override
   final bool? guardianConsent;
+  @override
+  final bool? aiProcessingConsent;
+  @override
+  final bool? crossBorderConsent;
+  @override
+  final Date? birthDate;
 
   factory _$LegalConsentRequest([void Function(LegalConsentRequestBuilder)? updates]) =>
       (LegalConsentRequestBuilder()..update(updates))._build();
 
-  _$LegalConsentRequest._({required this.acceptedLegalVersion, this.ageConfirmed, this.guardianConsent}) : super._();
+  _$LegalConsentRequest._({
+    required this.acceptedLegalVersion,
+    this.ageConfirmed,
+    this.guardianConsent,
+    this.aiProcessingConsent,
+    this.crossBorderConsent,
+    this.birthDate,
+  }) : super._();
   @override
   LegalConsentRequest rebuild(void Function(LegalConsentRequestBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -31,7 +44,10 @@ class _$LegalConsentRequest extends LegalConsentRequest {
     return other is LegalConsentRequest &&
         acceptedLegalVersion == other.acceptedLegalVersion &&
         ageConfirmed == other.ageConfirmed &&
-        guardianConsent == other.guardianConsent;
+        guardianConsent == other.guardianConsent &&
+        aiProcessingConsent == other.aiProcessingConsent &&
+        crossBorderConsent == other.crossBorderConsent &&
+        birthDate == other.birthDate;
   }
 
   @override
@@ -40,6 +56,9 @@ class _$LegalConsentRequest extends LegalConsentRequest {
     _$hash = $jc(_$hash, acceptedLegalVersion.hashCode);
     _$hash = $jc(_$hash, ageConfirmed.hashCode);
     _$hash = $jc(_$hash, guardianConsent.hashCode);
+    _$hash = $jc(_$hash, aiProcessingConsent.hashCode);
+    _$hash = $jc(_$hash, crossBorderConsent.hashCode);
+    _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -49,7 +68,10 @@ class _$LegalConsentRequest extends LegalConsentRequest {
     return (newBuiltValueToStringHelper(r'LegalConsentRequest')
           ..add('acceptedLegalVersion', acceptedLegalVersion)
           ..add('ageConfirmed', ageConfirmed)
-          ..add('guardianConsent', guardianConsent))
+          ..add('guardianConsent', guardianConsent)
+          ..add('aiProcessingConsent', aiProcessingConsent)
+          ..add('crossBorderConsent', crossBorderConsent)
+          ..add('birthDate', birthDate))
         .toString();
   }
 }
@@ -69,6 +91,18 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
   bool? get guardianConsent => _$this._guardianConsent;
   set guardianConsent(bool? guardianConsent) => _$this._guardianConsent = guardianConsent;
 
+  bool? _aiProcessingConsent;
+  bool? get aiProcessingConsent => _$this._aiProcessingConsent;
+  set aiProcessingConsent(bool? aiProcessingConsent) => _$this._aiProcessingConsent = aiProcessingConsent;
+
+  bool? _crossBorderConsent;
+  bool? get crossBorderConsent => _$this._crossBorderConsent;
+  set crossBorderConsent(bool? crossBorderConsent) => _$this._crossBorderConsent = crossBorderConsent;
+
+  Date? _birthDate;
+  Date? get birthDate => _$this._birthDate;
+  set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
+
   LegalConsentRequestBuilder() {
     LegalConsentRequest._defaults(this);
   }
@@ -79,6 +113,9 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
       _acceptedLegalVersion = $v.acceptedLegalVersion;
       _ageConfirmed = $v.ageConfirmed;
       _guardianConsent = $v.guardianConsent;
+      _aiProcessingConsent = $v.aiProcessingConsent;
+      _crossBorderConsent = $v.crossBorderConsent;
+      _birthDate = $v.birthDate;
       _$v = null;
     }
     return this;
@@ -108,6 +145,9 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
           ),
           ageConfirmed: ageConfirmed,
           guardianConsent: guardianConsent,
+          aiProcessingConsent: aiProcessingConsent,
+          crossBorderConsent: crossBorderConsent,
+          birthDate: birthDate,
         );
     replace(_$result);
     return _$result;

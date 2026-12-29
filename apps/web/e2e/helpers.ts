@@ -2,8 +2,8 @@ import { expect, type APIRequestContext } from '@playwright/test'
 import { LEGAL_VERSION } from '../src/lib/legal/version'
 
 export const PASSWORD = 'e2e-Passw0rd!'
-/** Consent to the current legal documents, required by registration. */
-export const CONSENT = { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true }
+/** What registration needs: consent to the current legal texts and an adult’s birth date; and both AI consents, which it does not. */
+export const CONSENT = { acceptedLegalVersion: LEGAL_VERSION, ageConfirmed: true, birthDate: '1990-05-17', aiProcessingConsent: true, crossBorderConsent: true }
 
 let seq = 0
 export function uniqueUser(label = 'u') {

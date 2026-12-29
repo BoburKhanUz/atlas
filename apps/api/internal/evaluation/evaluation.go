@@ -379,6 +379,7 @@ func (r *Runner) stylist(ctx context.Context, c StylistCase, dryRun bool) Result
 	messages := messagesOf(stylist.Messages(built.Data, nil, c.Message, c.OccasionText))
 	temperature, tokens := stylistTemperature, stylist.MaxOutputTokens
 	calls := textCalls{r: r, feature: ai.StylistChat, request: ai.TextRequest{
+		Permit:      ai.NoUserData,
 		Temperature: &temperature, MaxOutputTokens: &tokens, Timeout: r.TextTimeout,
 		JSONSchema: &ai.Schema{Name: "stylist_answer", Schema: stylist.Schema(built.Refs)},
 	}}
@@ -504,6 +505,7 @@ func (r *Runner) outfit(ctx context.Context, c OutfitCase, dryRun bool) Result {
 	}
 	temperature, tokens := outfitTemperature, outfitMaxTokens
 	calls := textCalls{r: r, feature: ai.OutfitExplanation, request: ai.TextRequest{
+		Permit:      ai.NoUserData,
 		Temperature: &temperature, MaxOutputTokens: &tokens, Timeout: cmp.Or(r.OutfitTimeout, outfitTimeout),
 		JSONSchema: &ai.Schema{Name: "outfit_ranking", Schema: engine.RankingSchema(len(candidates))},
 	}}
@@ -646,6 +648,7 @@ func (r *Runner) vision(ctx context.Context, c VisionCase, dryRun bool) (Result,
 		// The server's own request; no blur pre-check, as in the harness's
 		// runner: the evaluation scores what the model makes of the picture.
 		request := vision.GarmentRequest(picture, maxSide, options)
+		request.Permit = ai.NoUserData
 		request.Timeout = timeout
 		result, err := r.Images.AnalyzeImage(ctx, ai.ClothingAnalysis, request)
 		if err != nil {

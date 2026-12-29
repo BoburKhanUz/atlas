@@ -23,6 +23,7 @@ Staging runs the Go server with `LOOKLY_ENV=staging` (`deploy/server.env`; `depl
 Data rules:
 - Staging holds synthetic accounts and synthetic images only. No real user data and no real selfies.
 - The smoke deletes a fresh account at the end.
+- A dedicated account needs an adult's birth date, the current legal texts accepted and both AI consents (A1, ADR 0024); one made before A1 has none of the new ones. Sign in to it once in the app, pass the consent step and give both consents in Profile → "Roziliklar", and again after a new legal version. Without them the smoke stops at `CONSENT_REQUIRED` or `AI_CONSENT_REQUIRED`.
 - With a dedicated account, the smoke deletes the items. The stylist conversation stays, because there is no conversation delete endpoint; it holds synthetic text only.
 
 ## Smoke test

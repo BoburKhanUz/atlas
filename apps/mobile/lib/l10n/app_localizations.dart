@@ -4422,26 +4422,14 @@ abstract class AppLocalizations {
   /// No description provided for @birthTooYoung.
   ///
   /// In uz, this message translates to:
-  /// **'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.'**
+  /// **'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.'**
   String get birthTooYoung;
-
-  /// No description provided for @birthLabelOptional.
-  ///
-  /// In uz, this message translates to:
-  /// **'Tug‘ilgan sana (ixtiyoriy)'**
-  String get birthLabelOptional;
 
   /// No description provided for @birthHidden.
   ///
   /// In uz, this message translates to:
   /// **'Boshqalarga ko‘rinmaydi.'**
   String get birthHidden;
-
-  /// No description provided for @birthClear.
-  ///
-  /// In uz, this message translates to:
-  /// **'Sanani olib tashlash'**
-  String get birthClear;
 
   /// No description provided for @birthLabel.
   ///
@@ -4458,7 +4446,7 @@ abstract class AppLocalizations {
   /// No description provided for @birthHelper.
   ///
   /// In uz, this message translates to:
-  /// **'Ixtiyoriy. Boshqalarga ko‘rinmaydi.'**
+  /// **'Boshqalarga ko‘rinmaydi.'**
   String get birthHelper;
 
   /// No description provided for @birthNotChosen.
@@ -4902,7 +4890,7 @@ abstract class AppLocalizations {
   /// No description provided for @registerConsentRequired.
   ///
   /// In uz, this message translates to:
-  /// **'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
+  /// **'Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
   String get registerConsentRequired;
 
   /// No description provided for @authWithPhone.
@@ -5166,7 +5154,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentRequired.
   ///
   /// In uz, this message translates to:
-  /// **'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
+  /// **'Davom etish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
   String get consentRequired;
 
   /// No description provided for @consentAccept.
@@ -5244,7 +5232,7 @@ abstract class AppLocalizations {
   /// The consent checkbox; terms and privacy are the links legalTermsLink and legalPrivacyLink.
   ///
   /// In uz, this message translates to:
-  /// **'{terms} va {privacy} roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.'**
+  /// **'{terms} va {privacy} roziman. 18 yoshga to‘lganman.'**
   String legalConsent(String terms, String privacy);
 
   /// No description provided for @phoneGetCode.
@@ -6140,6 +6128,162 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.'**
   String get purchasePaymentsPaused;
+
+  /// No description provided for @birthRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tug‘ilgan sanangizni kiriting.'**
+  String get birthRequired;
+
+  /// No description provided for @birthConfirmTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sana to‘g‘rimi?'**
+  String get birthConfirmTitle;
+
+  /// No description provided for @birthConfirmMessage.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tug‘ilgan sanangiz: {date}.'**
+  String birthConfirmMessage(String date);
+
+  /// No description provided for @birthConfirmYes.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ha, to‘g‘ri'**
+  String get birthConfirmYes;
+
+  /// No description provided for @consentAgeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yana bir qadam'**
+  String get consentAgeTitle;
+
+  /// No description provided for @consentAgeSubtitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.'**
+  String get consentAgeSubtitle;
+
+  /// No description provided for @consentUnderAgeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly 18 yoshga to‘lganlar uchun'**
+  String get consentUnderAgeTitle;
+
+  /// No description provided for @consentUnderAgeSubtitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.'**
+  String get consentUnderAgeSubtitle;
+
+  /// No description provided for @aiConsentProcessing.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.'**
+  String get aiConsentProcessing;
+
+  /// No description provided for @aiConsentCrossBorder.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.'**
+  String get aiConsentCrossBorder;
+
+  /// No description provided for @aiConsentSheetTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sun’iy intellekt uchun rozilik'**
+  String get aiConsentSheetTitle;
+
+  /// No description provided for @aiConsentSheetBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim qo‘shish va stilist sun’iy intellekt yordamida ishlaydi. Buning uchun roziligingiz kerak.'**
+  String get aiConsentSheetBody;
+
+  /// No description provided for @aiConsentAgree.
+  ///
+  /// In uz, this message translates to:
+  /// **'Roziman'**
+  String get aiConsentAgree;
+
+  /// No description provided for @aiConsentNotNow.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir emas'**
+  String get aiConsentNotNow;
+
+  /// No description provided for @aiConsentTickAll.
+  ///
+  /// In uz, this message translates to:
+  /// **'Davom etish uchun belgilang.'**
+  String get aiConsentTickAll;
+
+  /// No description provided for @errorAiConsentRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Buning uchun sun’iy intellekt roziligi kerak. Uni Profil → Roziliklar bo‘limida berasiz.'**
+  String get errorAiConsentRequired;
+
+  /// No description provided for @consentsTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Roziliklar'**
+  String get consentsTitle;
+
+  /// No description provided for @consentsIntro.
+  ///
+  /// In uz, this message translates to:
+  /// **'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.'**
+  String get consentsIntro;
+
+  /// No description provided for @consentsProcessingName.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sun’iy intellektda qayta ishlash'**
+  String get consentsProcessingName;
+
+  /// No description provided for @consentsCrossBorderName.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xorijga yuborish'**
+  String get consentsCrossBorderName;
+
+  /// No description provided for @consentsGiven.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date} berilgan'**
+  String consentsGiven(String date);
+
+  /// No description provided for @consentsWithdrawn.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date} qaytarib olingan'**
+  String consentsWithdrawn(String date);
+
+  /// No description provided for @consentsNotGiven.
+  ///
+  /// In uz, this message translates to:
+  /// **'Berilmagan'**
+  String get consentsNotGiven;
+
+  /// No description provided for @consentsWithdrawTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rozilikni qaytarib olasizmi?'**
+  String get consentsWithdrawTitle;
+
+  /// No description provided for @consentsWithdrawMessage.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.'**
+  String get consentsWithdrawMessage;
+
+  /// No description provided for @consentsWithdraw.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytarib olish'**
+  String get consentsWithdraw;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

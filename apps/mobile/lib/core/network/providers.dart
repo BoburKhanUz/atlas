@@ -50,6 +50,14 @@ final premiumRefusalsProvider = Provider<RefusalSignal>((ref) {
   return refusals;
 });
 
+/// AI_CONSENT_REQUIRED answers of any request: the app's consents are stale
+/// (withdrawn on another device, lapsed) and are read again (AiConsentsController).
+final aiConsentRefusalsProvider = Provider<RefusalSignal>((ref) {
+  final refusals = RefusalSignal();
+  ref.onDispose(refusals.dispose);
+  return refusals;
+});
+
 /// MAINTENANCE answers of any request (the maintenance gate listens).
 final maintenanceRefusalsProvider = Provider<RefusalSignal>((ref) {
   final refusals = RefusalSignal();
@@ -83,6 +91,7 @@ final atlasApiClientProvider = Provider<AtlasApiClient>(
     updateRefusals: ref.watch(updateRefusalsProvider),
     maintenanceRefusals: ref.watch(maintenanceRefusalsProvider),
     premiumRefusals: ref.watch(premiumRefusalsProvider),
+    aiConsentRefusals: ref.watch(aiConsentRefusalsProvider),
   ),
 );
 

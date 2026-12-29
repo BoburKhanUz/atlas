@@ -35,9 +35,10 @@ SELECT COALESCE((SELECT p.language FROM "UserPreferences" p WHERE p."userId" = u
 FROM "User" u WHERE u.id = sqlc.arg(user_id);
 
 -- name: CreateLegalConsent :exec
--- ageConfirmed: the user confirmed being 18 or older (the installed apps'
--- box); guardianConsent: the box since 2026-12-03, which covers a minor's
--- parent or guardian. At least one of them is true (the request's rule).
+-- ageConfirmed: the user accepted the texts as someone of 18 or older;
+-- guardianConsent: the box of the apps released from 2026-12-03 to
+-- 2026-12-28, which also covered a guardian's agreement. At least one of
+-- them is true (the request's rule).
 INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "guardianConsent", "acceptedAt")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirmed), sqlc.arg(guardian_consent), atlas_now());
 
@@ -47,12 +48,6 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirm
 -- between is not overwritten.
 UPDATE "User" SET "passwordHash" = sqlc.arg(new_hash)::text, "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id) AND "passwordHash" = sqlc.arg(old_hash)::text;
-
--- name: ConsentVersions :many
--- The versions of the legal texts the user accepted, the newest consents
--- first, at most "limit" of them.
-SELECT "version" FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id)
- ORDER BY "acceptedAt" DESC, "id" DESC LIMIT sqlc.arg('limit');
 
 -- name: ConsentRecorded :one
 SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id) AND "version" = sqlc.arg(version));

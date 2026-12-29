@@ -8,6 +8,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
+import '../../../core/profile/age_pause.dart';
 import '../../../core/profile/birth_date_rules.dart';
 import '../../../core/profile/providers.dart';
 import '../../../core/session/providers.dart';
@@ -67,7 +68,14 @@ class RegisterState {
 
 /// What [RegisterController.submit] did.
 enum RegisterSubmit {
-  /// The birth date is of someone under 13: nothing was sent (the field says why).
+  /// The birth date is of someone under 18 and not confirmed yet: nothing
+  /// was sent. The screen asks whether the date is right, without saying why,
+  /// and submits again with it confirmed.
+  confirmAge,
+
+  /// The confirmed birth date is of someone under 18, or one was confirmed on
+  /// this phone within [AgePause.length]: nothing was sent, and the screen
+  /// says who Lookly is for.
   tooYoung,
 
   /// The registration was sent: the session signs in, or the refusal is in
@@ -91,7 +99,7 @@ class _Form {
   const _Form({required this.email, required this.password, required this.birthDate, required this.legalVersion});
   final String email;
   final String password;
-  final DateTime? birthDate;
+  final DateTime birthDate;
   final String legalVersion;
 }
 
@@ -112,13 +120,13 @@ class RegisterController extends Notifier<RegisterState> {
 
   DateTime _now() => ref.read(emailCodeClockProvider)();
 
-  /// Whether [birthDate] is of someone under 13 today in Tashkent (the
+  /// Whether [birthDate] is of someone under 18 today in Tashkent (the
   /// server refuses it; nothing is sent).
-  bool _tooYoung(DateTime? birthDate) =>
-      birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()));
+  bool _tooYoung(DateTime birthDate) => !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()));
 
-  /// Registers with the version of the documents behind the screen's links,
-  /// unless [birthDate] is of someone under 13. While the owner's e-mail
+  /// Registers with the version of the documents behind the screen's links, unless [birthDate] is of someone
+  /// under 18: that date is asked about once ([RegisterSubmit.confirmAge]),
+  /// and confirmed ([ageConfirmed]) it starts the phone's pause. While the owner's e-mail
   /// code is on (`features.emailVerification`), a code is asked for
   /// instead and [RegisterSubmit.codeSent] opens the code screen, whose
   /// [verify] registers. [onGoingAhead] runs once the registration goes
@@ -129,13 +137,21 @@ class RegisterController extends Notifier<RegisterState> {
   Future<RegisterSubmit> submit({
     required String email,
     required String password,
-    DateTime? birthDate,
+    required DateTime birthDate,
+    bool ageConfirmed = false,
     VoidCallback? onGoingAhead,
   }) async {
     if (_submitting || _codeOpen) return RegisterSubmit.notSent;
-    if (_tooYoung(birthDate)) return RegisterSubmit.tooYoung;
     _submitting = true;
     try {
+      final pause = ref.read(agePauseProvider.notifier);
+      if (await pause.active()) return RegisterSubmit.tooYoung;
+      if (!ref.mounted) return RegisterSubmit.notSent;
+      if (_tooYoung(birthDate)) {
+        if (!ageConfirmed) return RegisterSubmit.confirmAge;
+        await pause.begin();
+        return RegisterSubmit.tooYoung;
+      }
       final outcome = await _submit(email: email, password: password, birthDate: birthDate, onGoingAhead: onGoingAhead);
       if (outcome == RegisterSubmit.codeSent) _codeOpen = true;
       return outcome;
@@ -147,7 +163,7 @@ class RegisterController extends Notifier<RegisterState> {
   Future<RegisterSubmit> _submit({
     required String email,
     required String password,
-    DateTime? birthDate,
+    required DateTime birthDate,
     VoidCallback? onGoingAhead,
   }) async {
     onGoingAhead?.call();

@@ -44,6 +44,7 @@ func mockAnalyzer(t *testing.T, pool *pgxpool.Pool) *vision.Analyzer {
 	return vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: client, Quotas: quota.New(pool, monitor, log), Pictures: imaging.NewProcessor(1), Monitor: monitor,
 		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Log: log,
+		Consented: func(context.Context, string) (bool, error) { return true, nil },
 	})
 }
 

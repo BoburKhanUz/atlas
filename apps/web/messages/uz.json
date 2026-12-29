@@ -134,7 +134,8 @@
       "loadFailed": "Ma’lumotlarni yuklab bo‘lmadi",
       "retry": "Qayta urinish",
       "noData": "Hozircha ma’lumot yo‘q",
-      "loading": "Yuklanmoqda…"
+      "loading": "Yuklanmoqda…",
+      "refreshing": "Yangilanmoqda…"
     },
     "signIn": {
       "title": "Admin panelga kirish",

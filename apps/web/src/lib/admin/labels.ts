@@ -99,7 +99,7 @@ export const USER_STATUS_LABELS = { active: 'Faol', blocked: 'Bloklangan' } as c
 export type UserStatus = keyof typeof USER_STATUS_LABELS
 
 /** The reasons of a block, in the dialog's order (AdminBlockRequest.reason). */
-export const BLOCK_REASON_LABELS = { spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', other: 'Boshqa' } as const
+export const BLOCK_REASON_LABELS = { spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', underage: '18 yoshga to‘lmagan', other: 'Boshqa' } as const
 export type BlockReason = keyof typeof BLOCK_REASON_LABELS
 
 /** The kind of client of a user's last session (ilova / veb). */

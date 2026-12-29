@@ -40,7 +40,9 @@ final mainScreens = <MainScreen>[
       await a.go(AtlasRoutes.premium);
     },
   ),
+  (name: 'consents', signedIn: true, open: (a) => a.go(AtlasRoutes.profileConsents)),
   (name: 'sign_in', signedIn: false, open: (a) => a.go(AtlasRoutes.login)),
+  (name: 'register', signedIn: false, open: (a) => a.go(AtlasRoutes.register)),
 ];
 
 Future<void> _colorOff(ScreensApp app, String location) async {

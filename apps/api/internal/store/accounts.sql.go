@@ -26,38 +26,6 @@ func (q *Queries) ConsentRecorded(ctx context.Context, arg ConsentRecordedParams
 	return exists, err
 }
 
-const consentVersions = `-- name: ConsentVersions :many
-SELECT "version" FROM "LegalConsent" WHERE "userId" = $1
- ORDER BY "acceptedAt" DESC, "id" DESC LIMIT $2
-`
-
-type ConsentVersionsParams struct {
-	UserID string
-	Limit  int32
-}
-
-// The versions of the legal texts the user accepted, the newest consents
-// first, at most "limit" of them.
-func (q *Queries) ConsentVersions(ctx context.Context, arg ConsentVersionsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, consentVersions, arg.UserID, arg.Limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var version string
-		if err := rows.Scan(&version); err != nil {
-			return nil, err
-		}
-		items = append(items, version)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const createLegalConsent = `-- name: CreateLegalConsent :exec
 INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "guardianConsent", "acceptedAt")
 VALUES ($1, $2, $3, $4, $5, atlas_now())
@@ -71,9 +39,10 @@ type CreateLegalConsentParams struct {
 	GuardianConsent bool
 }
 
-// ageConfirmed: the user confirmed being 18 or older (the installed apps'
-// box); guardianConsent: the box since 2026-12-03, which covers a minor's
-// parent or guardian. At least one of them is true (the request's rule).
+// ageConfirmed: the user accepted the texts as someone of 18 or older;
+// guardianConsent: the box of the apps released from 2026-12-03 to
+// 2026-12-28, which also covered a guardian's agreement. At least one of
+// them is true (the request's rule).
 func (q *Queries) CreateLegalConsent(ctx context.Context, arg CreateLegalConsentParams) error {
 	_, err := q.db.Exec(ctx, createLegalConsent,
 		arg.ID,

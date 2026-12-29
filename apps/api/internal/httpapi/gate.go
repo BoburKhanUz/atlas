@@ -19,6 +19,7 @@ import (
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
 	"lookly/internal/auth"
+	"lookly/internal/legal"
 	"lookly/internal/session"
 )
 
@@ -43,7 +44,9 @@ type Identity struct {
 //     (on the account deletion, 404 NOT_FOUND when the session is gone with
 //     its account: goneIsNotFound);
 //  4. unless the route is exempt: the user's consent to the legal texts must
-//     be current: 403 CONSENT_REQUIRED;
+//     be current, and the account an adult's: 403 CONSENT_REQUIRED;
+//     4b. for a route that sends the user's data to the AI service: both AI
+//     consents must be in force: 403 AI_CONSENT_REQUIRED;
 //  5. for a route with a body rule: the body is judged, and the generated
 //     decoder then reads its canonical form.
 //
@@ -57,7 +60,9 @@ type Gate struct {
 		Alive(ctx context.Context, sessionID, userID string) (bool, error)
 	}
 	Consent interface {
-		ConsentRequired(ctx context.Context, userID string) (bool, error)
+		// Standing: whether the account is held at the consent step, and
+		// whether the user's data may go to the AI service now.
+		Standing(ctx context.Context, userID string) (legal.Standing, error)
 	}
 	// Users says whether an account still exists (see goneIsNotFound) and
 	// whether it is blocked.
@@ -141,6 +146,11 @@ type routeRule struct {
 	// routes that let the user see who they are, review and accept the
 	// texts, or delete the account).
 	consentExempt bool
+	// ai: the route's work sends the user's data to the AI service, so it
+	// needs both AI consents (A1), asked before anything of the request is
+	// read. The outfit generation is not one: without them it answers with
+	// the engine's outfits and asks for no choice of the stylist.
+	ai bool
 	// bodyLimit and timeout replace DefaultBodyLimit and RequestTimeout for
 	// the route (zero: the defaults).
 	bodyLimit int64
@@ -200,6 +210,8 @@ var routes = map[string]routeRule{
 	"POST /api/v1/auth/password/reset-code": {access: public, body: PasswordResetCodeBody},
 	"GET /api/v1/legal":                     {access: public},
 	"POST /api/v1/legal/consent":            {consentExempt: true, body: LegalConsentBody},
+	"GET /api/v1/consents":                  {consentExempt: true},
+	"PUT /api/v1/consents/{kind}":           {consentExempt: true, body: ConsentChangeBody},
 	"DELETE /api/v1/account":                {consentExempt: true, goneIsNotFound: true},
 	"GET /api/v1/profile":                   {},
 	"PATCH /api/v1/profile":                 {body: ProfilePatchBody},
@@ -209,20 +221,20 @@ var routes = map[string]routeRule{
 	mediaRoute:                              {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
 
 	"GET /api/v1/wardrobe/items":               {query: WardrobeListQuery},
-	"POST /api/v1/wardrobe/items":              {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
+	"POST /api/v1/wardrobe/items":              {ai: true, request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
 	"GET /api/v1/wardrobe/items/{id}":          {itemID: true},
 	"GET /api/v1/wardrobe/stats":               {},
 	"PATCH /api/v1/wardrobe/items/{id}":        {itemID: true, body: WardrobePatchBody},
 	"DELETE /api/v1/wardrobe/items/{id}":       {itemID: true},
 	"GET /api/v1/wardrobe/uploads":             {},
-	"POST /api/v1/wardrobe/uploads/{id}/retry": {itemID: true},
+	"POST /api/v1/wardrobe/uploads/{id}/retry": {ai: true, itemID: true},
 
-	"POST /api/v1/purchase-checks":               {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
+	"POST /api/v1/purchase-checks":               {ai: true, request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
 	"GET /api/v1/purchase-checks":                {},
 	"GET /api/v1/purchase-checks/{id}":           {itemID: true},
 	"DELETE /api/v1/purchase-checks/{id}":        {itemID: true},
 	"PATCH /api/v1/purchase-checks/{id}":         {itemID: true, body: PurchaseCheckPatchBody},
-	"POST /api/v1/purchase-checks/{id}/retry":    {itemID: true},
+	"POST /api/v1/purchase-checks/{id}/retry":    {ai: true, itemID: true},
 	"POST /api/v1/purchase-checks/{id}/wardrobe": {itemID: true},
 
 	"GET /api/v1/weather/current":               {query: WeatherQuery},
@@ -235,14 +247,14 @@ var routes = map[string]routeRule{
 	"PATCH /api/v1/outfits/{id}":                {itemID: true, body: OutfitPatchBody},
 	"DELETE /api/v1/outfits/{id}":               {itemID: true},
 	"POST /api/v1/outfits/{id}/feedback":        {itemID: true, body: OutfitFeedbackBody},
-	"POST /api/v1/stylist/chat":                 {body: StylistChatBody},
+	"POST /api/v1/stylist/chat":                 {ai: true, body: StylistChatBody},
 	"GET /api/v1/calendar":                      {query: CalendarQuery},
 	"PUT /api/v1/calendar/{date}":               {day: true, body: CalendarDayBody},
 	"DELETE /api/v1/calendar/{date}":            {day: true},
 	"GET /api/v1/stylist/conversations":         {},
 	"GET /api/v1/stylist/conversations/{id}":    {itemID: true},
 	"POST /api/v1/stylist/messages/{id}/outfit": {itemID: true},
-	"POST /api/v1/stylist/messages/{id}/retry":  {itemID: true},
+	"POST /api/v1/stylist/messages/{id}/retry":  {ai: true, itemID: true},
 	"POST /api/v1/color-profile/analyze":        {request: FormHeaders, bodyLimit: UploadBodyLimit, timeout: SelfieTimeout},
 	"GET /api/v1/color-profile":                 {},
 	"DELETE /api/v1/color-profile":              {},
@@ -454,13 +466,16 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 				WriteError(w, r, apierr.New(apierr.Unauthorized))
 				return
 			case ok && rule.access == sessionRequired && !rule.consentExempt:
-				required, err := g.Consent.ConsentRequired(ctx, id.UserID)
-				if err != nil {
+				standing, err := g.Consent.Standing(ctx, id.UserID)
+				switch {
+				case err != nil:
 					WriteError(w, r, err)
 					return
-				}
-				if required {
+				case standing.ConsentRequired:
 					WriteError(w, r, apierr.New(apierr.ConsentRequired))
+					return
+				case rule.ai && !standing.AIAllowed:
+					WriteError(w, r, apierr.New(apierr.AiConsentRequired))
 					return
 				}
 			}

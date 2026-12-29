@@ -41,6 +41,9 @@ abstract final class AtlasRoutes {
   static const profileAbout = '/profile/about';
   static const profileStats = '/profile/stats';
 
+  /// The consents to AI processing and the transfer abroad (A1).
+  static const profileConsents = '/profile/consents';
+
   /// The Premium offer (B11): what Premium gives, the store's prices, the
   /// trial and the restore. Reached only while the owner's payments switch
   /// is on.

@@ -275,8 +275,8 @@ test.describe('admin users', () => {
 
     await page.getByRole('button', { name: 'Bloklash' }).click()
     const dialog = page.getByRole('dialog', { name: 'Foydalanuvchini bloklash' })
-    await expect(dialog.getByRole('radio')).toHaveCount(4)
-    await expect(dialog.getByRole('radiogroup', { name: 'Sabab' })).toContainText('SpamQoidabuzarlikXavfsizlikBoshqa')
+    await expect(dialog.getByRole('radio')).toHaveCount(5)
+    await expect(dialog.getByRole('radiogroup', { name: 'Sabab' })).toContainText('SpamQoidabuzarlikXavfsizlik18 yoshga to‘lmaganBoshqa')
     // the note is up to 500 characters
     const note = dialog.getByRole('textbox', { name: 'Izoh (ixtiyoriy)' })
     await note.fill('x'.repeat(510))

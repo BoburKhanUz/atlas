@@ -89,7 +89,7 @@ void main() {
             statusCode: 400,
             code: ApiErrorCode.validationError,
             fieldErrors: [
-              FieldError('guardianConsent', 'Vasiy roziligi kerak.'),
+              FieldError('ageConfirmed', 'Yoshingizni tasdiqlang.'),
               FieldError('acceptedLegalVersion', 'x'),
             ],
           ),
@@ -102,7 +102,7 @@ void main() {
           const ApiHttpFailure(
             statusCode: 400,
             code: ApiErrorCode.validationError,
-            fieldErrors: [FieldError('guardianConsent', 'Vasiy roziligi kerak.')],
+            fieldErrors: [FieldError('ageConfirmed', 'Yoshingizni tasdiqlang.')],
           ),
         ),
         isFalse,

@@ -31,12 +31,13 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 1. **O‘rnatish va belgi** (A01, A47). Ilovani o‘rnating va oching.
    Kutiladi: belgi binafsha fonda och rangli "L" va nomi "Lookly". Ochilishda
    ekran milt etmasdan logotip chiqadi, keyin kirish sahifasi ochiladi.
-2. **Ro‘yxatdan o‘tish** (A35). Yangi hisob oching. Ikkala belgini (maxfiylik siyosati;
-   foydalanish shartlari va 18+) qo‘ymasdan tugmani bosib ko‘ring.
-   Kutiladi: ikkala belgisiz hisob ochilmaydi. Hujjat havolasini ochib orqaga
+2. **Ro‘yxatdan o‘tish** (A35). Yangi hisob oching. Tug‘ilgan sanani tanlamasdan
+   va yagona belgini (shartlar, maxfiylik siyosati va 18+) qo‘ymasdan tugmani bosib ko‘ring.
+   Kutiladi: ikkalasisiz hisob ochilmaydi. Hujjat havolasini ochib orqaga
    qaytsangiz, yozganlaringiz o‘chmaydi.
 3. **Kamera** (A04, A05). Garderob → Qo‘shish → Kamera.
-   Kutiladi: kamera ruxsati aynan shu paytda so‘raladi. Rasm olinadi, yuklanadi va
+   Kutiladi: birinchi marta avval sun’iy intellekt uchun ikki rozilik so‘raladi, ikkala
+   belgini qo‘yib "Roziman"ni bosing. Kamera ruxsati shundan keyin so‘raladi. Rasm olinadi, yuklanadi va
    garderobda chiqadi. Boshqa safar ruxsatni rad eting: tushunarli xabar chiqadi,
    galereyadan qo‘shish baribir ishlaydi.
 4. **Galereya** (A06, A07). Qo‘shish → Galereya → rasm tanlang.

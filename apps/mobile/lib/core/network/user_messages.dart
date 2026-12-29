@@ -105,6 +105,7 @@ abstract final class UserMessages {
       ApiErrorCode.paymentUnavailable => _l.errorPaymentUnavailable,
       // The server's own text names the minimum (BA2's purchase check).
       ApiErrorCode.wardrobeTooSmall => null,
+      ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;
