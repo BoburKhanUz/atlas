@@ -157,9 +157,9 @@ func dayHit(r ratelimit.Rule, now time.Time, subject string) ratelimit.Hit {
 }
 
 // takeSMSLimits counts a request for a code to phone against the limits,
-// one rule after another so that a refusal names the limit reached; a
-// refused request is counted nowhere. It returns the hits to give back if
-// the send fails.
+// together (takeSteps); a refused request is counted nowhere, and its answer
+// names the limit reached. It returns the hits to give back if the send
+// fails.
 func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]ratelimit.Hit, error) {
 	now, err := store.New(s.pool).PhoneClock(ctx)
 	if err != nil {
@@ -182,27 +182,28 @@ type limitStep struct {
 	message i18n.Text
 }
 
-// takeSteps counts a request against its limits one after another, so
-// that a refusal names the limit reached; a refused request is counted
-// nowhere (the steps taken before are given back). It returns the hits
-// taken, for the caller to give back if the request then fails.
+// takeSteps counts a request against all its limits at once, or against
+// none, and answers with the first limit reached in the order of the steps.
+// At once, so that a refused request never holds a limit another client
+// needs (the 60 seconds between codes, a mailbox's or number's day), not
+// even until it could give it back. It returns the hits taken, for the
+// caller to give back if the request then fails.
 func (s *Service) takeSteps(ctx context.Context, steps []limitStep) ([]ratelimit.Hit, error) {
-	var taken []ratelimit.Hit
-	for _, step := range steps {
-		decision, err := s.limiter.Take(ctx, step.hit)
-		if err == nil && decision.Allowed {
-			taken = append(taken, step.hit)
-			continue
-		}
-		s.giveBack(ctx, taken)
-		if err != nil {
-			return nil, err
-		}
-		e := apierr.With(apierr.RateLimited, step.message)
-		e.RetryAfter = decision.RetryAfter
+	hits := make([]ratelimit.Hit, len(steps))
+	for i, step := range steps {
+		hits[i] = step.hit
+	}
+	decision, err := s.limiter.Take(ctx, hits...)
+	if err != nil {
+		return nil, err
+	}
+	if !decision.Allowed {
+		first := decision.Refused[0]
+		e := apierr.With(apierr.RateLimited, steps[first.Hit].message)
+		e.RetryAfter = first.RetryAfter
 		return nil, e
 	}
-	return taken, nil
+	return hits, nil
 }
 
 func (s *Service) giveBack(ctx context.Context, hits []ratelimit.Hit) {

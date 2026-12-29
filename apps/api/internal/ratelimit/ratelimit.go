@@ -52,6 +52,17 @@ type Decision struct {
 	// RetryAfter is how long until every limit that refused the attempt
 	// has a new window (zero when allowed).
 	RetryAfter time.Duration
+	// Refused are the limits that refused the attempt, in the order the
+	// attempt names them (none when allowed).
+	Refused []Refusal
+}
+
+// Refusal is a limit that was reached.
+type Refusal struct {
+	// Hit is the index of the refused hit among the attempt's.
+	Hit int
+	// RetryAfter is how long until this limit has a new window.
+	RetryAfter time.Duration
 }
 
 // Limiter counts attempts.
@@ -92,6 +103,8 @@ func (l *Limiter) bucket(h Hit) string {
 type keyed struct {
 	key string
 	hit Hit
+	// index is the hit's place among the attempt's.
+	index int
 }
 
 // ordered gives the hits' buckets in key order: every attempt locks its
@@ -99,7 +112,7 @@ type keyed struct {
 func (l *Limiter) ordered(hits []Hit) []keyed {
 	out := make([]keyed, len(hits))
 	for i, h := range hits {
-		out[i] = keyed{l.bucket(h), h}
+		out[i] = keyed{l.bucket(h), h, i}
 	}
 	slices.SortFunc(out, func(a, b keyed) int { return strings.Compare(a.key, b.key) })
 	return out
@@ -111,7 +124,7 @@ func (l *Limiter) ordered(hits []Hit) []keyed {
 // pass in a window. An error means the attempt could not be counted; the
 // caller must not let it through.
 func (l *Limiter) Take(ctx context.Context, hits ...Hit) (Decision, error) {
-	var wait time.Duration
+	var refused []Refusal
 	err := l.transaction(ctx, func(q *store.Queries) error {
 		for _, b := range l.ordered(hits) {
 			row, err := q.TakeRateLimit(ctx, store.TakeRateLimitParams{Key: b.key, WindowMs: b.hit.Rule.Window.Milliseconds()})
@@ -119,17 +132,22 @@ func (l *Limiter) Take(ctx context.Context, hits ...Hit) (Decision, error) {
 				return fmt.Errorf("count an attempt (%s): %w", b.hit.Rule.Name, err)
 			}
 			if int(row.Count) > b.hit.Rule.Limit {
-				wait = max(wait, row.ResetAt.Sub(row.Now))
+				refused = append(refused, Refusal{Hit: b.index, RetryAfter: row.ResetAt.Sub(row.Now)})
 			}
 		}
-		if wait > 0 {
+		if len(refused) > 0 {
 			return errRefused // roll back: a refused attempt is not counted
 		}
 		return nil
 	})
 	switch {
 	case err == errRefused:
-		return Decision{RetryAfter: wait}, nil
+		slices.SortFunc(refused, func(a, b Refusal) int { return a.Hit - b.Hit })
+		d := Decision{Refused: refused}
+		for _, r := range refused {
+			d.RetryAfter = max(d.RetryAfter, r.RetryAfter)
+		}
+		return d, nil
 	case err != nil:
 		return Decision{}, err
 	}

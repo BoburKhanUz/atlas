@@ -27,9 +27,11 @@ been the only implementation since B7.6.
   transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
   in id order by `session.LockUserFamilies`). A password change while signed in (B9,
   `docs/plan/B9-email.md`) does the same with the reason `password_change`, except for the
-  caller's own family, which stays signed in. The first sign-in with an e-mailed code to an
-  account whose address nobody had confirmed (AU, `docs/plan/AU-one-sign-in.md`) revokes
-  them all with the reason `email_confirmed`, before it makes its own. An admin's block (B8) does the same with the
+  caller's own family, which stays signed in. The first
+  confirmation of an address on an account whose address nobody had confirmed (AU,
+  `docs/plan/AU-one-sign-in.md`) ends them with the reason `email_confirmed`: a sign-in with an
+  e-mailed code ends all of them, before it makes its own; a confirmation in the profile
+  ends all but the caller's own. An admin's block (B8) does the same with the
   reason `blocked`, then locks the user row and sets the block mark
   (`internal/admin/user_actions.go`); a refresh that finds the mark revokes its
   family with that reason too, so a sign-in committed at the same moment as the

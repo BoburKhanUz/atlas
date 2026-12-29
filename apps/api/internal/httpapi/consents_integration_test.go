@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"lookly/internal/ai"
+	"lookly/internal/apierr"
 	"lookly/internal/httpapi"
 	"lookly/internal/legal"
 )
@@ -212,7 +213,7 @@ func TestAWithdrawalIsNeverHeldUp(t *testing.T) {
 	a.withdraw(m, legal.Kinds...)
 	a.is(a.do(consent(m, currentConsent)), http.StatusOK, "")
 
-	for i := range httpapi.GrantsPerUser.Limit - 1 { // one was counted above, refused by its step
+	for i := range httpapi.GrantsPerUser.Limit { // the one refused above recorded nothing: not counted
 		a.is(a.do(changeConsent(m, "ai_processing", true)), http.StatusOK, "")
 		if i%2 == 0 {
 			a.withdraw(m, legal.AIProcessing)
@@ -584,4 +585,27 @@ func TestAnAdminBlocksAnAccountAsAMinors(t *testing.T) {
 		t.Errorf("%d audit entries name the birth date", n)
 	}
 	a.is(a.do(getProfile(m)), http.StatusForbidden, "ACCOUNT_BLOCKED")
+}
+
+// A consent that could not be recorded is not counted against the account's
+// limit on giving: the app repeats a busy request by itself.
+func TestAConsentThatIsNotRecordedIsNotCounted(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{lockTimeout: 200 * time.Millisecond})
+	m := a.mobileRegister(nil)
+	both := map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": true, "aiProcessingConsent": true, "crossBorderConsent": true}
+	for range httpapi.GrantsPerUser.Limit - 2 {
+		a.is(a.do(changeConsent(m, "ai_processing", true)), http.StatusOK, "")
+	}
+	refresh := begin(t, a)
+	execIn(t, refresh, `SELECT 1 FROM "SessionFamily" WHERE id = $1 FOR UPDATE`, a.familyOf(m.refreshToken))
+	a.is(a.do(changeConsent(m, "ai_processing", true)), http.StatusServiceUnavailable, apierr.SessionBusy)
+	a.is(a.do(consent(m, both)), http.StatusServiceUnavailable, apierr.SessionBusy)
+	commit(t, refresh)
+	wrongDate := maps.Clone(both)
+	wrongDate["birthDate"] = "1970-01-01"
+	a.is(a.do(consent(m, wrongDate)), http.StatusBadRequest, apierr.ValidationError)
+
+	a.is(a.do(consent(m, both)), http.StatusOK, "") // the last two
+	a.is(a.do(changeConsent(m, "ai_processing", true)), http.StatusTooManyRequests, apierr.RateLimited)
 }

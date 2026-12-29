@@ -64,7 +64,8 @@ having an account:
    sends neither: it asks for both before the first AI function (owner decision,
    2026-12-29, after seeing the registration screen with three boxes). An account
    gives at most 30 consents in an hour, there and with `PUT`; over it a `POST` that gives
-   one is refused whole (429), and one that gives none still passes.
+   one is refused whole (429), and one that gives none still passes. A request that records
+   nothing (refused, or `SESSION_BUSY`) is not counted.
 3. A consent is given to the legal texts' current version and lapses with it, by the rule
    the acceptance of the texts follows (`legal.StillValid`).
 4. Without both AI consents the routes that send something to the AI service answer

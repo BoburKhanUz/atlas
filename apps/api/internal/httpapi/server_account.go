@@ -62,15 +62,13 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	// Each consent given counts against the account's limit on giving; over
 	// it nothing of the request is recorded, the acceptance included. Without
 	// a consent the request is never counted.
-	if given := accepted.Consents.Count(); given > 0 {
-		if err := s.takeGrants(ctx, id.UserID, given); err != nil {
-			return nil, err
-		}
-	}
+	err := s.withGrants(ctx, id.UserID, accepted.Consents.Count(), func() error {
+		return s.s.Legal.Accept(ctx, s.held(id), id.UserID, accepted)
+	})
 	onBirthDate := func(message i18n.Text) error {
 		return apierr.Validation(message, apierr.Detail{Path: "birthDate", Message: message})
 	}
-	switch err := s.s.Legal.Accept(ctx, s.held(id), id.UserID, accepted); {
+	switch {
 	case errors.Is(err, legal.ErrNoUser):
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)

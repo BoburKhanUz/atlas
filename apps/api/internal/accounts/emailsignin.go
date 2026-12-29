@@ -276,7 +276,7 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 	if out.blocked || row.Verified {
 		return out, nil // confirmed while this waited for the locks: an ordinary sign-in
 	}
-	if out.families, err = secureForOwner(ctx, tx, t, row.ID, ""); err != nil {
+	if out.families, err = secureForOwner(ctx, tx, t, row.ID, "", false); err != nil {
 		return emailSignIn{}, err
 	}
 	out.secured, out.user.Phone = true, nil
@@ -293,13 +293,18 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 // date were somebody's who may not be the owner: they are asked for again
 // (legal.StartOver). The caller holds the account's families and row. It
 // returns how many families ended.
-func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string) (int, error) {
+//
+// keepNumber: the code was sent to another address than the registered one
+// (VerifyEmailLink), which says nothing about whose the account is, while the
+// number was proven by SMS. It stays, or whoever knows the password could
+// lock the owner out of their own number.
+func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string, keepNumber bool) (int, error) {
 	q := store.New(tx)
 	families, _, err := session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonEmailConfirmed)
 	if err != nil {
 		return 0, err
 	}
-	if err := q.ConfirmEmailTakeover(ctx, userID); err != nil {
+	if err := q.ConfirmEmailTakeover(ctx, store.ConfirmEmailTakeoverParams{ID: userID, KeepNumber: keepNumber}); err != nil {
 		return 0, fmt.Errorf("confirm the address: %w", err)
 	}
 	if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
@@ -340,7 +345,8 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // when a number is linked; a reset link or code sent to a replaced address
 // stops working. When the account had an address nobody had confirmed, this
 // is its first confirmation, and the account is made the caller's alone, as
-// at a sign-in (secureForOwner); the caller's session stays. sessionID is the
+// at a sign-in (secureForOwner); the caller's session stays, and so does the
+// number when the address is another than the registered one. sessionID is the
 // caller's session: one that ended since the gate let the request in links
 // nothing.
 func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
@@ -405,7 +411,7 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		}
 		if user.Email != nil && !user.Verified {
 			secured = true
-			families, err = secureForOwner(ctx, tx, t, userID, caller)
+			families, err = secureForOwner(ctx, tx, t, userID, caller, *user.Email != email)
 			return err
 		}
 		if user.Email == nil || *user.Email == email {

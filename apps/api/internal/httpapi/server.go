@@ -125,6 +125,7 @@ type Services struct {
 // AttemptLimiter counts attempts (ratelimit.Limiter).
 type AttemptLimiter interface {
 	Take(ctx context.Context, hits ...ratelimit.Hit) (ratelimit.Decision, error)
+	Refund(ctx context.Context, hits ...ratelimit.Hit) error
 }
 
 // Server implements the generated contract interface. Each method decodes
