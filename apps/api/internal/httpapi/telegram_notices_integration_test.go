@@ -301,14 +301,18 @@ func TestTheEndOfPremiumIsToldInTheDay(t *testing.T) {
 	w.at(11*time.Hour - time.Millisecond) // 20:59
 	late := w.linked(925)
 	w.grant(late, "late", "click", "production", "active", 2*day, false, "")
+	turned := w.linked(926)
+	w.grant(turned, "turned", "google_play", "production", "active", 2*day, false, "")
 	w.at(11 * time.Hour)
 	w.want("at 21:00", 925, 0)
 	if s := w.state(late.id, "premium-end:"); s != "waiting" {
 		t.Errorf("in the night it is %q", s)
 	}
+	w.exec(`UPDATE "Subscription" SET "autoRenew" = true WHERE id = 'turned'`)
 	w.grant(late, "late2", "click", "production", "active", 32*day, false, "")
 	w.at(23 * time.Hour)
 	w.want("paid in the night", 925, 0)
+	w.want("renewal turned on in the night", 926, 0)
 	if s := w.state(late.id, "premium-end:"); s != "dropped" {
 		t.Errorf("paid in the night: %q", s)
 	}
@@ -630,6 +634,32 @@ func TestHowTelegramAnswersANotification(t *testing.T) {
 	w.noSecrets()
 	if strings.Contains(w.logs(), "97000000") {
 		t.Error("a Telegram id is in the logs")
+	}
+}
+
+// Told to wait, the run ends: the many that are due do not all ask.
+func TestTooManyRequestsEndTheRun(t *testing.T) {
+	t.Parallel()
+	w := newNoticeWorld(t)
+	w.at(0)
+	const n = 30
+	for i := range n {
+		p := w.linked(1100 + i)
+		w.at(time.Second)
+		w.signsIn(p, fmt.Sprintf("many-%d", i))
+		w.at(0)
+	}
+	w.at(time.Minute)
+	w.fake.set(func() {
+		w.fake.fail["sendMessage"] = `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 30","parameters":{"retry_after":30}}`
+	})
+	before := len(w.fake.called())
+	w.run()
+	if asked := len(w.fake.called()) - before; asked == 0 || asked > 6 {
+		t.Errorf("Telegram was asked %d times", asked)
+	}
+	if waiting := query[int](w.api, `SELECT count(*)::int FROM "TelegramNotice" WHERE state = 'waiting'`); waiting != n {
+		t.Errorf("%d of %d wait", waiting, n)
 	}
 }
 
