@@ -389,8 +389,8 @@ func jsonText(list []string) string {
 
 func ptr[T any](v T) *T { return &v }
 
-// text is a nullable column read as found by its e-mail: such an account
-// always has its e-mail and password (the schema's check, B9).
+// text is a nullable column, "" for none: an account found by its e-mail may
+// have no password (one made by an e-mailed code, AU).
 func text(v *string) string {
 	if v == nil {
 		return ""

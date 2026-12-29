@@ -19,8 +19,8 @@ import 'app_harness.dart';
 import 'wardrobe_fixtures.dart';
 
 /// The add flow (the owner's mockup `design/m5-add-item.png`) with the app's
-/// real font, on a common phone and a small one, at text 1.0 and the app's
-/// cap of 1.6: every step whole, its buttons 48 pt, its last button reachable.
+/// real font, on a common phone and a small one, at text 1.0 and
+/// 1.6: every step whole, its buttons 48 pt, its last button reachable.
 void main() {
   setUpAll(loadAppFonts);
 

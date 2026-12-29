@@ -39,8 +39,8 @@ void main() {
     testWidgets('no stored session → sign-in screen', (tester) async {
       final h = SessionHarness();
       final router = await pumpWithSession(tester, h);
-      expect(location(router), AtlasRoutes.login);
-      expect(find.byKey(const Key('login.submit')), findsOneWidget);
+      expect(location(router), AtlasRoutes.emailSignIn);
+      expect(find.byKey(const Key('email.submit')), findsOneWidget);
       expect(find.byType(LooklyTabBar), findsNothing);
     });
 
@@ -62,77 +62,46 @@ void main() {
       expect(find.byType(SplashScreen), findsNothing);
     });
 
-    testWidgets('sign in → Home; empty fields are rejected before any request', (tester) async {
+    testWidgets('sign in → Home; an empty address is refused before any request', (tester) async {
       final h = SessionHarness();
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
+      h.backend.script(P.emailCode, [JsonReply(200, emailCodeJson('a@test.local'))]);
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
       final router = await pumpWithSession(tester, h);
 
-      await tester.ensureVisible(find.byKey(const Key('login.submit')));
-      await tester.tap(find.byKey(const Key('login.submit')));
+      // Until its effect: the answer comes outside the test's fake time.
+      Future<void> submit(String key, bool Function() done) async {
+        await tester.ensureVisible(find.byKey(Key(key)));
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(Key(key)));
+          await waitFor(done);
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await tester.ensureVisible(find.byKey(const Key('email.submit')));
+      await tester.tap(find.byKey(const Key('email.submit')));
       await tester.pumpAndSettle();
       expect(find.text('Emailni kiriting'), findsOneWidget);
-      expect(h.backend.calls(P.login), 0);
+      expect(h.backend.calls(P.emailCode), 0);
 
-      await tester.enterText(find.byKey(const Key('login.email')), 'a@test.local');
-      await tester.enterText(find.byKey(const Key('login.password')), 'secret-pw');
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const Key('login.submit')));
-        await waitFor(() => h.backend.calls(P.login) == 1 && h.session.state is! Authenticating);
-      });
-      await tester.pumpAndSettle();
-      expect(h.backend.calls(P.login), 1);
+      await tester.enterText(find.byKey(const Key('email.address')), 'a@test.local');
+      await submit('email.submit', () => location(router) == AtlasRoutes.emailSignInCode);
+      expect(location(router), AtlasRoutes.emailSignInCode);
+      await tester.enterText(find.byKey(const Key('code.field')), '123456');
+      await submit('code.submit', () => h.session.state is Authenticated);
       expect(location(router), AtlasRoutes.home);
       expect(find.byType(LooklyTabBar), findsOneWidget);
     });
 
-    testWidgets('wrong password: message on the sign-in screen, still signed out', (tester) async {
-      final h = SessionHarness();
-      h.backend.script(P.login, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
-      final router = await pumpWithSession(tester, h);
-      await tester.enterText(find.byKey(const Key('login.email')), 'a@test.local');
-      await tester.enterText(find.byKey(const Key('login.password')), 'wrong');
-      await tester.ensureVisible(find.byKey(const Key('login.submit')));
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const Key('login.submit')));
-        await waitFor(() => h.backend.calls(P.login) == 1 && h.session.state is! Authenticating);
+    for (final gone in ['/login', '/register', '/register/code', '/forgot-password', '/forgot-password/code']) {
+      testWidgets('an address of the old password screens ($gone) opens the sign-in', (tester) async {
+        final h = SessionHarness();
+        final router = await pumpWithSession(tester, h);
+        router.go(gone);
+        await tester.pumpAndSettle();
+        expect(location(router), AtlasRoutes.emailSignIn);
       });
-      await tester.pumpAndSettle();
-      expect(find.text('Email yoki parol noto‘g‘ri.'), findsOneWidget);
-      expect(location(router), AtlasRoutes.login);
-    });
-
-    testWidgets('the password can be shown and hidden again', (tester) async {
-      final h = SessionHarness();
-      await pumpWithSession(tester, h);
-      EditableText field() => tester.widget<EditableText>(
-        find.descendant(of: find.byKey(const Key('login.password')), matching: find.byType(EditableText)),
-      );
-      final toggle = find.descendant(
-        of: find.byKey(const Key('login.password')),
-        matching: find.byKey(const Key('password.visibility')),
-      );
-      expect(field().obscureText, isTrue);
-      await tester.tap(toggle);
-      await tester.pump();
-      expect(field().obscureText, isFalse);
-      expect(find.byTooltip('Parolni yashirish'), findsOneWidget);
-      await tester.tap(toggle);
-      await tester.pump();
-      expect(field().obscureText, isTrue);
-    });
-
-    testWidgets('register link and back', (tester) async {
-      final h = SessionHarness();
-      final router = await pumpWithSession(tester, h);
-      await tester.ensureVisible(find.byKey(const Key('login.toRegister')));
-      await tester.tap(find.byKey(const Key('login.toRegister')));
-      await tester.pumpAndSettle();
-      expect(location(router), AtlasRoutes.register);
-      await tester.ensureVisible(find.byKey(const Key('register.toLogin')));
-      await tester.tap(find.byKey(const Key('register.toLogin')));
-      await tester.pumpAndSettle();
-      expect(location(router), AtlasRoutes.login);
-    });
+    }
 
     testWidgets('REFRESH_REUSED while signed in → sign-in with an explanation, no loop', (tester) async {
       final h = SessionHarness(stored: pair(1));
@@ -144,12 +113,12 @@ void main() {
       await tester.runAsync(h.tryMe);
       await tester.pumpAndSettle();
 
-      expect(location(router), AtlasRoutes.login);
+      expect(location(router), AtlasRoutes.emailSignIn);
       expect(find.text('Xavfsizlik uchun sessiya yakunlandi. Iltimos, qayta kiring.'), findsOneWidget);
       // Settled: no further refresh, no bouncing between routes.
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      expect(location(router), AtlasRoutes.login);
+      expect(location(router), AtlasRoutes.emailSignIn);
       expect(h.backend.calls(P.refresh), 1);
       expect(h.backend.calls(P.logout), 0);
     });
@@ -195,7 +164,7 @@ void main() {
         await waitFor(() => h.session.state is Unauthenticated);
       });
       await tester.pumpAndSettle();
-      expect(location(router), AtlasRoutes.login);
+      expect(location(router), AtlasRoutes.emailSignIn);
       expect(h.kv.values.containsKey('atlas.session.v1'), isFalse, reason: 'tokens gone');
       expect(h.backend.calls(P.logout), 1);
     });
@@ -232,7 +201,7 @@ void main() {
       final router = await pumpWithSession(tester, h);
       router.go('/bunday-sahifa-yoq');
       await tester.pumpAndSettle();
-      expect(location(router), AtlasRoutes.login);
+      expect(location(router), AtlasRoutes.emailSignIn);
       expect(find.textContaining('GoException'), findsNothing);
     });
   });

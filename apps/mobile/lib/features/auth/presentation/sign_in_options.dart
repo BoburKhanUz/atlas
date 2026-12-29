@@ -9,9 +9,9 @@ import '../../../core/legal/legal_document_kind.dart';
 /// "—— yoki ——" between the two ways to sign in (the owner's mockup
 /// `design/m8-phone-sign-in.jpg`).
 class SignInOrDivider extends StatelessWidget {
-  const SignInOrDivider({super.key, this.inset = 0});
+  const SignInOrDivider({super.key, required this.inset});
 
-  /// How far each line stops short of the edge (the phone sign-in's mockup).
+  /// How far each line stops short of the edge.
   final double inset;
 
   @override
@@ -34,22 +34,24 @@ class SignInOrDivider extends StatelessWidget {
 }
 
 /// "Davom etib, Foydalanish shartlari va Maxfiylik siyosatiga rozilik
-/// bildirasiz." under the phone sign-in, both documents as links ([onOpen]).
+/// bildirasiz." under the sign-in, both documents as links ([onOpen]).
 /// It informs: a new account still accepts the texts on the consent screen,
 /// which records the version (docs/plan/M8.md, Decisions). The links are
 /// spans of one text, so it wraps like a sentence and each is read as a link.
-class PhoneSignInLegalLine extends StatefulWidget {
-  const PhoneSignInLegalLine({super.key, required this.onOpen});
+class SignInLegalLine extends StatefulWidget {
+  const SignInLegalLine({super.key, required this.onOpen});
 
-  final ValueChanged<LegalDocumentKind> onOpen;
+  /// Null while the links do nothing: a code is being asked for, and its
+  /// answer would close the document under the reader.
+  final ValueChanged<LegalDocumentKind>? onOpen;
 
   @override
-  State<PhoneSignInLegalLine> createState() => _PhoneSignInLegalLineState();
+  State<SignInLegalLine> createState() => _SignInLegalLineState();
 }
 
-class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
+class _SignInLegalLineState extends State<SignInLegalLine> {
   late final _taps = {
-    for (final kind in LegalDocumentKind.values) kind: TapGestureRecognizer()..onTap = () => widget.onOpen(kind),
+    for (final kind in LegalDocumentKind.values) kind: TapGestureRecognizer()..onTap = () => widget.onOpen?.call(kind),
   };
 
   @override
@@ -65,7 +67,7 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.signInQuiet, fontSize: 12.75);
     TextSpan link(LegalDocumentKind kind) => TextSpan(
       text: kind.link,
-      recognizer: _taps[kind],
+      recognizer: widget.onOpen == null ? null : _taps[kind],
       style: style?.copyWith(
         color: context.palette.accent,
         fontWeight: FontWeight.w600,

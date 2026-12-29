@@ -74,6 +74,12 @@ UPDATE "Session" SET "successorTokenEnc" = NULL WHERE "familyId" = $1 AND "succe
 -- locks first, as a refresh takes its family's lock first.
 SELECT "id" FROM "SessionFamily" WHERE "userId" = $1 ORDER BY "id" FOR UPDATE;
 
+-- name: SharePhoneForSignIn :one
+-- The account's number, held FOR SHARE while a sign-in by its SMS code
+-- makes its family: the number may have been taken off the account since
+-- the code was checked (ConfirmEmailTakeover, another number linked).
+SELECT "phone" FROM "User" WHERE "id" = $1 FOR SHARE;
+
 -- name: LockPasswordForSignIn :one
 -- The account's password hash, held FOR SHARE while a sign-in makes its
 -- family: a password change or reset (which locks the row FOR NO KEY

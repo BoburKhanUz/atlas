@@ -69,7 +69,6 @@ class ProfileScreen extends ConsumerWidget {
       p?.preferredStyles.isNotEmpty ?? false,
       p?.favoriteColors.isNotEmpty ?? false,
     ];
-    final smsOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
     final language = ref.watch(appLanguageProvider).nameIn(context.l10n);
     void edit() => context.push(AtlasRoutes.profileEdit);
     Widget boxed(Widget child) => SliverPadding(
@@ -186,41 +185,17 @@ class ProfileScreen extends ConsumerWidget {
                   onPressed: edit,
                 ),
                 const SizedBox(height: AtlasSpacing.md),
-                // The number of an e-mail account (a phone-only account has
-                // it on the card above); without one, linking it while the
-                // owner's SMS switch is on.
-                if (p.phone case final phone? when p.email != null) ...[
-                  _LinkedPhoneCard(phone),
-                  const SizedBox(height: AtlasCards.gap),
-                ],
-                // The account's sign-in: linking a number, and changing the
-                // password of an account with an e-mail (every such account
-                // has one; a phone-only account has none to change, B9).
-                if ((p.phone == null && smsOn) || p.email != null) ...[
-                  LooklyCard(
-                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                    child: Column(
-                      children: [
-                        if (p.phone == null && smsOn)
-                          LooklySettingsRow(
-                            key: const Key('profile.linkPhone'),
-                            glyph: LucideGlyph.smartphone,
-                            label: context.l10n.profileLinkPhone,
-                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
-                          ),
-                        if (p.email != null)
-                          LooklySettingsRow(
-                            key: const Key('profile.password'),
-                            glyph: LucideGlyph.lock,
-                            label: context.l10n.profileChangePassword,
-                            divider: p.phone == null && smsOn,
-                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePassword),
-                          ),
-                      ],
-                    ),
+                // The account's phone number and e-mail address (AU).
+                LooklyCard(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  child: LooklySettingsRow(
+                    key: const Key('profile.signInMethods'),
+                    glyph: LucideGlyph.lock,
+                    label: context.l10n.signInMethodsTitle,
+                    onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileSignInMethods),
                   ),
-                  const SizedBox(height: AtlasCards.gap),
-                ],
+                ),
+                const SizedBox(height: AtlasCards.gap),
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: LooklySettingsRow(
@@ -386,48 +361,6 @@ class _ProfileHeader extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The phone number linked to an e-mail account, grouped
-/// (`+998 90 123 45 67`).
-class _LinkedPhoneCard extends StatelessWidget {
-  const _LinkedPhoneCard(this.phone);
-  final String phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final number = formatUzPhone(phone);
-    return LooklyCard(
-      key: const Key('profile.linkedPhone'),
-      child: Semantics(
-        container: true,
-        label: context.l10n.profilePhoneLabel(number),
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            LucideIcon(LucideGlyph.smartphone, color: context.palette.accent),
-            const SizedBox(width: AtlasSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.profilePhone,
-                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                  ),
-                  Text(
-                    number,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

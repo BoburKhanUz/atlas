@@ -930,14 +930,14 @@ void main() {
           p.h.backend.script(P.logout, [
             JsonReply(200, {'ok': true}),
           ]);
-          p.h.backend.script(P.login, [
+          p.h.backend.script(P.emailVerify, [
             JsonReply(200, {
               ...pairJson(2),
               'user': {...sessionUserJson(), 'id': 'u2'},
             }),
           ]);
           await p.h.session.logout();
-          await p.h.session.login(email: 'b@test.local', password: 'password123');
+          await p.h.session.signInWithEmail(email: 'b@test.local', code: '123456');
           for (var i = 0; i < 20 && p.c.read(colorProfileProvider).current is! Analysed; i++) {
             await pumpEventQueue();
           }

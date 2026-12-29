@@ -60,6 +60,10 @@ lib/src/model/conversation_response_conversation.dart
 lib/src/model/correction_log_entry.dart
 lib/src/model/date.dart
 lib/src/model/email_code_response.dart
+lib/src/model/email_link_response.dart
+lib/src/model/email_link_verify_request.dart
+lib/src/model/email_sign_in_code_request.dart
+lib/src/model/email_verify_request.dart
 lib/src/model/entitlement_source.dart
 lib/src/model/error_response.dart
 lib/src/model/error_response_details_inner.dart

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -402,5 +403,28 @@ func TestABusyBucketIsAnErrorNotAPass(t *testing.T) {
 	}
 	if got := w.counts(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("counts %v", got)
+	}
+}
+
+// A refusal names every limit that was reached, in the attempt's order and
+// each with its own wait, whatever order the buckets are locked in.
+func TestARefusalNamesTheLimitsReached(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.clock(0)
+	short := ratelimit.Rule{Name: "test:short", Limit: 1, Window: time.Minute}
+	long := ratelimit.Rule{Name: "test:long", Limit: 1, Window: time.Hour}
+	free := ratelimit.Rule{Name: "test:free", Limit: 9, Window: time.Hour}
+	for i := range 8 { // other keys, so other lock orders
+		s := string(rune('a' + i))
+		w.take(long.For(s), short.For(s))
+		got := w.take(free.For(s), long.For(s), short.For(s))
+		want := []ratelimit.Refusal{{Hit: 1, RetryAfter: time.Hour}, {Hit: 2, RetryAfter: time.Minute}}
+		if got.Allowed || got.RetryAfter != time.Hour || !slices.Equal(got.Refused, want) {
+			t.Errorf("subject %s: %+v, want %+v", s, got, want)
+		}
+	}
+	if got := w.take(free.For("z")); !got.Allowed || len(got.Refused) != 0 {
+		t.Errorf("a free limit: %+v", got)
 	}
 }

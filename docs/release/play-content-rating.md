@@ -7,8 +7,9 @@
 > where the form asks something not listed here, **egasi tekshirsin**.
 
 The age rule the answers must agree with (owner decision 2026-12-28,
-`docs/plan/A1-adults-and-consents.md`): **18 and older**; younger refused at registration by
-the required birth date. The terms and the privacy policy
+`docs/plan/A1-adults-and-consents.md`): **18 and older**; younger refused by the required birth
+date of the step every new account passes before it can use the app (there is no separate
+registration page, `docs/plan/AU-one-sign-in.md`). The terms and the privacy policy
 (`apps/api/internal/legal/documents.json`) still say 13 with a guardian's consent: the
 lawyer's approved text replaces them before anything is submitted.
 
@@ -71,4 +72,5 @@ audience" below and in the terms.
 - **Change the answers when:** subscriptions ship (digital purchases: Yes); any feature
   lets users see each other's content; ads are ever added.
 - The demo account for reviewers (`lookly demo-seed`) should show ordinary clothing
-  only, so reviewers see what the rating describes.
+  only, so reviewers see what the rating describes. They cannot sign in to it yet: an open
+  release blocker (`mobile-release-readiness.md`).

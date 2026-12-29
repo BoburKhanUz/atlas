@@ -649,7 +649,7 @@ func TestLinkingANumberFromTheProfile(t *testing.T) {
 	before := box.count()
 	own := link(m.accessToken, testPhone)
 	a.is(own, http.StatusBadRequest, apierr.ValidationError)
-	if own.body["error"] != "Bu raqam hisobingizga allaqachon bog‘langan." || detailPaths(own)[0] != "phone" || box.count() != before {
+	if own.body["error"] != "Bu raqam hisobingizga allaqachon ulangan." || detailPaths(own)[0] != "phone" || box.count() != before {
 		t.Errorf("its own number: %s", own.raw)
 	}
 

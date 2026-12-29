@@ -7,34 +7,75 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
-const askRegisterCode = `-- name: AskRegisterCode :one
+const askEmailCode = `-- name: AskEmailCode :one
 
 INSERT INTO "EmailCode" AS c ("id", "purpose", "email", "userId", "codeHash", "attempts", "expiresAt", "ip")
-VALUES ($1, 'register', $2, NULL, NULL, 0, atlas_now(), $3)
-ON CONFLICT ("purpose", "email") DO UPDATE
+VALUES ($1, $2, $3, NULL, NULL, 0, atlas_now(), $4)
+ON CONFLICT ("purpose", "email") WHERE "purpose" <> 'link' DO UPDATE
    SET "ip" = EXCLUDED."ip", "expiresAt" = GREATEST(c."expiresAt", atlas_now())
 RETURNING c."id"
 `
 
-type AskRegisterCodeParams struct {
-	ID    string
-	Email string
-	Ip    *string
+type AskEmailCodeParams struct {
+	ID      string
+	Purpose string
+	Email   string
+	Ip      *string
 }
 
-// The e-mail codes (B9, docs/plan/B9-email.md): registration and the
-// password reset by code. Only a keyed hash of a code is stored, by the job
-// that mails it. Times are on the database clock (atlas_now(), UTC), as the
+// The e-mail codes: registration and the password reset by code (B9,
+// docs/plan/B9-email.md), sign-in and the linking of an address (AU,
+// docs/plan/AU-one-sign-in.md). Only a keyed hash of a code is stored, by
+// the job that mails it. One row per address and purpose, except link codes:
+// one per account (the unique indexes' conditions, named by the upserts). Times are on the database clock (atlas_now(), UTC), as the
 // rate limiter's.
-// The address's registration code row, made when there is none, for the
-// job to put a code in (and keep the one there until then): its id is the
+// The address's code row of a purpose without an account (register or
+// sign_in), made when there is none, for the job to put a code in (and keep the one there until then): its id is the
 // job's argument, so the address is never in the queue. A new row has no
 // code yet ("expiresAt" now: nothing works); an existing one keeps its code
 // and gets the asking address.
-func (q *Queries) AskRegisterCode(ctx context.Context, arg AskRegisterCodeParams) (string, error) {
-	row := q.db.QueryRow(ctx, askRegisterCode, arg.ID, arg.Email, arg.Ip)
+func (q *Queries) AskEmailCode(ctx context.Context, arg AskEmailCodeParams) (string, error) {
+	row := q.db.QueryRow(ctx, askEmailCode,
+		arg.ID,
+		arg.Purpose,
+		arg.Email,
+		arg.Ip,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const askLinkEmailCode = `-- name: AskLinkEmailCode :one
+INSERT INTO "EmailCode" AS c ("id", "purpose", "email", "userId", "codeHash", "attempts", "expiresAt", "ip")
+VALUES ($1, 'link', $2, $3::text, NULL, 0, atlas_now(), $4)
+ON CONFLICT ("userId") WHERE "purpose" = 'link' DO UPDATE
+   SET "codeHash" = CASE WHEN c."email" = EXCLUDED."email" THEN c."codeHash" END,
+       "attempts" = CASE WHEN c."email" = EXCLUDED."email" THEN c."attempts" ELSE 0 END,
+       "email" = EXCLUDED."email", "ip" = EXCLUDED."ip", "expiresAt" = GREATEST(c."expiresAt", atlas_now())
+RETURNING c."id"
+`
+
+type AskLinkEmailCodeParams struct {
+	ID     string
+	Email  string
+	UserID string
+	Ip     *string
+}
+
+// The account's link code row, made when there is none, for the job to put
+// a code in, as AskEmailCode. Asking for another address than the row's
+// ends the code there: it was mailed to the earlier address.
+func (q *Queries) AskLinkEmailCode(ctx context.Context, arg AskLinkEmailCodeParams) (string, error) {
+	row := q.db.QueryRow(ctx, askLinkEmailCode,
+		arg.ID,
+		arg.Email,
+		arg.UserID,
+		arg.Ip,
+	)
 	var id string
 	err := row.Scan(&id)
 	return id, err
@@ -55,6 +96,26 @@ func (q *Queries) ClearUnsentEmailCode(ctx context.Context, arg ClearUnsentEmail
 	return err
 }
 
+const confirmEmailTakeover = `-- name: ConfirmEmailTakeover :exec
+UPDATE "User" SET "emailVerifiedAt" = atlas_now(), "passwordHash" = NULL, "updatedAt" = atlas_now(),
+       "phone" = CASE WHEN $1::boolean THEN "phone" END
+ WHERE "id" = $2
+`
+
+type ConfirmEmailTakeoverParams struct {
+	KeepNumber bool
+	ID         string
+}
+
+// The first confirmation of an account's address, by a sign-in or in the
+// profile: whoever made the account may not have been the one who confirms,
+// so what else could sign in to it goes (docs/architecture/sessions.md); the
+// number stays when another address than the registered one is confirmed.
+func (q *Queries) ConfirmEmailTakeover(ctx context.Context, arg ConfirmEmailTakeoverParams) error {
+	_, err := q.db.Exec(ctx, confirmEmailTakeover, arg.KeepNumber, arg.ID)
+	return err
+}
+
 const countEmailCodeTry = `-- name: CountEmailCodeTry :one
 UPDATE "EmailCode" SET "attempts" = "attempts" + 1 WHERE "id" = $1 RETURNING "attempts"
 `
@@ -67,12 +128,41 @@ func (q *Queries) CountEmailCodeTry(ctx context.Context, id string) (int32, erro
 	return attempts, err
 }
 
+const createEmailUser = `-- name: CreateEmailUser :exec
+INSERT INTO "User" ("id", "email", "emailVerifiedAt", "createdAt", "updatedAt")
+VALUES ($1, $2::text, atlas_now(), atlas_now(), atlas_now())
+`
+
+type CreateEmailUserParams struct {
+	ID    string
+	Email string
+}
+
+// An account made by e-mail sign-in: a confirmed address, no password, no
+// number, no name.
+func (q *Queries) CreateEmailUser(ctx context.Context, arg CreateEmailUserParams) error {
+	_, err := q.db.Exec(ctx, createEmailUser, arg.ID, arg.Email)
+	return err
+}
+
 const deleteEmailCode = `-- name: DeleteEmailCode :exec
 DELETE FROM "EmailCode" WHERE "id" = $1
 `
 
 func (q *Queries) DeleteEmailCode(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, deleteEmailCode, id)
+	return err
+}
+
+const deleteLinkCodesOfUser = `-- name: DeleteLinkCodesOfUser :exec
+WITH phones AS (DELETE FROM "PhoneCode" WHERE "purpose" = 'link' AND "userId" = $1::text)
+DELETE FROM "EmailCode" WHERE "purpose" = 'link' AND "userId" = $1::text
+`
+
+// The account's unused link codes, of an address and of a number: whoever
+// asked for them is signed out for good (see ConfirmEmailTakeover).
+func (q *Queries) DeleteLinkCodesOfUser(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, deleteLinkCodesOfUser, userID)
 	return err
 }
 
@@ -85,12 +175,47 @@ func (q *Queries) DeleteResetCodesOfUser(ctx context.Context, userID string) err
 	return err
 }
 
+const emailSignInUser = `-- name: EmailSignInUser :one
+SELECT "id", ("emailVerifiedAt" IS NOT NULL)::boolean AS verified FROM "User" WHERE "email" = $1::text
+`
+
+type EmailSignInUserRow struct {
+	ID       string
+	Verified bool
+}
+
+// The account of an address a right sign-in code was given for. No lock:
+// it only tells which locks the sign-in takes next.
+func (q *Queries) EmailSignInUser(ctx context.Context, email string) (EmailSignInUserRow, error) {
+	row := q.db.QueryRow(ctx, emailSignInUser, email)
+	var i EmailSignInUserRow
+	err := row.Scan(&i.ID, &i.Verified)
+	return i, err
+}
+
 const emailTaken = `-- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM "User" WHERE "email" = $1::text) AS taken
 `
 
 func (q *Queries) EmailTaken(ctx context.Context, email string) (bool, error) {
 	row := q.db.QueryRow(ctx, emailTaken, email)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
+const emailTakenByOther = `-- name: EmailTakenByOther :one
+SELECT EXISTS (SELECT 1 FROM "User" WHERE "email" = $1::text AND "id" <> $2) AS taken
+`
+
+type EmailTakenByOtherParams struct {
+	Email  string
+	UserID string
+}
+
+// Whether another account has the address.
+func (q *Queries) EmailTakenByOther(ctx context.Context, arg EmailTakenByOtherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, emailTakenByOther, arg.Email, arg.UserID)
 	var taken bool
 	err := row.Scan(&taken)
 	return taken, err
@@ -142,6 +267,66 @@ func (q *Queries) LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (L
 	return i, err
 }
 
+const lockEmailUser = `-- name: LockEmailUser :one
+SELECT "id", "email", "phone", "name", "blockedAt", ("emailVerifiedAt" IS NOT NULL)::boolean AS verified
+  FROM "User" WHERE "id" = $1 FOR UPDATE
+`
+
+type LockEmailUserRow struct {
+	ID        string
+	Email     *string
+	Phone     *string
+	Name      *string
+	BlockedAt *time.Time
+	Verified  bool
+}
+
+// The account's row for a transaction that changes its e-mail or number.
+// FOR UPDATE, as LockPhoneLinkUser and for its reason: both are unique
+// keys, and their update takes the row so.
+func (q *Queries) LockEmailUser(ctx context.Context, id string) (LockEmailUserRow, error) {
+	row := q.db.QueryRow(ctx, lockEmailUser, id)
+	var i LockEmailUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Name,
+		&i.BlockedAt,
+		&i.Verified,
+	)
+	return i, err
+}
+
+const lockLinkEmailCode = `-- name: LockLinkEmailCode :one
+SELECT "id", "email", "codeHash", "attempts",
+       ("codeHash" IS NULL OR "expiresAt" <= atlas_now())::boolean AS expired
+  FROM "EmailCode" WHERE "purpose" = 'link' AND "userId" = $1::text FOR UPDATE
+`
+
+type LockLinkEmailCodeRow struct {
+	ID       string
+	Email    string
+	CodeHash *string
+	Attempts int32
+	Expired  bool
+}
+
+// The account's link code, locked as above, after the account's row
+// (LockEmailUser).
+func (q *Queries) LockLinkEmailCode(ctx context.Context, userID string) (LockLinkEmailCodeRow, error) {
+	row := q.db.QueryRow(ctx, lockLinkEmailCode, userID)
+	var i LockLinkEmailCodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.CodeHash,
+		&i.Attempts,
+		&i.Expired,
+	)
+	return i, err
+}
+
 const lockUserPassword = `-- name: LockUserPassword :one
 SELECT "passwordHash" FROM "User" WHERE "id" = $1 FOR NO KEY UPDATE
 `
@@ -182,7 +367,7 @@ const putResetCode = `-- name: PutResetCode :one
 INSERT INTO "EmailCode" AS c ("id", "purpose", "email", "userId", "codeHash", "attempts", "sentAt", "expiresAt")
 VALUES ($1, 'reset', $2, $3::text, $4::text, 0, atlas_now(),
         atlas_now() + make_interval(secs => $5::double precision))
-ON CONFLICT ("purpose", "email") DO UPDATE
+ON CONFLICT ("purpose", "email") WHERE "purpose" <> 'link' DO UPDATE
    SET "userId" = EXCLUDED."userId", "codeHash" = EXCLUDED."codeHash", "attempts" = 0, "sentAt" = EXCLUDED."sentAt",
        "expiresAt" = EXCLUDED."expiresAt"
 RETURNING c."id"
@@ -210,6 +395,36 @@ func (q *Queries) PutResetCode(ctx context.Context, arg PutResetCodeParams) (str
 	return id, err
 }
 
+const putSignInEmailCode = `-- name: PutSignInEmailCode :execrows
+UPDATE "EmailCode"
+   SET "codeHash" = $1::text, "attempts" = 0, "sentAt" = atlas_now(),
+       "expiresAt" = atlas_now() + make_interval(secs => $2::double precision)
+ WHERE "id" = $3 AND "purpose" IN ('sign_in', 'link') AND "email" = $4
+`
+
+type PutSignInEmailCodeParams struct {
+	CodeHash   string
+	TtlSeconds float64
+	ID         string
+	Email      string
+}
+
+// The job's code for a sign-in or link row, as PutRegisterCode. None when
+// the row is gone, or asks for another address by now: a code never gets
+// into the row of an address it was not mailed to.
+func (q *Queries) PutSignInEmailCode(ctx context.Context, arg PutSignInEmailCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, putSignInEmailCode,
+		arg.CodeHash,
+		arg.TtlSeconds,
+		arg.ID,
+		arg.Email,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const registerCodeEmail = `-- name: RegisterCodeEmail :one
 SELECT "email" FROM "EmailCode" WHERE "id" = $1 AND "purpose" = 'register'
 `
@@ -220,6 +435,85 @@ func (q *Queries) RegisterCodeEmail(ctx context.Context, id string) (string, err
 	var email string
 	err := row.Scan(&email)
 	return email, err
+}
+
+const setUserEmail = `-- name: SetUserEmail :exec
+UPDATE "User" SET "email" = $1::text, "emailVerifiedAt" = atlas_now(), "updatedAt" = atlas_now() WHERE "id" = $2
+`
+
+type SetUserEmailParams struct {
+	Email string
+	ID    string
+}
+
+// The address its owner confirmed with a link code.
+func (q *Queries) SetUserEmail(ctx context.Context, arg SetUserEmailParams) error {
+	_, err := q.db.Exec(ctx, setUserEmail, arg.Email, arg.ID)
+	return err
+}
+
+const shareEmailUser = `-- name: ShareEmailUser :one
+SELECT "id", "email", "phone", "name", "blockedAt", ("emailVerifiedAt" IS NOT NULL)::boolean AS verified
+  FROM "User" WHERE "id" = $1 FOR SHARE
+`
+
+type ShareEmailUserRow struct {
+	ID        string
+	Email     *string
+	Phone     *string
+	Name      *string
+	BlockedAt *time.Time
+	Verified  bool
+}
+
+// The account again, held FOR SHARE while its session is made: a block, a
+// password change or another address for it waits, then sees the session.
+func (q *Queries) ShareEmailUser(ctx context.Context, id string) (ShareEmailUserRow, error) {
+	row := q.db.QueryRow(ctx, shareEmailUser, id)
+	var i ShareEmailUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Name,
+		&i.BlockedAt,
+		&i.Verified,
+	)
+	return i, err
+}
+
+const signInEmailCode = `-- name: SignInEmailCode :one
+SELECT "purpose", "email", "userId" FROM "EmailCode" WHERE "id" = $1 AND "purpose" IN ('sign_in', 'link')
+`
+
+type SignInEmailCodeRow struct {
+	Purpose string
+	Email   string
+	UserId  *string
+}
+
+// A sign-in or link code row (its job's argument): who and what it is for.
+func (q *Queries) SignInEmailCode(ctx context.Context, id string) (SignInEmailCodeRow, error) {
+	row := q.db.QueryRow(ctx, signInEmailCode, id)
+	var i SignInEmailCodeRow
+	err := row.Scan(&i.Purpose, &i.Email, &i.UserId)
+	return i, err
+}
+
+const userEmail = `-- name: UserEmail :one
+SELECT "email", ("emailVerifiedAt" IS NOT NULL)::boolean AS verified FROM "User" WHERE "id" = $1
+`
+
+type UserEmailRow struct {
+	Email    *string
+	Verified bool
+}
+
+func (q *Queries) UserEmail(ctx context.Context, id string) (UserEmailRow, error) {
+	row := q.db.QueryRow(ctx, userEmail, id)
+	var i UserEmailRow
+	err := row.Scan(&i.Email, &i.Verified)
+	return i, err
 }
 
 const userPassword = `-- name: UserPassword :one

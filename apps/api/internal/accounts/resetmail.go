@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/auth"
@@ -130,14 +129,14 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 	}
 	token := auth.NewRefreshToken() // 32 random bytes, base64url
 	tokenHash := auth.HashToken(token)
-	err = q.CreateResetToken(ctx, store.CreateResetTokenParams{
-		ID: platform.NewID(), UserID: userID, TokenHash: tokenHash, TtlSeconds: ResetTokenTTL.Seconds(),
+	made, err := q.CreateResetToken(ctx, store.CreateResetTokenParams{
+		ID: platform.NewID(), UserID: userID, Email: *user.Email, TokenHash: tokenHash, TtlSeconds: ResetTokenTTL.Seconds(),
 	})
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == foreignKeyViolation {
-		return nil // deleted between the two statements
-	} else if err != nil {
+	if err != nil {
 		return fmt.Errorf("store the reset link of user %s: %w", userID, err)
+	}
+	if made == 0 {
+		return nil // deleted, or given another address, between the two statements
 	}
 	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token, lang), lang)); err != nil {
 		// The link never left: it must not stay valid. (The job's own

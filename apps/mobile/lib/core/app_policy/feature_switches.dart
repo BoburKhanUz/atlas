@@ -1,12 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logging/app_log.dart';
+import '../network/api_failure.dart';
 import 'app_policy.dart';
 import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
 /// app last learned it: [AppFeatures.defaults] until the server says
-/// otherwise (the stylist on, the colour profile and SMS sign-in off).
+/// otherwise (the stylist on; the colour profile and both ways to sign in
+/// off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
 ///   the maintenance checks): no request of its own.
@@ -16,8 +19,13 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. A
 ///   screen whose section is on asks nothing: the server's refusal is what
 ///   tells the app.
-/// - SMS sign-in is never rechecked: it is hidden while off, so no screen
-///   waits for it; the next answer of the version check brings it back.
+/// - The ways to sign in (SMS, e-mail) are off until the server says on, so
+///   a failed start check hides them too. The screens that offer them
+///   [recheckSignIn] when they open and when the app comes back to the front
+///   (`SignInWaysRecheck`), under the same throttle and with no timer. With
+///   neither on, the closed sign-in screen asks by itself.
+/// - Whether the server has said anything, and why the last ask failed, is
+///   in `featureCheckProvider`.
 class FeatureSwitches extends Notifier<AppFeatures> {
   static const recheckEvery = Duration(seconds: 30);
 
@@ -45,6 +53,7 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   void apply(AppFeatures features) {
     final now = _now();
     _learnedAt = _askedAt ?? now;
+    ref.read(featureCheckProvider.notifier).answered();
     var next = features;
     for (final MapEntry(key: feature, value: at) in _refusedAt.entries) {
       if (_within(now, at)) next = next.without(feature);
@@ -72,18 +81,60 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   /// them together: one answer tells about each). A failed check keeps what
   /// the app knows.
   Future<void> recheck(AppFeature feature) async {
-    if (state.isOn(feature) || _askedAt != null) return;
-    final now = _now();
+    if (!state.isOn(feature)) await _recheck();
+  }
+
+  /// The same while a way to sign in is off. [now]: the user asked for it, so
+  /// it is not held back. Neither is the first ask while the server has never
+  /// answered: a refusal alone says nothing about the rest.
+  Future<void> recheckSignIn({bool now = false}) async {
+    if (state.smsSignIn && state.emailSignIn) return;
+    await _recheck(atOnce: now || ref.read(featureCheckProvider.notifier).neverAsked);
+  }
+
+  Future<void> _recheck({bool atOnce = false}) async {
+    if (_askedAt != null) return;
+    final check = ref.read(featureCheckProvider.notifier);
+    final time = _now();
     final last = _learnedAt;
-    if (last != null && _within(now, last)) return;
-    _askedAt = now;
-    _learnedAt = now;
+    if (!atOnce && last != null && _within(time, last)) return;
+    _askedAt = time;
+    _learnedAt = time;
     try {
+      // The screens ask while they are built, when no state can change yet.
+      await Future<void>.value();
+      if (!ref.mounted) return;
+      check.asking();
       await ref.read(appPolicyRepositoryProvider).get(); // the answer comes back through [apply]
-    } catch (error) {
-      AppLog.info('feature switches not checked (${error.runtimeType})');
+    } catch (error, stack) {
+      final f = failureOf(error, stack);
+      AppLog.info('feature switches not checked: ${f.describe()}');
+      if (ref.mounted) ref.read(featureCheckProvider.notifier).failed(f);
     } finally {
       _askedAt = null;
     }
   }
+}
+
+/// What is known of [FeatureSwitches]: whether the server has ever answered,
+/// and why the last recheck failed (null while asking and after an answer).
+@immutable
+class FeatureCheckState {
+  const FeatureCheckState({this.known = false, this.failure});
+
+  final bool known;
+  final ApiFailure? failure;
+}
+
+/// Kept by [FeatureSwitches]; a screen that has nothing to show without an
+/// answer reads it.
+class FeatureCheck extends Notifier<FeatureCheckState> {
+  @override
+  FeatureCheckState build() => const FeatureCheckState();
+
+  bool get neverAsked => !state.known && state.failure == null;
+
+  void asking() => state = FeatureCheckState(known: state.known);
+  void answered() => state = const FeatureCheckState(known: true);
+  void failed(ApiFailure failure) => state = FeatureCheckState(known: state.known, failure: failure);
 }

@@ -22,16 +22,21 @@ const _allStates = <AuthState>[AuthRestoring(), ..._signedOut, ..._signedIn];
 const _tabs = [AtlasRoutes.home, AtlasRoutes.wardrobe, AtlasRoutes.outfits, AtlasRoutes.stylist, AtlasRoutes.profile];
 const _legal = [AtlasRoutes.privacy, AtlasRoutes.terms];
 
-/// The signed-out screens: e-mail sign-in, registration and its e-mail code,
-/// the password reset and its code (B9), and the phone sign-in's two steps (M8).
+/// The signed-out screens: the two steps by phone and by e-mail.
 const _authPages = [
-  AtlasRoutes.login,
-  AtlasRoutes.register,
-  AtlasRoutes.registerCode,
-  AtlasRoutes.forgotPassword,
-  AtlasRoutes.forgotPasswordCode,
   AtlasRoutes.phoneSignIn,
   AtlasRoutes.phoneSignInCode,
+  AtlasRoutes.emailSignIn,
+  AtlasRoutes.emailSignInCode,
+];
+
+/// The sign-in methods, from the profile (AU).
+const _signInMethodPages = [
+  AtlasRoutes.profileSignInMethods,
+  AtlasRoutes.profilePhone,
+  AtlasRoutes.profilePhoneCode,
+  AtlasRoutes.profileEmail,
+  AtlasRoutes.profileEmailCode,
 ];
 
 /// Every route, plus a full-screen route of a later phase.
@@ -43,17 +48,8 @@ const _allLocations = [
   ..._tabs,
   ..._legal,
   AtlasRoutes.profileDelete,
-  AtlasRoutes.profilePassword,
-  AtlasRoutes.profilePasswordReset,
-  AtlasRoutes.profilePasswordResetCode,
+  ..._signInMethodPages,
   '/wardrobe-item/abc',
-];
-
-/// The password change and its reset by code, from the profile (B9).
-const _passwordPages = [
-  AtlasRoutes.profilePassword,
-  AtlasRoutes.profilePasswordReset,
-  AtlasRoutes.profilePasswordResetCode,
 ];
 
 /// The user may use the app (no changed legal texts to accept): onboarding decides.
@@ -86,18 +82,21 @@ void main() {
     }
   });
 
-  test('signed out → an auth page (phone sign-in included) or a legal document; everything else (consent, onboarding, full-screen) → login', () {
-    for (final s in _signedOut) {
-      for (final c in ConsentStatus.values) {
-        for (final o in OnboardingStatus.values) {
-          for (final loc in _allLocations) {
-            final stays = [..._authPages, ..._legal].contains(loc);
-            expect(_target(s, c, o, loc), stays ? loc : AtlasRoutes.login, reason: '$s/$c/$o @ $loc');
+  test(
+    'signed out → a sign-in page or a legal document; everything else (consent, onboarding, full-screen) → sign-in',
+    () {
+      for (final s in _signedOut) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in _allLocations) {
+              final stays = [..._authPages, ..._legal].contains(loc);
+              expect(_target(s, c, o, loc), stays ? loc : AtlasRoutes.phoneSignIn, reason: '$s/$c/$o @ $loc');
+            }
           }
         }
       }
-    }
-  });
+    },
+  );
 
   test('signed in, either decision pending → splash', () {
     for (final s in _signedIn) {
@@ -147,7 +146,13 @@ void main() {
         for (final loc in [AtlasRoutes.splash, ..._authPages, AtlasRoutes.onboarding, AtlasRoutes.consent]) {
           expect(_target(s, _ok, OnboardingStatus.notRequired, loc), AtlasRoutes.home);
         }
-        for (final loc in [..._tabs, ..._legal, AtlasRoutes.profileDelete, ..._passwordPages, '/wardrobe-item/abc']) {
+        for (final loc in [
+          ..._tabs,
+          ..._legal,
+          AtlasRoutes.profileDelete,
+          ..._signInMethodPages,
+          '/wardrobe-item/abc',
+        ]) {
           expect(authRedirect(s, _ok, OnboardingStatus.notRequired, loc), isNull);
         }
       }
@@ -171,7 +176,7 @@ void main() {
   test('a terminal session error leaves onboarding for sign-in', () {
     expect(
       _target(const SessionExpired(SignedOutReason.revoked), _ok, OnboardingStatus.required, AtlasRoutes.onboarding),
-      AtlasRoutes.login,
+      AtlasRoutes.phoneSignIn,
     );
   });
 
@@ -292,16 +297,20 @@ void main() {
     });
   });
 
-  group('the first sign-in screen (R3: the phone screen while SMS sign-in is on)', () {
-    test('signed out, the phone first → the phone screen from everywhere but the sign-in pages and documents', () {
-      for (final s in _signedOut) {
-        for (final c in ConsentStatus.values) {
-          for (final o in OnboardingStatus.values) {
-            for (final loc in _allLocations) {
-              final stays = [..._authPages, ..._legal].contains(loc);
-              final target = authRedirect(s, c, o, loc, signedOutHome: AtlasRoutes.phoneSignIn) ?? loc;
-              expect(target, stays ? loc : AtlasRoutes.phoneSignIn, reason: '$s/$c/$o @ $loc');
-              expect(authRedirect(s, c, o, target, signedOutHome: AtlasRoutes.phoneSignIn), isNull);
+  group('the first sign-in screen (R3, AU: the number, else the address, else the closed screen)', () {
+    const homes = [AtlasRoutes.phoneSignIn, AtlasRoutes.emailSignIn, AtlasRoutes.signInClosed];
+
+    test('signed out → the first screen from everywhere but the sign-in pages and documents', () {
+      for (final home in homes) {
+        for (final s in _signedOut) {
+          for (final c in ConsentStatus.values) {
+            for (final o in OnboardingStatus.values) {
+              for (final loc in _allLocations) {
+                final stays = [..._authPages, ..._legal].contains(loc);
+                final target = authRedirect(s, c, o, loc, signedOutHome: home) ?? loc;
+                expect(target, stays ? loc : home, reason: '$s/$c/$o @ $loc');
+                expect(authRedirect(s, c, o, target, signedOutHome: home), isNull);
+              }
             }
           }
         }
@@ -314,7 +323,7 @@ void main() {
           for (final o in OnboardingStatus.values) {
             for (final loc in _allLocations) {
               expect(
-                authRedirect(s, c, o, loc, signedOutHome: AtlasRoutes.phoneSignIn),
+                authRedirect(s, c, o, loc, signedOutHome: AtlasRoutes.emailSignIn),
                 authRedirect(s, c, o, loc),
                 reason: '$s/$c/$o @ $loc',
               );
@@ -324,21 +333,37 @@ void main() {
       }
     });
 
-    test('appRedirect: the phone entry leads a signed-out user (the intro seen) to the phone screen', () {
-      for (final s in const <AuthState>[Unauthenticated(), SessionExpired(SignedOutReason.reused)]) {
-        for (final loc in [AtlasRoutes.splash, AtlasRoutes.intro, AtlasRoutes.home, AtlasRoutes.onboarding]) {
-          expect(
-            appRedirect(false, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, signIn: SignInEntry.phone),
-            AtlasRoutes.phoneSignIn,
-            reason: '$s @ $loc',
-          );
-          expect(
-            appRedirect(false, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, signIn: SignInEntry.email),
-            AtlasRoutes.login,
-            reason: '$s @ $loc',
-          );
+    test('appRedirect: each entry leads a signed-out user (the intro seen) to its screen', () {
+      for (final (entry, home) in const [
+        (SignInEntry.phone, AtlasRoutes.phoneSignIn),
+        (SignInEntry.email, AtlasRoutes.emailSignIn),
+        (SignInEntry.none, AtlasRoutes.signInClosed),
+      ]) {
+        for (final s in const <AuthState>[Unauthenticated(), SessionExpired(SignedOutReason.reused)]) {
+          for (final loc in [AtlasRoutes.splash, AtlasRoutes.intro, AtlasRoutes.home, AtlasRoutes.onboarding]) {
+            expect(
+              appRedirect(false, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, signIn: entry),
+              home,
+              reason: '$s @ $loc',
+            );
+          }
         }
       }
+    });
+
+    test('appRedirect: the closed screen is left as soon as a way to sign in is known, and only then', () {
+      String? from(SignInEntry entry) => appRedirect(
+        false,
+        IntroStatus.seen,
+        const Unauthenticated(),
+        _ok,
+        OnboardingStatus.notRequired,
+        AtlasRoutes.signInClosed,
+        signIn: entry,
+      );
+      expect(from(SignInEntry.none), isNull);
+      expect(from(SignInEntry.phone), AtlasRoutes.phoneSignIn);
+      expect(from(SignInEntry.email), AtlasRoutes.emailSignIn);
     });
 
     test('appRedirect: while the choice is pending a signed-out user waits on the splash, but nobody on a '

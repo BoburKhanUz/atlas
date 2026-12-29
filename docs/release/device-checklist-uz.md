@@ -31,9 +31,10 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 1. **O‘rnatish va belgi** (A01, A47). Ilovani o‘rnating va oching.
    Kutiladi: belgi binafsha fonda och rangli "L" va nomi "Lookly". Ochilishda
    ekran milt etmasdan logotip chiqadi, keyin kirish sahifasi ochiladi.
-2. **Ro‘yxatdan o‘tish** (A35). Yangi hisob oching. Tug‘ilgan sanani tanlamasdan
-   va yagona belgini (shartlar, maxfiylik siyosati va 18+) qo‘ymasdan tugmani bosib ko‘ring.
-   Kutiladi: ikkalasisiz hisob ochilmaydi. Hujjat havolasini ochib orqaga
+2. **Kirish va yangi hisob** (A35). Yangi raqam yoki email yozing → kelgan kodni kiriting →
+   "Yana bir qadam" chiqadi. Tug‘ilgan sanani tanlamasdan va yagona belgini (shartlar,
+   maxfiylik siyosati va 18+) qo‘ymasdan tugmani bosib ko‘ring.
+   Kutiladi: ikkalasisiz davom etib bo‘lmaydi. Hujjat havolasini ochib orqaga
    qaytsangiz, yozganlaringiz o‘chmaydi.
 3. **Kamera** (A04, A05). Garderob → Qo‘shish → Kamera.
    Kutiladi: birinchi marta avval sun’iy intellekt uchun ikki rozilik so‘raladi, ikkala
@@ -109,15 +110,18 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
     Oynani hech narsa tanlamay yopsangiz, xato chiqmaydi.
 22. **Hisobni o‘chirish** (A33). Eng oxirida: Profil → hisobni o‘chirish → tasdiqlash
     so‘zini yozing.
-    Kutiladi: "Hisobingiz o‘chirildi." chiqadi. Eski hisob bilan kira olmaysiz.
+    Kutiladi: "Hisobingiz o‘chirildi." chiqadi. O‘sha raqam yoki email bilan kirsangiz,
+    yangi, bo‘sh hisob ochiladi.
 
 ## B. Men bilan birga (server yoki admin panel kerak)
 
 Bularni boshlashdan oldin menga yozing: serverda nima o‘zgartirilishini birga
 kelishamiz.
 
-23. **Parolni tiklash** (A37, A38). Pochta yuborish sozlangan bo‘lsa: "Parolni
-    unutdingizmi?" → xatdagi havola → yangi parol.
+23. **Kirish usullari** (A37–A39). Pochta yuborish sozlangan bo‘lsa: Profil → "Kirish
+    usullari" → emailni ulang yoki o‘zgartiring → xatdagi kod.
+    Kutiladi: email shu sahifada ko‘rinadi; chiqib, shu emailga kelgan kod bilan
+    o‘sha hisobga kirasiz.
 24. **Majburiy yangilash** (A48). Admin panel → Tizim sozlamalari → Mobil ilova:
     minimal versiyani ko‘taring → ilovada "Yangi versiya chiqdi" chiqadi. Keyin
     minimal versiyani qaytaring.

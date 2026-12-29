@@ -4134,6 +4134,21 @@ func (e GetAdminWardrobeStatisticsParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for VerifyEmailCodeParamsXAtlasClient.
+const (
+	VerifyEmailCodeParamsXAtlasClientMobile VerifyEmailCodeParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the VerifyEmailCodeParamsXAtlasClient enum.
+func (e VerifyEmailCodeParamsXAtlasClient) Valid() bool {
+	switch e {
+	case VerifyEmailCodeParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginParamsXAtlasClient.
 const (
 	LoginParamsXAtlasClientMobile LoginParamsXAtlasClient = "mobile"
@@ -6110,6 +6125,9 @@ type AppFeatures struct {
 	// ColorProfile The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 	ColorProfile bool `json:"colorProfile"`
 
+	// EmailSignIn Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
+	EmailSignIn *bool `json:"emailSignIn,omitempty"`
+
 	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 	EmailVerification *bool `json:"emailVerification,omitempty"`
 
@@ -6452,6 +6470,37 @@ type EmailCodeResponse struct {
 	Email              string `json:"email"`
 	ExpiresInSeconds   int    `json:"expiresInSeconds"`
 	ResendAfterSeconds int    `json:"resendAfterSeconds"`
+}
+
+// EmailLinkResponse defines model for EmailLinkResponse.
+type EmailLinkResponse struct {
+	// Email The address now linked to the account and confirmed, as the server stores it (trimmed, lower case).
+	Email string `json:"email"`
+}
+
+// EmailLinkVerifyRequest defines model for EmailLinkVerifyRequest.
+type EmailLinkVerifyRequest struct {
+	// Code The six digits from the e-mail. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code  string `json:"code"`
+	Email string `json:"email"`
+}
+
+// EmailSignInCodeRequest defines model for EmailSignInCodeRequest.
+type EmailSignInCodeRequest struct {
+	Email string `json:"email"`
+}
+
+// EmailVerifyRequest defines model for EmailVerifyRequest.
+type EmailVerifyRequest struct {
+	// Code The six digits from the e-mail. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+
+	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
+	DeviceName *string `json:"deviceName,omitempty"`
+	Email      string  `json:"email"`
+
+	// Language The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
 }
 
 // EntitlementSource What gave the Premium, as the app sees it: the free trial, a payment on the website (the app is not told how it was paid), or a store subscription.
@@ -6931,7 +6980,7 @@ type OutfitSummaryItem struct {
 
 // PasswordChangeRequest defines model for PasswordChangeRequest.
 type PasswordChangeRequest struct {
-	// CurrentPassword The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, "Hozirgi parol noto‘g‘ri."; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, "Bu hisobda parol o‘rnatilmagan."
+	// CurrentPassword The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, "Hozirgi parol noto‘g‘ri."; an account without a password (made by a sign-in with an SMS or e-mail code): VALIDATION_ERROR on field `currentPassword`, "Bu hisobda parol o‘rnatilmagan."
 	CurrentPassword string `json:"currentPassword"`
 
 	// NewPassword A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `newPassword`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
@@ -7110,7 +7159,10 @@ type ProfilePatchResponse struct {
 
 		// Email null for an account made by phone sign-in (B9), which has no e-mail
 		Email nullable.Nullable[string] `json:"email"`
-		Id    string                    `json:"id"`
+
+		// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+		EmailVerified *bool  `json:"emailVerified,omitempty"`
+		Id            string `json:"id"`
 
 		// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 		Language *Language                 `json:"language,omitempty"`
@@ -7155,7 +7207,10 @@ type ProfileUser struct {
 
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
-	Id    string                    `json:"id"`
+
+	// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+	EmailVerified *bool  `json:"emailVerified,omitempty"`
+	Id            string `json:"id"`
 
 	// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 	Language *Language                 `json:"language,omitempty"`
@@ -8075,6 +8130,15 @@ type GetAdminWardrobeStatisticsParams struct {
 // GetAdminWardrobeStatisticsParamsPeriod defines parameters for GetAdminWardrobeStatistics.
 type GetAdminWardrobeStatisticsParamsPeriod string
 
+// VerifyEmailCodeParams defines parameters for VerifyEmailCode.
+type VerifyEmailCodeParams struct {
+	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+	XAtlasClient *VerifyEmailCodeParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// VerifyEmailCodeParamsXAtlasClient defines parameters for VerifyEmailCode.
+type VerifyEmailCodeParamsXAtlasClient string
+
 // LoginParams defines parameters for Login.
 type LoginParams struct {
 	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
@@ -8270,6 +8334,12 @@ type EndAdminUserPremiumJSONRequestBody = AdminEndPremiumRequest
 // ReportAiContentJSONRequestBody defines body for ReportAiContent for application/json ContentType.
 type ReportAiContentJSONRequestBody = AiReportRequest
 
+// RequestEmailCodeJSONRequestBody defines body for RequestEmailCode for application/json ContentType.
+type RequestEmailCodeJSONRequestBody = EmailSignInCodeRequest
+
+// VerifyEmailCodeJSONRequestBody defines body for VerifyEmailCode for application/json ContentType.
+type VerifyEmailCodeJSONRequestBody = EmailVerifyRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -8335,6 +8405,12 @@ type SendOutfitFeedbackJSONRequestBody = OutfitFeedbackRequest
 
 // UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
 type UpdateProfileJSONRequestBody = ProfilePatchRequest
+
+// RequestEmailLinkCodeJSONRequestBody defines body for RequestEmailLinkCode for application/json ContentType.
+type RequestEmailLinkCodeJSONRequestBody = EmailSignInCodeRequest
+
+// VerifyEmailLinkJSONRequestBody defines body for VerifyEmailLink for application/json ContentType.
+type VerifyEmailLinkJSONRequestBody = EmailLinkVerifyRequest
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChangeRequest
@@ -8789,6 +8865,12 @@ type ServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(w http.ResponseWriter, r *http.Request)
+	// RequestEmailCode E-mail a six-digit sign-in code to an address
+	// (POST /api/v1/auth/email/code)
+	RequestEmailCode(w http.ResponseWriter, r *http.Request)
+	// VerifyEmailCode Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
+	// (POST /api/v1/auth/email/verify)
+	VerifyEmailCode(w http.ResponseWriter, r *http.Request, params VerifyEmailCodeParams)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request, params LoginParams)
@@ -8900,6 +8982,12 @@ type ServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(w http.ResponseWriter, r *http.Request)
+	// RequestEmailLinkCode E-mail a six-digit code to an address to link it to the signed-in account
+	// (POST /api/v1/profile/email/code)
+	RequestEmailLinkCode(w http.ResponseWriter, r *http.Request)
+	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+	// (POST /api/v1/profile/email/verify)
+	VerifyEmailLink(w http.ResponseWriter, r *http.Request)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -10334,6 +10422,61 @@ func (siw *ServerInterfaceWrapper) GetAppVersion(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RequestEmailCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestEmailCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestEmailCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmailCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmailCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyEmailCodeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient VerifyEmailCodeParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmailCode(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -11137,6 +11280,34 @@ func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestEmailLinkCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestEmailLinkCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestEmailLinkCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmailLink operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmailLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmailLink(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12069,8 +12240,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/features", wrapper.PutAdminFeatureSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/code", wrapper.RequestPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/code", wrapper.RequestEmailCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/verify", wrapper.VerifyEmailCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/code", wrapper.RequestEmailLinkCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/verify", wrapper.VerifyEmailLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ai-reports", wrapper.ReportAiContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports", wrapper.ListAdminAiReports)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}", wrapper.GetAdminAiReport)
@@ -17933,6 +18108,321 @@ func (response GetAppVersion500JSONResponse) VisitGetAppVersionResponse(w http.R
 	return err
 }
 
+type RequestEmailCodeRequestObject struct {
+	Body *RequestEmailCodeJSONRequestBody
+}
+
+type RequestEmailCodeResponseObject interface {
+	VisitRequestEmailCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestEmailCode200JSONResponse EmailCodeResponse
+
+func (response RequestEmailCode200JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode400JSONResponse ErrorResponse
+
+func (response RequestEmailCode400JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode403JSONResponse ErrorResponse
+
+func (response RequestEmailCode403JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode413JSONResponse ErrorResponse
+
+func (response RequestEmailCode413JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode426JSONResponse ErrorResponse
+
+func (response RequestEmailCode426JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailCode429ResponseHeaders
+}
+
+func (response RequestEmailCode429JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode500JSONResponse ErrorResponse
+
+func (response RequestEmailCode500JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailCode503ResponseHeaders
+}
+
+func (response RequestEmailCode503JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCodeRequestObject struct {
+	Params VerifyEmailCodeParams
+	Body   *VerifyEmailCodeJSONRequestBody
+}
+
+type VerifyEmailCodeResponseObject interface {
+	VisitVerifyEmailCodeResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmailCode200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyEmailCode200JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyEmailCode200ResponseHeaders
+}
+
+func (response VerifyEmailCode200JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode201ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyEmailCode201JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyEmailCode201ResponseHeaders
+}
+
+func (response VerifyEmailCode201JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode400JSONResponse ErrorResponse
+
+func (response VerifyEmailCode400JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode403JSONResponse ErrorResponse
+
+func (response VerifyEmailCode403JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode413JSONResponse ErrorResponse
+
+func (response VerifyEmailCode413JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode426JSONResponse ErrorResponse
+
+func (response VerifyEmailCode426JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailCode429ResponseHeaders
+}
+
+func (response VerifyEmailCode429JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode500JSONResponse ErrorResponse
+
+func (response VerifyEmailCode500JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailCode503ResponseHeaders
+}
+
+func (response VerifyEmailCode503JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginRequestObject struct {
 	Params LoginParams
 	Body   *LoginJSONRequestBody
@@ -22646,6 +23136,328 @@ func (response UpdateProfile503JSONResponse) VisitUpdateProfileResponse(w http.R
 	return err
 }
 
+type RequestEmailLinkCodeRequestObject struct {
+	Body *RequestEmailLinkCodeJSONRequestBody
+}
+
+type RequestEmailLinkCodeResponseObject interface {
+	VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestEmailLinkCode200JSONResponse EmailCodeResponse
+
+func (response RequestEmailLinkCode200JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode400JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode400JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode401JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode401JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode403JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode403JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode413JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode413JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode426JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode426JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailLinkCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailLinkCode429ResponseHeaders
+}
+
+func (response RequestEmailLinkCode429JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode500JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode500JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailLinkCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailLinkCode503ResponseHeaders
+}
+
+func (response RequestEmailLinkCode503JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLinkRequestObject struct {
+	Body *VerifyEmailLinkJSONRequestBody
+}
+
+type VerifyEmailLinkResponseObject interface {
+	VisitVerifyEmailLinkResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmailLink200JSONResponse EmailLinkResponse
+
+func (response VerifyEmailLink200JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink400JSONResponse ErrorResponse
+
+func (response VerifyEmailLink400JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink401JSONResponse ErrorResponse
+
+func (response VerifyEmailLink401JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink403JSONResponse ErrorResponse
+
+func (response VerifyEmailLink403JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink409JSONResponse ErrorResponse
+
+func (response VerifyEmailLink409JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink413JSONResponse ErrorResponse
+
+func (response VerifyEmailLink413JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink426JSONResponse ErrorResponse
+
+func (response VerifyEmailLink426JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailLink429ResponseHeaders
+}
+
+func (response VerifyEmailLink429JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink500JSONResponse ErrorResponse
+
+func (response VerifyEmailLink500JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailLink503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailLink503ResponseHeaders
+}
+
+func (response VerifyEmailLink503JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangePasswordRequestObject struct {
 	Body *ChangePasswordJSONRequestBody
 }
@@ -27151,6 +27963,12 @@ type StrictServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
+	// RequestEmailCode E-mail a six-digit sign-in code to an address
+	// (POST /api/v1/auth/email/code)
+	RequestEmailCode(ctx context.Context, request RequestEmailCodeRequestObject) (RequestEmailCodeResponseObject, error)
+	// VerifyEmailCode Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
+	// (POST /api/v1/auth/email/verify)
+	VerifyEmailCode(ctx context.Context, request VerifyEmailCodeRequestObject) (VerifyEmailCodeResponseObject, error)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -27262,6 +28080,12 @@ type StrictServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(ctx context.Context, request UpdateProfileRequestObject) (UpdateProfileResponseObject, error)
+	// RequestEmailLinkCode E-mail a six-digit code to an address to link it to the signed-in account
+	// (POST /api/v1/profile/email/code)
+	RequestEmailLinkCode(ctx context.Context, request RequestEmailLinkCodeRequestObject) (RequestEmailLinkCodeResponseObject, error)
+	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+	// (POST /api/v1/profile/email/verify)
+	VerifyEmailLink(ctx context.Context, request VerifyEmailLinkRequestObject) (VerifyEmailLinkResponseObject, error)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -29049,6 +29873,70 @@ func (sh *strictHandler) GetAppVersion(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RequestEmailCode operation middleware
+func (sh *strictHandler) RequestEmailCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestEmailCodeRequestObject
+
+	var body RequestEmailCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestEmailCode(ctx, request.(RequestEmailCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestEmailCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestEmailCodeResponseObject); ok {
+		if err := validResponse.VisitRequestEmailCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmailCode operation middleware
+func (sh *strictHandler) VerifyEmailCode(w http.ResponseWriter, r *http.Request, params VerifyEmailCodeParams) {
+	var request VerifyEmailCodeRequestObject
+
+	request.Params = params
+
+	var body VerifyEmailCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyEmailCode(ctx, request.(VerifyEmailCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmailCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailCodeResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request, params LoginParams) {
 	var request LoginRequestObject
@@ -30122,6 +31010,68 @@ func (sh *strictHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateProfileResponseObject); ok {
 		if err := validResponse.VisitUpdateProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestEmailLinkCode operation middleware
+func (sh *strictHandler) RequestEmailLinkCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestEmailLinkCodeRequestObject
+
+	var body RequestEmailLinkCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestEmailLinkCode(ctx, request.(RequestEmailLinkCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestEmailLinkCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestEmailLinkCodeResponseObject); ok {
+		if err := validResponse.VisitRequestEmailLinkCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmailLink operation middleware
+func (sh *strictHandler) VerifyEmailLink(w http.ResponseWriter, r *http.Request) {
+	var request VerifyEmailLinkRequestObject
+
+	var body VerifyEmailLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyEmailLink(ctx, request.(VerifyEmailLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmailLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailLinkResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

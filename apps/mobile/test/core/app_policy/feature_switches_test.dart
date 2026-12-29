@@ -1,5 +1,6 @@
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
+import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,7 +169,7 @@ void main() {
   });
 
   test('SMS sign-in: off until the server says on; a refusal turns it off and an answer within 30 s does not '
-      'bring it back; nothing is asked for it (M8)', () async {
+      'bring it back; a section\'s recheck asks nothing for it (M8)', () async {
     final h = Harness([]);
     final c = containerFor(h);
     final switches = c.read(featureSwitchesProvider.notifier);
@@ -185,5 +186,62 @@ void main() {
     now = now.add(const Duration(seconds: 30));
     switches.apply(const AppFeatures(smsSignIn: true));
     expect(switches.isOn(AppFeature.smsSignIn), isTrue);
+  });
+
+  group('the ways to sign in (AU)', () {
+    FakeReply ways({required bool sms, required bool mail}) => JsonReply(200, {
+      'minimumVersion': null,
+      'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': sms, 'emailSignIn': mail},
+    });
+
+    test('never answered: asked at once, even right after a section was refused; then every 30 s at most', () async {
+      final h = Harness([JsonReply(404, errorBody('NOT_FOUND')), ways(sms: true, mail: false)]);
+      final c = containerFor(h);
+      final switches = c.read(featureSwitchesProvider.notifier)..switchedOff(AppFeature.stylist);
+      expect(c.read(featureCheckProvider).known, isFalse);
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(1));
+      expect(c.read(featureCheckProvider).known, isFalse);
+      expect(c.read(featureCheckProvider).failure, isA<ApiHttpFailure>());
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(1), reason: 'it failed a moment ago');
+      now = now.add(const Duration(seconds: 30));
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(2));
+      expect(c.read(featureCheckProvider).known, isTrue);
+      expect(c.read(featureCheckProvider).failure, isNull);
+      expect(switches.isOn(AppFeature.smsSignIn), isTrue);
+      now = now.add(const Duration(seconds: 29));
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(2), reason: 'the e-mail is off, but it was just answered');
+      now = now.add(const Duration(seconds: 1));
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(3));
+    });
+
+    test('both on: nothing is asked, even when the user asks', () async {
+      final h = Harness([]);
+      final c = containerFor(h);
+      final switches = c.read(featureSwitchesProvider.notifier)
+        ..apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+      now = now.add(const Duration(minutes: 5));
+      await switches.recheckSignIn();
+      await switches.recheckSignIn(now: true);
+      expect(h.sent, isEmpty);
+    });
+
+    test('the user asks: not held back by the 30 s, but never two at once', () async {
+      final h = Harness([JsonReply(404, errorBody('NOT_FOUND')), ways(sms: true, mail: true)]);
+      final c = containerFor(h);
+      final switches = c.read(featureSwitchesProvider.notifier);
+      await switches.recheckSignIn();
+      await Future.wait([
+        switches.recheckSignIn(now: true),
+        switches.recheckSignIn(now: true),
+        switches.recheckSignIn(),
+      ]);
+      expect(h.sent, hasLength(2));
+      expect(switches.isOn(AppFeature.emailSignIn), isTrue);
+    });
   });
 }

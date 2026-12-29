@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/platform"
+	"lookly/internal/session"
 	"lookly/internal/store"
 )
 
@@ -102,11 +103,12 @@ type Acceptance struct {
 
 // Accept records what the user gave at the consent step, all or none: the
 // birth date of an account without one, the acceptance of the texts and the
-// consents given with it. A repeat records nothing. The user's row is locked
-// meanwhile, so two requests at once record one of each. ErrNoUser,
+// consents given with it. A repeat records nothing. It happens only while the
+// request's session stands (held), and the user's row is locked meanwhile, so
+// two requests at once record one of each. ErrNoUser,
 // ErrBirthDateMissing, ErrBirthDateDiffers, ErrUnderAge.
-func (s *Service) Accept(ctx context.Context, userID string, a Acceptance) error {
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+func (s *Service) Accept(ctx context.Context, held session.Held, userID string, a Acceptance) error {
+	err := held(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := lockUser(ctx, q, userID); err != nil {
 			return err
@@ -161,6 +163,37 @@ func (s *Service) settleAge(ctx context.Context, q *store.Queries, userID string
 		return ErrUnderAge
 	}
 	return q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: given})
+}
+
+// StartOver puts an account back at the consent step inside the caller's
+// transaction, which holds the user's row, because whoever passed it may not
+// have been the account's owner (AU: the owner of its address confirmed it
+// for the first time at t). The acceptance of the texts ends, the consents
+// are withdrawn through the server's own channel, and the birth date goes:
+// the owner gives their own. The records stay, as after any withdrawal.
+//
+// A birth date of someone under MinimumAge stays (an account of before A1):
+// it holds the account, and clearing it would let the same person give
+// another, which the consent step refuses (ErrUnderAge).
+func StartOver(ctx context.Context, q *store.Queries, userID string, t time.Time) error {
+	row, err := q.AccountStanding(ctx, store.AccountStandingParams{UserID: userID, Limit: ConsentsRead})
+	if err != nil {
+		return fmt.Errorf("read the account's standing: %w", err)
+	}
+	if err := q.EndLegalConsents(ctx, userID); err != nil {
+		return fmt.Errorf("end the acceptance of the texts: %w", err)
+	}
+	for _, kind := range Kinds {
+		if err := q.WithdrawOpenConsent(ctx, store.WithdrawOpenConsentParams{UserID: userID, Kind: string(kind), Via: string(ViaServer)}); err != nil {
+			return fmt.Errorf("withdraw the consent %s: %w", kind, err)
+		}
+	}
+	if AgeOf(row.BirthDate, t) == AgeOK {
+		if err := q.ClearUserBirthDate(ctx, userID); err != nil {
+			return fmt.Errorf("clear the birth date: %w", err)
+		}
+	}
+	return nil
 }
 
 func lockUser(ctx context.Context, q *store.Queries, userID string) error {

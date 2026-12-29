@@ -34,6 +34,12 @@ func TestTheEmailCodeBodiesKeepOnlyTheirMembers(t *testing.T) {
 		// The present password is checked as at sign-in: no rule but its length.
 		{httpapi.PasswordChangeBody, `{"currentPassword":"` + strings.Repeat("я", 200) + `","newPassword":"yangi-parol-1"}`,
 			`{"currentPassword":"` + strings.Repeat("я", 200) + `","newPassword":"yangi-parol-1"}`},
+		// Sign-in and linking by e-mail (AU).
+		{httpapi.EmailCodeBody, `{"email":"Ali@Test.Local","code":"123456"}`, `{"email":"Ali@Test.Local"}`},
+		{httpapi.EmailVerifyBody, `{"email":"ali@test.local","code":"012345","password":"x","phone":"+998901234567"}`, `{"email":"ali@test.local","code":"012345"}`},
+		{httpapi.EmailVerifyBody, `{"email":"ali@test.local","code":"012345","deviceName":" Pixel 8 ","language":"ru"}`,
+			`{"email":"ali@test.local","code":"012345","deviceName":"Pixel 8","language":"ru"}`},
+		{httpapi.EmailLinkVerifyBody, `{"email":"ali@test.local","code":"999999","deviceName":"x","language":"ru"}`, `{"email":"ali@test.local","code":"999999"}`},
 	} {
 		got, err := c.rule([]byte(c.in))
 		if err != nil || string(got) != c.want {
@@ -62,6 +68,13 @@ func TestTheEmailCodeBodiesRefuseWhatIsNotValid(t *testing.T) {
 		{httpapi.PasswordChangeBody, `{"currentPassword":"eski","newPassword":"faqatharflar"}`, []string{"newPassword"}, []string{msgPasswordRule}},
 		{httpapi.PasswordChangeBody, `{"currentPassword":"` + strings.Repeat("a", 201) + `","newPassword":"12345678"}`,
 			[]string{"currentPassword", "newPassword"}, []string{"Juda katta: kutilgan string <=200 belgi bo‘lishi kerak", msgPasswordRule}},
+		{httpapi.EmailCodeBody, `{}`, []string{"email"}, []string{"Noto‘g‘ri kirish: kutilgan string, qabul qilingan undefined"}},
+		{httpapi.EmailCodeBody, `{"email":"+998901234567"}`, []string{"email"}, []string{msgEmail}},
+		{httpapi.EmailVerifyBody, `{"email":"ali@test.local","code":"12345"}`, []string{"code"}, []string{msgCode}},
+		{httpapi.EmailVerifyBody, `{"email":"ali@test.local","code":"١٢٣٤٥٦"}`, []string{"code"}, []string{msgCode}},
+		{httpapi.EmailVerifyBody, `{"email":"ali@test.local","code":123456}`, []string{"code"}, []string{msgCode}},
+		{httpapi.EmailVerifyBody, `{"email":"x","code":"1"}`, []string{"email", "code"}, []string{msgEmail, msgCode}},
+		{httpapi.EmailLinkVerifyBody, `{"email":"x","code":"1234567"}`, []string{"email", "code"}, []string{msgEmail, msgCode}},
 	} {
 		_, err := c.rule([]byte(c.in))
 		if err == nil || err.Code != apierr.ValidationError || err.Message.String() != c.msgs[0] || len(err.Details) != len(c.path) {

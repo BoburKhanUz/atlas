@@ -293,7 +293,7 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 		t.Fatalf("body %s", got.raw)
 	}
 	user := object(t, got.body, "user")
-	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "emailVerified", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
 	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != "1990-05-17" || user["language"] != "uz" {
@@ -383,7 +383,7 @@ func TestChangingTheProfile(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 
 	// The answer: the user with the raw rows, and nothing else.
-	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "emailVerified", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Fatalf("body %s", got.raw)
 	}
 	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id || got.text("user", "language") != "ru" {
@@ -1616,6 +1616,9 @@ func (brokenQueue) ResetCodeMail(context.Context, string) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) SignInCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {

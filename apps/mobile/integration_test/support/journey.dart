@@ -30,8 +30,11 @@ Finder keyed(RegExp pattern) => find.byWidgetPredicate(
   },
 );
 
+/// An account with a password, for the warm-up alone.
+typedef _WarmUp = ({String email, String password});
+
 /// The account [waitForResponsiveServer] signs up to measure sign-ins.
-Credentials? _warmUp;
+_WarmUp? _warmUp;
 
 /// Waits until the journey server answers its health check quickly five
 /// times in a row, then signs in quickly twice in a row, for at most three
@@ -39,8 +42,11 @@ Credentials? _warmUp;
 /// after the app's Xcode build and launch: the first journey's sign-up or
 /// sign-in then ran past the app's 12 s timeout although the server was
 /// healthy. A health check costs the server almost nothing, so it passes
-/// while the Mac is still busy; a sign-in checks a password as a sign-up
-/// hashes one, and is what the first journey waits on. The warm-up account
+/// while the Mac is still busy. The warm-up signs in by password, which the
+/// server still answers to older apps: it is the server's heaviest sign-in (a
+/// password hash is slow on purpose), so a Mac that answers it in time also
+/// answers the app's sign-in by code, and it takes none of the codes an
+/// address may ask for in an hour. The warm-up account
 /// is signed up once (sign-ups are limited per hour) and signed in until two
 /// sign-ins in a row take under 2 s (a successful sign-in is not counted
 /// against its limit). Prints how long it waited.
@@ -135,9 +141,9 @@ class _JourneyServer {
   }
 
   /// Signs up a fresh warm-up account and returns its sign-in.
-  Future<Credentials> signUpWarmUp() async {
-    final fresh = Credentials.fresh();
-    final warmUp = Credentials('warmup-${fresh.email}', fresh.password);
+  Future<_WarmUp> signUpWarmUp() async {
+    final stamp = _stamp();
+    final warmUp = (email: 'warmup-$stamp@test.lookly.uz', password: 'Journey-$stamp-9');
     int? signUp;
     while (signUp != 201 && signUp != 409) {
       _giveUp('sign up the warm-up account');
@@ -162,7 +168,7 @@ class _JourneyServer {
 
   /// Signs [warmUp] in until two sign-ins in a row take under 2 s.
   /// Returns how many sign-ins it took.
-  Future<int> quickSignIns(Credentials warmUp) async {
+  Future<int> quickSignIns(_WarmUp warmUp) async {
     var quick = 0;
     var signIns = 0;
     while (quick < 2) {
@@ -307,30 +313,33 @@ class JourneyApp {
 
   /// From the first launch to Home: Uzbek chosen on the language screen
   /// (the journeys find widgets by their Uzbek texts, whatever the device's
-  /// language), the intro skipped, a new adult's account registered
-  /// with the consent, onboarding skipped. Returns its sign-in.
-  Future<Credentials> registerNewUser() async {
-    final who = Credentials.fresh();
+  /// language), the intro skipped, a new adult's account made by signing in
+  /// with a new address, onboarding skipped. Returns the account.
+  Future<JourneyUser> registerNewUser() async {
+    final who = JourneyUser.fresh();
     await tapKey('language.uz');
     await tapKey('language.continue');
     await tapKey('intro.skip');
-    await tapKey('login.toRegister');
-    await type('register.email', who.email);
-    await type('register.password', who.password);
-    await pickBirthYear();
-    await tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
-    await waitForQuickSignIn();
-    await tapKey('register.submit');
+    await signIn(who);
+    await passConsentStep();
     await tapKey('onboarding.skipAll');
     await waitFor(find.byKey(const Key('home.addItem')));
     return who;
   }
 
-  /// Turns the year wheel of registration's birth date back from its
+  /// "Yana bir qadam", which only a new account gets: the birth date and
+  /// the one box.
+  Future<void> passConsentStep() async {
+    await pickBirthYear();
+    await tap(find.descendant(of: find.byKey(const Key('consent.accepted')), matching: find.byType(Checkbox)));
+    await tapKey('consent.accept');
+  }
+
+  /// Turns the year wheel of the birth date back from its
   /// starting place, twenty years ago: an adult's date, whichever year the
   /// wheel stops on.
   Future<void> pickBirthYear() async {
-    await tapKey('register.birthDate');
+    await tapKey('consent.birthDate');
     final wheel = find.byKey(const Key('birthDate.year'));
     await waitFor(wheel);
     await tester.pump(const Duration(milliseconds: 500)); // the sheet is up
@@ -373,25 +382,67 @@ class JourneyApp {
   /// The wardrobe's item tiles (analysed photos; not the uploads still waiting).
   Finder get wardrobeItems => keyed(RegExp(r'^wardrobe\.item\.[^.]+$'));
 
-  Future<void> signIn(Credentials who) async {
-    await type('login.email', who.email);
-    await type('login.password', who.password);
+  /// Signs in by a code to [who]'s address, read from the journey server's
+  /// mail. The server mails an address a code at most once a minute, so a
+  /// second sign-in waits the rest of that minute first.
+  Future<void> signIn(JourneyUser who) async {
+    await type('email.address', who.email);
     await waitForQuickSignIn();
-    await tapKey('login.submit');
+    while (who.waitForNextCode > Duration.zero) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final before = await _mailedCode(who.email);
+    await tapKey('email.submit');
+    await waitFor(find.byKey(const Key('code.field')));
+    who.codeAskedAt = DateTime.now();
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    var mailed = before;
+    while (mailed == null || mailed.createdAt == before?.createdAt) {
+      if (DateTime.now().isAfter(end)) fail('no code was mailed to ${who.email} within 30 s\n${screenText()}');
+      await tester.pump(const Duration(milliseconds: 200));
+      mailed = await _mailedCode(who.email);
+    }
+    await type('code.field', mailed.code);
+    await tapKey('code.submit');
   }
 }
 
-/// A journey's account: a unique address on each run.
-class Credentials {
-  const Credentials(this.email, this.password);
-
-  factory Credentials.fresh() {
-    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-    return Credentials('journey-$stamp@test.lookly.uz', 'Journey-$stamp-9');
+/// The newest code mailed to [address], or null: asked of
+/// `tool/device_journeys/mail_codes.py`, on the port after the server's (a
+/// device cannot read the computer's mail outbox).
+Future<({String code, String createdAt})?> _mailedCode(String address) async {
+  final api = AtlasEnvironmentConfig.fromEnvironment().apiBaseUrl;
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final url = api.replace(port: api.port + 1, path: '/code', queryParameters: {'to': address});
+    final response = await (await client.getUrl(url)).close().timeout(const Duration(seconds: 10));
+    final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode == 404) return null;
+    final mail = jsonDecode(body) as Map<String, dynamic>;
+    return (code: mail['code'] as String, createdAt: mail['createdAt'] as String);
+  } finally {
+    client.close(force: true);
   }
+}
+
+String _stamp() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+/// A journey's account: a unique address on each run.
+class JourneyUser {
+  JourneyUser(this.email);
+
+  factory JourneyUser.fresh() => JourneyUser('journey-${_stamp()}@test.lookly.uz');
 
   final String email;
-  final String password;
+
+  /// When a code was last asked for.
+  DateTime? codeAskedAt;
+
+  /// How long the server still refuses this address another code.
+  Duration get waitForNextCode => switch (codeAskedAt) {
+    final at? => const Duration(seconds: 61) - DateTime.now().difference(at),
+    null => Duration.zero,
+  };
 }
 
 /// The system photo picker's stand-in: hands the app the next queued

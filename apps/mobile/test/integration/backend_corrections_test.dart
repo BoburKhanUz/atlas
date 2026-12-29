@@ -28,7 +28,7 @@ import '../features/wardrobe/wardrobe_fixtures.dart' show FakePicker, StubCompre
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_session.dart' show MemorySecureStore;
 import 'analysed_upload.dart';
-import 'backend_session_test.dart' show Device, registered;
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
@@ -80,7 +80,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // The test binding fakes HTTP; restore real networking for the backend.
   HttpOverrides.global = null;
-  group('real backend: corrections', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: corrections', skip: backendSkip, () {
     test('PATCH a field → one correction logged, wasCorrected, GET shows it; confidences unchanged', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
@@ -172,7 +172,7 @@ void main() {
     });
   });
 
-  group('real backend: interrupted upload recovery', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: interrupted upload recovery', skip: backendSkip, () {
     test('lost answer → restart → same photo reuses the key → replayed, ONE photo; record cleared', () async {
       final d = await registered();
       final userId = d.stored!.user.id;

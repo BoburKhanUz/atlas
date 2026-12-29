@@ -132,6 +132,39 @@ func (w *resetCodeMailWorker) Timeout(*river.Job[ResetCodeMailArgs]) time.Durati
 	return time.Minute
 }
 
+// SignInCodeMailArgs is the job that makes the code of a sign-in or link
+// code row and e-mails it (AU, docs/plan/AU-one-sign-in.md). Like
+// RegisterCodeMailArgs it carries the row's id and the request's language,
+// never the address or the code; which of the two the code is for is in the
+// row.
+type SignInCodeMailArgs struct {
+	CodeID   string `json:"codeId"`
+	Language string `json:"language"`
+}
+
+// Kind names the job in River's tables.
+func (SignInCodeMailArgs) Kind() string { return "sign_in_code_mail" }
+
+// InsertOpts are the job's own defaults.
+func (SignInCodeMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: codeMailMaxAttempts}
+}
+
+type signInCodeMailWorker struct {
+	river.WorkerDefaults[SignInCodeMailArgs]
+	mailer *accounts.CodeMailer
+}
+
+// Work makes and sends one code, as registerCodeMailWorker does.
+func (w *signInCodeMailWorker) Work(ctx context.Context, job *river.Job[SignInCodeMailArgs]) error {
+	return codeMailOutcome(w.mailer.SendSignInCode(ctx, job.Args.CodeID, i18n.Lang(job.Args.Language), job.CreatedAt))
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *signInCodeMailWorker) Timeout(*river.Job[SignInCodeMailArgs]) time.Duration {
+	return time.Minute
+}
+
 // inviteMailMaxAttempts bounds the attempts at one invite e-mail, as the
 // reset mail's: an invite that cannot leave in a few minutes is better
 // sent again from the Adminlar page than late.
@@ -236,6 +269,14 @@ func (q *Queue) RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string
 // the user ("" for nobody).
 func (q *Queue) ResetCodeMail(ctx context.Context, userID string) error {
 	_, err := q.client.Insert(ctx, ResetCodeMailArgs{UserID: userID}, nil)
+	return explain(err)
+}
+
+// SignInCodeMailTx queues, inside tx, the making and sending of the code of
+// a sign-in or link code row in lang: the job exists if and only if tx
+// commits.
+func (q *Queue) SignInCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error {
+	_, err := q.client.InsertTx(ctx, tx, SignInCodeMailArgs{CodeID: codeID, Language: string(lang)}, nil)
 	return explain(err)
 }
 

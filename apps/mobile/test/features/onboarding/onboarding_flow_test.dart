@@ -102,11 +102,11 @@ void main() {
     test('the marker is per user: another user on the same device still gets onboarding', () async {
       final h = SessionHarness();
       markOnboarded(h.kv, 'someone-else');
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
       h.backend.script(profilePath, [JsonReply(200, profileJson())]);
       final c = await start(h);
       expect(c.read(onboardingGateProvider).status, OnboardingStatus.none);
-      await h.session.login(email: 'a@test.local', password: 'pw');
+      await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
       await settle(c.read(onboardingGateProvider));
       expect(c.read(onboardingGateProvider).status, OnboardingStatus.required);
     });

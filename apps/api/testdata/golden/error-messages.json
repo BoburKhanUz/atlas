@@ -30,7 +30,7 @@
   "PAYMENT_UNAVAILABLE": "To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
   "PHONE_CODE_EXPIRED": "Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.",
   "PHONE_CODE_INVALID": "Kod noto‘g‘ri. Qayta urinib ko‘ring.",
-  "PHONE_IN_USE": "Bu telefon raqami boshqa hisobga bog‘langan.",
+  "PHONE_IN_USE": "Bu telefon raqami boshqa hisobga ulangan.",
   "PHOTO_QUALITY_TOO_LOW": "Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.",
   "PREMIUM_REQUIRED": "Bu imkoniyat Premium obunada mavjud.",
   "PURCHASE_INVALID": "Xaridni tasdiqlab bo‘lmadi.",

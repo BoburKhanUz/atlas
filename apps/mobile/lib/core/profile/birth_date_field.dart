@@ -19,7 +19,7 @@ import 'providers.dart';
 /// server refuses a younger birth date with the same words.
 String get tooYoungMessage => AppStrings.current.birthTooYoung;
 
-/// The birth date (registration, the consent step, the profile): a field
+/// The birth date (the consent step, the profile): a field
 /// that opens a picker with day, month and year wheels. The value is a
 /// calendar date (local midnight), null until chosen; the form holds it
 /// ([value], [onChanged]) and requires it. Its key is
@@ -28,11 +28,10 @@ String get tooYoungMessage => AppStrings.current.birthTooYoung;
 /// Where the date is first given ([neutral]) the field never says which
 /// dates are refused: the form does, once the date is confirmed. In the
 /// profile a date of someone under 18 is said under the field
-/// ([tooYoungMessage]) unless it is the one already [accepted]. The name stands above the field, so it wraps
-/// instead of being cut at a large text size: on registration's page
-/// (`design/m8-register-short.jpg`) a white field with a hint, as the
-/// e-mail and password above it; with [titled] (the profile editor's cards)
-/// a lilac field, as "Ism" there.
+/// ([tooYoungMessage]) unless it is the one already [accepted]. The name
+/// stands above the field, so it wraps instead of being cut at a large text
+/// size: on the consent step a white field with a hint; with [titled] (the
+/// profile editor's cards) a lilac field, as "Ism" there.
 class BirthDateField extends ConsumerWidget {
   const BirthDateField({
     super.key,
@@ -153,7 +152,7 @@ class BirthDateField extends ConsumerWidget {
 }
 
 /// Asks whether [date] is right before it is held against the user (a slip
-/// of a wheel would close registration for a day). It does not say why it
+/// of a wheel would close the sign-up for a day). It does not say why it
 /// asks. True: the date is theirs.
 Future<bool> confirmBirthDate(BuildContext context, DateTime date) async =>
     await showDialog<bool>(

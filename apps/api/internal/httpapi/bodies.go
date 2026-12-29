@@ -404,6 +404,46 @@ func PasswordResetCodeBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// EmailCodeBody is the body of POST /api/v1/auth/email/code and POST
+// /api/v1/profile/email/code (AU): the address, judged as registration
+// judges it.
+func EmailCodeBody(raw []byte) ([]byte, *apierr.Error) { return PasswordForgotBody(raw) }
+
+// EmailVerifyBody is the body of POST /api/v1/auth/email/verify (AU), as
+// PhoneVerifyBody.
+func EmailVerifyBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Email      string  `json:"email"`
+		Code       string  `json:"code"`
+		DeviceName *string `json:"deviceName,omitempty"`
+		Language   *string `json:"language,omitempty"`
+	}
+	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
+	out.Code = v.code()
+	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
+	out.Language = v.language()
+	return v.result(out)
+}
+
+// EmailLinkVerifyBody is the body of POST /api/v1/profile/email/verify (AU).
+func EmailLinkVerifyBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Email string `json:"email"`
+		Code  string `json:"code"`
+	}
+	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
+	out.Code = v.code()
+	return v.result(out)
+}
+
 // PasswordChangeBody is the body of POST /api/v1/profile/password (B9).
 // The present password is only bounded, as at sign-in; the new one follows
 // the new-password rule.

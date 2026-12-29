@@ -613,7 +613,7 @@ void main() {
 
   for (final (name, size, scale) in [
     ('small phone', const Size(320, 568), 1.0),
-    ('small phone, text cap', const Size(320, 568), 1.6),
+    ('small phone, large text', const Size(320, 568), 1.6),
     ('2× text', const Size(375, 667), 2.0),
   ]) {
     testWidgets('layouts hold ($name): list, chat with a long answer, unknown banner', (tester) async {

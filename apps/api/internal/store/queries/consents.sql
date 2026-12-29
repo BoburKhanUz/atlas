@@ -10,10 +10,10 @@
 -- name: AccountStanding :one
 -- What decides whether an account may be used, and whether its data may be
 -- sent to the AI service, in one snapshot: its birth date, its block, the
--- versions of the legal texts it accepted, the newest first, at most "limit"
--- of them, and its open consents (each kind beside its version).
+-- versions of the legal texts it accepted (an acceptance that ended does not
+-- count), the newest first, at most "limit" of them, and its open consents (each kind beside its version).
 SELECT u."birthDate", (u."blockedAt" IS NOT NULL)::boolean AS "blocked",
-       ARRAY(SELECT l."version" FROM "LegalConsent" l WHERE l."userId" = u."id"
+       ARRAY(SELECT l."version" FROM "LegalConsent" l WHERE l."userId" = u."id" AND l."endedAt" IS NULL
               ORDER BY l."acceptedAt" DESC, l."id" DESC LIMIT sqlc.arg('limit')::integer)::text[] AS "acceptedVersions",
        ARRAY(SELECT c."kind" FROM "UserConsent" c WHERE c."userId" = u."id" AND c."withdrawnAt" IS NULL AND c."replacedAt" IS NULL
               ORDER BY c."kind")::text[] AS "consentKinds",
@@ -51,3 +51,12 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(kind), sqlc.arg(version), atla
 UPDATE "UserConsent" SET "withdrawnAt" = greatest(atlas_now() + (clock_timestamp() - now()), "grantedAt"),
        "withdrawnVia" = sqlc.arg(via)::text, "withdrawnAppVersion" = sqlc.narg(app_version)
  WHERE "userId" = sqlc.arg(user_id) AND "kind" = sqlc.arg(kind) AND "withdrawnAt" IS NULL AND "replacedAt" IS NULL;
+
+-- name: EndLegalConsents :exec
+-- The user's acceptances of the texts stop counting (legal.StartOver); the
+-- rows stay.
+UPDATE "LegalConsent" SET "endedAt" = greatest(atlas_now() + (clock_timestamp() - now()), "acceptedAt")
+ WHERE "userId" = sqlc.arg(user_id) AND "endedAt" IS NULL;
+
+-- name: ClearUserBirthDate :exec
+UPDATE "User" SET "birthDate" = NULL, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);

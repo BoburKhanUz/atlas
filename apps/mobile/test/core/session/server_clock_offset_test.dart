@@ -12,7 +12,7 @@ void main() {
     final h = SessionHarness();
     // The server's clock is one hour behind the device's (the harness clock).
     final serverNow = h.wall.toUtc().subtract(const Duration(hours: 1));
-    h.backend.script(P.login, [
+    h.backend.script(P.emailVerify, [
       JsonReply(200, pairJson(1), headers: {'date': HttpDate.format(serverNow)}),
     ]);
     final c = ProviderContainer(overrides: appOverrides(h));
@@ -20,7 +20,7 @@ void main() {
     await h.session.restore();
     c.listen(serverClockOffsetProvider, (_, _) {});
     expect(c.read(serverClockOffsetProvider), Duration.zero);
-    await h.session.login(email: 'a@test.local', password: 'pw');
+    await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
     final offset = c.read(serverClockOffsetProvider);
     // HTTP dates have whole seconds.
     expect(offset.inSeconds, inInclusiveRange(-3601, -3599));

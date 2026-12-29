@@ -3,8 +3,10 @@
 # the Go API and its worker on a fresh PostgreSQL database, with the mock AI,
 # mock weather, local storage and mail written to an outbox, as the browser
 # suite runs them. It migrates the database, starts both, waits until the API
-# answers, then stays in the foreground until it is stopped (or one of the two
-# exits). Never deployed; no key is read or needed.
+# answers, then stays in the foreground until it is stopped (or one of them
+# exits). Beside them mail_codes.py answers, on the next port, which code was
+# mailed to an address: the journeys sign in with it, and a device cannot read
+# this computer's files. Never deployed; no key is read or needed.
 #
 #   LOOKLY_BINARY=<built lookly> DATABASE_URL=<empty PostgreSQL 16 database> \
 #     tool/device_journeys/server.sh [port]          # default port 8080
@@ -51,15 +53,17 @@ trap 'exit 0' INT TERM
 
 "$LOOKLY_BINARY" serve & pids+=("$!")
 "$LOOKLY_BINARY" worker & pids+=("$!")
+python3 "$(dirname "$0")/mail_codes.py" "$MAIL_OUTBOX_DIR" "$((port + 1))" & pids+=("$!")
 
 for _ in $(seq 1 60); do
   if curl -fsS "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
     echo "journey server ready on port $port"
-    # Either one ending ends the run: a journey without its worker would wait
-    # for an analysis that never comes. (A loop, not `wait -n`: macOS ships
-    # bash 3.2.)
-    while kill -0 "${pids[0]}" 2>/dev/null && kill -0 "${pids[1]}" 2>/dev/null; do sleep 2; done
-    echo "the journey server's API or worker exited" >&2
+    # Any of them ending ends the run: a journey without its worker would wait
+    # for an analysis that never comes, one without the codes cannot sign in.
+    # (A loop, not `wait -n`: macOS ships bash 3.2.)
+    while kill -0 "${pids[0]}" 2>/dev/null && kill -0 "${pids[1]}" 2>/dev/null &&
+      kill -0 "${pids[2]}" 2>/dev/null; do sleep 2; done
+    echo "the journey server's API, worker or mail_codes.py exited" >&2
     exit 1
   fi
   sleep 1

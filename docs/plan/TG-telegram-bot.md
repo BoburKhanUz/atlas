@@ -39,6 +39,12 @@ The phone screen gets a second button, "Telegram orqali kirish", under "Kod olis
 only while the switch is on and the bot is connected (`features.telegramSignIn` in the
 version check).
 
+The app's gate for the first sign-in screen (`SignInEntryGate`, `lib/app/sign_in_entry_gate.dart`)
+knows two ways in, the number and the e-mail, and says the sign-in is closed when both are off.
+TG2 adds Telegram to it, not only the button: with SMS and mail off and Telegram on, the user must
+reach the screen that offers it. The rule that asks again for a way that is off
+(`FeatureSwitches.recheck`) needs it too.
+
 1. The app asks the server for a sign-in attempt and opens `https://t.me/<bot>?start=<id>`.
 2. The first time, the bot asks for the number with Telegram's own "Raqamni ulashish" button.
    Only the sender's own contact counts (`contact.user_id` equals `from.id`; missing or
@@ -146,7 +152,7 @@ has a way to stop them.
 | Slice | What | Proof |
 |---|---|---|
 | TG1 | ADR, the sealed token, the admin tab, connect, test message, disconnect, webhook, and a bot that answers `/start` and `/help` | integration tests with a fake Telegram, browser tests, "the token is in no log" |
-| TG2 | Sign-in: server and app, off until switched on | code rules, foreign contact, stolen link, known number, blocked, under 18; screens approved by the owner from pictures |
+| TG2 | Sign-in: server and app (the button, and Telegram as a way in `SignInEntryGate`), off until switched on | code rules, foreign contact, stolen link, known number, blocked, under 18; screens approved by the owner from pictures |
 | TG3 | The profile page, linking, service notifications, the morning outfit | job tests, unlink, block, account deletion, three languages |
 | TG4 | News from the admin panel with its own consent | only consenting users, pace, stop, audit |
 

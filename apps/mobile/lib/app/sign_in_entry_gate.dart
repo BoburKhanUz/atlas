@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_policy/app_policy.dart';
 import '../core/app_policy/providers.dart';
 import '../features/update/providers.dart';
 
@@ -11,38 +12,44 @@ enum SignInEntry {
   /// Not known yet: the start check has not answered (the splash waits).
   pending,
 
-  /// The e-mail sign-in.
+  /// The phone number: SMS sign-in is on.
+  phone,
+
+  /// The e-mail address: only e-mail sign-in is on.
   email,
 
-  /// The phone screen: the owner's switch "SMS orqali kirish" is on.
-  phone,
+  /// Neither is on, or the server has not said: the closed screen, which
+  /// asks it again.
+  none,
 }
 
-/// Which sign-in screen comes first: the phone screen while SMS sign-in is
-/// on ([smsOn]), otherwise the e-mail sign-in. It waits for the start check
-/// ([firstCheck]: the version check, which also brings the switches) at
-/// most [maxWait]; with no answer by then, or an error, the switches stay as
-/// the app knows them (SMS off). Notifies once the wait ends and whenever
-/// [featuresChanged] says the switches changed, so the router looks again
-/// (it moves nobody who is already on a sign-in page).
+/// Which sign-in screen comes first: the phone number while SMS sign-in is on,
+/// otherwise the e-mail address while the server can mail codes. It waits for
+/// the start check ([firstCheck]: the version check, which also brings the
+/// switches) at most [maxWait]; with no answer by then, or an error, no way to
+/// sign in is known ([SignInEntry.none]). Notifies once the wait ends and
+/// whenever [featuresChanged] says the switches changed, so the router looks
+/// again (it moves nobody who is already typing on a sign-in page).
 class SignInEntryGate extends ChangeNotifier {
-  SignInEntryGate({required Future<void> firstCheck, required this._smsOn, Duration wait = maxWait}) {
+  SignInEntryGate({required Future<void> firstCheck, required this._features, Duration wait = maxWait}) {
     _timer = Timer(wait, _decide);
     unawaited(firstCheck.then((_) => _decide(), onError: (Object _) => _decide()));
   }
 
   static const maxWait = Duration(seconds: 3);
 
-  final bool Function() _smsOn;
+  final AppFeatures Function() _features;
   late final Timer _timer;
   bool _decided = false;
   bool _disposed = false;
 
   SignInEntry get entry => !_decided
       ? SignInEntry.pending
-      : _smsOn()
-      ? SignInEntry.phone
-      : SignInEntry.email;
+      : switch (_features()) {
+          AppFeatures(smsSignIn: true) => SignInEntry.phone,
+          AppFeatures(emailSignIn: true) => SignInEntry.email,
+          _ => SignInEntry.none,
+        };
 
   void _decide() {
     _timer.cancel();
@@ -67,9 +74,9 @@ class SignInEntryGate extends ChangeNotifier {
 final signInEntryGateProvider = Provider<SignInEntryGate>((ref) {
   final gate = SignInEntryGate(
     firstCheck: ref.watch(appUpdateGateProvider).firstCheck,
-    smsOn: () => ref.read(phoneSignInFirstProvider),
+    features: () => ref.read(featureSwitchesProvider),
   );
-  ref.listen(phoneSignInFirstProvider, (_, _) => gate.featuresChanged());
+  ref.listen(featureSwitchesProvider, (_, _) => gate.featuresChanged());
   ref.onDispose(gate.dispose);
   return gate;
 });

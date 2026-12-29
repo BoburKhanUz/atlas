@@ -222,8 +222,8 @@ void main() {
       final c = start(phone: const Locale('ru'));
       await settle();
       await c.confirm();
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
-      await h.session.login(email: 'a@test.local', password: 'password1');
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
+      await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
       await settle();
       final sent = patches().single;
       expect(jsonDecode(sent.bodyText), {'language': 'ru'});
@@ -319,8 +319,8 @@ void main() {
               ...defaultProfileJson(),
               'user': {...defaultProfileJson()['user']! as Map<String, Object?>, 'language': 'ru'},
             });
-      h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
-      await h.session.login(email: 'a@test.local', password: 'password1');
+      h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
+      await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
       await settle();
       expect(c.language, AppLanguage.en);
       expect(jsonDecode(patches().single.bodyText), {'language': 'en'});

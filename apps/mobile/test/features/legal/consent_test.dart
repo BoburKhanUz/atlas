@@ -216,7 +216,7 @@ void main() {
     ]);
     await tap(tester, find.byKey(const Key('consent.signOut')));
     expect(h.session.state, isA<Unauthenticated>());
-    expect(path(c), AtlasRoutes.login);
+    expect(path(c), AtlasRoutes.emailSignIn);
   });
 
   testWidgets('a CONSENT_REQUIRED answer while using the app opens the consent screen', (tester) async {
@@ -370,7 +370,7 @@ void main() {
       JsonReply(200, {'ok': true}),
     ]);
     await tap(tester, find.byKey(const Key('consent.signOut')));
-    expect(path(c), AtlasRoutes.login);
+    expect(path(c), AtlasRoutes.emailSignIn);
   });
 
   testWidgets('a server from before the rule says nothing of the age: the changed texts alone', (tester) async {

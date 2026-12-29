@@ -76,6 +76,9 @@ type Queue interface {
 	// for the user; userID is "" when the address has no account (the job
 	// then does nothing).
 	ResetCodeMail(ctx context.Context, userID string) error
+	// SignInCodeMailTx queues, inside tx, the making and sending of the
+	// code of a sign-in or link code row (AU), as RegisterCodeMailTx.
+	SignInCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error
 	// PurgeImagesTx queues, inside tx, the removal of everything stored for
 	// the user: the job exists if and only if tx commits.
 	PurgeImagesTx(ctx context.Context, tx pgx.Tx, userID string) error
@@ -156,6 +159,16 @@ type Client struct {
 	// Addr is the client's address when it can be trusted (HasAddr).
 	Addr    netip.Addr
 	HasAddr bool
+}
+
+// address is the client's address as a code's row records it, nil when it
+// is not known.
+func (c Client) address() *string {
+	if !c.HasAddr {
+		return nil
+	}
+	a := c.Addr.String()
+	return &a
 }
 
 // perClient is the bucket of the caller: its address when that is known,
@@ -305,12 +318,16 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		return session.User{}, session.Issued{}, outcome.emailErr(triesLeft)
 	}
 
-	// No password check here (StartOptions.PasswordHash unset): the account
-	// was made with this password a moment ago. A reset committed between
-	// the two would need a reset code or link asked for, mailed and used
-	// within that moment; one committed after Start revokes this family.
-	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
-	if err != nil {
+	// Only while the password is still the account's: the address's owner
+	// may have signed in with an e-mailed code between the two (AU,
+	// VerifyEmailSignIn), which made the account theirs, without this
+	// password.
+	issued, err := s.sessions.Start(ctx, user, session.StartOptions{
+		ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, PasswordHash: &hash,
+	})
+	if errors.Is(err, session.ErrPasswordChanged) {
+		return session.User{}, session.Issued{}, apierr.With(apierr.Conflict, msgEmailTaken)
+	} else if err != nil {
 		return session.User{}, session.Issued{}, err
 	}
 	return user, issued, nil
@@ -337,9 +354,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 	q := store.New(s.pool)
 	row, err := q.UserByEmail(ctx, email)
 	decoyCurrent, decoyLegacy := s.decoys()
-	// An account found by its e-mail always has a password (the schema's
-	// check: an e-mail and a password, or neither). Were one ever without,
-	// it would be answered as an unknown e-mail, never compared with "".
+	// An account made by an e-mailed code has no password (AU): it is
+	// answered as an unknown e-mail, after the same work, and never compared
+	// with "".
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.PasswordHash == nil) {
 		s.hasher.Verify(in.Password, decoyCurrent)
 		s.hasher.Verify(in.Password, decoyLegacy)

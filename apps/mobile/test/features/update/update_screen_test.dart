@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
+import '../../support/sign_in_app.dart' show versionJson;
 
 const _appVersion = '/api/v1/app/version';
 const _playLink = 'https://play.google.com/store/apps/details?id=uz.lookly.app';
@@ -245,16 +246,15 @@ void main() {
   testWidgets(
     'signed out, a minimum raised after start: signing in opens the update screen, not an error under the form',
     (tester) async {
-      final (h, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': null}), signedIn: false);
-      expect(path(c), AtlasRoutes.login);
-      h.backend.script(P.login, [JsonReply(426, _tooOld())]);
-      await tester.enterText(find.byKey(const Key('login.email')), 'a@test.local');
-      await tester.enterText(find.byKey(const Key('login.password')), 'parol-1234');
-      await tester.ensureVisible(find.byKey(const Key('login.submit')));
+      final (h, c, _) = await pumpApp(tester, version: JsonReply(200, versionJson(smsOn: false)), signedIn: false);
+      expect(path(c), AtlasRoutes.emailSignIn);
+      h.backend.script(P.emailCode, [JsonReply(426, _tooOld())]);
+      await tester.enterText(find.byKey(const Key('email.address')), 'a@test.local');
+      await tester.ensureVisible(find.byKey(const Key('email.submit')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('login.submit')));
+      await tester.tap(find.byKey(const Key('email.submit')));
       await settle(tester);
-      expect(h.backend.calls(P.login), 1);
+      expect(h.backend.calls(P.emailCode), 1);
       expect(path(c), AtlasRoutes.update);
     },
   );

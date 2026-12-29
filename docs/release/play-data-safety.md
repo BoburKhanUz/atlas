@@ -21,7 +21,7 @@ Where data leaves our server:
 | OpenAI (paid API) | Garment photos (re-encoded, no EXIF/GPS, no file name); stylist messages; catalog attributes of clothes; style and colour preferences; rounded weather values; occasion | API terms; DPA **REQUIRES LEGAL REVIEW** (`docs/ai/privacy.md`) |
 | Open-Meteo | Rounded coordinates of a ~1 km cell only (no user, no account) | Public weather API; no contract in the repository |
 | sms.onlinegroup.uz | Phone number and the SMS code text | **egasi tekshirsin** (contract) |
-| E-mail sending service (SMTP) | E-mail address and a one-time reset link | Not named yet (`[pochta xizmati nomi va joylashuvi]` in the policy) |
+| E-mail sending service (SMTP) | E-mail address and a one-time code (sign-in, linking the address, registration, password reset) or reset link | Not named yet (`[pochta xizmati nomi va joylashuvi]` in the policy) |
 | Google (ML Kit, via Play services) | No photos; possibly anonymous diagnostics about the API calls (ML Kit terms) | Google's SDK terms |
 
 As far as Claude remembers Google's definitions (not verified this session): a transfer to
@@ -50,7 +50,7 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | **Location → Approximate location** | Yes | Open-Meteo gets the rounded cell: shared, or not, per the decision above | App functionality (weather) | Optional (permission, or the user picks a city) | `ACCESS_COARSE_LOCATION` only, read once per request, no background; rounded to 2 decimals (~1.1 km) on the phone; not stored against the account. A weather cache keeps the cell's weather for 30 minutes without a user id, so "processed ephemerally" is safer answered **No** — **egasi tekshirsin** |
 | Location → Precise location | No | — | — | — | No `ACCESS_FINE_LOCATION` in the manifest |
 | **Personal info → Name** | Yes | No | Account management, App functionality | Optional | Optional name in the profile; never sent to AI |
-| **Personal info → Email address** | Yes | Mail service (reset link): service provider | Account management, Developer communications (reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
+| **Personal info → Email address** | Yes | Mail service (codes and the reset link): service provider | Account management, Developer communications (code and reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
 | **Personal info → Phone number** | Yes, when SMS sign-in is on | SMS gateway: service provider | Account management, Fraud prevention/security (SMS code) | Optional (e-mail sign-in exists) | Stored as `+998…`, logged masked; never sent to AI. Phone sign-in shows only once the owner turns SMS on (R3) |
 | **Personal info → User IDs** | Yes | No | Account management | Required | Our account id; never sent to AI providers. **egasi tekshirsin** whether Play counts a server-made account id here (Claude's reading: yes) |
 | **Personal info → Other info** | Yes | Style/colour preferences go to OpenAI: per the decision above | App functionality, Personalization | Optional | Birth date (required; never sent to AI, used for the 18+ check); clothing direction (gender) and fit; liked/disliked styles and colours. The colour profile is switched off, and is never sent to AI. **egasi tekshirsin** whether the birth date belongs here |

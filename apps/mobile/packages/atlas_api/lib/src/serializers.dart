@@ -51,6 +51,10 @@ import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
 import 'package:atlas_api/src/model/email_code_response.dart';
+import 'package:atlas_api/src/model/email_link_response.dart';
+import 'package:atlas_api/src/model/email_link_verify_request.dart';
+import 'package:atlas_api/src/model/email_sign_in_code_request.dart';
+import 'package:atlas_api/src/model/email_verify_request.dart';
 import 'package:atlas_api/src/model/entitlement_source.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
@@ -221,6 +225,10 @@ part 'serializers.g.dart';
   ConversationResponseConversation,
   CorrectionLogEntry,
   EmailCodeResponse,
+  EmailLinkResponse,
+  EmailLinkVerifyRequest,
+  EmailSignInCodeRequest,
+  EmailVerifyRequest,
   EntitlementSource,
   ErrorResponse,
   ErrorResponseDetailsInner,

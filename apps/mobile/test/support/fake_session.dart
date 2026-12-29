@@ -49,7 +49,7 @@ final t0 = DateTime.utc(2026, 10, 5, 10);
 
 Map<String, Object?> sessionUserJson() => {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null};
 
-/// A mobile auth body (login / register / refresh) for pair [n].
+/// A mobile auth body (a sign-in or refresh) for pair [n].
 Map<String, Object?> pairJson(
   int n, {
   DateTime? issuedAt,
@@ -279,8 +279,6 @@ Map<String, Object?> acceptedUploadJson(String id, {String state = 'analysing', 
 
 /// Paths of the contract.
 abstract final class P {
-  static const login = '/api/v1/auth/login';
-  static const register = '/api/v1/auth/register';
   static const refresh = '/api/v1/auth/refresh';
   static const logout = '/api/v1/auth/logout';
   static const me = '/api/v1/auth/me';
@@ -307,13 +305,10 @@ abstract final class P {
   static const legalConsent = '/api/v1/legal/consent';
   static const consents = '/api/v1/consents';
   static String consent(String kind) => '/api/v1/consents/$kind';
-  static const registerCode = '/api/v1/auth/register/code';
-
-  /// The e-mailed reset link: the website's and older apps' (B9 keeps it).
-  static const forgotPasswordLink = '/api/v1/auth/password/forgot';
-  static const passwordCode = '/api/v1/auth/password/code';
-  static const passwordResetCode = '/api/v1/auth/password/reset-code';
-  static const profilePassword = '/api/v1/profile/password';
+  static const emailCode = '/api/v1/auth/email/code';
+  static const emailVerify = '/api/v1/auth/email/verify';
+  static const emailLinkCode = '/api/v1/profile/email/code';
+  static const emailLinkVerify = '/api/v1/profile/email/verify';
   static const phoneCode = '/api/v1/auth/phone/code';
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
@@ -374,7 +369,7 @@ JsonReply profilePatchReply(SentRequest r) {
   });
 }
 
-/// An `EmailCodeResponse` (B9): a code on its way to [email].
+/// An `EmailCodeResponse`: a code on its way to [email].
 Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, int expiresInSeconds = 600}) => {
   'email': email,
   'expiresInSeconds': expiresInSeconds,
@@ -427,7 +422,7 @@ class SessionHarness {
     backend.script(P.colorProfile, [
       JsonReply(200, {'status': 'not_analyzed', 'colorProfile': null, 'message': 'Selfie yuklang.'}),
     ]);
-    // The register screen and the legal pages read the documents.
+    // The consent screen and the legal pages read the documents.
     backend.script(P.legal, [JsonReply(200, legalJson())]);
     // Both AI consents given: the AI functions go straight ahead.
     backend.script(P.consents, [JsonReply(200, consentsJson())]);
@@ -547,8 +542,9 @@ class ColorProfileOnSwitches extends FeatureSwitches {
 /// [onboarded], user u1 already has the "onboarding completed" marker. The
 /// consent check answers [consentRequired] at once (no request); null asks
 /// the backend (GET /api/v1/auth/me) like the app does.
-/// The update check does nothing unless [realUpdateCheck]: then it asks the
-/// backend (GET /api/v1/app/version) like the app does. The intro slides
+/// The update check only turns e-mail sign-in on (SMS off), so a signed-out
+/// app opens on the e-mail screen, unless [realUpdateCheck]: then it asks
+/// the backend (GET /api/v1/app/version) like the app does. The intro slides
 /// count as seen unless [showIntro]. The app's language is [language], chosen
 /// on this install and already in u1's profile; null leaves it unchosen (the
 /// language screen comes first), with [deviceLocale] as the phone's.
@@ -590,7 +586,16 @@ List<Override> appOverrides(
       }),
     if (!realUpdateCheck)
       appUpdateGateProvider.overrideWith((ref) {
-        final gate = AppUpdateGate(check: () async => const AppPolicy(), refusals: h.updateRefusals.stream);
+        final gate = AppUpdateGate(
+          check: () async {
+            // As the real answer: never while the providers are being built.
+            await Future<void>.value();
+            final answer = AppFeatures(colorProfile: colorProfile, emailSignIn: true);
+            if (ref.mounted) ref.read(featureSwitchesProvider.notifier).apply(answer);
+            return const AppPolicy();
+          },
+          refusals: h.updateRefusals.stream,
+        );
         ref.onDispose(gate.dispose);
         return gate;
       }),

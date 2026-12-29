@@ -25,17 +25,30 @@ import (
 // withdrawal is never counted or refused.
 var GrantsPerUser = ratelimit.Rule{Name: "consent-grant:user", Limit: 30, Window: time.Hour}
 
-// takeGrants counts the consents a request gives against GrantsPerUser: all
-// of them, or none and an error when they do not fit.
-func (s *Server) takeGrants(ctx context.Context, userID string, given int) error {
-	d, err := s.s.ConsentLimiter.Take(ctx, slices.Repeat([]ratelimit.Hit{{Rule: GrantsPerUser, Subject: userID}}, given)...)
+// withGrants runs the write of the consents a request gives (given of them),
+// counted against GrantsPerUser: all of them, or none and an error when they
+// do not fit. A write that fails recorded nothing and is given back: the app
+// repeats a SESSION_BUSY by itself, and a request whose session has ended
+// must not use up the limit of the account's owner.
+func (s *Server) withGrants(ctx context.Context, userID string, given int, write func() error) error {
+	if given == 0 {
+		return write()
+	}
+	hits := slices.Repeat([]ratelimit.Hit{{Rule: GrantsPerUser, Subject: userID}}, given)
+	d, err := s.s.ConsentLimiter.Take(ctx, hits...)
 	if err != nil {
 		return err
 	}
 	if !d.Allowed {
 		return apierr.TooManyAttempts(d.RetryAfter)
 	}
-	return nil
+	err = write()
+	if err != nil {
+		if rerr := s.s.ConsentLimiter.Refund(context.WithoutCancel(ctx), hits...); rerr != nil && infoFrom(ctx) != nil {
+			infoFrom(ctx).log.WarnContext(ctx, "consents could not be given back to the rate limiter", "err", rerr.Error())
+		}
+	}
+	return err
 }
 
 // ListConsents says of each consent whether it is in force now.
@@ -67,12 +80,12 @@ func (s *Server) ChangeConsent(ctx context.Context, request contract.ChangeConse
 		err      error
 	)
 	if request.Body.Granted {
-		if err := s.takeGrants(ctx, id.UserID, 1); err != nil {
-			return nil, err
-		}
-		consents, err = s.s.Legal.Grant(ctx, id.UserID, kind, via)
+		err = s.withGrants(ctx, id.UserID, 1, func() (err error) {
+			consents, err = s.s.Legal.Grant(ctx, s.held(id), id.UserID, kind, via)
+			return err
+		})
 	} else {
-		consents, err = s.s.Legal.Withdraw(ctx, id.UserID, kind, via)
+		consents, err = s.s.Legal.Withdraw(ctx, s.held(id), id.UserID, kind, via)
 	}
 	switch {
 	case errors.Is(err, legal.ErrNoUser):
@@ -85,6 +98,10 @@ func (s *Server) ChangeConsent(ctx context.Context, request contract.ChangeConse
 	}
 	return consentsResponse{consentsBody(consents)}, nil
 }
+
+// held runs a signed-in request's change only while its session stands: the
+// gate read the session before the body, which can arrive much later.
+func (s *Server) held(id Identity) session.Held { return s.s.Sessions.Held(id.SessionID, id.UserID) }
 
 // consentChannel is the channel a consent came through, as the request names
 // it: the website, or the app with its platform and version. What it says is

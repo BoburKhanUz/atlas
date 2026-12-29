@@ -22,12 +22,16 @@ been the only implementation since B7.6.
   (`LEAST(C + 90 d, GREATEST(chain start + 90 d, C + 30 d))`, `C` =
   `legacyCutoverAt`; `docs/database/cutover.md`, *Legacy session lifetime*).
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
-  `anomaly`, `password_reset`, `password_change`, `blocked`) end the whole family. A password
+  `anomaly`, `password_reset`, `password_change`, `email_confirmed`, `blocked`) end the whole family. A password
   reset (by link or by e-mailed code) revokes every live family of the account in the same
   transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
   in id order by `session.LockUserFamilies`). A password change while signed in (B9,
   `docs/plan/B9-email.md`) does the same with the reason `password_change`, except for the
-  caller's own family, which stays signed in. An admin's block (B8) does the same with the
+  caller's own family, which stays signed in. The first
+  confirmation of an address on an account whose address nobody had confirmed (AU,
+  `docs/plan/AU-one-sign-in.md`) ends them with the reason `email_confirmed`: a sign-in with an
+  e-mailed code ends all of them, before it makes its own; a confirmation in the profile
+  ends all but the caller's own. An admin's block (B8) does the same with the
   reason `blocked`, then locks the user row and sets the block mark
   (`internal/admin/user_actions.go`); a refresh that finds the mark revokes its
   family with that reason too, so a sign-in committed at the same moment as the
@@ -68,17 +72,68 @@ hash `FOR SHARE` first and refuses if it is no longer the hash the sign-in verif
 family does not exist yet), so it never waits on a family while holding the row: a
 password change or reset, which holds the families and wants the row `FOR NO KEY UPDATE`,
 either committed first (the sign-in sees the new hash) or waits for the new family and
-revokes it. Registration and phone sign-in pass no hash.
+revokes it. Registration does the same with the hash it has just stored, and a phone
+sign-in with the number whose code it checked (`StartOptions.Phone`, `ErrPhoneChanged`,
+answered as an expired code): an e-mail sign-in that takes the account back for the
+address's owner (below) may have removed either in between.
+
+**A sign-in by e-mailed code is one transaction** (AU, `internal/accounts/emailsignin.go`):
+the code's proof, the account and the family (`session.StartIn`). Its locks, in order:
+
+1. the address's `sign_in` code row, `FOR UPDATE`. It belongs to no account, no other
+   transaction takes it after a family or a user's row, and so it can come first;
+2. for an account whose address is confirmed: its row `FOR SHARE`, as a password sign-in;
+3. for one whose address was never confirmed: its families in id order, then its row
+   `FOR UPDATE`, then its own rows (reset links and codes, phone and e-mail link codes).
+   Then every live family is revoked (`email_confirmed`), the password and the number are
+   cleared, the links and codes deleted, `emailVerifiedAt` set, the consent step started
+   over, and the new family made.
+
+One narrow deadlock is left in case 3. A family made between the family locks and the row's
+lock (a password sign-in that was first) is revoked after the row is held, so its lock is
+taken after the row; a refresh of that very family holds it and wants the row's key
+(`FOR KEY SHARE`, for the new session). PostgreSQL detects it, one of the two is rolled back
+and answered `SESSION_BUSY`; a sign-in rolled back has not used up its code or counted a try,
+and trying again works.
+
+The account is looked up without a lock, so it is checked again once its row is held: if it
+went or has another address, the transaction is rolled back (the code's use with it) and run
+again, up to three times, then `SESSION_BUSY`. The same happens when two sign-ups meet at
+the unique address. A blocked account is found under the same lock: nothing of it is changed,
+no family is made, and the code stays used up.
+
+**A signed-in request that changes how the account is signed in holds its own session.**
+The gate reads the session before it reads the request's body, so a client can keep a
+request open and finish it after the session ended. Linking a number or an address, and
+asking for a link code, therefore lock the family of the request's session first
+(`session.HoldSession`) and answer 401 when it is revoked or gone; the password change locks
+all the account's families and refuses the same way. So does the use of a link code for an
+address, because the first confirmation of an account's address ends every other session
+(`email_confirmed`), as the takeover above does.
+
+What an account is held to by its owner's word does the same (`session.Held`): the consent
+step, giving and withdrawing a consent, and every change of the profile (the birth date is one).
+Otherwise whoever had the account before its owner could finish a consent step held open since
+before the takeover, with their own birth date. These now wait for a refresh of the same
+session, and can answer `SESSION_BUSY`, which the app repeats by itself. The account deletion
+locks all the families as before and then checks the caller's; an account that is already gone
+stays `NOT_FOUND`, which the app reads as deleted.
+
+Writes of content (wardrobe, outfits, the calendar, the stylist, purchase checks, the colour
+profile, reports) do not ask again: they give no access to the account and decide nothing for
+its owner, so a request already let in may add or change an item, and a lock on the session for
+each of them would make uploads and AI calls wait for refreshes.
 
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to
 the account, the phone link code among them. Linking a phone number (B9,
-`internal/accounts/phone.go`) therefore locks the user's row before the account's
-link code, never the other way round, and `FOR UPDATE` from the start: it changes
+`internal/accounts/phone.go`) therefore locks, after its session's family, the user's row
+before the account's link code, never the other way round, and `FOR UPDATE` from the start: it changes
 the number, a unique key, whose update takes `FOR UPDATE` anyway, and a weaker
 lock strengthened at the update could deadlock with a transaction that holds a
 row referring to the user (its foreign key's `FOR KEY SHARE`) and then locks the
-user's row (the deletion's `DELETE` takes the same lock). Linking and phone sign-in run as session-protocol transactions (lock and
+user's row (the deletion's `DELETE` takes the same lock). Linking an e-mail address (AU)
+does the same with the address and its link code. Linking and the sign-ins by code run as session-protocol transactions (lock and
 statement timeouts; a lock timeout or a detected deadlock is `SESSION_BUSY`).
 
 | Condition (under the family lock) | Result |
@@ -107,7 +162,7 @@ none) is web. It is not a security boundary: the family's stored
 
 | Endpoint | Web | Mobile |
 |---|---|---|
-| `POST /api/v1/auth/register`, `/login`, `/phone/verify` (B9: 201 for a new account, 200 otherwise) | `{ user }` + HttpOnly cookies `atlas_at` (Max-Age = access lifetime) and `atlas_rt` (Max-Age = refresh lifetime), `Path=/`, `SameSite=Lax` | body: `{ user, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, sessionExpiresAt }`, no cookies; optional `deviceName` (≤ 100 chars) in the request |
+| `POST /api/v1/auth/register`, `/login`, `/phone/verify` (B9) and `/email/verify` (AU; these two: 201 for a new account, 200 otherwise) | `{ user }` + HttpOnly cookies `atlas_at` (Max-Age = access lifetime) and `atlas_rt` (Max-Age = refresh lifetime), `Path=/`, `SameSite=Lax` | body: `{ user, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, sessionExpiresAt }`, no cookies; optional `deviceName` (≤ 100 chars) in the request |
 | `POST /api/v1/auth/refresh` | reads `atlas_rt`; 200 `{ user }` + cookies | body `{ refreshToken }`; 200 with the token body above |
 | `POST /api/v1/auth/logout` | cookies and/or access `sid`; clears cookies | body `{ refreshToken }` and/or Bearer `sid` |
 | other API routes | `atlas_at` cookie | `Authorization: Bearer <accessToken>` |
@@ -118,8 +173,8 @@ left untouched. Terminal (`INVALID_TOKEN`, `SESSION_EXPIRED`,
 `SESSION_REVOKED`, `REFRESH_REUSED`, `CLIENT_MISMATCH`): web cookies are
 cleared; clients discard their tokens and show login. Clients never call
 logout because a refresh failed. A blocked account (B8) is answered 403
-`ACCOUNT_BLOCKED` at sign-in (after a right password, or after a right SMS code at
-`/auth/phone/verify`, B9), at refresh and on every request that needs a session; blocking ended its sessions already. The mobile app
+`ACCOUNT_BLOCKED` at sign-in (after a right password, or after a right code at
+`/auth/phone/verify`, B9, or `/auth/email/verify`, AU), at refresh and on every request that needs a session; blocking ended its sessions already. The mobile app
 treats it like a terminal code with its own reason and shows the support contacts
 (`docs/architecture/mobile-app.md`, "A blocked account").
 
@@ -192,6 +247,8 @@ Go (`apps/api`):
   key rotation, legacy rows, revocation stamping, real-clock smoke.
 - `internal/httpapi/auth_integration_test.go` — the routes, web and mobile modes,
   cookies, the gate, and the recovery vectors' server side.
+- `internal/httpapi/email_takeover_integration_test.go` — the sign-in by e-mailed code:
+  its lock order, its races, and the requests of whoever had an unconfirmed account before.
 - `internal/maintenance/maintenance_integration_test.go` — the cleanup, including its
   races with a refresh and a revocation.
 

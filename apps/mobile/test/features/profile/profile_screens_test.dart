@@ -8,7 +8,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
-import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
@@ -39,11 +39,13 @@ class ProfileApp {
   GoRouter get router => container.read(routerProvider);
 
   /// With [realUpdateCheck], the start check asks the backend
-  /// (GET /api/v1/app/version), whose answer sets the feature switches.
+  /// (GET /api/v1/app/version), whose answer sets the feature switches. With
+  /// [consentRequired] null the consent check asks it too (GET /api/v1/auth/me).
   Future<void> start({
     String at = AtlasRoutes.profile,
     List<Override> overrides = const [],
     bool realUpdateCheck = false,
+    bool? consentRequired = false,
   }) async {
     h.backend.handlers.putIfAbsent(
       P.profile,
@@ -63,7 +65,12 @@ class ProfileApp {
     }
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, realUpdateCheck: realUpdateCheck, colorProfile: colorProfile),
+        ...appOverrides(
+          h,
+          realUpdateCheck: realUpdateCheck,
+          consentRequired: consentRequired,
+          colorProfile: colorProfile,
+        ),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         ...overrides,
@@ -379,7 +386,7 @@ void main() {
     await app.tap(find.byKey(const Key('delete.confirm')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.text('Hisobingiz o‘chirildi.'), findsOneWidget);
     expect(app.h.backend.calls(P.account), 1);
     expect(app.h.backend.calls(P.logout), 0);

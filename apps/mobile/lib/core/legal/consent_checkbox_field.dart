@@ -6,14 +6,14 @@ import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'legal_document_kind.dart';
 
-/// The consent of registration and of the changed texts (owner decision,
+/// The consent of a new account and of the changed texts (owner decision,
 /// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and that
 /// the user is 18 or older (owner decision, 2026-12-28). The box's accessible
 /// name; [LegalConsentLabel] draws it with the links.
 String get consentSentence =>
     AppStrings.current.legalConsent(LegalDocumentKind.terms.link, LegalDocumentKind.privacy.link);
 
-/// A required checkbox of a consent form (registration, changed legal texts):
+/// A required checkbox of a consent form (the consent step, the AI consents):
 /// validation fails until it is ticked. The box carries [label] as its
 /// accessible name; [title] replaces the plain text beside it (e.g.
 /// [LegalConsentLabel], whose links stay separate for a screen reader).
@@ -78,10 +78,10 @@ class ConsentCheckboxField extends FormField<bool> {
        );
 }
 
-/// The consent sentence of registration and of the changed texts
-/// ([consentSentence]) with both documents as links. The links are spans of one text, so it wraps like
-/// any sentence ("siyosatiga" stays one word on a narrow screen) and each
-/// link is read out as a link.
+/// The consent sentence of a new account and of the changed texts
+/// ([consentSentence]) with both documents as links. The links are spans of
+/// one text, so it wraps like any sentence ("siyosatiga" stays one word on a
+/// narrow screen) and each link is read out as a link.
 class LegalConsentLabel extends StatefulWidget {
   const LegalConsentLabel({super.key, required this.onOpen});
 

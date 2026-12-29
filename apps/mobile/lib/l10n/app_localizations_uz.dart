@@ -589,9 +589,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get signedOutAccountDeleted => 'Hisobingiz o‘chirildi.';
 
   @override
-  String get signedOutPasswordReset => 'Parol yangilandi. Yangi parol bilan kiring.';
-
-  @override
   String get errorForbidden => 'Bu amalga ruxsat yo‘q.';
 
   @override
@@ -667,7 +664,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get errorPhoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.';
 
   @override
-  String get errorPhoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.';
+  String get errorPhoneInUse => 'Bu telefon raqami boshqa hisobga ulangan.';
 
   @override
   String get errorSmsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
@@ -1281,10 +1278,35 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileEditPreferences => 'Afzalliklarni tahrirlash';
 
   @override
-  String get profileLinkPhone => 'Telefon raqamni bog‘lash';
+  String get profileLinkPhone => 'Telefon raqamni ulash';
 
   @override
-  String get profileChangePassword => 'Parolni o‘zgartirish';
+  String get profileLinkEmail => 'Emailni ulash';
+
+  @override
+  String get profileConfirmEmail => 'Emailni tasdiqlash';
+
+  @override
+  String get emailConfirmTakesPhone =>
+      'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
+  String get signInMethodsTitle => 'Kirish usullari';
+
+  @override
+  String get signInMethodsIntro => 'Lookly’ga ulangan raqam yoki email bilan kirasiz.';
+
+  @override
+  String get signInMethodNone => 'Ulanmagan';
+
+  @override
+  String get signInMethodUnconfirmed => 'Tasdiqlanmagan';
+
+  @override
+  String get signInMethodLink => 'Ulash';
+
+  @override
+  String get signInMethodChange => 'O‘zgartirish';
 
   @override
   String get profileAbout => 'Ilova haqida va yordam';
@@ -1298,11 +1320,6 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String profileWithLookly(String since) {
     return 'Lookly bilan $since beri';
-  }
-
-  @override
-  String profilePhoneLabel(String number) {
-    return 'Telefon raqami: $number';
   }
 
   @override
@@ -2572,26 +2589,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get introNext => 'Keyingisi';
 
   @override
-  String get registerTitle => 'Hisob yaratish';
-
-  @override
-  String get registerSubtitle => 'Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.';
-
-  @override
   String get authEmail => 'Email';
-
-  @override
-  String get authPassword => 'Parol';
-
-  @override
-  String get registerConsentRequired =>
-      'Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
-
-  @override
-  String get authWithPhone => 'Telefon raqam bilan';
-
-  @override
-  String get registerHaveAccount => 'Hisobingiz bormi?';
 
   @override
   String get authSignIn => 'Kirish';
@@ -2650,37 +2648,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get reviewCorrect => 'To‘g‘ri';
 
   @override
-  String get passwordCurrentRequired => 'Hozirgi parolni kiriting';
-
-  @override
-  String get passwordChanged => 'Parol o‘zgartirildi';
-
-  @override
-  String get passwordCurrent => 'Hozirgi parol';
-
-  @override
-  String get passwordNew => 'Yangi parol';
-
-  @override
-  String get passwordRepeat => 'Yangi parolni takrorlang';
-
-  @override
-  String get authForgot => 'Parolni unutdingizmi?';
-
-  @override
-  String get loginTitle => 'Xush kelibsiz';
-
-  @override
-  String get loginSubtitle => 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.';
-
-  @override
   String get loginWithPhone => 'Telefon raqam bilan kirish';
 
   @override
-  String get loginNoAccount => 'Hisobingiz yo‘qmi?';
-
-  @override
-  String get loginSignUp => 'Ro‘yxatdan o‘ting';
+  String get signInTitle => 'Lookly’ga kirish';
 
   @override
   String get errorTitle => 'Nimadir xato ketdi';
@@ -2732,21 +2703,6 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get consentDecline => 'Rozi emasman — hisobni o‘chirish';
-
-  @override
-  String get forgotTitle => 'Parolni tiklash';
-
-  @override
-  String get forgotBodyKnown => 'Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.';
-
-  @override
-  String get forgotBody => 'Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.';
-
-  @override
-  String get forgotSend => 'Kod yuborish';
-
-  @override
-  String get forgotBackToSignIn => 'Kirishga qaytish';
 
   @override
   String get legalPrivacy => 'Maxfiylik siyosati';
@@ -2824,31 +2780,28 @@ class AppLocalizationsUz extends AppLocalizations {
   }
 
   @override
-  String get resetSave => 'Parolni saqlash';
-
-  @override
-  String get registerCodeTitle => 'Emailingizni tasdiqlang';
-
-  @override
   String get phoneLinkConfirm => 'Tasdiqlash';
 
   @override
-  String get registerChangeEmail => 'Emailni o‘zgartirish';
-
-  @override
-  String get passwordHide => 'Parolni yashirish';
-
-  @override
-  String get passwordShow => 'Parolni ko‘rsatish';
+  String get codeChangeEmail => 'Emailni o‘zgartirish';
 
   @override
   String get tabHome => 'Bosh sahifa';
 
   @override
-  String get phoneLinked => 'Telefon raqami bog‘landi.';
+  String get phoneLinked => 'Telefon raqami ulandi.';
+
+  @override
+  String get emailConfirmed => 'Email tasdiqlandi.';
 
   @override
   String get phoneSmsCode => 'Raqamingizga SMS kod yuboramiz.';
+
+  @override
+  String get emailCodeLine => 'Emailingizga 6 xonali kod yuboramiz.';
+
+  @override
+  String get emailExample => 'siz@example.com';
 
   @override
   String get authOr => 'yoki';
@@ -2863,21 +2816,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get authEmailInvalid => 'Email noto‘g‘ri ko‘rinishda';
 
   @override
-  String get authPasswordRequired => 'Parolni kiriting';
-
-  @override
-  String get authPasswordTooLong => 'Parol juda uzun';
-
-  @override
   String get weatherStripHint => 'Shahar yoki joylashuvni o‘zgartirish';
-
-  @override
-  String resetCodeSent(String email) {
-    return '$email manziliga kod yubordik. Kodni va yangi parolni kiriting.';
-  }
-
-  @override
-  String get registerCodeSentTo => 'Kodni quyidagi manzilga yubordik:';
 
   @override
   String get notFoundTitle => 'Sahifa topilmadi';
@@ -2949,24 +2888,6 @@ class AppLocalizationsUz extends AppLocalizations {
   }
 
   @override
-  String get passwordRules => 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
-
-  @override
-  String get passwordMismatch => 'Parollar bir xil emas.';
-
-  @override
-  String get passwordRuleLength => 'Kamida 8 ta belgi';
-
-  @override
-  String get passwordRuleMix => 'Harf va raqam';
-
-  @override
-  String get passwordRuleMet => 'bajarildi';
-
-  @override
-  String get passwordRuleNotMet => 'hali bajarilmagan';
-
-  @override
   String get codeTitle => 'SMS kodni kiriting';
 
   @override
@@ -2977,6 +2898,19 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String codeSent(String phone) {
     return '$phone raqamiga 6 xonali kod yubordik.';
+  }
+
+  @override
+  String get emailCodeTitle => 'Emaildagi kodni kiriting';
+
+  @override
+  String emailCodeRequested(String email) {
+    return '$email manziliga kod so‘raldi.';
+  }
+
+  @override
+  String emailCodeSent(String email) {
+    return '$email manziliga 6 xonali kod yubordik.';
   }
 
   @override
@@ -2993,7 +2927,25 @@ class AppLocalizationsUz extends AppLocalizations {
       'SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.';
 
   @override
+  String get codeMayArrive => 'Javob kelmadi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.';
+
+  @override
   String get phoneSwitchedOff => 'Telefon raqam bilan kirish hozir ishlamayapti.';
+
+  @override
+  String get emailSwitchedOff => 'Email bilan kirish hozir ishlamayapti.';
+
+  @override
+  String get signInConnecting => 'Ulanmoqda…';
+
+  @override
+  String get signInNotConnected => 'Ulanib bo‘lmadi';
+
+  @override
+  String get signInClosedTitle => 'Kirish hozircha yopiq';
+
+  @override
+  String get signInClosedBody => 'Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.';
 
   @override
   String get supportTelegram => 'Telegram orqali yozish';
@@ -3020,16 +2972,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get codeResend => 'Kodni qayta yuborish';
 
   @override
-  String get authWrongCredentials => 'Email yoki parol noto‘g‘ri.';
-
-  @override
-  String get authEmailTaken => 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.';
-
-  @override
   String get codeEmailLabel => 'Email kod';
-
-  @override
-  String get resetCodeExpired => 'Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.';
 
   @override
   String get signedOutMaybeDeleted => 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.';
@@ -3060,7 +3003,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get shareFailed => 'Rasmni tayyorlab bo‘lmadi. Qayta urinib ko‘ring.';
 
   @override
-  String get phoneLinkOff => 'Telefon raqamni bog‘lash hozir ishlamayapti.';
+  String get phoneLinkOff => 'Telefon raqamni ulash hozir ishlamayapti.';
+
+  @override
+  String get emailLinkOff => 'Emailni ulash hozir ishlamayapti.';
 
   @override
   String get illustrationWeddingQuestion => 'To‘yga nima kiyay?';

@@ -24,7 +24,10 @@ pass between the request and the call to the provider, and a consent can end in 
   version, and the time and channel of giving and of withdrawing. At most
   one row per user and kind is open; a new version's consent closes the old row as
   replaced, which is not a withdrawal. Rows are never edited otherwise or deleted, except
-  with the account.
+  with the account. When the owner of an account's address confirms it for the first time
+  (AU, `docs/plan/AU-one-sign-in.md`), the server withdraws the open consents itself
+  (channel `server`) and marks the acceptance of the texts as ended
+  (`LegalConsent."endedAt"`), because somebody else may have given them. Those rows stay too.
 - **Both AI consents are needed for every AI function**, because the only providers are
   abroad. They stay two records: were a provider in Uzbekistan used, `ai_processing` alone
   would do.

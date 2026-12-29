@@ -89,7 +89,7 @@ void main() {
     final h = Harness([
       JsonReply(200, {
         'minimumVersion': null,
-        'features': {'stylist': true, 'colorProfile': true, 'emailVerification': true},
+        'features': {'stylist': true, 'colorProfile': true, 'emailSignIn': true},
       }),
       JsonReply(200, {
         'minimumVersion': null,
@@ -98,11 +98,11 @@ void main() {
     ]);
     final repo = AppPolicyRepository(h.client);
     final on = (await repo.get()).features;
-    expect(on, const AppFeatures(colorProfile: true, emailVerification: true));
-    expect(on.isOn(AppFeature.emailVerification), isTrue);
-    expect(on.without(AppFeature.emailVerification), const AppFeatures(colorProfile: true));
-    expect((await repo.get()).features.isOn(AppFeature.emailVerification), isFalse);
-    expect(AppFeatures.defaults.emailVerification, isFalse);
+    expect(on, const AppFeatures(colorProfile: true, emailSignIn: true));
+    expect(on.isOn(AppFeature.emailSignIn), isTrue);
+    expect(on.without(AppFeature.emailSignIn), const AppFeatures(colorProfile: true));
+    expect((await repo.get()).features.isOn(AppFeature.emailSignIn), isFalse);
+    expect(AppFeatures.defaults.emailSignIn, isFalse);
   });
 
   test('every answer is told to onAnswer; a failed read tells nothing', () async {

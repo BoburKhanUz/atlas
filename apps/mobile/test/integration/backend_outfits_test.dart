@@ -27,11 +27,10 @@ import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_location.dart';
 import '../support/fake_session.dart' show MemorySecureStore;
 import 'analysed_upload.dart';
-import 'backend_session_test.dart' show Device, registered;
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
-final _skip = _base == null ? 'set ATLAS_IT_BASE_URL to run' : null;
 final _tashkent = RoundedLocation.round(41.3111, 69.2797)!;
 
 /// Uploads a top, a bottom and shoes (categories set with the 3.6 PATCH, as
@@ -70,7 +69,7 @@ ProviderContainer appRun(Device d, {FakeLocator? locator}) {
 }
 
 void main() {
-  group('real backend: weather', skip: _skip, () {
+  group('real backend: weather', skip: backendSkip, () {
     test('current weather for a rounded location; the server cache answers the second time', () async {
       final d = await registered();
       final repo = WeatherRepository(d.client);
@@ -83,7 +82,7 @@ void main() {
     });
   });
 
-  group('real backend: outfits', skip: _skip, () {
+  group('real backend: outfits', skip: backendSkip, () {
     test('empty wardrobe → weatherUsed null decodes (D1), message, no outfits', () async {
       final d = await registered();
       final r = await OutfitsRepository(d.client).generate(location: _tashkent, seed: 1);

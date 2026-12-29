@@ -1,15 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/contact_code/contact_channel.dart';
+import '../../core/contact_code/contact_code_flow.dart';
 import '../../core/network/providers.dart';
-import '../../core/phone/phone_code_flow.dart';
 import 'data/account_repository.dart';
 import 'data/color_profile_repository.dart';
-import 'data/password_change_repository.dart';
-import 'data/phone_link_repository.dart';
+import 'data/contact_link_repository.dart';
 import 'presentation/color_profile_controller.dart';
+import 'presentation/contact_link_flow.dart';
 import 'presentation/delete_account_controller.dart';
-import 'presentation/password_change_controller.dart';
-import 'presentation/phone_link_flow.dart';
 import 'presentation/profile_controller.dart';
 import 'presentation/profile_edit_controller.dart';
 import 'presentation/selfie_analysis_controller.dart';
@@ -43,20 +42,12 @@ final deleteAccountControllerProvider = NotifierProvider.autoDispose<DeleteAccou
   DeleteAccountController.new,
 );
 
-final phoneLinkRepositoryProvider = Provider<PhoneLinkRepository>(
-  (ref) => PhoneLinkRepository(ref.watch(atlasApiClientProvider)),
+final contactLinkRepositoryProvider = Provider<ContactLinkRepository>(
+  (ref) => ContactLinkRepository(ref.watch(atlasApiClientProvider)),
 );
 
-/// Linking a phone number: lives while its two screens do, so each visit
-/// starts afresh.
-final phoneLinkFlowProvider = NotifierProvider.autoDispose<PhoneLinkFlow, PhoneCodeState>(PhoneLinkFlow.new);
-
-final passwordChangeRepositoryProvider = Provider<PasswordChangeRepository>(
-  (ref) => PasswordChangeRepository(ref.watch(atlasApiClientProvider)),
-);
-
-/// Changing the password: lives while its screen does, so each visit starts
-/// afresh.
-final passwordChangeControllerProvider = NotifierProvider.autoDispose<PasswordChangeController, PasswordChangeState>(
-  PasswordChangeController.new,
+/// Linking or changing the phone number or the e-mail address: lives while
+/// its two screens do, so each visit starts afresh.
+final contactLinkFlowProvider = NotifierProvider.autoDispose.family<ContactLinkFlow, ContactCodeState, ContactChannel>(
+  ContactLinkFlow.new,
 );

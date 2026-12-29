@@ -49,11 +49,7 @@ abstract final class UserMessages {
     SignedOutReason.storageUnavailable => _l.signedOutStorage,
     SignedOutReason.accountDeleted => _l.signedOutAccountDeleted,
     SignedOutReason.blocked => accountBlocked,
-    SignedOutReason.passwordReset => passwordReset,
   };
-
-  /// After the password was reset with an e-mailed code (B9).
-  static String get passwordReset => _l.signedOutPasswordReset;
 
   static String forHttp(ApiHttpFailure f) {
     final specific = switch (f.code) {
