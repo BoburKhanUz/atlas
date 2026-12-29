@@ -1,8 +1,9 @@
 # AU: One sign-in for everybody — a phone number or an e-mail address, and a code
 
 Status: **approved by the owner** (2026-12-29). The server part is built on the branch
-`claude/one-sign-in` (started at `41ab5b46`); not merged, not deployed. The app's screens are
-the next part, in the same stage.
+`claude/one-sign-in` (started at `41ab5b46`); not merged, not deployed. The app's part
+("App" below) is built on `claude/one-sign-in-app`, from it; not merged, not seen by the owner,
+not run on a device.
 Builds on: `B9.md` (codes, phone accounts), `B9-email.md` (the e-mail codes, whose request,
 job and limits are reused), `B10.md` (languages), `A1-adults-and-consents.md` (18+ and the
 consent step). `TG-telegram-bot.md`'s TG2 adds Telegram to the same screen later.
@@ -147,6 +148,48 @@ What a stranger can still do, and why it is accepted:
 
 The password endpoints (`/auth/register`, `/auth/login`, the reset and the change) stay as they are.
 
+## App
+
+Built on the branch `claude/one-sign-in-app`. The approved picture is the owner's of 2026-12-29
+(number, address, code, "Yana bir qadam"); its Telegram buttons wait for TG2 and nothing of them is
+in the app.
+
+### Signing in
+
+- **The first screen** is the number (`/phone`) while SMS codes are on, else the address (`/email`)
+  while the server mails codes. Each offers the other under "yoki" only while the other is on. The
+  two are twins: one screen, one code step and one flow for both (`lib/core/contact_code/`).
+- **Neither is on, or the server has not said:** `/sign-in/closed` says "Kirish hozircha yopiq",
+  "Ulanib bo‘lmadi" or "Ulanmoqda…", with "Qayta urinish" and the support contacts. It asks again
+  when the app comes back to the front, and is left by itself once a way in is known. A server from
+  before AU with SMS off therefore cannot be signed in to with this app: **the server part is
+  deployed first.**
+- **A way switched off while its screens are open:** a snackbar says so and the other way's screen
+  opens, or the closed one.
+- **An answer that never came** (the request may have gone out): the code step opens and says the
+  code may still arrive; another can be asked for after 60 seconds.
+- **A new account** goes to the consent step ("Yana bir qadam": the birth date and one box), then
+  onboarding, as a phone account always did.
+- **Removed:** the password sign-in, registration, the forgotten-password and reset-code screens and
+  the profile's password change, with their routes, strings, pictures and tests. Their old addresses
+  (`/login`, `/register`, `/forgot-password`) open the sign-in. The server's endpoints and the
+  website's reset page stay for older apps.
+
+### Kirish usullari
+
+- Profile → "Kirish usullari": a card for the number and one for the address, each with its value or
+  "Ulanmagan". Its actions, "Ulash" or "O‘zgartirish", show only while the server can send that
+  code. Both lead to the same two steps as the sign-in and back to the page.
+- An address never confirmed (`emailVerified` false) says "Tasdiqlanmagan" and adds "Tasdiqlash",
+  with the address filled in. An older server does not say: only "O‘zgartirish" shows.
+- **The first confirmation secures the account** (above). When the account has a number, the screen
+  says before the code is asked for that the number will be taken off and can be linked again; also
+  when an unconfirmed address is changed, which is a first confirmation too. The next request then
+  answers `CONSENT_REQUIRED`: the app shows "Yana bir qadam", keeps the session, opens Home after it
+  and reads the user's data again.
+- A number or an address of another account is refused on the code step, which says so, with
+  the way back to change it. Nothing can be unlinked.
+
 ## Database
 
 Migration `00026_email_sign_in`: the e-mail codes get the purposes `sign_in` (one per address) and
@@ -195,4 +238,7 @@ Migration 00027 adds a column the old release does not read.
   first confirmation in the profile, link requests held open during a takeover, and migrations
   00026 and 00027 up and down.
 - The code and the address are in no log and in no job's arguments.
+- The app: every state and refusal of both channels with one set of tests, the redirect table, the
+  confirmation that leads through the consent step, the screens' pictures in both looks at text 1.0
+  and 2.0; `test/integration` and the device journeys sign in by a mailed code (`M6.md`).
 - The reviews and the security gate of `lookly-workflow` before the merge.

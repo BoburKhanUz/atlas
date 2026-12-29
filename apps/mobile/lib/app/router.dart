@@ -274,7 +274,8 @@ GoRouter buildRouter({
     ]) ...[
       atlasFullScreenRoute(
         path: link,
-        builder: (_, _) => ContactLinkScreen(channel: channel),
+        builder: (_, state) =>
+            ContactLinkScreen(channel: channel, confirming: state.uri.queryParameters['confirm'] == 'true'),
       ),
       atlasFullScreenRoute(
         path: code,

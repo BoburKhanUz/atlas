@@ -1283,6 +1283,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileConfirmEmail => 'Emailni tasdiqlash';
 
   @override
+  String get emailConfirmTakesPhone =>
+      'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
   String get signInMethodsTitle => 'Kirish usullari';
 
   @override

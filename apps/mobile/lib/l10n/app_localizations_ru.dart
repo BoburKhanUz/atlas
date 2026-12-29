@@ -1300,6 +1300,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileConfirmEmail => 'Подтвердить эл. почту';
 
   @override
+  String get emailConfirmTakesPhone =>
+      'В целях безопасности при подтверждении эл. почты номер телефона будет отвязан. Потом его можно привязать снова.';
+
+  @override
   String get signInMethodsTitle => 'Способы входа';
 
   @override

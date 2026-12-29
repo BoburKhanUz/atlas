@@ -35,11 +35,13 @@ class ProfileApp {
   GoRouter get router => container.read(routerProvider);
 
   /// With [realUpdateCheck], the start check asks the backend
-  /// (GET /api/v1/app/version), whose answer sets the feature switches.
+  /// (GET /api/v1/app/version), whose answer sets the feature switches. With
+  /// [consentRequired] null the consent check asks it too (GET /api/v1/auth/me).
   Future<void> start({
     String at = AtlasRoutes.profile,
     List<Override> overrides = const [],
     bool realUpdateCheck = false,
+    bool? consentRequired = false,
   }) async {
     h.backend.handlers.putIfAbsent(
       P.profile,
@@ -59,7 +61,7 @@ class ProfileApp {
     }
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, realUpdateCheck: realUpdateCheck),
+        ...appOverrides(h, realUpdateCheck: realUpdateCheck, consentRequired: consentRequired),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         ...overrides,

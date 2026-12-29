@@ -10,8 +10,8 @@
 //   flutter test test/integration/backend_session_test.dart
 // The accounts are made as the app makes them, by signing in with a code
 // e-mailed to a new address: ATLAS_IT_MAIL_OUTBOX is where the codes are read.
-// ATLAS_IT_PSQL (optional) enables the SESSION_EXPIRED case, which moves a
-// session family's absolute expiry into the past in that test database.
+// ATLAS_IT_PSQL (optional) enables the cases that change that test database: a
+// session past its absolute limit, an address never confirmed.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -48,6 +48,17 @@ final _outbox = Platform.environment['ATLAS_IT_MAIL_OUTBOX'];
 final backendSkip = _base == null || _outbox == null
     ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_MAIL_OUTBOX to run against a local backend'
     : null;
+
+/// Why the tests that change the test database are skipped; null to run them.
+final databaseSkip = _psql == null ? 'set ATLAS_IT_PSQL to run' : null;
+
+/// Runs [sql] in the backend's disposable test database.
+Future<void> inTestDatabase(String sql) async {
+  final parts = _psql!.split(' ');
+  expect(parts[parts.indexOf('-d') + 1], startsWith('itest_'), reason: 'only a disposable test database');
+  final run = await Process.run(parts.first, [...parts.skip(1), '-v', 'ON_ERROR_STOP=1', '-c', sql]);
+  expect(run.exitCode, 0, reason: '${run.stderr}');
+}
 
 /// The newest six-digit code e-mailed to [email] that is not [old] mail's
 /// (the backend's job makes and mails it in the background; it is never
@@ -135,22 +146,23 @@ class Device {
   SessionTokens? get stored => kv.stored;
 
   /// Signs in as the app does: asks for a code to [email], reads it from the
-  /// mail and sends it. The server mails an address a code at most once a
-  /// minute, so a second sign-in with it waits the rest of that minute.
-  Future<void> signIn(String email) async {
-    final repository = SignInCodeRepository(client);
+  /// mail and sends it.
+  Future<void> signIn(String email) async =>
+      session.signInWithEmail(email: email, code: await codeFor(email, SignInCodeRepository(client).requestCode));
+
+  /// [ask]s the backend for a code to [email] and reads it from the mail. It
+  /// mails an address a code at most once a minute, so a second one waits the
+  /// rest of that minute.
+  Future<String> codeFor(String email, Future<void> Function(ContactChannel, String) ask) async {
     final old = mailsTo(email).length;
     try {
-      await repository.requestCode(ContactChannel.email, email);
+      await ask(ContactChannel.email, email);
     } on ApiHttpFailure catch (f) {
       if (f.code != ApiErrorCode.rateLimited || f.retryAfter == null) rethrow;
       await Future<void>.delayed(f.retryAfter! + const Duration(seconds: 1));
-      await repository.requestCode(ContactChannel.email, email);
+      await ask(ContactChannel.email, email);
     }
-    await session.signInWithEmail(
-      email: email,
-      code: await mailedCode(email, old: old),
-    );
+    return mailedCode(email, old: old);
   }
 
   /// Makes an account by signing in with a new address, passes the consent
@@ -194,12 +206,12 @@ Future<(int, Map<String, Object?>)> rawPost(String path, Object body, {bool mobi
   }
 }
 
-String _email() => 'mobile-it-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 20)}@test.local';
+String freshEmail() => 'mobile-it-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 20)}@test.local';
 
 Future<Device> registered() async {
   final d = Device();
   await d.session.restore();
-  await d.signUp(_email());
+  await d.signUp(freshEmail());
   return d;
 }
 
@@ -225,7 +237,7 @@ void main() {
       final legal = await LegalRepository(d.client).get();
       expect(legal.version, isNotEmpty);
       expect(legal.documents.keys, unorderedEquals(LegalDocumentKind.values));
-      await d.signIn(_email());
+      await d.signIn(freshEmail());
       await expectLater(
         LegalRepository(d.client).accept(version: '2000-01-01', birthDate: DateTime(1998, 3, 15)),
         throwsA(
@@ -240,7 +252,7 @@ void main() {
     });
 
     test('a wrong code is EMAIL_CODE_INVALID and stores nothing; the right one signs in, once', () async {
-      final email = _email();
+      final email = freshEmail();
       final d = Device();
       await d.session.restore();
       final sent = await SignInCodeRepository(d.client).requestCode(ContactChannel.email, email);
@@ -269,7 +281,7 @@ void main() {
     });
 
     test('the same address on a second device: the same account, with nothing to accept again', () async {
-      final email = _email();
+      final email = freshEmail();
       final a = Device();
       await a.session.restore();
       await a.signUp(email);
@@ -386,7 +398,7 @@ void main() {
     test('CLIENT_MISMATCH: a web session token presented in mobile mode → sign-in', () async {
       final a = await registered();
       // A web sign-in: the refresh token arrives as an HttpOnly cookie.
-      final email = _email();
+      final email = freshEmail();
       await SignInCodeRepository(a.client).requestCode(ContactChannel.email, email);
       final code = await mailedCode(email);
       final client = HttpClient();
@@ -434,22 +446,14 @@ void main() {
 
     test('SESSION_EXPIRED: the family passed its absolute limit (set in the test database) → sign-in', () async {
       final d = await registered();
-      final parts = _psql!.split(' ');
-      final dbIndex = parts.indexOf('-d');
-      expect(parts[dbIndex + 1], startsWith('itest_'), reason: 'only a disposable test database');
-      final user = d.stored!.user.id;
-      final run = await Process.run(parts.first, [
-        ...parts.skip(1),
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-c',
-        'UPDATE "SessionFamily" SET "absoluteExpiresAt" = atlas_now() - interval \'1 second\' WHERE "userId" = \'$user\'',
-      ]);
-      expect(run.exitCode, 0, reason: '${run.stderr}');
+      await inTestDatabase(
+        'UPDATE "SessionFamily" SET "absoluteExpiresAt" = atlas_now() - interval \'1 second\' '
+        'WHERE "userId" = \'${d.stored!.user.id}\'',
+      );
       await waitForAccessExpiry();
       final result = await d.me();
       expect(result, isA<SessionEndedFailure>().having((f) => f.reason, 'reason', SignedOutReason.expired));
       expect(d.kv.values, isEmpty);
-    }, skip: _psql == null ? 'set ATLAS_IT_PSQL to run' : null);
+    }, skip: databaseSkip);
   });
 }

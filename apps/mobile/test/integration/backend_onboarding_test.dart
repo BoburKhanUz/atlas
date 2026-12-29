@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
@@ -50,6 +51,7 @@ void main() {
       final gate = c.read(onboardingGateProvider);
       await d.session.restore();
       await d.signUp('onb-${DateTime.now().microsecondsSinceEpoch}@test.local');
+      c.read(consentGateProvider).markAccepted(); // as the consent step does
       await settle(gate);
       expect(gate.status, OnboardingStatus.required, reason: 'a new account has no preferences');
 

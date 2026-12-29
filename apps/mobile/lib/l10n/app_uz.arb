@@ -609,6 +609,10 @@
   "profileLinkPhone": "Telefon raqamni ulash",
   "profileLinkEmail": "Emailni ulash",
   "profileConfirmEmail": "Emailni tasdiqlash",
+  "emailConfirmTakesPhone": "Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.",
+  "@emailConfirmTakesPhone": {
+    "description": "Above the e-mail field in the profile, before the code is asked for: the account has a phone number and its address was never confirmed."
+  },
   "signInMethodsTitle": "Kirish usullari",
   "signInMethodsIntro": "Lookly’ga ulangan raqam yoki email bilan kirasiz.",
   "signInMethodNone": "Ulanmagan",

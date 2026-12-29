@@ -53,6 +53,9 @@ abstract final class AtlasRoutes {
   static const profilePhoneCode = '/profile/phone/code';
   static const profileEmail = '/profile/email';
   static const profileEmailCode = '/profile/email/code';
+
+  /// [profileEmail] with the account's own address, never confirmed, filled in.
+  static const profileEmailConfirm = '$profileEmail?confirm=true';
   static String stylistChat(String id) => '/stylist/chat/$id';
 
   /// The changed legal texts to accept before anything else (ConsentGate).

@@ -60,6 +60,7 @@ void main() {
     }, emptyOutfits: true),
     _screen('terms', (a) => a.go(AtlasRoutes.terms)),
     _screen('link_email', (a) => a.go(AtlasRoutes.profileEmail)),
+    _screen('confirm_email', (a) => a.openEmailConfirm()),
     _screen('profile_edit', (a) => a.go(AtlasRoutes.profileEdit)),
     _screen('stylist', (a) => a.go(AtlasRoutes.stylist)),
     _screen('stylist_new', (a) => a.go(AtlasRoutes.stylistNew)),

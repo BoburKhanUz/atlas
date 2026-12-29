@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
+import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
 import '../../support/auth_look.dart';
+import '../../support/birth_date_wheels.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../../support/sign_in_app.dart' show phoneCodeJson, versionJson, versionPath;
@@ -93,13 +96,27 @@ class _App {
   /// What the server holds for the account; the link sets it.
   String? phone;
   String? email;
+  bool? verified;
 
-  Future<void> start({bool sms = true, bool? mail = true, String? phone, String? email}) async {
+  /// The server asks for the consent step (the birth date and the texts):
+  /// everything of the account's is refused until it is passed.
+  bool consentDue = false;
+
+  Future<void> start({bool sms = true, bool? mail = true, String? phone, String? email, bool? verified}) async {
     this.phone = phone;
     this.email = email;
+    this.verified = verified;
     final b = app.h.backend;
     b.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: sms, emailOn: mail));
-    b.handlers[P.profile] = (_) => JsonReply(200, profileJson(email: this.email, phone: this.phone));
+    b.handlers[P.profile] = (_) => consentDue
+        ? JsonReply(403, errorBody('CONSENT_REQUIRED'))
+        : JsonReply(200, profileJson(email: this.email, emailVerified: this.verified, phone: this.phone));
+    b.handlers[P.me] = (_) =>
+        JsonReply(200, meJson(consentRequired: consentDue, ageStatus: consentDue ? 'missing' : 'ok'));
+    b.handlers[P.legalConsent] = (_) {
+      consentDue = false;
+      return JsonReply(200, {'ok': true});
+    };
     Map<String, Object?> body(SentRequest r) => jsonDecode(r.bodyText) as Map<String, Object?>;
     b.handlers.putIfAbsent(
       P.phoneLinkCode,
@@ -121,11 +138,21 @@ class _App {
     b.handlers.putIfAbsent(
       P.emailLinkVerify,
       () => (r) {
+        // The first confirmation of an address secures the account.
+        if (this.email != null && this.verified == false) {
+          this.phone = null;
+          consentDue = true;
+        }
         this.email = body(r)['email'] as String?;
+        this.verified = true;
         return JsonReply(200, {'email': this.email});
       },
     );
-    await app.start(realUpdateCheck: true);
+    await app.start(
+      realUpdateCheck: true,
+      consentRequired: null,
+      overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))],
+    );
   }
 
   /// Starts with [m]'s contact [value] (none by default) and the other one
@@ -559,5 +586,123 @@ void main() {
     expect(find.text(m.done), findsNothing);
     await t.app.open(_key('code.changeContact'));
     expect(t.path, m.route);
+  });
+
+  group('an address never confirmed', () {
+    const own = 'a@test.local';
+    final email = _methods.last;
+
+    testWidgets('said under it, with "Tasdiqlash" beside "O‘zgartirish"', (tester) async {
+      final t = _App(tester);
+      await t.start(email: own, verified: false);
+      await t.openFromProfile();
+      expect(t.value(_email), own);
+      expect(t.inCard(_email, 'Tasdiqlanmagan'), findsOneWidget);
+      expect(t.inCard(_email, 'Tasdiqlash'), findsOneWidget);
+      expect(t.inCard(_email, 'O‘zgartirish'), findsOneWidget);
+      expect(t.inCard(_phone, 'Tasdiqlanmagan'), findsNothing);
+      expect(tester.getSize(_key('signInMethods.email.confirm')).height, greaterThanOrEqualTo(48));
+    });
+
+    for (final (verified, what) in [(true, 'confirmed'), (null, 'an older server does not say')]) {
+      testWidgets('$what: the address with "O‘zgartirish" only', (tester) async {
+        final t = _App(tester);
+        await t.start(email: own, verified: verified);
+        await t.openFromProfile();
+        expect(t.inCard(_email, 'O‘zgartirish'), findsOneWidget);
+        expect(find.text('Tasdiqlanmagan'), findsNothing);
+        expect(_key('signInMethods.email.confirm'), findsNothing);
+      });
+    }
+
+    testWidgets('no address (the server says false for it too): only "Ulash"', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', verified: false);
+      await t.openFromProfile();
+      expect(t.inCard(_email, 'Ulash'), findsOneWidget);
+      expect(find.text('Tasdiqlanmagan'), findsNothing);
+      expect(_key('signInMethods.email.confirm'), findsNothing);
+      await t.openStep(_email);
+      expect(_key('email.takesPhone'), findsNothing, reason: 'linking a first address keeps the number');
+    });
+
+    testWidgets('the server sends no e-mail codes: said, without an action', (tester) async {
+      final t = _App(tester);
+      await t.start(mail: false, email: own, verified: false);
+      await t.openFromProfile();
+      expect(t.inCard(_email, 'Tasdiqlanmagan'), findsOneWidget);
+      expect(_key('signInMethods.email.confirm'), findsNothing);
+      expect(_key('signInMethods.email.change'), findsNothing);
+    });
+
+    const takesPhone =
+        'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. '
+        'Keyin uni qayta ulashingiz mumkin.';
+
+    for (final (action, title, typed) in [
+      ('confirm', 'Emailni tasdiqlash', own),
+      ('change', 'Emailni o‘zgartirish', ''),
+    ]) {
+      testWidgets('"$action": the address field, and the number that goes is said before a code is asked for', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        await t.start(phone: '+998935550011', email: own, verified: false);
+        await t.openFromProfile();
+        await t.app.open(_key('signInMethods.email.$action'));
+        expect(t.path, AtlasRoutes.profileEmail);
+        expect(find.text(title), findsOneWidget);
+        expect(tester.widget<TextFormField>(_key('email.address')).controller!.text, typed);
+        expect(find.descendant(of: _key('email.takesPhone'), matching: find.text(takesPhone)), findsOneWidget);
+        expect(t.app.h.backend.calls(P.emailLinkCode), 0);
+      });
+    }
+
+    testWidgets('nothing to say without a number, nor for a confirmed address', (tester) async {
+      final t = _App(tester);
+      await t.start(email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.confirm'));
+      expect(_key('email.takesPhone'), findsNothing);
+      t
+        ..phone = '+998935550011'
+        ..verified = true;
+      t.app.container.invalidate(profileProvider);
+      await t.app.settle();
+      expect(_key('email.takesPhone'), findsNothing);
+    });
+
+    testWidgets('confirmed with a number: "Yana bir qadam" asks again, the session stays, and the profile then shows '
+        'the address without the number', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.confirm'));
+      await t.app.open(_key('email.submit'));
+      expect(jsonDecode(t.app.h.backend.to(P.emailLinkCode).single.bodyText), {'email': own});
+      await t.sendCode('275093');
+      expect(jsonDecode(t.app.h.backend.to(email.verifyPath).single.bodyText), {'email': own, 'code': '275093'});
+
+      expect(t.path, AtlasRoutes.consent);
+      expect(find.text('Yana bir qadam'), findsOneWidget);
+      expect(find.text(email.done), findsOneWidget, reason: 'the confirmation itself is told');
+      await t.app.tap(find.descendant(of: _key('consent.accepted'), matching: find.byType(Checkbox)));
+      await t.app.tap(_key('consent.birthDate'));
+      await turnTo15March1998(tester);
+      await t.app.tap(_key('birthDate.done'));
+      await t.app.open(_key('consent.accept'));
+      expect(t.path, AtlasRoutes.home);
+      expect(t.app.h.session.state, isA<Authenticated>());
+      expect(t.app.h.backend.calls(P.refresh), 0);
+
+      t.app.router.go(AtlasRoutes.profile);
+      await t.app.settle();
+      await t.openFromProfile();
+      expect(t.value(_email), own);
+      expect(_key('signInMethods.email.unconfirmed'), findsNothing);
+      expect(_key('signInMethods.email.confirm'), findsNothing);
+      expect(t.value(_phone), 'Ulanmagan');
+      expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+    });
   });
 }

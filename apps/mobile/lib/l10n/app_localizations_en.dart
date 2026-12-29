@@ -1304,6 +1304,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileConfirmEmail => 'Confirm the email';
 
   @override
+  String get emailConfirmTakesPhone =>
+      'For safety, confirming the email takes the phone number off the account. You can link it again afterwards.';
+
+  @override
   String get signInMethodsTitle => 'Sign-in methods';
 
   @override

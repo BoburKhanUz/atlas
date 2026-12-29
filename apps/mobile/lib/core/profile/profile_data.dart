@@ -16,6 +16,7 @@ abstract final class ProfileLimits {
 class ProfileData {
   const ProfileData({
     required this.email,
+    this.emailVerified,
     this.phone,
     required this.name,
     this.preferredStyles = const {},
@@ -28,6 +29,15 @@ class ProfileData {
 
   /// Null for an account made by phone sign-in (B9).
   final String? email;
+
+  /// Whether a mailed code confirmed [email]; null from a server from before
+  /// AU, which does not say.
+  final bool? emailVerified;
+
+  /// An address nobody ever confirmed. Its first confirmation, of the same
+  /// address or of another, secures the account: the server then takes the
+  /// phone number off it and asks for the consent step again.
+  bool get emailUnconfirmed => email != null && emailVerified == false;
 
   /// The linked number (`+998` and 9 digits), null when none.
   final String? phone;

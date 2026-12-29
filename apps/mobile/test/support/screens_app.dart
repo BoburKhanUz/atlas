@@ -309,13 +309,26 @@ class ScreensApp {
     await tap(find.byKey(const Key('email.submit')));
   }
 
-  /// "Kirish usullari" of an account with a number and an address, both of
-  /// which can be changed.
-  Future<void> openSignInMethods() async {
-    h.backend.handlers[P.profile] = (_) =>
-        JsonReply(200, profileJson(email: 'aziza@example.com', phone: '+998901234567'));
-    container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+  /// "Kirish usullari" of an account with both a number and an address,
+  /// which can be changed; not [confirmed]: without a number, the address
+  /// waiting for its first code.
+  Future<void> openSignInMethods({bool confirmed = true}) async {
+    accountContacts(phone: confirmed ? '+998901234567' : null, confirmed: confirmed);
     await go(AtlasRoutes.profileSignInMethods);
+  }
+
+  /// The first step of confirming the address of an account with a number,
+  /// which says that the number goes.
+  Future<void> openEmailConfirm() async {
+    accountContacts(phone: '+998901234567', confirmed: false);
+    await go(AtlasRoutes.profile); // reads the profile
+    await go(AtlasRoutes.profileEmailConfirm);
+  }
+
+  void accountContacts({required String? phone, required bool confirmed}) {
+    h.backend.handlers[P.profile] = (_) =>
+        JsonReply(200, profileJson(email: 'aziza@example.com', emailVerified: confirmed, phone: phone));
+    container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
   }
 
   /// The closed sign-in: the owner switched both ways off.

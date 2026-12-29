@@ -236,6 +236,6 @@ void main() {
       );
       expect(media, isA<DioException>().having((e) => e.response?.statusCode, 'status', anyOf(403, 404)));
       expect((await WardrobeRepository(other.client).get(otherItem.id)).id, otherItem.id, reason: 'others unaffected');
-    });
+    }, timeout: const Timeout(Duration(minutes: 5))); // the address waits a minute for each further code
   });
 }

@@ -75,6 +75,7 @@ class SignInMethodsScreen extends ConsumerWidget {
                           glyph: LucideGlyph.mail,
                           label: l.authEmail,
                           contact: p.email,
+                          unconfirmed: p.emailUnconfirmed,
                           canSend: features.isOn(ContactChannel.email.feature),
                           open: AtlasRoutes.profileEmail,
                         ),
@@ -106,6 +107,7 @@ class _MethodCard extends StatelessWidget {
     required this.glyph,
     required this.label,
     required this.contact,
+    this.unconfirmed = false,
     required this.canSend,
     required this.open,
   });
@@ -114,6 +116,9 @@ class _MethodCard extends StatelessWidget {
   final LucideGlyph glyph;
   final String label;
   final String? contact;
+
+  /// The address was never confirmed: said under it, with "Tasdiqlash".
+  final bool unconfirmed;
 
   /// The server can send this method's codes now.
   final bool canSend;
@@ -146,45 +151,64 @@ class _MethodCard extends StatelessWidget {
             decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(12)),
             child: Center(child: LucideIcon(glyph, size: 22, color: p.accent)),
           ),
-          const SizedBox(width: AtlasSpacing.sm),
+          const SizedBox(width: AtlasSpacing.xs),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: text.bodyMedium?.copyWith(color: p.textSecondary)),
-                      Text(
-                        contact == null ? l.signInMethodNone : channel.shown(contact),
-                        key: Key('$keys.value'),
-                        semanticsLabel: contact == null || channel == ContactChannel.phone ? null : contact,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: contact == null ? p.textSecondary : p.ink,
+                Padding(
+                  // In line with the action's own side padding.
+                  padding: const EdgeInsets.only(left: AtlasSpacing.xxs),
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label, style: text.bodyMedium?.copyWith(color: p.textSecondary)),
+                        Text(
+                          contact == null ? l.signInMethodNone : channel.shown(contact),
+                          key: Key('$keys.value'),
+                          semanticsLabel: contact == null || channel == ContactChannel.phone ? null : contact,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: contact == null ? p.textSecondary : p.ink,
+                          ),
                         ),
-                      ),
-                    ],
+                        if (unconfirmed)
+                          // One word: whole at large text too.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              l.signInMethodUnconfirmed,
+                              key: Key('$keys.unconfirmed'),
+                              style: text.bodyMedium?.copyWith(color: p.warning, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 if (canSend)
                   Wrap(
                     spacing: AtlasSpacing.md,
                     children: [
-                      MergeSemantics(
-                        child: Semantics(
-                          // Two cards have the same words: a screen reader
-                          // hears which method each is about.
-                          hint: label,
-                          child: AuthTextLink(
-                            key: Key('$keys.change'),
-                            label: contact == null ? l.signInMethodLink : l.signInMethodChange,
-                            tight: true,
-                            onPressed: () => context.push(open),
+                      for (final (name, action, route) in [
+                        if (unconfirmed) ('confirm', l.phoneLinkConfirm, AtlasRoutes.profileEmailConfirm),
+                        ('change', contact == null ? l.signInMethodLink : l.signInMethodChange, open),
+                      ])
+                        MergeSemantics(
+                          child: Semantics(
+                            // Two cards have the same words: a screen reader
+                            // hears which method each is about.
+                            hint: label,
+                            child: AuthTextLink(
+                              key: Key('$keys.$name'),
+                              label: action,
+                              tight: true,
+                              onPressed: () => context.push(route),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
               ],

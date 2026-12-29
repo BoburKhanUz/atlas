@@ -10,6 +10,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/profile/age_pause.dart';
 import '../../../core/profile/birth_date_rules.dart';
 import '../../../core/profile/providers.dart';
+import '../../../core/session/providers.dart' show userDataReloadsProvider;
 
 @immutable
 class ConsentState {
@@ -66,9 +67,10 @@ class ConsentController extends Notifier<ConsentState> {
     try {
       await legalRepository.accept(version: await currentLegalVersion(ref), birthDate: birthDate);
       if (!ref.mounted) return ConsentOutcome.done;
-      // New texts end the AI consents given to the old ones: the screens that
-      // need them read them again and ask before the next AI function.
-      ref.invalidate(aiConsentsProvider);
+      // Whatever was asked for before the acceptance was refused: read again.
+      // The AI consents too: they ended with the old texts, so the next AI
+      // function asks for them.
+      ref.read(userDataReloadsProvider.notifier).reload();
       ref.read(consentGateProvider).markAccepted();
       if (ref.mounted) state = ConsentState(consentResets: state.consentResets);
     } catch (error, stack) {

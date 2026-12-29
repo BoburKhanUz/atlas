@@ -406,6 +406,7 @@
   "profileLinkPhone": "Привязать номер телефона",
   "profileLinkEmail": "Привязать эл. почту",
   "profileConfirmEmail": "Подтвердить эл. почту",
+  "emailConfirmTakesPhone": "В целях безопасности при подтверждении эл. почты номер телефона будет отвязан. Потом его можно привязать снова.",
   "signInMethodsTitle": "Способы входа",
   "signInMethodsIntro": "Вы входите в Lookly по привязанному номеру или эл. почте.",
   "signInMethodNone": "Не привязано",
