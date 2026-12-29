@@ -81,7 +81,7 @@ func TestTheEmailCodeBodiesRefuseWhatIsNotValid(t *testing.T) {
 func TestRegistrationTakesAnEmailCode(t *testing.T) {
 	t.Parallel()
 	body := func(extra string) string {
-		return `{"email":"ali@test.local","password":"parol-1234","acceptedLegalVersion":"` + legal.Version + `","guardianConsent":true` + extra + `}`
+		return `{"email":"ali@test.local","password":"parol-1234","birthDate":"1990-05-17","acceptedLegalVersion":"` + legal.Version + `","ageConfirmed":true` + extra + `}`
 	}
 	got, err := httpapi.RegisterBody([]byte(body(`,"emailCode":"012345"`)))
 	if err != nil || !strings.HasSuffix(string(got), `"emailCode":"012345"}`) {

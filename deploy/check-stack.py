@@ -144,7 +144,9 @@ def main(argv):
     email = f"stack-check-{uuid.uuid4().hex[:12]}@example.test"
     status, _, body = request(base, "POST", "/api/v1/auth/register", headers=MOBILE, body={
         "name": "Stack check", "email": email, "password": "stack-Check-Passw0rd!",
-        "acceptedLegalVersion": version, "ageConfirmed": True})
+        "acceptedLegalVersion": version, "ageConfirmed": True, "birthDate": "1990-05-17",
+        # The upload below needs both (docs/plan/A1-adults-and-consents.md).
+        "aiProcessingConsent": True, "crossBorderConsent": True})
     expect(status == 201, f"POST /api/v1/auth/register: 201 (got {status})")
     token = json.loads(body)["accessToken"]
     try:

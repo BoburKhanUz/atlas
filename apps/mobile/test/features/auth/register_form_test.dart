@@ -1,11 +1,10 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/profile/birth_date_rules.dart';
-import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/features/auth/domain/auth_validators.dart';
-import 'package:atlas_mobile/features/auth/presentation/register_controller.dart';
-import 'package:atlas_mobile/features/auth/providers.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsAction;
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,28 +13,11 @@ import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../legal/legal_test.dart' show LegalApp;
 
-/// A registration notifier that answers every submit with "under 13", as
-/// the real one does for such a date: the screen acts on that answer.
-class _UnderThirteen extends RegisterController {
-  int submits = 0;
-
-  @override
-  Future<RegisterSubmit> submit({
-    required String email,
-    required String password,
-    DateTime? birthDate,
-    VoidCallback? onGoingAhead,
-  }) async {
-    submits++;
-    return RegisterSubmit.tooYoung;
-  }
-}
-
-const _tooYoung = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+const _tooYoung = 'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.';
 const _rule = 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
 
 /// Registration's new parts (owner decision, 2026-12-03): the password's
-/// rules, the optional birth date, one consent box.
+/// rules; and only for adults (owner decision, 2026-12-28): the required birth date.
 void main() {
   group('a new password', () {
     test('needs 8 characters with a letter and a digit', () {
@@ -64,10 +46,7 @@ void main() {
   });
 
   Future<LegalApp> open(WidgetTester tester) async {
-    final app = LegalApp(
-      tester,
-      overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))],
-    );
+    final app = LegalApp(tester);
     app.h.backend.script(P.legal, [JsonReply(200, legalJson(version: 'v-test'))]);
     app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
     await app.start(AtlasRoutes.register);
@@ -90,6 +69,7 @@ void main() {
     // Settled: the field scrolls itself into view when focused.
     await tester.enterText(find.byKey(const Key('register.email')), 'new@test.local');
     await app.settle();
+    await app.pickBirthDate();
     await app.tickConsent();
     await app.tap(find.byKey(const Key('register.submit')));
     expect(find.text(_rule), findsOneWidget);
@@ -105,11 +85,13 @@ void main() {
 
   testWidgets('the birth date: picked on the wheels, shown in Uzbek, sent as a calendar date', (tester) async {
     final app = await open(tester);
-    await app.fillRegister();
+    await app.fillRegister(birthDate: false);
     await app.tap(find.byKey(const Key('register.birthDate')));
     expect(find.byKey(const Key('birthDate.sheet')), findsOneWidget);
-    // Nothing chosen yet: the wheels start on 1 January, twenty years back.
-    expect(find.text('2006-yil 1-yanvar'), findsOneWidget);
+    // Nothing chosen yet: the place the wheels start is not an answer.
+    expect(find.text('2006-yil 1-yanvar'), findsNothing);
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    expect(find.byKey(const Key('birthDate.sheet')), findsOneWidget, reason: '"Tayyor" waits for a wheel to turn');
 
     await turn(tester, 'year', -8); // 1998
     await turn(tester, 'month', 2); // mart
@@ -123,24 +105,20 @@ void main() {
 
     await app.tickConsent();
     await app.tap(find.byKey(const Key('register.submit')));
-    expect(app.registerBody(0), allOf(containsPair('birthDate', '1998-03-15'), containsPair('guardianConsent', true)));
-    expect(app.registerBody(0).containsKey('ageConfirmed'), isFalse);
+    expect(app.registerBody(0), allOf(containsPair('birthDate', '1998-03-15'), containsPair('ageConfirmed', true)));
   });
 
-  testWidgets('the birth date can be cleared again; then none is sent', (tester) async {
+  testWidgets('without a birth date: the field asks for it, nothing is sent', (tester) async {
     final app = await open(tester);
-    await app.fillRegister();
-    await app.tap(find.byKey(const Key('register.birthDate')));
-    await app.tap(find.byKey(const Key('birthDate.done')));
-    expect(find.text('2006-yil 1-yanvar'), findsOneWidget);
-
-    await app.tap(find.byKey(const Key('register.birthDate.clear')));
-    expect(find.text('2006-yil 1-yanvar'), findsNothing);
-    expect(find.byKey(const Key('register.birthDate.clear')), findsNothing);
-
+    await app.fillRegister(birthDate: false);
     await app.tickConsent();
     await app.tap(find.byKey(const Key('register.submit')));
-    expect(app.registerBody(0).containsKey('birthDate'), isFalse);
+    expect(find.text('Tug‘ilgan sanangizni kiriting.'), findsOneWidget);
+    expect(app.h.backend.calls(P.register), 0);
+    await app.pickBirthDate();
+    expect(find.text('Tug‘ilgan sanangizni kiriting.'), findsNothing);
+    await app.tap(find.byKey(const Key('register.submit')));
+    expect(app.h.backend.calls(P.register), 1);
   });
 
   testWidgets('no date after today, no 31 February', (tester) async {
@@ -174,10 +152,7 @@ void main() {
 
   testWidgets('the picker stops at the Tashkent day, not the phone\'s', (tester) async {
     // 19:30 UTC: still the 3rd in London, already the 4th in Tashkent.
-    final app = LegalApp(
-      tester,
-      overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 19, 30))],
-    );
+    final app = LegalApp(tester, now: DateTime.utc(2026, 12, 3, 19, 30));
     await app.start(AtlasRoutes.register);
     await app.tap(find.byKey(const Key('register.birthDate')));
     await turn(tester, 'year', 20); // 2026
@@ -186,19 +161,19 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2026-yil 4-dekabr');
   });
 
-  test('13 or older, by the calendar (as the server judges it)', () {
+  test('18 or older, by the calendar (as the server judges it)', () {
     // Worked out by hand: the age goes up on the month and day of birth;
-    // born on 29 February, 13 on 1 March in a year without one.
+    // born on 29 February, 18 on 1 March in a year without one.
     for (final (birth, today, ok) in [
-      (DateTime(2013, 12, 4), DateTime(2026, 12, 4), true),
-      (DateTime(2013, 12, 5), DateTime(2026, 12, 4), false),
-      (DateTime(2014, 1, 1), DateTime(2026, 12, 31), false),
-      (DateTime(2013, 12, 31), DateTime(2026, 12, 31), true),
+      (DateTime(2008, 12, 4), DateTime(2026, 12, 4), true),
+      (DateTime(2008, 12, 5), DateTime(2026, 12, 4), false),
+      (DateTime(2009, 1, 1), DateTime(2026, 12, 31), false),
+      (DateTime(2008, 12, 31), DateTime(2026, 12, 31), true),
       (DateTime(1900), DateTime(2026, 12, 4), true),
-      (DateTime(2015, 3, 1), DateTime(2028, 2, 29), false),
-      (DateTime(2015, 2, 28), DateTime(2028, 2, 29), true),
-      (DateTime(2016, 2, 29), DateTime(2029, 2, 28), false),
-      (DateTime(2016, 2, 29), DateTime(2029, 3, 1), true),
+      (DateTime(2010, 3, 1), DateTime(2028, 2, 29), false),
+      (DateTime(2010, 2, 28), DateTime(2028, 2, 29), true),
+      (DateTime(2008, 2, 29), DateTime(2026, 2, 28), false),
+      (DateTime(2008, 2, 29), DateTime(2026, 3, 1), true),
     ]) {
       expect(oldEnough(birth, today), ok, reason: '$birth on $today');
     }
@@ -206,57 +181,125 @@ void main() {
 
   test('tooYoungToSend: a changed date is judged; the date the server holds is not', () {
     final today = DateTime(2026, 6, 1); // a phone clock set behind
-    final held = DateTime(2013, 12, 8); // accepted on 8 December 2026
+    final held = DateTime(2008, 12, 8); // accepted on 8 December 2026
     expect(tooYoungToSend(null, today), isFalse);
     expect(tooYoungToSend(held, today), isTrue, reason: 'registration: nothing is held');
     expect(tooYoungToSend(held, today, accepted: held), isFalse);
-    expect(tooYoungToSend(DateTime(2013, 12, 8, 23, 59), today, accepted: held), isFalse, reason: 'same day');
-    expect(tooYoungToSend(DateTime(2013, 12, 9), today, accepted: held), isTrue);
+    expect(tooYoungToSend(DateTime(2008, 12, 8, 23, 59), today, accepted: held), isFalse, reason: 'same day');
+    expect(tooYoungToSend(DateTime(2008, 12, 9), today, accepted: held), isTrue);
     expect(tooYoungToSend(DateTime(2000, 1, 1), today, accepted: held), isFalse);
     expect(sameCalendarDay(null, null), isTrue);
     expect(sameCalendarDay(held, null), isFalse);
   });
 
-  testWidgets('a date of someone under 13: said under the field, and no account is asked for', (tester) async {
+  /// The form filled in by someone born on 4 December 2008: 18 tomorrow.
+  Future<LegalApp> filledByAMinor(WidgetTester tester) async {
     final app = await open(tester); // 3 December 2026 in Tashkent
-    await app.fillRegister();
+    await app.fillRegister(birthDate: false);
     await app.tap(find.byKey(const Key('register.birthDate')));
-    await turn(tester, 'year', 7); // 2013
+    await turn(tester, 'year', 2); // 2008
     await turn(tester, 'month', 11); // dekabr
-    await turn(tester, 'day', 3); // 4: 13 tomorrow
+    await turn(tester, 'day', 3); // 4
     await app.tap(find.byKey(const Key('birthDate.done')));
-    expect(find.text('2013-yil 4-dekabr'), findsOneWidget);
-    // The hint is gone with a date, not just hidden (its space would sit
-    // beside the clear button).
-    expect(find.text('Tug‘ilgan sanani tanlang'), findsNothing);
-    expect(find.text(_tooYoung), findsOneWidget);
-    expect(
-      find.text('Boshqalarga ko‘rinmaydi.'),
-      findsNothing,
-      reason: 'the message replaces the line under the field',
-    );
-
     await app.tickConsent();
+    return app;
+  }
+
+  testWidgets('a date of someone under 18: the form does not say which dates pass; it asks once', (tester) async {
+    final app = await filledByAMinor(tester);
+    expect(find.text('2008-yil 4-dekabr'), findsOneWidget);
+    expect(find.text(_tooYoung), findsNothing, reason: 'picking a date tells nothing about the limit');
+
+    // A slip of the wheel: "Bekor qilish" goes back to the form, nothing is held against the user.
     await app.tap(find.byKey(const Key('register.submit')));
+    expect(find.text('Tug‘ilgan sanangiz: 2008-yil 4-dekabr.'), findsOneWidget);
+    expect(find.text(_tooYoung), findsNothing);
+    await app.tap(find.text('Bekor qilish'));
+    expect(find.byKey(const Key('register.underAge')), findsNothing);
     expect(app.h.backend.calls(P.register), 0);
 
-    // 3 December 2013: 13 today. The message goes and the account is asked for.
+    // 3 December 2008: 18 today. No question, the account is made.
     await app.tap(find.byKey(const Key('register.birthDate')));
     await turn(tester, 'day', -1);
     await app.tap(find.byKey(const Key('birthDate.done')));
-    expect(find.text(_tooYoung), findsNothing);
     await app.tap(find.byKey(const Key('register.submit')));
-    expect(app.registerBody(0), containsPair('birthDate', '2013-12-03'));
+    expect(app.registerBody(0), containsPair('birthDate', '2008-12-03'));
   });
 
-  testWidgets('with a screen reader: the field says the date is too young', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final app = await open(tester);
+  testWidgets('confirmed under 18: nothing sent, the reason in view, and no other date is taken', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final app = await filledByAMinor(tester);
+    app.container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true));
+    await app.settle();
+    await app.tap(find.byKey(const Key('register.submit')));
+    await app.tap(find.byKey(const Key('birthDate.confirm')));
+    final notice = find.byKey(const Key('register.underAge'));
+    expect(find.descendant(of: notice, matching: find.text(_tooYoung)), findsOneWidget);
+    expect(tester.getRect(notice).top, greaterThanOrEqualTo(0), reason: 'scrolled back to it');
+    expect(app.h.backend.calls(P.register), 0);
+
+    // Nor is an account made with a phone number instead.
+    await app.tap(find.byKey(const Key('register.phone')));
+    expect(app.location, AtlasRoutes.register);
+
+    // The date cannot be changed to an older one, nor the form sent.
     await app.tap(find.byKey(const Key('register.birthDate')));
-    await turn(tester, 'year', 10); // 2016: ten
+    expect(find.byKey(const Key('birthDate.sheet')), findsNothing);
+    await app.tap(find.byKey(const Key('register.submit')));
+    expect(app.h.backend.calls(P.register), 0);
+  });
+
+  testWidgets('24 hours later the form opens again: on coming back to the app, and on opening the screen', (
+    tester,
+  ) async {
+    final notice = find.byKey(const Key('register.underAge'));
+    void background() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void foreground() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    Future<void> refuse(LegalApp app) async {
+      await app.tap(find.byKey(const Key('register.submit')));
+      await app.tap(find.byKey(const Key('birthDate.confirm')));
+      expect(notice, findsOneWidget);
+    }
+
+    final app = await filledByAMinor(tester);
+    await refuse(app);
+    app.now = app.now.add(const Duration(hours: 23, minutes: 59));
+    background();
+    foreground();
+    await app.settle();
+    expect(notice, findsOneWidget);
+    app.now = app.now.add(const Duration(minutes: 1));
+    background();
+    foreground();
+    await app.settle();
+    expect(notice, findsNothing);
+
+    // Again, and this time the app stays in front: 18 since the day before,
+    // so a date one day later is picked first.
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'day', 1); // 5 December 2008
     await app.tap(find.byKey(const Key('birthDate.done')));
-    expect(tester.getSemantics(find.byKey(const Key('register.birthDate'))).hint, _tooYoung);
-    semantics.dispose();
+    await refuse(app);
+    app.router.go(AtlasRoutes.login);
+    await app.settle();
+    app.now = app.now.add(const Duration(hours: 24));
+    app.router.go(AtlasRoutes.register);
+    await app.settle();
+    expect(notice, findsNothing);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    expect(find.byKey(const Key('birthDate.sheet')), findsOneWidget);
   });
 
   testWidgets('day and month wheels loop: before the 1st comes the 31st, before yanvar dekabr', (tester) async {
@@ -267,7 +310,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2006-yil 31-dekabr');
   });
 
-  testWidgets('with a screen reader: each wheel is named and steps up and down; a date can be cleared', (tester) async {
+  testWidgets('with a screen reader: each wheel is named and steps up and down', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = await open(tester);
     await app.tap(find.byKey(const Key('register.birthDate')));
@@ -289,15 +332,7 @@ void main() {
 
     await app.tap(find.byKey(const Key('birthDate.done')));
     expect(find.text('2005-yil 28-fevral'), findsOneWidget);
-    // The cross is not a separate item: the field offers "remove" itself.
-    final field = find.semantics.byLabel('Tug‘ilgan sana (ixtiyoriy)');
-    tester.semantics.performAction(
-      field,
-      SemanticsAction.customAction,
-      args: CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: 'Sanani olib tashlash')),
-    );
-    await app.settle();
-    expect(find.text('2005-yil 28-fevral'), findsNothing);
+    expect(find.semantics.byLabel('Tug‘ilgan sana'), findsOne);
     semantics.dispose();
   });
 
@@ -350,17 +385,12 @@ void main() {
       expect((circle.decoration as BoxDecoration).color, AtlasColors.success);
     });
 
-    testWidgets('a too young birth date: the page is at the field in one frame', (tester) async {
+    testWidgets('a missing birth date: the page is at the field in one frame', (tester) async {
       tester.view.physicalSize = const Size(320 * 3, 480 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final app = await open(tester);
-      await app.fillRegister();
-      await app.tap(find.byKey(const Key('register.birthDate')));
-      await turn(tester, 'year', 7); // 2013
-      await turn(tester, 'month', 11); // dekabr
-      await turn(tester, 'day', 3); // 4: 13 tomorrow
-      await app.tap(find.byKey(const Key('birthDate.done')));
+      await app.fillRegister(birthDate: false);
       await app.tickConsent();
       await tester.ensureVisible(find.byKey(const Key('register.submit')));
       await app.settle();
@@ -370,28 +400,6 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
-      expect(app.h.backend.calls(P.register), 0);
-    });
-
-    testWidgets('the notifier says under 13: the screen asked it, and brings the date field into view', (tester) async {
-      tester.view.physicalSize = const Size(320 * 3, 480 * 3);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      final register = _UnderThirteen();
-      final app = LegalApp(tester, overrides: [registerControllerProvider.overrideWith(() => register)]);
-      await app.start(AtlasRoutes.register);
-      await app.fillRegister();
-      await app.tickConsent();
-      await tester.ensureVisible(find.byKey(const Key('register.submit')));
-      await app.settle();
-      final field = find.byKey(const Key('register.birthDate'));
-      expect(tester.getRect(field).top, lessThan(0), reason: 'the field is above the screen before the tap');
-      await tester.tap(find.byKey(const Key('register.submit')));
-      await tester.pump();
-      await tester.pump();
-      expect(register.submits, 1, reason: 'the notifier decides, not the screen');
-      expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
-      expect(find.text(_tooYoung), findsNothing, reason: 'the field says it only for a date it holds');
       expect(app.h.backend.calls(P.register), 0);
     });
   });

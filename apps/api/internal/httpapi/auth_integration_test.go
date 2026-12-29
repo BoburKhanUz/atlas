@@ -445,7 +445,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	}
 	server := httpapi.NewServer(httpapi.Services{
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
-		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
+		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),
 		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
@@ -651,8 +651,12 @@ func (a *api) newEmail() string {
 	return fmt.Sprintf("user%d@test.local", a.seq)
 }
 
+// registration is an adult's registration with both AI consents, so that a
+// test about something else needs no consent step (the consents' own tests
+// leave them out: newConsent).
 func registration(email string) map[string]any {
-	return map[string]any{"email": email, "password": password, "acceptedLegalVersion": legal.Version, "ageConfirmed": true}
+	return map[string]any{"email": email, "password": password, "acceptedLegalVersion": legal.Version, "ageConfirmed": true,
+		"birthDate": "1990-05-17", "aiProcessingConsent": true, "crossBorderConsent": true}
 }
 
 type webSession struct {
@@ -1007,7 +1011,7 @@ func TestMeWithTheAccessCookie(t *testing.T) {
 	got := a.me(call{cookies: map[string]string{httpapi.AccessCookie: s.at}})
 	a.is(got, http.StatusOK, "")
 	user, _ := got.body["user"].(map[string]any)
-	if user["email"] != s.email || user["phone"] != nil || user["name"] != nil || got.body["consentRequired"] != false || len(user) != 5 || len(got.body) != 2 {
+	if user["email"] != s.email || user["phone"] != nil || user["name"] != nil || got.body["consentRequired"] != false || got.body["ageStatus"] != "ok" || len(user) != 5 || len(got.body) != 3 {
 		t.Fatalf("me: %s", got.raw)
 	}
 	// The creation time, in UTC, as JavaScript writes it (milliseconds, Z).

@@ -148,7 +148,8 @@ class _JourneyServer {
           'email': warmUp.email,
           'password': warmUp.password,
           'acceptedLegalVersion': legal?['version'],
-          'guardianConsent': true,
+          'ageConfirmed': true,
+          'birthDate': '1990-05-17',
         });
         // 409: an earlier attempt that timed out here was stored after all.
         signUp = status;
@@ -306,8 +307,8 @@ class JourneyApp {
 
   /// From the first launch to Home: Uzbek chosen on the language screen
   /// (the journeys find widgets by their Uzbek texts, whatever the device's
-  /// language), the intro skipped, a new account registered with the
-  /// consent, onboarding skipped. Returns its sign-in.
+  /// language), the intro skipped, a new adult's account registered
+  /// with the consent, onboarding skipped. Returns its sign-in.
   Future<Credentials> registerNewUser() async {
     final who = Credentials.fresh();
     await tapKey('language.uz');
@@ -316,12 +317,27 @@ class JourneyApp {
     await tapKey('login.toRegister');
     await type('register.email', who.email);
     await type('register.password', who.password);
+    await pickBirthYear();
     await tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
     await waitForQuickSignIn();
     await tapKey('register.submit');
     await tapKey('onboarding.skipAll');
     await waitFor(find.byKey(const Key('home.addItem')));
     return who;
+  }
+
+  /// Turns the year wheel of registration's birth date back from its
+  /// starting place, twenty years ago: an adult's date, whichever year the
+  /// wheel stops on.
+  Future<void> pickBirthYear() async {
+    await tapKey('register.birthDate');
+    final wheel = find.byKey(const Key('birthDate.year'));
+    await waitFor(wheel);
+    await tester.pump(const Duration(milliseconds: 500)); // the sheet is up
+    await tester.timedDrag(wheel, const Offset(0, 90), const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 1)); // the wheel has stopped
+    await tapKey('birthDate.done');
+    await tester.pump(const Duration(milliseconds: 500)); // the sheet is gone
   }
 
   /// Adds [garment] from the gallery, starting on the Wardrobe tab, and
@@ -332,6 +348,7 @@ class JourneyApp {
     // An empty wardrobe offers its add button inside the empty card.
     await tapKey(before == 0 ? 'wardrobe.emptyAdd' : 'wardrobe.add');
     await tapKey('add.gallery');
+    if (before == 0) await giveAiConsents();
     await tapKey('add.upload');
     // The app goes back to the wardrobe as soon as the server took the
     // photo and shows it there at once as analysing; the worker analyses it
@@ -343,6 +360,14 @@ class JourneyApp {
       if (DateTime.now().isAfter(end)) fail('${garment.name}: no new wardrobe item within 60 s\n${screenText()}');
       await tester.pump(const Duration(milliseconds: 200));
     }
+  }
+
+  /// The sheet before a new account's first AI function: both boxes, "Roziman".
+  Future<void> giveAiConsents() async {
+    for (final box in ['aiConsent.aiProcessing', 'aiConsent.crossBorder']) {
+      await tap(find.descendant(of: find.byKey(Key(box)), matching: find.byType(Checkbox)));
+    }
+    await tapKey('aiConsent.agree');
   }
 
   /// The wardrobe's item tiles (analysed photos; not the uploads still waiting).

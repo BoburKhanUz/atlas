@@ -247,6 +247,7 @@ void main() {
     expect(find.byType(RegisterCodeScreen), findsNothing);
     r.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('other@test.local'))]);
     await tester.enterText(_key('register.email'), 'other@test.local');
+    await r.app.settle(); // the page follows the focused field first
     await r.submit();
     expect(r.h.backend.calls(P.registerCode), 2);
     final line = tester.widget<RichText>(

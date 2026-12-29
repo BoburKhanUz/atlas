@@ -36,6 +36,8 @@ output-options:
     - refreshSession
     - getLegalDocuments
     - acceptLegalDocuments
+    - listConsents
+    - changeConsent
     - getProfile
     - updateProfile
     - requestPasswordReset

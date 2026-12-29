@@ -53,7 +53,7 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | **Personal info → Email address** | Yes | Mail service (reset link): service provider | Account management, Developer communications (reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
 | **Personal info → Phone number** | Yes, when SMS sign-in is on | SMS gateway: service provider | Account management, Fraud prevention/security (SMS code) | Optional (e-mail sign-in exists) | Stored as `+998…`, logged masked; never sent to AI. Phone sign-in shows only once the owner turns SMS on (R3) |
 | **Personal info → User IDs** | Yes | No | Account management | Required | Our account id; never sent to AI providers. **egasi tekshirsin** whether Play counts a server-made account id here (Claude's reading: yes) |
-| **Personal info → Other info** | Yes | Style/colour preferences and the colour-profile summary go to OpenAI: per the decision above | App functionality, Personalization | Optional | Birth date (optional; never sent to AI, used for the 13+ check); clothing direction (gender) and fit; liked/disliked styles and colours; colour-profile result. **egasi tekshirsin** whether the birth date belongs here |
+| **Personal info → Other info** | Yes | Style/colour preferences and the colour-profile summary go to OpenAI: per the decision above | App functionality, Personalization | Optional | Birth date (required; never sent to AI, used for the 18+ check); clothing direction (gender) and fit; liked/disliked styles and colours; colour-profile result. **egasi tekshirsin** whether the birth date belongs here |
 | Personal info → Address, race/ethnicity, political/religious beliefs, sexual orientation | No | — | — | — | Not asked |
 | Financial info | No | — | — | — | No purchases at launch |
 | Health and fitness | No | — | — | — | The colour profile is styling, not health (terms) |
@@ -87,7 +87,7 @@ policy does not mention it yet (marked **REQUIRES LEGAL REVIEW** there).
 | Is all user data encrypted in transit? | **Yes** | HTTPS only; cleartext refused in release (`network_security_config.xml`, CI check); policy "Xavfsizlik". The SMS gateway and mail service legs are outside the app — **egasi tekshirsin** they use TLS |
 | Do you provide a way for users to request that their data is deleted? | **Yes** | In the app: Profil → Hisobni o‘chirish (type "O‘CHIRISH"); deletes the account and all data at once. Without the app: `https://lookly.uz/delete-account`, request by e-mail to `support@lookly.uz`, done within 7 days |
 | Account deletion URL | `https://lookly.uz/delete-account` | `apps/web/src/app/(legal)/delete-account/page.tsx` |
-| Committed to Play Families policy | No | The app is not for children under 13 |
+| Committed to Play Families policy | No | The app is for adults (18 and older) |
 | Independent security review | No | F1's audit is internal (`security-audit.md`) |
 
 Points about deletion — **egasi tekshirsin**:

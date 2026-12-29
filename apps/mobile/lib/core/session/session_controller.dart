@@ -253,10 +253,10 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
 
   /// POST /api/v1/auth/register (mobile mode): 201 with a mobile session,
   /// handled exactly like login. [acceptedLegalVersion] is the `version` of
-  /// the legal documents the user agreed to (GET /api/v1/legal), with a
-  /// parent's or guardian's consent for a user under 18 (`guardianConsent`,
-  /// always true: the form cannot be sent without it); [birthDate] the
-  /// optional calendar date; [emailCode] the six digits e-mailed to [email]
+  /// the legal documents the user agreed to (GET /api/v1/legal), with the
+  /// same box saying they are 18 or older (`ageConfirmed`, always true: the
+  /// form cannot be sent without it); [birthDate] the calendar date;
+  /// [emailCode] the six digits e-mailed to [email]
   /// while the owner's e-mail code is on (B9; the server ignores it while
   /// off).
   Future<void> register({
@@ -264,7 +264,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     required String password,
     String? name,
     required String acceptedLegalVersion,
-    DateTime? birthDate,
+    required DateTime birthDate,
     String? emailCode,
   }) => _signIn(
     () => _auth.register(
@@ -276,8 +276,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..name = name
           ..deviceName = deviceName
           ..acceptedLegalVersion = acceptedLegalVersion
-          ..guardianConsent = true
-          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
+          ..ageConfirmed = true
+          ..birthDate = Date(birthDate.year, birthDate.month, birthDate.day)
           ..emailCode = emailCode
           ..language = _languageWire,
       ),

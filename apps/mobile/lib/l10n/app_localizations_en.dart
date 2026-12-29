@@ -2399,16 +2399,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEditTitle => 'Edit profile';
 
   @override
-  String get birthTooYoung => 'You must be at least 13 to use Lookly.';
-
-  @override
-  String get birthLabelOptional => 'Date of birth (optional)';
+  String get birthTooYoung => 'You must be at least 18 to use Lookly.';
 
   @override
   String get birthHidden => 'Not shown to others.';
-
-  @override
-  String get birthClear => 'Clear the date';
 
   @override
   String get birthLabel => 'Date of birth';
@@ -2417,7 +2411,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get birthPick => 'Choose your date of birth';
 
   @override
-  String get birthHelper => 'Optional. Not shown to others.';
+  String get birthHelper => 'Not shown to others.';
 
   @override
   String get birthNotChosen => 'Not chosen';
@@ -2664,7 +2658,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authPassword => 'Password';
 
   @override
-  String get registerConsentRequired => 'To sign up, agree to the Terms of Use and the Privacy Policy.';
+  String get registerConsentRequired =>
+      'To sign up, confirm that you are 18 or older and agree to the Terms of Use and the Privacy Policy.';
 
   @override
   String get authWithPhone => 'With a phone number';
@@ -2809,7 +2804,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The Privacy Policy and Terms of Use have changed. To keep using the app, read and accept them.';
 
   @override
-  String get consentRequired => 'To continue, agree to the Terms of Use and the Privacy Policy.';
+  String get consentRequired =>
+      'To continue, confirm that you are 18 or older and agree to the Terms of Use and the Privacy Policy.';
 
   @override
   String get consentAccept => 'I accept';
@@ -2852,7 +2848,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String legalConsent(String terms, String privacy) {
-    return 'I agree to the $terms and the $privacy. If I’m under 18, my parent or guardian agrees.';
+    return 'I agree to the $terms and the $privacy. I am 18 or older.';
   }
 
   @override
@@ -3377,4 +3373,92 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get purchasePaymentsPaused =>
       'The store took your purchase. Premium turns on by itself once the store tells us; you don’t need to do anything.';
+
+  @override
+  String get birthRequired => 'Enter your date of birth.';
+
+  @override
+  String get birthConfirmTitle => 'Is the date correct?';
+
+  @override
+  String birthConfirmMessage(String date) {
+    return 'Your date of birth: $date.';
+  }
+
+  @override
+  String get birthConfirmYes => 'Yes, correct';
+
+  @override
+  String get consentAgeTitle => 'One more step';
+
+  @override
+  String get consentAgeSubtitle => 'To continue, enter your date of birth and accept the documents.';
+
+  @override
+  String get consentUnderAgeTitle => 'Lookly is for adults';
+
+  @override
+  String get consentUnderAgeSubtitle =>
+      'By the date of birth in your account, you can’t use the app now. You can sign out or delete the account.';
+
+  @override
+  String get aiConsentProcessing =>
+      'I agree that my clothing photos, my wardrobe and style details and my messages to the stylist are processed by an AI service.';
+
+  @override
+  String get aiConsentCrossBorder => 'I agree that this data is transferred outside Uzbekistan, to servers abroad.';
+
+  @override
+  String get aiConsentSheetTitle => 'Consent for AI';
+
+  @override
+  String get aiConsentSheetBody => 'Adding clothes and the stylist work with AI. They need your consent.';
+
+  @override
+  String get aiConsentAgree => 'I agree';
+
+  @override
+  String get aiConsentNotNow => 'Not now';
+
+  @override
+  String get aiConsentTickAll => 'Tick this to continue.';
+
+  @override
+  String get errorAiConsentRequired => 'This needs your consent for AI. You can give it in Profile → Consents.';
+
+  @override
+  String get consentsTitle => 'Consents';
+
+  @override
+  String get consentsIntro =>
+      'You give each one separately and can withdraw it at any time. If either one is missing, adding clothes and the stylist don’t work.';
+
+  @override
+  String get consentsProcessingName => 'Processing by AI';
+
+  @override
+  String get consentsCrossBorderName => 'Transfer abroad';
+
+  @override
+  String consentsGiven(String date) {
+    return 'Given on $date';
+  }
+
+  @override
+  String consentsWithdrawn(String date) {
+    return 'Withdrawn on $date';
+  }
+
+  @override
+  String get consentsNotGiven => 'Not given';
+
+  @override
+  String get consentsWithdrawTitle => 'Withdraw this consent?';
+
+  @override
+  String get consentsWithdrawMessage =>
+      'Adding clothes and the stylist will stop working, and outfits will be chosen without AI. Your wardrobe and saved outfits stay.';
+
+  @override
+  String get consentsWithdraw => 'Withdraw';
 }

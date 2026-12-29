@@ -158,7 +158,7 @@ void main() {
         'name': 'Ali',
         'deviceName': 'Test device',
         'acceptedLegalVersion': '2026-10-17',
-        'guardianConsent': true,
+        'ageConfirmed': true,
         // A calendar date, zero-padded: the contract's format "date".
         'birthDate': '1998-03-05',
         // The app's language, kept with the new account (M3).
@@ -173,21 +173,32 @@ void main() {
       await h.session.restore();
       h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
       await expectLater(
-        h.session.register(email: 'a@test.local', password: 'long-enough', acceptedLegalVersion: 'v'),
+        h.session.register(
+          email: 'a@test.local',
+          password: 'long-enough',
+          acceptedLegalVersion: 'v',
+          birthDate: DateTime(1998, 3, 15),
+        ),
         throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.conflict)),
       );
       expect(h.session.state, const Unauthenticated());
     });
 
-    test('the name and the birth date are omitted when not given', () async {
+    test('no name: omitted; the AI consents not given: sent as not given', () async {
       final h = SessionHarness();
       await h.session.restore();
       h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      await h.session.register(email: 'n@test.local', password: 'long-enough', acceptedLegalVersion: 'v');
+      await h.session.register(
+        email: 'n@test.local',
+        password: 'long-enough',
+        acceptedLegalVersion: 'v',
+        birthDate: DateTime(1998, 3, 15),
+      );
       final body = bodyOf(h.backend.to(P.register).single);
       expect(body.containsKey('name'), isFalse);
-      expect(body.containsKey('birthDate'), isFalse);
-      expect(body.containsKey('ageConfirmed'), isFalse);
+      expect(body['birthDate'], '1998-03-15');
+      expect(body['ageConfirmed'], isTrue);
+      expect(body.keys, isNot(anyOf(contains('aiProcessingConsent'), contains('crossBorderConsent'))));
     });
   });
 
@@ -197,7 +208,12 @@ void main() {
     h.language.value = AppLanguage.ru;
     addTearDown(() => AppStrings.use(AppLanguage.uz.locale));
     h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-    await h.session.register(email: 'new@test.local', password: 'long-enough', acceptedLegalVersion: 'v');
+    await h.session.register(
+      email: 'new@test.local',
+      password: 'long-enough',
+      acceptedLegalVersion: 'v',
+      birthDate: DateTime(1998, 3, 15),
+    );
     expect(bodyOf(h.backend.to(P.register).single)['language'], 'ru');
 
     final p = SessionHarness();

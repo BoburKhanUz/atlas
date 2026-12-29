@@ -59,8 +59,9 @@ func TestTheGateTableAgreesWithTheContract(t *testing.T) {
 	}
 	// The routes that stay open to a user whose consent is out of date: to
 	// see who they are (and that consent is required), to accept the texts,
+	// to see and withdraw the AI consents (a withdrawal waits for nothing),
 	// and to delete the account instead.
-	exempt := []string{"GET /api/v1/auth/me", "POST /api/v1/legal/consent", "DELETE /api/v1/account"}
+	exempt := []string{"GET /api/v1/auth/me", "POST /api/v1/legal/consent", "GET /api/v1/consents", "PUT /api/v1/consents/{kind}", "DELETE /api/v1/account"}
 
 	rules := httpapi.RouteRules()
 	for pattern, rule := range rules {
@@ -99,5 +100,43 @@ func TestTheGateTableAgreesWithTheContract(t *testing.T) {
 		if !slices.Contains(served, pattern) {
 			t.Errorf("%s is in the gate's table and not served", pattern)
 		}
+	}
+}
+
+// The routes that need both AI consents are the ones whose 403 the contract
+// documents with AI_CONSENT_REQUIRED.
+func TestTheRoutesThatNeedTheAIConsentsAreTheContracts(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("contract/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]struct {
+				Codes []string `json:"x-error-codes"`
+			} `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for path, item := range doc.Paths {
+		for method, op := range item {
+			for status, r := range op.Responses {
+				if !slices.Contains(r.Codes, "AI_CONSENT_REQUIRED") {
+					continue
+				}
+				if status != "403" {
+					t.Errorf("%s %s documents AI_CONSENT_REQUIRED under %s", method, path, status)
+				}
+				want = append(want, strings.ToUpper(method)+" "+path)
+			}
+		}
+	}
+	slices.Sort(want)
+	if got := httpapi.AIRoutes(); len(want) != 6 || !slices.Equal(got, want) {
+		t.Errorf("the gate asks for the AI consents on %v, the contract on %v", got, want)
 	}
 }

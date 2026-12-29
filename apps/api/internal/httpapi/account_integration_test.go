@@ -172,16 +172,15 @@ func TestConsentRefusals(t *testing.T) {
 
 	const outdated = "Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang."
 	const missing = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
-	const guardianRenewed = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
+	const adultRenewed = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering hamda 18 yoshga to‘lganingizni tasdiqlang."
 	for _, c := range []struct {
 		name    string
 		body    any
 		message string
 	}{
 		{"an older version", map[string]any{"acceptedLegalVersion": legal.MinConsentVersion + "x", "ageConfirmed": true}, outdated},
-		// No longer "18 or older": the consent box is asked for (B9, 2026-12-03).
-		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, guardianRenewed},
-		{"the consent box not ticked", map[string]any{"acceptedLegalVersion": legal.Version, "guardianConsent": false}, guardianRenewed},
+		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, adultRenewed},
+		{"the consent box not ticked", map[string]any{"acceptedLegalVersion": legal.Version, "guardianConsent": false}, adultRenewed},
 		{"nothing", map[string]any{}, missing},
 		{"no body", nil, missing},
 	} {
@@ -297,7 +296,7 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
-	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil || user["language"] != "uz" {
+	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != "1990-05-17" || user["language"] != "uz" {
 		t.Errorf("user %v", user)
 	}
 

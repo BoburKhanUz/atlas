@@ -215,7 +215,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Weather:  forecasts,
 		Outfits: outfits.New(pool, forecasts, limiter, outfits.NewPicker(outfits.PickerConfig{
 			Pool: pool, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout,
-			Allowed: appPolicy.OutfitAIAllowed, Queue: queue, Log: log,
+			Allowed: appPolicy.OutfitAIAllowed, Consented: consent.AIAllowed, Queue: queue, Log: log,
 		}), log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
@@ -253,6 +253,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			ClickCheckoutURL: cfg.Payments.ClickCheckoutURL, PaymeMerchantID: cfg.Payments.PaymeMerchantID, PaymeKey: cfg.Payments.PaymeKey,
 			PaymeCheckoutURL: cfg.Payments.PaymeCheckoutURL, PublicBaseURL: cfg.PublicBaseURL,
 		}, subs, log),
+		ConsentLimiter: limiter,
 		BillingLimiter: limiter,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
@@ -551,12 +552,15 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		return exitFailure
 	}
 	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	// Asked right before each call to an AI provider: a user may withdraw a
+	// consent, or be blocked, while the work waits.
+	consent := legal.NewService(pool)
 	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: subscriptions.New(pool, policy, log)}))
 	// One processor for both kinds of analysis: they share its memory.
 	pictures := imaging.NewProcessor(jobs.AnalysisWorkers)
 	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
-		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Consented: consent.AIAllowed, Log: log,
 	})
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
@@ -567,7 +571,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		Pool: pool, Images: images, Events: monitor, Log: log,
 		Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{
 			Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
-			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Consented: consent.AIAllowed, Log: log,
 		})),
 	})
 	// The stylist's answers (B12 part 2): the same providers, the admin
@@ -575,13 +579,13 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	// taken by the API; the worker only gives it back.
 	answers := stylist.New(stylist.Config{
 		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Stylist,
-		Log: log, Allowed: policy.StylistAllowed, Events: monitor,
+		Log: log, Allowed: policy.StylistAllowed, Consented: consent.AIAllowed, Events: monitor,
 	})
 	// The stylist's choices among generated outfits (B12 part 2): the same
 	// providers, the admin panel's switch read before each choice. The unit
 	// a choice holds was taken by the API; the worker only gives it back.
 	picks := outfits.NewPicker(outfits.PickerConfig{
-		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Events: monitor, Log: log,
+		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Consented: consent.AIAllowed, Events: monitor, Log: log,
 	})
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:         maintenance.New(pool),

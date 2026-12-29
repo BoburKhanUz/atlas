@@ -86,9 +86,11 @@ type Services struct {
 	Subscriptions *subscriptions.Service
 	Stores        *stores.Service
 	Payments      *payments.Service
+	// ConsentLimiter counts the consents given (GrantsPerUser).
+	ConsentLimiter AttemptLimiter
 	// BillingLimiter counts the store submissions and the website orders
 	// (ratelimit.Limiter; nil: not counted).
-	BillingLimiter BillingLimiter
+	BillingLimiter AttemptLimiter
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store
@@ -115,8 +117,8 @@ type Services struct {
 	ServerAI ServerAI
 }
 
-// BillingLimiter counts attempts (ratelimit.Limiter).
-type BillingLimiter interface {
+// AttemptLimiter counts attempts (ratelimit.Limiter).
+type AttemptLimiter interface {
 	Take(ctx context.Context, hits ...ratelimit.Hit) (ratelimit.Decision, error)
 }
 
@@ -213,13 +215,9 @@ func (s *Server) client(r *http.Request, deviceName *string) accounts.Client {
 // the body and no cookies.
 func (s *Server) Register(ctx context.Context, request contract.RegisterRequestObject) (contract.RegisterResponseObject, error) {
 	c := s.client(requestFrom(ctx), request.Body.DeviceName)
-	var birthDate *time.Time
-	if request.Body.BirthDate != nil {
-		d, err := parseBirthDate(*request.Body.BirthDate)
-		if err != nil {
-			return nil, err
-		}
-		birthDate = &d
+	birthDate, err := parseBirthDate(request.Body.BirthDate)
+	if err != nil {
+		return nil, err
 	}
 	user, issued, err := s.s.Accounts.Register(ctx, accounts.RegisterInput{
 		Email:        request.Body.Email,
@@ -228,6 +226,10 @@ func (s *Server) Register(ctx context.Context, request contract.RegisterRequestO
 		LegalVersion: request.Body.AcceptedLegalVersion,
 		Consent:      consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent),
 		BirthDate:    birthDate,
+		Consents: legal.Given{
+			AIProcessing: isSet(request.Body.AiProcessingConsent), CrossBorder: isSet(request.Body.CrossBorderConsent),
+			Channel: consentChannel(requestFrom(ctx)),
+		},
 		// The e-mail code (B9) is asked for only while it is on.
 		EmailCodeRequired: s.emailCodeOn(ctx),
 		EmailCode:         request.Body.EmailCode,
@@ -317,7 +319,7 @@ func (s *Server) GetMe(ctx context.Context, _ contract.GetMeRequestObject) (cont
 	var body meBody
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = me.ID, me.Email, me.Phone, me.Name
 	body.User.CreatedAt = isoMillis(me.CreatedAt)
-	body.ConsentRequired = me.ConsentRequired
+	body.ConsentRequired, body.AgeStatus = me.ConsentRequired, string(me.Age)
 	return meResponse{body}, nil
 }
 
@@ -357,7 +359,8 @@ type meBody struct {
 		Name      *string `json:"name"`
 		CreatedAt string  `json:"createdAt"`
 	} `json:"user"`
-	ConsentRequired bool `json:"consentRequired"`
+	ConsentRequired bool   `json:"consentRequired"`
+	AgeStatus       string `json:"ageStatus"`
 }
 
 // isoMillis is a time as JavaScript's toISOString writes it.

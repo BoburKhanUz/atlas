@@ -18,7 +18,7 @@ part 'profile_patch_request.g.dart';
 /// * [name]
 /// * [preferences]
 /// * [profile]
-/// * [birthDate]
+/// * [birthDate] - The birth date, YYYY-MM-DD. It can be changed, not cleared (null is refused): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
 /// * [language] - The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
 @BuiltValue()
 abstract class ProfilePatchRequest implements Built<ProfilePatchRequest, ProfilePatchRequestBuilder> {
@@ -31,6 +31,7 @@ abstract class ProfilePatchRequest implements Built<ProfilePatchRequest, Profile
   @BuiltValueField(wireName: r'profile')
   ProfilePatchRequestProfile? get profile;
 
+  /// The birth date, YYYY-MM-DD. It can be changed, not cleared (null is refused): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
   @BuiltValueField(wireName: r'birthDate')
   Date? get birthDate;
 
@@ -76,7 +77,7 @@ class _$ProfilePatchRequestSerializer implements PrimitiveSerializer<ProfilePatc
     }
     if (object.birthDate != null) {
       yield r'birthDate';
-      yield serializers.serialize(object.birthDate, specifiedType: const FullType.nullable(Date));
+      yield serializers.serialize(object.birthDate, specifiedType: const FullType(Date));
     }
     if (object.language != null) {
       yield r'language';
@@ -124,8 +125,7 @@ class _$ProfilePatchRequestSerializer implements PrimitiveSerializer<ProfilePatc
           result.profile.replace(valueDes);
           break;
         case r'birthDate':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(Date)) as Date?;
-          if (valueDes == null) continue;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Date)) as Date;
           result.birthDate = valueDes;
           break;
         case r'language':
