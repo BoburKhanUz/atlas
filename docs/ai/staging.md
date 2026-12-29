@@ -16,7 +16,7 @@ Staging runs the Go server with `LOOKLY_ENV=staging` (`deploy/server.env`; `depl
 | Switches | `AI_STYLIST_ENABLED`, `AI_VISION_ENABLED`, `AI_OUTFIT_AI_ENABLED` | All `true` for the full smoke. Leaving one off makes its step answer through the non-AI path, and the smoke reports it. |
 | Rollout | `AI_ROLLOUT_PERCENT` | `100` for a smoke with fresh users. With a lower value, the smoke must use an allowlisted account (below). |
 | Allowlist | `AI_ROLLOUT_ALLOWLIST` | Digests only (`lookly ai-digest`), for example the dedicated smoke account. Never raw ids. |
-| Quota | code constants in `apps/api/internal/quota/quota.go` (stylist 10, vision 30, colour 10, outfit AI 10 per user per day) | Unchanged. A full smoke charges at most 1 stylist turn, 3 analyses and 1 outfit explanation per run, so one account can run about 10 smokes per Tashkent day. |
+| Quota | code constants in `apps/api/internal/quota/quota.go` (stylist 10, vision 30, colour 10, outfit AI 10 per user per day) | Unchanged. A full smoke charges at most 1 stylist turn, 3 garment analyses and 1 outfit explanation per run, so one account can run about 10 smokes per Tashkent day. |
 | Monitoring destination | `LOOKLY_LOG_LEVEL` (default `info`), stdout JSON lines | The deployment's log collector keeps the `ai.*` lines. `lookly ai-monitor` reads the exported lines (docs/ai/monitoring.md). A metrics backend is still to be chosen ([`monitoring.md`](monitoring.md)). |
 | Other | `DATABASE_URL`, `JWT_SECRET`, `MEDIA_SIGNING_SECRET`, `SESSION_ENC_KEY`, storage, `WEATHER_PROVIDER` | As for production, with staging-only secrets and a staging-only database. |
 
@@ -24,7 +24,7 @@ Data rules:
 - Staging holds synthetic accounts and synthetic images only. No real user data and no real selfies.
 - The smoke deletes a fresh account at the end.
 - A dedicated account needs an adult's birth date, the current legal texts accepted and both AI consents (A1, ADR 0024); one made before A1 has none of the new ones. Sign in to it once in the app, pass the consent step and give both consents in Profile → "Roziliklar", and again after a new legal version. Without them the smoke stops at `CONSENT_REQUIRED` or `AI_CONSENT_REQUIRED`.
-- With a dedicated account, the smoke deletes the items and the colour profile. The stylist conversation stays, because there is no conversation delete endpoint; it holds synthetic text only.
+- With a dedicated account, the smoke deletes the items. The stylist conversation stays, because there is no conversation delete endpoint; it holds synthetic text only.
 
 ## Smoke test
 
@@ -39,12 +39,12 @@ Data rules:
 | health and config | `/api/health` returns `ok` and the database is `ok`; the OpenAPI document is served |
 | auth | anonymous `401`; register (or log in to the dedicated account); `me` |
 | wardrobe upload and vision | 3 synthetic garments (rendered by `synthetic-vision.ts`), each accepted (202) and analysed by the worker (B12); the smoke waits until each is an item. Mock: exact categories. Real: an upload the provider rejects (`rejected`, not a garment) is accepted and annotated. |
-| colour profile | synthetic selfie, deterministic (no provider): `spring` / `warm` |
+| colour profile | off: `GET /app/version` says `colorProfile: false`, and the analysis and the read answer `503 FEATURE_DISABLED` |
 | stylist | accepted (`202`, the message `answering`) and answered by the worker (B12 part 2); the smoke waits until the message is `answered` and the answer is non-empty (`failed` fails the step). `503 AI_UNAVAILABLE` fails with the hint "feature off or user outside the rollout". |
 | outfit generation and the stylist's choice | `200`; every outfit has an explanation and the answer has no `fallback` field (B12-2). Mock: `pickId` is null (the mock makes no choice). Real, with outfits: `pickId` is a string unless two of the user's choices are already waiting (the choice is prepared in the background and read with `GET /outfits/picks/{id}`; the smoke does not wait for it). |
 | failure behaviour | empty message → `400 VALIDATION_ERROR`; a non-image → controlled 4xx. No public error contains a provider name, key, stack or database detail. |
-| monitoring, quota and privacy | with `STAGING_SMOKE_LOG_FILE` (the server's and the worker's lines: the analysis and the stylist's answer are the worker's): `ai.request` events for all three features in the run window; providers match the mode; an AI provider's quota charged 0 for mock and > 0 for real, and the colour analysis counted once (its daily limit applies in either mode, B6); the user's email, password, ids, conversation and message ids and message text appear nowhere in the log. Without a log file, the step is skipped and annotated. |
-| cleanup | deletes the fresh account, or the dedicated account's items and colour profile |
+| monitoring, quota and privacy | with `STAGING_SMOKE_LOG_FILE` (the server's and the worker's lines: the analysis and the stylist's answer are the worker's): `ai.request` events for all three features in the run window; providers match the mode; an AI provider's quota charged 0 for mock and > 0 for real, and the colour analysis counted 0 times (it is off); the user's email, password, ids, conversation and message ids and message text appear nowhere in the log. Without a log file, the step is skipped and annotated. |
+| cleanup | deletes the fresh account, or the dedicated account's items |
 
 ### Mock vs real
 

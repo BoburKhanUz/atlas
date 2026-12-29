@@ -1497,6 +1497,12 @@ abstract class AppLocalizations {
   /// **'Rang profili'**
   String get colorProfileTitle;
 
+  /// No description provided for @colorProfileOffHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Avval aniqlangan rang profili ishlatilmaydi. Uni yuqoridagi tugma bilan o‘chirishingiz mumkin.'**
+  String get colorProfileOffHint;
+
   /// No description provided for @colorProfileDeleteLabel.
   ///
   /// In uz, this message translates to:
@@ -2630,6 +2636,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.'**
   String get profileCompletionHint;
+
+  /// No description provided for @profileCompletionHintNoColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.'**
+  String get profileCompletionHintNoColor;
 
   /// No description provided for @themeTitle.
   ///

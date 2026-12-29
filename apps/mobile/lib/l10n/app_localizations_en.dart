@@ -730,6 +730,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get colorProfileTitle => 'Colour profile';
 
   @override
+  String get colorProfileOffHint =>
+      'A colour profile found earlier is not used. You can delete it with the button above.';
+
+  @override
   String get colorProfileDeleteLabel => 'Delete colour profile';
 
   @override
@@ -1368,6 +1372,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get profileCompletionHint =>
       'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile help us pick outfits that suit you.';
+
+  @override
+  String get profileCompletionHintNoColor =>
+      'Add your name, date of birth, style and colours. Your style and colours help us pick outfits that suit you.';
 
   @override
   String get themeTitle => 'Theme';

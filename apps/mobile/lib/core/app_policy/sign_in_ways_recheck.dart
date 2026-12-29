@@ -43,7 +43,7 @@ class _SignInWaysRecheckState extends ConsumerState<SignInWaysRecheck> with Widg
     if (state == AppLifecycleState.resumed && _shown) _ask();
   }
 
-  void _ask() => unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true));
+  void _ask() => unawaited(ref.read(featureSwitchesProvider.notifier).recheckSignIn());
 
   @override
   void dispose() {

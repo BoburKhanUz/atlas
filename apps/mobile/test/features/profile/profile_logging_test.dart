@@ -56,7 +56,7 @@ void main() {
     ]);
     final c = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, colorProfile: true),
         photoPickerProvider.overrideWithValue(FakePicker(result: picked)),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
       ],

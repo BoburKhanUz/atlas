@@ -141,12 +141,12 @@ func (s *Server) adminSettingsOf(ctx context.Context, all appsettings.Settings) 
 			InvalidKeys:       invalid,
 		},
 		Features: contract.AdminFeatureSettings{
-			Stylist: !saved.Features.StylistOff, ColorProfile: !saved.Features.ColorProfileOff,
+			Stylist: !saved.Features.StylistOff, ColorProfile: saved.Features.ColorProfileOn && s.s.ServerColorProfile,
 			VisionAi: !saved.Features.VisionAIOff, OutfitAi: !saved.Features.OutfitAIOff,
 			ServerAi:  contract.AdminServerAiSwitches{OutfitAi: s.s.ServerAI.Outfit, Stylist: s.s.ServerAI.Stylist, VisionAi: s.s.ServerAI.Vision},
 			SmsSignIn: saved.Features.SMSSignInOn, ServerSms: s.s.Accounts.SMSAvailable(),
 			EmailVerification: saved.Features.EmailCodeOn, ServerMail: s.s.Accounts.MailEnabled(),
-			BuyingAdvisor: saved.Features.BuyingAdvisorOn,
+			BuyingAdvisor: saved.Features.BuyingAdvisorOn, ServerColorProfile: s.s.ServerColorProfile,
 		},
 	}
 }

@@ -58,17 +58,19 @@ int _of(TierLimits l, AiKind kind) => switch (kind) {
 /// features only Premium has now, in the server's order, then each AI kind
 /// whose Premium limit is higher than the free one. A Premium user's own
 /// limits are Premium's, so each kind is listed with its Premium limit only.
-/// Nothing while payments are off (no Premium limits are answered then).
-List<PremiumBenefit> premiumBenefits(Entitlement e) {
+/// Nothing while payments are off (no Premium limits are answered then), and
+/// nothing of the colour profile while it is switched off ([colorProfile]).
+List<PremiumBenefit> premiumBenefits(Entitlement e, {required bool colorProfile}) {
   final premium = e.premiumLimits;
   if (!e.paymentsEnabled || premium == null) return const [];
   return [
     for (final f in e.premiumFeatures)
-      FeatureBenefit(
-        f,
-        freeLimit: f == PremiumFeature.unlimitedWardrobe && !e.isPremium ? e.limits.wardrobeItems : null,
-      ),
-    for (final kind in AiKind.values)
+      if (colorProfile || f != PremiumFeature.colorProfile)
+        FeatureBenefit(
+          f,
+          freeLimit: f == PremiumFeature.unlimitedWardrobe && !e.isPremium ? e.limits.wardrobeItems : null,
+        ),
+    for (final kind in AiKind.values.where((k) => colorProfile || k != AiKind.colorAnalysis))
       if (e.isPremium)
         LimitBenefit(kind, premium: _of(premium, kind))
       else if (_of(premium, kind) > _of(e.limits, kind))

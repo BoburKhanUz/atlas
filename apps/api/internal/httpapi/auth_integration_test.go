@@ -143,6 +143,10 @@ type apiOptions struct {
 	// env is the server's environment for the payments' settings (staging
 	// never sells to everyone): the test environment when empty.
 	env config.Env
+	// colorProfileFlag: the server's flag allows the colour profile
+	// (LOOKLY_COLOR_PROFILE_ENABLED); colorProfile: it does, and the admin
+	// panel's switch is on. Neither: off, as every server is until both are.
+	colorProfileFlag, colorProfile bool
 	// images replaces the image storage (a temporary directory).
 	images storage.Store
 	// media replaces the link signer; now, the clock the links are signed by.
@@ -340,6 +344,12 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
+	if o.colorProfile {
+		o.colorProfileFlag = true
+		if _, err := pool.Exec(ctx, `INSERT INTO "AppSetting" (key, value) VALUES ($1, 'true')`, appsettings.KeyFeatureColorProfile); err != nil {
+			t.Fatal(err)
+		}
+	}
 	dbtest.InstallTestClock(t, pool) // unset: the real clock, until a test sets it
 	a := &api{t: t, pool: pool, tokens: auth.NewTokens([]byte("http-test-secret-http-test-secret-http")), hasher: &quickHasher{}, log: &bytes.Buffer{}, logMu: &sync.Mutex{}}
 	log := slog.New(slog.NewJSONHandler(lockedWriter{a.logMu, a.log}, nil))
@@ -396,7 +406,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
 	// timed by a fixed clock: a save reads it again at once. Premium's
 	// tiers read the payments' settings from it (B11).
-	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log, o.settingsEnv()), Now: func() time.Time { return statusStarted }, Log: log})
+	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log, o.settingsEnv()), Now: func() time.Time { return statusStarted }, Log: log, ColorProfile: o.colorProfileFlag})
 	a.subs = subscriptions.New(pool, a.policy, log)
 	tiers := subscriptions.Tiers{S: a.subs}
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt, tiers)
@@ -460,6 +470,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		webhookAt = ""
 	}
 	server := httpapi.NewServer(httpapi.Services{
+		ServerColorProfile: o.colorProfileFlag,
 		AdminTelegram: admin.NewTelegram(admin.TelegramConfig{
 			Service: a.admins, Limiter: limiter, Codes: a.admin, API: telegram.NewClient(o.telegramAt),
 			Tokens: telegram.NewTokens(telegramKeys), WebhookURL: webhookAt, Log: log,
@@ -470,7 +481,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		}),
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),
-		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, log),
+		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, a.policy.ColorProfileAllowed, log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,

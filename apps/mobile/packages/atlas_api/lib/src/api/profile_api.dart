@@ -34,7 +34,7 @@ class ProfileApi {
   const ProfileApi(this._dio, this._serializers);
 
   /// Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
-  /// While the owner has turned the colour profile off in the admin panel (P1.4), a new analysis is refused with 503 FEATURE_DISABLED; the saved profile stays readable and can be deleted.
+  /// The colour profile is off unless the server allows it (LOOKLY_COLOR_PROFILE_ENABLED) and the owner switched it on in the admin panel (GET /api/v1/app/version features.colorProfile). Off, a new analysis is refused with 503 FEATURE_DISABLED before the body is read.
   ///
   /// Parameters:
   /// * [file] - Selfie (JPEG, PNG, WebP), ≤ 8 MB, shortest side ≥ 256 px

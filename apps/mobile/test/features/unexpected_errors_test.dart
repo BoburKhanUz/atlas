@@ -50,12 +50,13 @@ Future<(ProviderContainer, SessionHarness)> app({
   List<Override> extra = const [],
   void Function(SessionHarness h)? before,
   void Function(ProviderContainer c)? beforeRestore,
+  bool colorProfile = false,
 }) async {
   final h = SessionHarness(stored: pair(1));
   before?.call(h);
   final c = ProviderContainer(
     overrides: [
-      ...appOverrides(h, onboarded: onboarded),
+      ...appOverrides(h, onboarded: onboarded, colorProfile: colorProfile),
       ...extra,
     ],
   );
@@ -180,6 +181,7 @@ void main() {
     var brokenGet = true;
     var brokenDelete = false;
     final (c, _) = await app(
+      colorProfile: true,
       before: (h) => h.backend.handlers[P.colorProfile] = (r) => switch (r.method) {
         'GET' => brokenGet ? bug() : JsonReply(200, analysedJson()),
         _ => brokenDelete ? bug() : JsonReply(200, {'ok': true}),

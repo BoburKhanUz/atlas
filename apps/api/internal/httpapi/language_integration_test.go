@@ -304,7 +304,7 @@ func TestTheWeatherWordIsInTheRequestsLanguage(t *testing.T) {
 func TestTheColourProfilesNotesAreInTheRequestsLanguage(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	none := a.do(inLanguage(call{method: http.MethodGet, path: profilePath, mobile: true, bearer: m.accessToken}, "en"))
 	if none.status != http.StatusOK || none.text("message") != "No colour analysis has been done yet. Upload a selfie." {

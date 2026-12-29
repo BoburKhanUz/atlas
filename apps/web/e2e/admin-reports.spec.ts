@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page, Request, Route } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signedInSuperAdmin } from './admin-helpers'
-import { addItem, colorProfile, report, reporter, saveAnswerAsOutfit, stylistAnswer, type Reporter, type StoredReport } from './admin-reports-data'
+import { addItem, report, reporter, saveAnswerAsOutfit, stylistAnswer, type Reporter, type StoredReport } from './admin-reports-data'
 
 // Shikoyatlar (docs/plan/R4.md: Admin panel): the users' reports of AI content, made through the real user API; every
 // answer the pages receive is checked against the contract (fixtures.ts).
@@ -218,31 +218,32 @@ test.describe('admin reports (Shikoyatlar)', () => {
 
   test('Turi and Holat filter the list, stay in the address and start again from page 1; Hammasi shows both states', async ({ page }) => {
     const u: Reporter = await reporter(page.request, 'rep-filter')
-    await addItem(page.request, u, 'shirt')
+    for (const kind of ['shirt', 'jeans', 'sneaker'] as const) await addItem(page.request, u, kind)
     const answer = await stylistAnswer(page.request, u, 'Kechqurun nima kiyay?')
     const byAnswer = await report(page.request, u, { kind: 'stylist_answer', id: answer.id, reason: 'other' })
-    const profile = await colorProfile(page.request, u)
-    const byProfile = await report(page.request, u, { kind: 'color_profile', id: profile.id, analyzedAt: profile.analyzedAt, reason: 'wrong', note: 'Mavsum noto‘g‘ri' })
+    const other = await stylistAnswer(page.request, u, 'Shanba kuni sayrga nima kiyay?')
+    const outfit = await saveAnswerAsOutfit(page.request, u, other.id)
+    const byOutfit = await report(page.request, u, { kind: 'saved_outfit', id: outfit.id, reason: 'wrong', note: 'Mavsumga mos emas' })
     await signedInSuperAdmin(page, 'reports-filter')
     await openReports(page)
     await expect(rowOf(page, u.email)).toHaveCount(2)
     // newest first
-    await expect(rowOf(page, u.email).nth(0).getByRole('cell').nth(1)).toHaveText('Rang profili')
+    await expect(rowOf(page, u.email).nth(0).getByRole('cell').nth(1)).toHaveText('Saqlangan obraz')
     await expect(rowOf(page, u.email).nth(1).getByRole('cell').nth(1)).toHaveText('Stilist javobi')
 
     await expect(statusFilter(page).locator('option')).toHaveText(['Ochiq', 'Ko‘rib chiqilgan', 'Hammasi'])
     await expect(kindFilter(page).locator('option')).toHaveText(['Hammasi', 'Stilist javobi', 'Stilist tanlovi', 'Saqlangan obraz', 'Rang profili'])
     await page.goto('/admin/reports?page=2')
     await expect(page.getByRole('heading', { level: 1, name: 'Shikoyatlar' })).toBeVisible()
-    let asked = page.waitForRequest((r) => isList(r) && listParams(r).kind === 'color_profile')
-    await kindFilter(page).selectOption({ label: 'Rang profili' })
-    expect(listParams(await asked)).toEqual({ status: 'open', kind: 'color_profile', page: '1' })
-    await expect(page).toHaveURL(/[?&]kind=color_profile/)
+    let asked = page.waitForRequest((r) => isList(r) && listParams(r).kind === 'saved_outfit')
+    await kindFilter(page).selectOption({ label: 'Saqlangan obraz' })
+    expect(listParams(await asked)).toEqual({ status: 'open', kind: 'saved_outfit', page: '1' })
+    await expect(page).toHaveURL(/[?&]kind=saved_outfit/)
     await expect(rowOf(page, u.email)).toHaveCount(1)
-    await expect(rowOf(page, u.email).getByRole('cell')).toHaveText([dayTime(byProfile.createdAt), 'Rang profili', 'Noto‘g‘ri yoki ma’nosiz', 'Bor', u.email, 'Ochiq'])
+    await expect(rowOf(page, u.email).getByRole('cell')).toHaveText([dayTime(byOutfit.createdAt), 'Saqlangan obraz', 'Noto‘g‘ri yoki ma’nosiz', 'Bor', u.email, 'Ochiq'])
 
-    // the profile's report reviewed: Ochiq no longer has it, Hammasi has both, with their states
-    expect((await page.request.post(`/api/admin/v1/ai-reports/${byProfile.id}/review`)).status()).toBe(200)
+    // the outfit's report reviewed: Ochiq no longer has it, Hammasi has both, with their states
+    expect((await page.request.post(`/api/admin/v1/ai-reports/${byOutfit.id}/review`)).status()).toBe(200)
     asked = page.waitForRequest((r) => isList(r) && listParams(r).status === 'all')
     await kindFilter(page).selectOption({ label: 'Hammasi' })
     await statusFilter(page).selectOption({ label: 'Hammasi' })
@@ -325,15 +326,13 @@ test.describe('admin reports (Shikoyatlar)', () => {
     await expect(alert).toHaveCount(0)
   })
 
-  test('each kind’s content: a saved outfit (with its source and question) and a colour profile from the real API; a stylist’s choice as the server answers it', async ({ page }) => {
+  test('each kind’s content: a saved outfit (with its source and question) from the real API; a colour profile and a stylist’s choice as the server answers them', async ({ page }) => {
     const u = await reporter(page.request, 'rep-kinds')
     for (const kind of ['shirt', 'jeans', 'sneaker'] as const) await addItem(page.request, u, kind)
     const question = 'Shanba kuni sayrga nima kiyay?'
     const answer = await stylistAnswer(page.request, u, question)
     const outfit = await saveAnswerAsOutfit(page.request, u, answer.id)
     const byOutfit = await report(page.request, u, { kind: 'saved_outfit', id: outfit.id, reason: 'dangerous', note: null })
-    const profile = await colorProfile(page.request, u)
-    const byProfile = await report(page.request, u, { kind: 'color_profile', id: profile.id, analyzedAt: profile.analyzedAt, reason: 'wrong' })
     await signedInSuperAdmin(page, 'reports-kinds')
 
     // Saqlangan obraz
@@ -349,17 +348,37 @@ test.describe('admin reports (Shikoyatlar)', () => {
     await expect(page.getByRole('region', { name: 'Shikoyat qilingan javob', exact: true })).toHaveCount(0)
     await noOverflowNoAxe(page, 'a saved outfit’s report')
 
-    // Rang profili: catalog values under the app's names, and that no AI makes it
-    const read = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/admin/v1/ai-reports/${byProfile.id}`)
-    await page.goto(`/admin/reports/${byProfile.id}`)
-    const content = ((await (await read).json()) as { content: Record<string, unknown> }).content
-    expect(content.kind).toBe('color_profile')
-    expect(content.analyzedAt).toBe(profile.analyzedAt)
+    // Rang profili: a report from before the profile was switched off, as the server answers it (the contract checks it):
+    // catalog values under the app's names, and that no AI makes it
+    const profileId = 'profile-report-e2e'
+    const analyzedAt = '2026-12-20T07:15:00Z'
+    await page.route(`**/api/admin/v1/ai-reports/${profileId}`, (route) =>
+      route.fulfill({
+        json: {
+          id: profileId,
+          kind: 'color_profile',
+          reason: 'wrong',
+          hasNote: false,
+          createdAt: '2026-12-20T07:20:00Z',
+          status: 'open',
+          reviewedAt: null,
+          user: { id: u.id, email: u.email, phone: null },
+          note: null,
+          content: {
+            kind: 'color_profile', analyzedAt, season: 'spring', secondarySeason: 'autumn', undertone: 'warm', contrastLevel: 'medium', skinTone: 'light', hairColor: 'brown', eyeColor: 'brown',
+            recommendedColors: ['beige'], neutralColors: ['white'], cautionColors: ['black'], confidence: 0.8,
+          },
+          review: null,
+        },
+        headers,
+      }),
+    )
+    await page.goto(`/admin/reports/${profileId}`)
     const region = page.getByRole('region', { name: 'Shikoyat qilingan natija', exact: true })
     for (const label of ['Mavsum', 'Yaqin variant', 'Ton', 'Kontrast', 'Teri', 'Soch', 'Ko‘z', 'Sizga mos ranglar', 'Neytral ranglar', 'Ehtiyot bo‘ling', 'Ishonch']) {
       await expect(region.getByRole('term').filter({ hasText: new RegExp(`^${label}$`) })).toBeVisible()
     }
-    await expect(term(page, 'Shikoyat qilingan natija', 'Aniqlangan')).toContainText(dayTime(profile.analyzedAt))
+    await expect(term(page, 'Shikoyat qilingan natija', 'Aniqlangan')).toContainText(dayTime(analyzedAt))
     await expect(region).toContainText('Rang profili avtomatik tahlil bilan aniqlanadi, AI emas.')
     await noOverflowNoAxe(page, 'a colour profile’s report')
 

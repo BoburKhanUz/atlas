@@ -165,7 +165,7 @@ export interface UserProfileSummary {
   preferredFit?: string | null
 }
 
-/** The colour profile as the outfit engine reads it (null confidence: a profile from before confidences). */
+/** An outfit case's colour profile: no model is told of it (go-pipeline.ts). */
 export interface ColorProfileInput {
   season: string | null
   secondarySeason: string | null
@@ -178,7 +178,7 @@ export interface ColorProfileInput {
   cautionColors: string[]
 }
 
-/** The colour profile as the stylist's context reads it. */
+/** A stylist case's colour profile: no model is told of it (go-pipeline.ts). */
 export interface ColorProfileRow {
   season: string | null
   undertone: string | null
@@ -246,9 +246,6 @@ export interface SetupCandidate {
 export interface OutfitSetup {
   candidates: SetupCandidate[]
   weatherProvided: boolean
-  profileSent: boolean
-  /** How strongly the engine used the colour profile; null when not at all. */
-  profileStrength: number | null
   /** Why there are no outfits ('' when there are). */
   problem: GenerateProblem | ''
   /** The best outfit's deterministic explanation (what the user sees without the model). */

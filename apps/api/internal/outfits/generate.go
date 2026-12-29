@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/ai"
 	"lookly/internal/database"
 	"lookly/internal/engine"
 	"lookly/internal/i18n"
@@ -61,15 +62,17 @@ type Service struct {
 	forecasts Forecasts
 	limiter   Limiter
 	picker    *Picker
+	colors    ai.Allowed
 	log       *slog.Logger
 }
 
 // New returns the service over the pool; forecasts answers the weather of a
 // place for a generation that brings coordinates and no weather, limiter
 // counts the generations, picker asks for the stylist's choice among them
-// and reads it.
-func New(pool *pgxpool.Pool, forecasts Forecasts, limiter Limiter, picker *Picker, log *slog.Logger) *Service {
-	return &Service{pool: pool, forecasts: forecasts, limiter: limiter, picker: picker, log: log}
+// and reads it, colors says whether the colour profile may be used (nil:
+// never).
+func New(pool *pgxpool.Pool, forecasts Forecasts, limiter Limiter, picker *Picker, colors ai.Allowed, log *slog.Logger) *Service {
+	return &Service{pool: pool, forecasts: forecasts, limiter: limiter, picker: picker, colors: colors, log: log}
 }
 
 // GenerateRequest is a request for outfits. Everything is optional.
@@ -145,9 +148,10 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	if !allowed.Allowed {
 		return Generated{}, &LimitedError{RetryAfter: allowed.RetryAfter}
 	}
+	withColors := s.colors != nil && s.colors(ctx)
 	var data read
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
-		data, err = s.load(ctx, store.New(tx), userID)
+		data, err = s.load(ctx, store.New(tx), userID, withColors)
 		return err
 	})
 	if err != nil {
@@ -178,7 +182,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	}
 
 	in := engine.Input{
-		Wardrobe: data.wardrobe, Weather: conditions, Profile: &data.profile, ColorProfile: data.colors, Feedback: &data.feedback,
+		Wardrobe: data.wardrobe, Weather: conditions, Profile: &data.profile, Feedback: &data.feedback,
 		TopN: request.TopN, Seed: request.Seed,
 	}
 	if request.Occasion != nil {
@@ -201,11 +205,16 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		return generated, nil
 	}
 
-	images, err := s.primaryImages(ctx, userID, result.Outfits)
+	// The outfits are chosen, and the stylist is asked about them, without
+	// the colour profile: it only orders what this user is shown, here on the
+	// server, and no part of it, nor of that order, reaches the AI provider
+	// (owner decision of 2026-12-28).
+	shown := result.WithColorProfile(data.colors)
+	images, err := s.primaryImages(ctx, userID, shown)
 	if err != nil {
 		return Generated{}, fmt.Errorf("outfits: generate: %w", err)
 	}
-	for _, c := range result.Outfits {
+	for _, c := range shown {
 		outfit := Outfit{Candidate: c, Explanation: engine.Explanation(c, in.Occasion, result.Weather, request.Lang)}
 		for _, piece := range c.Items {
 			outfit.Images = append(outfit.Images, images[piece.Item.ID])
@@ -215,7 +224,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	var pickID *string
 	recorded := false
 	if !request.Automatic {
-		pickID, recorded = s.picker.ask(ctx, userID, request.Occasion, result.Outfits, in.Occasion, result.Weather, data.colors)
+		pickID, recorded = s.picker.ask(ctx, userID, request.Occasion, result.Outfits, in.Occasion, result.Weather)
 	}
 	generated.PickID = pickID
 	if !recorded {
@@ -243,9 +252,9 @@ func (s *Service) record(ctx context.Context, userID string, occasion *string, c
 	}
 }
 
-// load reads the wardrobe, the preferences, the colour profile and the
-// recent feedback of a user.
-func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (read, error) {
+// load reads the wardrobe, the preferences, the recent feedback and, when it
+// may be used (withColors), the colour profile of a user.
+func (s *Service) load(ctx context.Context, q *store.Queries, userID string, withColors bool) (read, error) {
 	var data read
 	rows, err := q.WardrobeForOutfits(ctx, store.WardrobeForOutfitsParams{UserID: userID, RowLimit: wardrobeRows})
 	if err != nil {
@@ -278,6 +287,13 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (re
 	case !errors.Is(err, pgx.ErrNoRows):
 		return read{}, fmt.Errorf("preferences: %w", err)
 	}
+	data.feedback, err = recentFeedback(ctx, q, userID)
+	if err != nil {
+		return read{}, fmt.Errorf("feedback: %w", err)
+	}
+	if !withColors {
+		return data, nil
+	}
 	// The stored colour profile; never made up when there is none.
 	switch colors, err := q.ColorProfileOfUser(ctx, userID); {
 	case err == nil:
@@ -292,11 +308,6 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (re
 		}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return read{}, fmt.Errorf("colour profile: %w", err)
-	}
-
-	data.feedback, err = recentFeedback(ctx, q, userID)
-	if err != nil {
-		return read{}, fmt.Errorf("feedback: %w", err)
 	}
 	return data, nil
 }

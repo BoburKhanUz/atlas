@@ -12,6 +12,9 @@ Map<String, Object?> _version({required bool stylist, required bool colorProfile
   'features': {'stylist': stylist, 'colorProfile': colorProfile},
 };
 
+/// Both sections on.
+const _allOn = AppFeatures(colorProfile: true);
+
 /// The sections the owner switched off (P1.4), as the app learns them.
 void main() {
   late DateTime now;
@@ -28,28 +31,47 @@ void main() {
 
   setUp(() => now = DateTime.utc(2026, 12, 7, 10));
 
-  test('all on until the server says otherwise; nothing is asked while all are on', () async {
-    final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]);
+  test('until the server answers: the stylist on, the colour profile off; a section that is on asks nothing', () async {
+    final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: false))]);
     final c = containerFor(h);
-    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
-    await c.read(featureSwitchesProvider.notifier).recheck();
-    expect(h.sent, isEmpty);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    expect(switches.isOn(AppFeature.stylist), isTrue);
+    expect(switches.isOn(AppFeature.colorProfile), isFalse);
+    await switches.recheck(AppFeature.stylist);
+    expect(h.sent, isEmpty, reason: 'the colour profile being off is no reason to ask for the stylist');
+    await switches.recheck(AppFeature.colorProfile);
+    expect(h.sent, hasLength(1));
+    expect(switches.isOn(AppFeature.colorProfile), isFalse);
+  });
+
+  test('only the answer that says so switches the colour profile on', () async {
+    final h = Harness([
+      JsonReply(200, _version(stylist: true, colorProfile: true)),
+      JsonReply(200, {'minimumVersion': null}),
+    ]);
+    final c = containerFor(h);
+    await c.read(appPolicyRepositoryProvider).get();
+    expect(c.read(featureSwitchesProvider), _allOn);
+    await c.read(appPolicyRepositoryProvider).get(); // an answer without `features`
+    expect(c.read(featureSwitchesProvider).colorProfile, isFalse);
   });
 
   test('any read of the app policy updates the switches (no request of their own)', () async {
     final h = Harness([JsonReply(200, _version(stylist: false, colorProfile: true))]);
     final c = containerFor(h);
     await c.read(appPolicyRepositoryProvider).get();
-    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: true));
     expect(h.sent, hasLength(1));
   });
 
   test('a refusal switches that section off and leaves the other as it is', () {
     final c = containerFor(Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]));
-    c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.colorProfile);
-    expect(c.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
+    c.read(featureSwitchesProvider.notifier)
+      ..apply(_allOn)
+      ..switchedOff(AppFeature.colorProfile);
+    expect(c.read(featureSwitchesProvider), const AppFeatures());
     c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.stylist);
-    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: false));
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
   });
 
   test('while off, a recheck asks the server at most every 30 s and the section comes back', () async {
@@ -58,15 +80,15 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist);
 
-    await switches.recheck(); // just learned it: not asked again
+    await switches.recheck(AppFeature.stylist); // just learned it: not asked again
     now = now.add(const Duration(seconds: 29));
-    await switches.recheck();
+    await switches.recheck(AppFeature.stylist);
     expect(h.sent, isEmpty);
 
     now = now.add(const Duration(seconds: 1));
-    await switches.recheck();
+    await switches.recheck(AppFeature.stylist);
     expect(h.sent.single.uri.path, '/api/v1/app/version');
-    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
+    expect(c.read(featureSwitchesProvider), _allOn);
   });
 
   test('an "on" answer within 30 s of a refusal is older than it: that section stays off', () {
@@ -74,13 +96,13 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist);
     now = now.add(const Duration(seconds: 29));
-    switches.apply(AppFeatures.defaults);
+    switches.apply(_allOn);
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: true));
+    switches.apply(const AppFeatures());
     expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
-    switches.apply(const AppFeatures(colorProfile: false));
-    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: false));
     now = now.add(const Duration(seconds: 1));
-    switches.apply(AppFeatures.defaults);
-    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
+    switches.apply(_allOn);
+    expect(c.read(featureSwitchesProvider), _allOn);
   });
 
   test('two rechecks at once ask once', () async {
@@ -89,9 +111,9 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist);
     now = now.add(const Duration(minutes: 1));
-    await Future.wait([switches.recheck(), switches.recheck()]);
+    await Future.wait([switches.recheck(AppFeature.stylist), switches.recheck(AppFeature.stylist)]);
     expect(h.sent, hasLength(1));
-    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: true));
   });
 
   test('a failed recheck keeps the section off and waits 30 s before the next', () async {
@@ -103,14 +125,14 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.colorProfile);
     now = now.add(const Duration(minutes: 1));
-    await switches.recheck();
-    expect(c.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
-    await switches.recheck();
+    await switches.recheck(AppFeature.colorProfile);
+    expect(c.read(featureSwitchesProvider), const AppFeatures());
+    await switches.recheck(AppFeature.colorProfile);
     expect(h.sent, hasLength(1));
     now = now.add(const Duration(seconds: 30));
-    await switches.recheck();
+    await switches.recheck(AppFeature.colorProfile);
     expect(h.sent, hasLength(2));
-    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
+    expect(c.read(featureSwitchesProvider), _allOn);
   });
 
   test('the next recheck is due 30 s after the last one asked, however long its answer took', () async {
@@ -128,10 +150,10 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist); // 10:00:02
     t = t.add(const Duration(seconds: 28));
-    await switches.recheck(); // asks at 10:00:32, the answer at 10:00:34
+    await switches.recheck(AppFeature.stylist); // asks at 10:00:32, the answer at 10:00:34
     expect(h.sent, hasLength(1));
     t = t.add(const Duration(seconds: 26));
-    await switches.recheck(); // 10:01:02: 30 s after the last ask
+    await switches.recheck(AppFeature.stylist); // 10:01:02: 30 s after the last ask
     expect(h.sent, hasLength(2));
   });
 
@@ -141,13 +163,9 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist);
     now = now.subtract(const Duration(hours: 1));
-    await switches.recheck();
+    await switches.recheck(AppFeature.stylist);
     expect(h.sent, hasLength(1), reason: 'not waiting an hour for the clock to catch up');
-    expect(
-      c.read(featureSwitchesProvider),
-      AppFeatures.defaults,
-      reason: 'the "on" is not taken as older than the refusal',
-    );
+    expect(c.read(featureSwitchesProvider), _allOn, reason: 'the "on" is not taken as older than the refusal');
   });
 
   test('SMS sign-in: off until the server says on; a refusal turns it off and an answer within 30 s does not '
@@ -163,7 +181,7 @@ void main() {
     now = now.add(const Duration(seconds: 10));
     switches.apply(const AppFeatures(smsSignIn: true));
     expect(switches.isOn(AppFeature.smsSignIn), isFalse);
-    await switches.recheck();
+    await switches.recheck(AppFeature.stylist);
     expect(h.sent, isEmpty);
     now = now.add(const Duration(seconds: 30));
     switches.apply(const AppFeatures(smsSignIn: true));
@@ -181,23 +199,23 @@ void main() {
       final c = containerFor(h);
       final switches = c.read(featureSwitchesProvider.notifier)..switchedOff(AppFeature.stylist);
       expect(c.read(featureCheckProvider).known, isFalse);
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       expect(h.sent, hasLength(1));
       expect(c.read(featureCheckProvider).known, isFalse);
       expect(c.read(featureCheckProvider).failure, isA<ApiHttpFailure>());
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       expect(h.sent, hasLength(1), reason: 'it failed a moment ago');
       now = now.add(const Duration(seconds: 30));
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       expect(h.sent, hasLength(2));
       expect(c.read(featureCheckProvider).known, isTrue);
       expect(c.read(featureCheckProvider).failure, isNull);
       expect(switches.isOn(AppFeature.smsSignIn), isTrue);
       now = now.add(const Duration(seconds: 29));
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       expect(h.sent, hasLength(2), reason: 'the e-mail is off, but it was just answered');
       now = now.add(const Duration(seconds: 1));
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       expect(h.sent, hasLength(3));
     });
 
@@ -207,8 +225,8 @@ void main() {
       final switches = c.read(featureSwitchesProvider.notifier)
         ..apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
       now = now.add(const Duration(minutes: 5));
-      await switches.recheck(signIn: true);
-      await switches.recheck(signIn: true, now: true);
+      await switches.recheckSignIn();
+      await switches.recheckSignIn(now: true);
       expect(h.sent, isEmpty);
     });
 
@@ -216,11 +234,11 @@ void main() {
       final h = Harness([JsonReply(404, errorBody('NOT_FOUND')), ways(sms: true, mail: true)]);
       final c = containerFor(h);
       final switches = c.read(featureSwitchesProvider.notifier);
-      await switches.recheck(signIn: true);
+      await switches.recheckSignIn();
       await Future.wait([
-        switches.recheck(signIn: true, now: true),
-        switches.recheck(signIn: true, now: true),
-        switches.recheck(signIn: true),
+        switches.recheckSignIn(now: true),
+        switches.recheckSignIn(now: true),
+        switches.recheckSignIn(),
       ]);
       expect(h.sent, hasLength(2));
       expect(switches.isOn(AppFeature.emailSignIn), isTrue);

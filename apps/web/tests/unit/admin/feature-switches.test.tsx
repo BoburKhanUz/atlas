@@ -22,6 +22,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
   serverSms: true,
   serverMail: true,
+  serverColorProfile: true,
   ...over,
 })
 
@@ -74,6 +75,23 @@ describe('the e-mail code switch', () => {
     expect(html).not.toContain('role="switch"')
     expect(html).toContain(LABEL)
     expect(html).toContain(NO_MAIL)
+  })
+})
+
+describe('the colour profile switch', () => {
+  const COLOUR = 'Rang profili'
+  const NO_FLAG = 'Serverda rang profiliga ruxsat berilmagan'
+  it('without the server’s flag: off and locked, with the note', () => {
+    const html = draw(features({ colorProfile: false, serverColorProfile: false }))
+    expect(switchOf(html, COLOUR)).toContain('disabled=""')
+    expect(html).toContain(NO_FLAG)
+    expect(html.match(/disabled=""/g)).toHaveLength(1)
+  })
+
+  it('with the flag: turnable, no note', () => {
+    const html = draw(features({ colorProfile: false }))
+    expect(switchOf(html, COLOUR)).not.toContain('disabled=""')
+    expect(html).not.toContain(NO_FLAG)
   })
 })
 

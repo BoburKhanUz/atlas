@@ -34,8 +34,9 @@ Future<ProfileApp> _open(
   Map<String, Object?>? subscription,
   String at = AtlasRoutes.profile,
   StorePlatform? platform = StorePlatform.googlePlay,
+  bool colorProfile = true,
 }) async {
-  final app = ProfileApp(tester);
+  final app = ProfileApp(tester, colorProfile: colorProfile);
   app.h.backend.script(P.subscription, [JsonReply(200, subscription ?? subscriptionJson())]);
   app.h.billing.platform = platform;
   await app.start(at: at, overrides: [premiumClockProvider.overrideWithValue(() => DateTime.utc(2026, 10, 5, 10))]);
@@ -130,6 +131,15 @@ void main() {
       expect(_key('paywall.restore'), findsOneWidget);
       expect(_key('paywall.terms'), findsOneWidget);
       expect(app.h.billing.calls, containsAll(['available', 'offers']));
+    });
+
+    testWidgets('as the app ships, the colour profile off: Premium does not promise it', (tester) async {
+      await _open(tester, subscription: subscriptionJson(payments: true), at: AtlasRoutes.premium, colorProfile: false);
+      expect(_key('paywall.feature.wardrobeInsights'), findsOneWidget);
+      expect(_key('paywall.feature.colorProfile'), findsNothing);
+      expect(_key('paywall.limit.colorAnalysis'), findsNothing);
+      expect(find.textContaining('rang profil'), findsNothing);
+      expect(find.textContaining('Rang profil'), findsNothing);
     });
 
     testWidgets('buying the chosen plan: Premium on, said aloud, the state shown', (tester) async {

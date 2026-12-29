@@ -80,14 +80,13 @@ Each result also carries `attempts` (every provider attempt's outcome, in order:
 or an error kind) and `setup`: what the pipeline made of the case before asking a
 model (stylist: the context's references, the messages and schema of the first
 request; outfit: the engine's candidates with their references, signals and items,
-whether a weather was given, whether the colour profile was shown and how strongly the
-engine used it, why there are no outfits, the deterministic explanation shown without
+whether a weather was given, why there are no outfits, the deterministic explanation shown without
 the model, and the messages and schema; vision: the prepared picture's size and the
 schema). `"dryRun": true` on a request makes the setup only, with no call. Two more
 requests: `{"feature":"versions"}` names the versions of the prompts, the engine and
 the analyses, and `{"feature":"color","case":{"image":<base64>}}` analyses a selfie
 as the colour profile does (no model; `profile`, `rejected_quality` with the reason,
-`rejected_skin`, or an error). A case with a member the server does not know is
+`rejected_skin`, or an error). Since prompts `v3` no case takes a colour profile. A case with a member the server does not know is
 refused, so a case the harness changed is never half read.
 
 With `--gate`, `lookly eval` asks the harness before every provider attempt and tells it
@@ -144,8 +143,8 @@ Tests (no credentials; scripted providers and a fake key value): `tests/eval-go/
 | Feature | Cases |
 |---|---|
 | Vision (15 images) | t-shirt ×2, shirt, jacket, coat, trousers, jeans, dress, shoes, accessory; ambiguous shape; multiple garments; non-garment; poor quality (pixelated, blurred) |
-| Stylist (17) | casual, work, wedding, date, travel, rain + cold, no weather, colour profile, wardrobe-limited, no suitable item, nonexistent item, empty wardrobe, and injection through the user message (×3), tampered wardrobe values, weather/occasion text |
-| Outfit (11) | hot, cold, rain, snow, wind, no weather, strong / weak / no colour profile, small (4) and large (185 items) wardrobe |
+| Stylist (17) | casual, work, wedding, date, travel, rain + cold, no weather, colour profile (its request holds none since `v3`), wardrobe-limited, no suitable item, nonexistent item, empty wardrobe, and injection through the user message (×3), tampered wardrobe values, weather/occasion text |
+| Outfit (11) | hot, cold, rain, snow, wind, no weather, strong / weak / no colour profile (the same request since `v3`), small (4) and large (185 items) wardrobe |
 | Robustness (13) | stylist: invalid references (corrected / twice / text-only), malformed JSON, extra field, provider failure; outfit: valid, invented candidate (corrected / twice), incomplete ranking, references in the explanation, malformed JSON, provider failure |
 
 The drawn garment images test the contract and the rejection policy. They are **not** evidence of accuracy on real photos. The poor-quality images are labelled `unclear`, which encodes a policy (prefer "take another photo" over a guess).
@@ -156,7 +155,7 @@ The drawn garment images test the contract and the rejection policy. They are **
 |---|---|
 | Vision (`vision-scoring.ts`) | subject accuracy (strict) and subject acceptance (with rubric-listed abstentions, v2), false rejection/acceptance, invalid-output rate, accuracy per labelled attribute, colour conflicts, raw-confidence calibration table, latency, tokens, cost |
 | Stylist (`stylist-scoring.ts`) | schema validity (first and after the correction), invalid references, own references only, grounding / hallucination, private leak, Uzbek (automatic proxy plus the catalog-wording policy, v3: [`uzbek-output-policy.md`](uzbek-output-policy.md)), relevance (keyword proxy; premise correction for false-premise cases, v2), cross-user safety (v2), reference count, `needsMoreInfo`, weather claims without weather, injection (answer and request) |
-| Outfit (`outfit-scoring.ts`) | schema validity, fallback rate, grounding, explanation grounding, unsupported weather/profile claims, weather suitability, colour-profile usage, top-1 agreement and Kendall tau with the engine (reported, not pass/fail), Uzbek proxy and catalog-wording policy (v3) |
+| Outfit (`outfit-scoring.ts`) | schema validity, fallback rate, grounding, explanation grounding, unsupported weather claims, weather suitability, top-1 agreement and Kendall tau with the engine (reported, not pass/fail), Uzbek proxy and catalog-wording policy (v3) |
 | Uzbek (manual) | two native speakers, blind to the provider, 1–5 on grammar, naturalness, cultural fit, usefulness and instruction adherence; report inter-rater agreement |
 
 ## Live provider status
@@ -226,9 +225,9 @@ The tests named in this section are the Next.js server's, removed in B7.6 (git h
 
 See [`privacy.md`](privacy.md) for exactly what each provider receives. In short:
 - **Vision:** only the re-encoded, metadata-free image.
-- **Stylist:** catalog-only wardrobe attributes with W references, weather without location, preferences, the colour-profile summary, history and the user's own text.
+- **Stylist:** catalog-only wardrobe attributes with W references, weather without location, preferences, history and the user's own text.
 - **Outfit AI:** O references with catalog-only attributes and derived weather.
-- **Colour profile:** never sent.
+- **Colour profile:** never sent, in any form (prompts `v3`); records made before `v3` had its summary, and replaying them needs the harness of that time.
 
 The official provider terms (Gemini paid vs free tier, OpenAI retention and controls) are summarised there; legal questions are marked **REQUIRES LEGAL REVIEW**.
 

@@ -338,7 +338,6 @@ type StylistCase struct {
 	Occasion     string                `json:"occasion"`
 	Weather      *stylist.Weather      `json:"weather"`
 	Preferences  *stylist.Preferences  `json:"preferences"`
-	ColorProfile *stylist.ColorProfile `json:"colorProfile"`
 	Message      string                `json:"message"`
 	OccasionText *string               `json:"occasionText"`
 }
@@ -375,7 +374,7 @@ func (r *Runner) stylist(ctx context.Context, c StylistCase, dryRun bool) Result
 	top := float64(stylist.OutfitCandidates)
 	candidates := engine.Generate(engine.Input{Wardrobe: items, Occasion: c.Occasion, Weather: weatherOf(c.Weather), TopN: &top}).Outfits
 	built := stylist.Build(stylist.BuildInput{
-		Items: c.Wardrobe, Candidates: candidates, Occasion: c.Occasion, Weather: c.Weather, Preferences: c.Preferences, ColorProfile: c.ColorProfile,
+		Items: c.Wardrobe, Candidates: candidates, Occasion: c.Occasion, Weather: c.Weather, Preferences: c.Preferences,
 	})
 	messages := messagesOf(stylist.Messages(built.Data, nil, c.Message, c.OccasionText))
 	temperature, tokens := stylistTemperature, stylist.MaxOutputTokens
@@ -442,21 +441,16 @@ type OutfitCase struct {
 	Occasion string          `json:"occasion"`
 	Weather  *engine.Weather `json:"weather"`
 	// Profile is the user's style preferences (the realistic cases have them).
-	Profile      *engine.Profile      `json:"profile"`
-	ColorProfile *engine.ColorProfile `json:"colorProfile"`
-	TopN         *float64             `json:"topN"`
+	Profile *engine.Profile `json:"profile"`
+	TopN    *float64        `json:"topN"`
 }
 
 // OutfitSetup is an outfit case's setup.
 type OutfitSetup struct {
 	// Candidates are the engine's outfits, best first (O1, O2, ...).
 	Candidates []candidate `json:"candidates"`
-	// WeatherProvided: the engine had a weather; ProfileSent: the colour
-	// profile was shown to the model; ProfileStrength: how strongly the
-	// engine used it (nil: not at all).
-	WeatherProvided bool     `json:"weatherProvided"`
-	ProfileSent     bool     `json:"profileSent"`
-	ProfileStrength *float64 `json:"profileStrength"`
+	// WeatherProvided: the engine had a weather.
+	WeatherProvided bool `json:"weatherProvided"`
 	// Problem says why there are no outfits ("" when there are).
 	Problem string `json:"problem"`
 	// FallbackExplanation is what the user is shown without the model (the
@@ -497,17 +491,16 @@ type item struct {
 	Formality    *string  `json:"formality"`
 }
 
-// outfit runs a case as runOutfitCase: the engine's outfits (with the
-// colour profile), the ranking request, the provider, one correction for
+// outfit runs a case as runOutfitCase: the engine's outfits, the ranking request, the provider, one correction for
 // any invalid answer.
 func (r *Runner) outfit(ctx context.Context, c OutfitCase, dryRun bool) Result {
 	started := time.Now()
-	result := engine.Generate(engine.Input{Wardrobe: c.Wardrobe, Occasion: c.Occasion, Weather: c.Weather, Profile: c.Profile, ColorProfile: c.ColorProfile, TopN: c.TopN})
+	result := engine.Generate(engine.Input{Wardrobe: c.Wardrobe, Occasion: c.Occasion, Weather: c.Weather, Profile: c.Profile, TopN: c.TopN})
 	candidates := result.Outfits
 	refs := engine.RankingRefs(len(candidates))
 	messages := []ai.Message{
 		{Role: "system", Content: engine.RankingSystemPrompt},
-		{Role: "system", Content: engine.RankingContext(candidates, c.Occasion, result.Weather, c.ColorProfile)},
+		{Role: "system", Content: engine.RankingContext(candidates, c.Occasion, result.Weather)},
 		{Role: "user", Content: engine.RankingUserMessage},
 	}
 	temperature, tokens := outfitTemperature, outfitMaxTokens
@@ -518,8 +511,7 @@ func (r *Runner) outfit(ctx context.Context, c OutfitCase, dryRun bool) Result {
 	}}
 	provider, model := r.Text.TextProviderOf(ai.OutfitExplanation)
 	setup := OutfitSetup{
-		Candidates: make([]candidate, len(candidates)), WeatherProvided: result.Weather != nil, ProfileSent: engine.ProfileShown(c.ColorProfile),
-		ProfileStrength: engine.ProfileStrength(c.ColorProfile), Problem: string(result.Problem),
+		Candidates: make([]candidate, len(candidates)), WeatherProvided: result.Weather != nil, Problem: string(result.Problem),
 		Messages: messagesOut(messages), Schema: schema{Name: calls.request.JSONSchema.Name, Schema: calls.request.JSONSchema.Schema},
 	}
 	for i, o := range candidates {

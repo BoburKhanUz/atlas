@@ -15,7 +15,7 @@ part 'purchase_check_color_fit.g.dart';
 /// * [fit]
 /// * [label]
 /// * [locked] - The colour profile is Premium-only for the user: nothing is judged.
-/// * [hasProfile] - The user has a colour profile (false: the app may offer to make one).
+/// * [hasProfile] - The user has a colour profile (false also while the colour profile is switched off; otherwise the app may offer to make one).
 @BuiltValue()
 abstract class PurchaseCheckColorFit implements Built<PurchaseCheckColorFit, PurchaseCheckColorFitBuilder> {
   @BuiltValueField(wireName: r'fit')
@@ -29,7 +29,7 @@ abstract class PurchaseCheckColorFit implements Built<PurchaseCheckColorFit, Pur
   @BuiltValueField(wireName: r'locked')
   bool get locked;
 
-  /// The user has a colour profile (false: the app may offer to make one).
+  /// The user has a colour profile (false also while the colour profile is switched off; otherwise the app may offer to make one).
   @BuiltValueField(wireName: r'hasProfile')
   bool get hasProfile;
 

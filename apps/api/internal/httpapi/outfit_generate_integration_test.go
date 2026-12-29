@@ -86,6 +86,12 @@ var noFeedback = engine.Feedback{RejectedItemIDs: []string{}, LikedItemIDs: []st
 // the Next.js route's shape, built here from the engine's result.
 func expectation(t *testing.T, in engine.Input, occasion any, weatherUsed any, links map[string]string) map[string]any {
 	t.Helper()
+	return expectationFor(t, in, nil, occasion, weatherUsed, links)
+}
+
+// expectationFor is expectation for a user with a colour profile.
+func expectationFor(t *testing.T, in engine.Input, colors *engine.ColorProfile, occasion any, weatherUsed any, links map[string]string) map[string]any {
+	t.Helper()
 	if in.Profile == nil {
 		in.Profile = &noPreferences
 	}
@@ -97,7 +103,7 @@ func expectation(t *testing.T, in engine.Input, occasion any, weatherUsed any, l
 	}
 	result := engine.Generate(in)
 	outfits := []any{}
-	for _, c := range result.Outfits {
+	for _, c := range result.WithColorProfile(colors) {
 		items := []any{}
 		for _, p := range c.Items {
 			var link any
@@ -440,7 +446,7 @@ func TestTheWeatherOfThePlaceIsUsedWhenTheClientBringsNone(t *testing.T) {
 
 func TestPreferencesTheColourProfileAndFeedbackShapeTheOutfits(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 	rows := closet()
@@ -477,10 +483,17 @@ func TestPreferencesTheColourProfileAndFeedbackShapeTheOutfits(t *testing.T) {
 		SecondaryConfidence: ptr(0.4), RecommendedColors: []string{"navy", "blue", "black"}, NeutralColors: []string{"gray", "white"},
 		CautionColors: []string{"beige", "brown"},
 	}
-	withColors := expectation(t, engine.Input{Wardrobe: wardrobe, Profile: profile, ColorProfile: colors}, nil, nil, nil)
+	withColors := expectationFor(t, engine.Input{Wardrobe: wardrobe, Profile: profile}, colors, nil, nil, nil)
 	if reflect.DeepEqual(withColors, withProfile) {
 		t.Fatal("the test's colour profile changes nothing: it proves nothing")
 	}
+	a.generated(generateCall(m, map[string]any{}), withColors)
+
+	// Switched off in the admin panel, a stored profile is not used at all.
+	token := a.signedInAdmin()
+	a.is(a.putSettings(token, "features", featureSwitches(true, false, true, true)), http.StatusOK, "")
+	a.generated(generateCall(m, map[string]any{}), withProfile)
+	a.is(a.putSettings(token, "features", featureSwitches(true, true, true, true)), http.StatusOK, "")
 	a.generated(generateCall(m, map[string]any{}), withColors)
 
 	// Feedback: a rejected outfit, a liked one; an old one and another
@@ -523,7 +536,7 @@ func TestPreferencesTheColourProfileAndFeedbackShapeTheOutfits(t *testing.T) {
 			{ID: "c-oxford", Slot: engine.Top}, {ID: "c-chinos", Slot: engine.Bottom}, {ID: "c-boots", Slot: engine.Footwear},
 		})},
 	}
-	withFeedback := expectation(t, engine.Input{Wardrobe: wardrobe, Profile: profile, ColorProfile: colors, Feedback: given}, nil, nil, nil)
+	withFeedback := expectationFor(t, engine.Input{Wardrobe: wardrobe, Profile: profile, Feedback: given}, colors, nil, nil, nil)
 	if reflect.DeepEqual(withFeedback, withColors) {
 		t.Fatal("the test's feedback changes nothing: it proves nothing")
 	}
