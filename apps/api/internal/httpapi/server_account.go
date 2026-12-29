@@ -104,6 +104,7 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profileResponse{body}, nil
@@ -166,6 +167,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 	var body profilePatchBody
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
@@ -331,15 +333,16 @@ type preferencesBody struct {
 
 type profileBody struct {
 	User struct {
-		ID          string              `json:"id"`
-		Email       *string             `json:"email"`
-		Phone       *string             `json:"phone"`
-		Name        *string             `json:"name"`
-		CreatedAt   string              `json:"createdAt"`
-		BirthDate   *string             `json:"birthDate"`
-		Language    string              `json:"language"`
-		Profile     *profileRowBody     `json:"profile"`
-		Preferences *preferencesRowBody `json:"preferences"`
+		ID            string              `json:"id"`
+		Email         *string             `json:"email"`
+		EmailVerified bool                `json:"emailVerified"`
+		Phone         *string             `json:"phone"`
+		Name          *string             `json:"name"`
+		CreatedAt     string              `json:"createdAt"`
+		BirthDate     *string             `json:"birthDate"`
+		Language      string              `json:"language"`
+		Profile       *profileRowBody     `json:"profile"`
+		Preferences   *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
 	Profile     *profileRowBody  `json:"profile"`
 	Preferences *preferencesBody `json:"preferences"`
@@ -347,14 +350,15 @@ type profileBody struct {
 
 type profilePatchBody struct {
 	User struct {
-		ID          string              `json:"id"`
-		Email       *string             `json:"email"`
-		Phone       *string             `json:"phone"`
-		Name        *string             `json:"name"`
-		BirthDate   *string             `json:"birthDate"`
-		Language    string              `json:"language"`
-		Profile     *profileRowBody     `json:"profile"`
-		Preferences *preferencesRowBody `json:"preferences"`
+		ID            string              `json:"id"`
+		Email         *string             `json:"email"`
+		EmailVerified bool                `json:"emailVerified"`
+		Phone         *string             `json:"phone"`
+		Name          *string             `json:"name"`
+		BirthDate     *string             `json:"birthDate"`
+		Language      string              `json:"language"`
+		Profile       *profileRowBody     `json:"profile"`
+		Preferences   *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
 }
 

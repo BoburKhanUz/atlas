@@ -16,6 +16,7 @@ part 'profile_patch_response_user.g.dart';
 ///
 /// Properties:
 /// * [email]
+/// * [emailVerified] - Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
 /// * [id]
 /// * [name]
 /// * [preferences]
@@ -27,6 +28,10 @@ part 'profile_patch_response_user.g.dart';
 abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUser, ProfilePatchResponseUserBuilder> {
   @BuiltValueField(wireName: r'email')
   String? get email;
+
+  /// Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+  @BuiltValueField(wireName: r'emailVerified')
+  bool? get emailVerified;
 
   @BuiltValueField(wireName: r'id')
   String get id;
@@ -78,6 +83,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
     yield object.email == null
         ? null
         : serializers.serialize(object.email, specifiedType: const FullType.nullable(String));
+    if (object.emailVerified != null) {
+      yield r'emailVerified';
+      yield serializers.serialize(object.emailVerified, specifiedType: const FullType(bool));
+    }
     yield r'id';
     yield serializers.serialize(object.id, specifiedType: const FullType(String));
     yield r'name';
@@ -131,6 +140,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
           if (valueDes == null) continue;
           result.email = valueDes;
+          break;
+        case r'emailVerified':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.emailVerified = valueDes;
           break;
         case r'id':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;

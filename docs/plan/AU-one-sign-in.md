@@ -59,6 +59,11 @@ A blocked account is not changed by this: its owner is told it is blocked.
   one stop working.
 - **An address of another account** is `CONFLICT`, told only after the right code. Its owner can
   still sign in to that account with a code sent to the same address.
+- **`GET /api/v1/profile`** says whether the address is confirmed: `user.emailVerified` is true
+  once `emailVerifiedAt` is set, false for an address never confirmed and for an account without
+  one; the answer to `PATCH /api/v1/profile` carries it too. The app offers "Tasdiqlash" for an
+  address that is not. The contract keeps it optional: an older server does not send it, and its
+  absence means unknown. `GET /api/v1/auth/me` does not carry it.
 
 ### The mails
 

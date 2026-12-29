@@ -883,3 +883,35 @@ func TestAnAccountWithoutAPasswordBehavesEverywhere(t *testing.T) {
 	a.afterResend()
 	a.is(a.verifyEmail(third.email, a.emailCode(third.email)), http.StatusCreated, "")
 }
+
+// The profile tells whether the address is confirmed, so that the app can
+// offer to confirm it (AU).
+func TestTheProfileTellsWhetherTheAddressIsConfirmed(t *testing.T) {
+	t.Parallel()
+	a, sms := phoneAPI(t, apiOptions{})
+	told := func(what string, got answer, want bool) {
+		t.Helper()
+		a.is(got, http.StatusOK, "")
+		if v, sent := userOf(got)["emailVerified"]; !sent || v != want {
+			t.Errorf("%s: emailVerified %v (sent %t), want %t", what, v, sent, want)
+		}
+	}
+	read := func(bearer string) answer {
+		return a.do(call{method: http.MethodGet, path: "/api/v1/profile", mobile: true, bearer: bearer})
+	}
+
+	registered := a.mobileRegister(nil)
+	told("never confirmed", read(registered.accessToken), false)
+	a.is(a.confirmEmail(registered.accessToken, registered.email, a.emailLinkCode(registered.accessToken, registered.email)), http.StatusOK, "")
+	told("confirmed in the profile", read(registered.accessToken), true)
+	// The answer to a change of the profile is the same object.
+	told("after a change", a.do(call{method: http.MethodPatch, path: "/api/v1/profile", mobile: true, bearer: registered.accessToken, body: map[string]any{"name": "Ali"}}), true)
+
+	told("made by an e-mailed code", read(a.consented(a.emailSignIn(a.newEmail())).accessToken), true)
+
+	byPhone := a.consented(mobileSession{accessToken: a.phoneSignIn(sms, testPhone).text("accessToken")})
+	told("without an address", read(byPhone.accessToken), false)
+	address := a.newEmail()
+	a.is(a.confirmEmail(byPhone.accessToken, address, a.emailLinkCode(byPhone.accessToken, address)), http.StatusOK, "")
+	told("an address linked", read(byPhone.accessToken), true)
+}

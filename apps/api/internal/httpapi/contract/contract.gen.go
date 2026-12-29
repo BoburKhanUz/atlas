@@ -7156,7 +7156,10 @@ type ProfilePatchResponse struct {
 
 		// Email null for an account made by phone sign-in (B9), which has no e-mail
 		Email nullable.Nullable[string] `json:"email"`
-		Id    string                    `json:"id"`
+
+		// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+		EmailVerified *bool  `json:"emailVerified,omitempty"`
+		Id            string `json:"id"`
 
 		// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 		Language *Language                 `json:"language,omitempty"`
@@ -7201,7 +7204,10 @@ type ProfileUser struct {
 
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
-	Id    string                    `json:"id"`
+
+	// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+	EmailVerified *bool  `json:"emailVerified,omitempty"`
+	Id            string `json:"id"`
 
 	// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 	Language *Language                 `json:"language,omitempty"`
