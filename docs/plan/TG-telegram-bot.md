@@ -4,8 +4,9 @@ Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", th
 ochilgan tayyor" and "Kodini tayyor qil"). TG1 (ADR 0026) is in `main` since 2026-12-29 (pull
 request 14). TG2 (migration 00028, "TG2 design" below) is built on `claude/telegram-sign-in-app`
 (pull request 17); the owner approved its eight screens from pictures (2026-12-29, "Ha, oynalar
-ma'qul, davom et", then "Oynalar ma'qul"). Neither is deployed. TG3 is being built on
-`claude/telegram-notifications`; TG4 is not started.
+ma'qul, davom et", then "Oynalar ma'qul"). Neither is deployed. TG3 ("TG3
+design" below, migration 00029): the server and the panel's switches are built on
+`claude/telegram-notifications`, the reviews and the app's part are open; TG4 is not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
@@ -397,7 +398,7 @@ All need a signed-in session, with the profile routes' ordinary refusals.
 | New code | Status | When |
 |---|---|---|
 | `TELEGRAM_LINK_EXPIRED` | 400 | there is no attempt to link that can go on: expired, used, five wrong tries, begun in another session, or no code sent yet and a wrong one typed five times |
-| `TELEGRAM_ALREADY_LINKED` | 409 | this account has another Telegram account: unlink it first |
+| `TELEGRAM_ALREADY_LINKED` | 409 | this account has a Telegram account already, said when linking begins: unlink it first |
 | `TELEGRAM_IN_USE` | 409 | after the right code only: this Telegram account belongs to another Lookly account; which one is never said |
 | `TELEGRAM_LAST_SIGN_IN` | 409 | unlinking would leave no way in |
 
@@ -425,8 +426,7 @@ attacker's account and can unlink there.
 
 **One to one.** A Telegram account signs in one Lookly account and the reverse. One that has another
 Lookly account is refused (`TELEGRAM_IN_USE`) and never taken away: it is unlinked over there, or that
-account is deleted. An account that has another Telegram account unlinks it first. The same pair linked
-again is a success and changes nothing.
+account is deleted. An account that has a Telegram account unlinks it first.
 
 **What it gives.** The link is TG2's (`TelegramAccount`), so it also signs in while that switch is on:
 the plan names "linking from the profile while signed in" as the one more proof. It proves nothing
@@ -464,7 +464,7 @@ up meanwhile is not sent later.
 | | | Premium ends within three days and does not renew itself (trial included), said between 09:00 and 21:00 | 1 day, or its end |
 | `morningOutfit` | off | the chosen time, 05:00 to 12:00 in half hours, 08:00 at first, Asia/Tashkent | 90 minutes |
 | `garmentAnalysis` | off | the photos sent are all analysed: one message for all of them, with how many became garments and how many did not | 1 hour |
-| linked | always | the link was made: a word to the Telegram account itself | 1 hour |
+| linked | always | the link was made in the profile (whatever the kinds' switches say): a word to the Telegram account itself | 1 hour |
 
 **How.** One job, `telegram_notices`, every minute, on a queue of its own with one worker:
 
@@ -486,8 +486,9 @@ better than one that comes twice. So is one whose worker died in between.
 sign-in are apart and leave room under Telegram's 30. On 429 the run stops and no other starts before
 `"sendAfter"`, kept with the bot.
 
-**The morning outfit** is the engine's first outfit from the user's garments, with the weather of their
-city. No AI is asked, nothing is saved, no generation is counted or recorded, and the colour profile
+**The morning outfit** is one of the engine's best outfits from the user's garments, another day another
+one, with the weather of their city. Switched on after the chosen time but less than 90 minutes later,
+today's comes at once. No AI is asked, nothing is saved, no generation is counted or recorded, and the colour profile
 is not used. A day that has a planned outfit in the calendar gets that one. The message names the
 garments as the app does ("oq futbolka"), the city and the weather; no photo. Without weather it goes
 without it. When no outfit can be made (no top with bottom, or no dress, or no shoes) **nothing is

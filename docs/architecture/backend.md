@@ -432,6 +432,22 @@ recorded answer those rules change, and adds vectors for the new rules.
     account and per number, 30 wrong bot codes and unknown attempts an hour per client address (300
     shared), apart from the wrong SMS codes; the SMS proof under the SMS limits;
   - the link (`TelegramAccount`) goes when the account's number goes or changes.
+- **Telegram in the profile and the bot's notifications** (TG3, "TG3 design" in the same plan;
+  `accounts/telegramlink.go`, `telegram/link.go`, `internal/notices`), offered while
+  `features.telegramNotifications` is true (the owner's switch, a connected bot, a working webhook):
+  - `POST /profile/telegram/link` gives a link for the bot; the bot sends a six-digit code to whoever
+    opens it first, and `/link/verify` takes it only from the session that began. The link alone ties
+    nobody. A Telegram account of another Lookly account is refused, said only after the right code;
+  - `DELETE /profile/telegram` is refused (`TELEGRAM_LAST_SIGN_IN`) unless a proven number, while
+    SMS works, or a confirmed e-mail address, while mail works, is left to sign in with;
+  - `PUT /profile/telegram/notifications` keeps the user's choice; the city only while the morning
+    outfit is on. The owner's switches, one per kind, are the panel's (`/telegram/notifications`);
+  - the job `telegram_notices` finds what is due in the rows the rest of the server writes, keeps it
+    once per user and key (`TelegramNotice`) and sends it, 25 a second. It marks a notice before
+    asking Telegram; one whose answer was lost is never sent again. Before each one the link, the
+    switches, the account's block and its consent step are asked again;
+  - the morning outfit is the day's planned one, else the engine's (`outfits.Service.Morning`): no
+    AI, nothing recorded, none of the user's limits. No outfit can be made: no message.
 - **An account without a password** (made by a code): a password sign-in fails like a wrong
   password, after the same comparisons; the password change is refused on its field; the
   password reset works and sets one. A password needs an e-mail (`User_password_check`), an
@@ -490,6 +506,7 @@ library only.
 | `wardrobe_remove_rejected_uploads` | the worker, hourly and at start | ends abandoned analyses (two hours, no live job) and removes rejected uploads older than a week, 500 of each a run; both parts run even when one fails | 3 |
 | `telegram_sign_in_message` | the webhook, in the update's transaction (TG2), queue `telegram` with 4 workers | sends the bot's question for the number or the code (`telegram.Messenger`); carries the attempt's row id and which message; nothing for an attempt that moved on or is over; cancelled when the person blocked the bot or the token no longer works; when Telegram answers 429 it waits as long as asked (no attempt used), and gives up if the attempt would be over by then | 4 (waits 1, 16, 81 s) |
 | `telegram_webhook_check` | the worker, every 5 minutes and at start | asks Telegram whether the bot's webhook works and keeps the answer; when Telegram cannot be reached, the last one stands | 3 |
+| `telegram_notices` | the worker, every minute and at start (TG3), queue `telegram_notices` with 1 worker | finds the bot's notifications that are due and sends them (`notices.Service`), for 45 seconds at most; one run at a time (an advisory lock); after a 429 none before the time Telegram gave (`TelegramBot.sendAfter`); a failed run is not tried again, the next minute's goes on | 1 |
 | `ai_budget_check` | the worker, every 15 minutes and at start | compares this Tashkent month's AI cost with the budget (`admin.BudgetWarner`, B8.4); at 70% or 90% e-mails each active Super Admin the warning of the highest threshold reached, once a month per threshold, each e-mail audited (`ai.budget_warning_sent`); one check at a time (an advisory lock); a warning not sent is tried at the next check; sends nothing (and logs it) without mail or while the cost is unknown | 3 |
 
 Job rows hold user, admin and attempt ids, never addresses, numbers, codes or tokens. River keeps finished jobs for a day.
@@ -1003,7 +1020,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   updates to `/api/v1/telegram/webhook`, which has no session: the secret in its header is
   the proof. It is exempt from the app's version and maintenance gates. Each update's number
   is kept in `TelegramUpdate` for two days, so a repeat does nothing. `/sign-in` turns the
-  sign-in through the bot on and off (below).
+  sign-in through the bot on and off, `/notifications` its notifications (TG3).
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who
@@ -1228,8 +1245,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
   `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9) and the
-  numbers of Telegram updates after 2 days (TG1), attempts to sign in through the bot once they
-  expired (TG2), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  numbers of Telegram updates after 2 days (TG1), attempts to sign in through the bot, or to link in the profile, once they
+  expired (TG2, TG3), the bot's notifications a week after they were over (TG3), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

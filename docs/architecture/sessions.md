@@ -253,6 +253,10 @@ transaction is rolled back and run again, three times at most (`SESSION_BUSY` af
 changes the number (`VerifyLink`, `secureForOwner`) holds the same row and removes the link there.
 What an older server leaves behind is in the plan ("Rolling the server back").
 
+Linking and unlinking in the profile (`telegramlink.go`, TG3) end no session: they lock the account's
+row `FOR UPDATE`, then its attempt (`TelegramLink`), then `TelegramAccount`. The bot's webhook takes no
+account's row; it touches the attempt first and `TelegramAccount` last, the same order.
+
 ## Operations
 
 The Go worker (`lookly worker`) runs the cleanup hourly and once at every start
