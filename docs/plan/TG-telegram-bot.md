@@ -30,7 +30,7 @@ gives Lookly the push channel it does not have (ADR 0014).
 5. Switches, all off at first: "Telegram orqali kirish", "Bildirishnomalar", and one for
    each kind of notification. Each switch, and the numbers of users who linked or blocked
    the bot, come with the slice that gives them something to switch or count (TG2, TG3).
-6. "Sinov xabari", "Tokenni almashtirish", "Uzish" (removes the webhook and the token; links
+6. "Sinov xabari", "Tokenni almashtirish", "Uzish" (removes the token, and the webhook unless it leads to another server; links
    are kept, so the same bot can come back). Each action is in the audit log, without the token.
 
 ### 2. Sign-in
@@ -172,6 +172,12 @@ never in the chat.
 3. "Sinov chatini ulash" → "Botni ochish" → "Boshlash" in Telegram, then "Sinov xabari
    yuborish". The message should arrive in Telegram.
 4. The token is given to nobody else and never typed into a chat. If it was seen by someone:
-   BotFather → `/revoke`, then "Tokenni almashtirish" with the new one.
+   BotFather → `/revoke`, then "Tokenni almashtirish" with the new one. After a break-in on
+   the server: `/revoke`, then "Uzish" and "Botni ulash", which also makes a new secret for
+   the webhook.
+5. Once, by the engineer, on a server whose entrance is older than TG1 (staging): put the
+   block between the braces at the top of `deploy/edge/Caddyfile` into `/opt/edge/Caddyfile`,
+   then `sudo /opt/edge/reload.sh`. Without it, a request of Telegram's that the entrance
+   cannot pass on is logged with the webhook's secret. No deployment changes that file.
 
 Staging and production need two different bots.

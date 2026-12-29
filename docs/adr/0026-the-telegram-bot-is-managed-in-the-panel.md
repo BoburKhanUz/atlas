@@ -39,7 +39,8 @@ print the address.
   itself is stored sealed, like the token. A new token of the same bot keeps the secret:
   when Telegram's answer to `setWebhook` is lost, nobody knows whether it was done, and
   either way the bot goes on working. Disconnecting and connecting again makes a new one.
-  Caddy's error log leaves the header out (`deploy/caddy`, `deploy/edge`). Without the right secret the update is refused before it
+  Caddy's error log leaves the header out (`deploy/caddy`, `deploy/edge`; an entrance that
+  was there before needs it put in by hand, see the plan's "Connecting the bot"). Without the right secret the update is refused before it
   is read further. Each update is handled once: its number is kept for two days (Telegram
   repeats an update for up to 24 hours).
 - **Plain HTTPS from `internal/telegram`**, no new dependency. `LOOKLY_TELEGRAM_API_URL`

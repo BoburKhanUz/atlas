@@ -44,16 +44,20 @@ func (t Tokens) OpenSecret(stored string) (secret string, ok bool) {
 	return string(plain), ok
 }
 
-// Open reads the token of the connected bot; one sealed with a key that is
-// being retired is sealed again with the active one.
-func (t Tokens) Open(ctx context.Context, q *store.Queries, stored string) (Token, error) {
-	plain, stale, ok := t.box.Open([]byte(stored), tokenPlace)
+// Open reads the token of the connected bot. A bot sealed with a key that is being
+// retired is sealed again with the active one, its webhook's secret too.
+func (t Tokens) Open(ctx context.Context, q *store.Queries, bot store.TelegramBot) (Token, error) {
+	plain, stale, ok := t.box.Open([]byte(bot.Token), tokenPlace)
 	if !ok {
 		return "", ErrSealed
 	}
 	token := Token(plain)
 	if stale {
-		if err := q.ResealTelegramToken(ctx, store.ResealTelegramTokenParams{Resealed: t.Seal(token), Stored: stored}); err != nil {
+		secret := bot.WebhookSecret
+		if s, ok := t.OpenSecret(secret); ok {
+			secret = t.SealSecret(s)
+		}
+		if err := q.ResealTelegramBot(ctx, store.ResealTelegramBotParams{Token: t.Seal(token), WebhookSecret: secret, Stored: bot.Token}); err != nil {
 			return "", fmt.Errorf("seal the bot's token again: %w", err)
 		}
 	}
