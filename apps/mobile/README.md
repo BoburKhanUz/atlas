@@ -37,7 +37,7 @@ flutter build apk --debug --dart-define-from-file=config/development.json
 tool/check_release_signing_guard.sh   # after a build: release signing fails closed
 ```
 
-CI runs the same steps (job `mobile` in `.github/workflows/ci.yml`) plus `tool/openapi/generate_api.sh --check`.
+CI runs the same steps (jobs `flutter-build` and `flutter-tests`, gathered by `mobile`, in `.github/workflows/ci.yml`) plus `tool/openapi/generate_api.sh --check`.
 
 ## Release
 

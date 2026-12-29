@@ -11,7 +11,7 @@ here uploads anything: the owner uploads the finished file in the Play Console.
 | `apps/mobile/tool/release/build_aab.sh` | Opens the key, refuses a missing or wrong one **before** building, builds, removes the key, runs the check |
 | `apps/mobile/tool/release/verify_aab.py` | Reads the finished bundle: signature, id, version, SDK levels, permissions, 16 KB pages, the server's address, R8 |
 | `apps/mobile/tool/release/ci_passed.sh` | Every CI job but the two iPhone ones is green on this commit of `main` |
-| CI job `android-release` | Runs all of the above on every pull request and push to `main` with a key made for that run and thrown away with it: one real signed release bundle, and wrong keys and wrong bundles refused. No secret is used, nothing is kept |
+| CI job `android-release` | Runs all of the above on every pull request that changes the app and on every push to `main` with a key made for that run and thrown away with it: one real signed release bundle, and wrong keys and wrong bundles refused. No secret is used, nothing is kept |
 
 **There is no unsigned release bundle.** Without the complete signing key the build stops
 before it starts, in the script and again in Gradle (`android/app/build.gradle.kts`,

@@ -33,7 +33,7 @@ garment's outline on an opaque photo.
   the admin panel, shows the same picture; the tiles keep the cut-out colour around
   it. No contract or server change.
 - **A macOS CI job** builds the iPhone app for the simulator and runs its XCTest, so
-  the Swift code is compiled and tested on every pull request; the repository is public, so the
+  the Swift code is compiled and tested on every pull request that changes the app; the repository is public, so the
   runners are free. Vision's recognition itself is checked on a real iPhone through
   TestFlight.
 

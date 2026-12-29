@@ -28,7 +28,7 @@ echo "gh $*" >>"$T/calls"
 case "$1" in
   api)
     case "$2" in
-      */actions/runs/4242/jobs\?filter=all\&per_page=100) [[ ! -e $T/jobs-fail ]] && cat "$T/jobs.json" ;;
+      */actions/runs/4242/jobs\?filter=all\&per_page=100 | */actions/runs/4242/jobs\?filter=latest\&per_page=100) [[ ! -e $T/jobs-fail ]] && cat "$T/jobs.json" ;;
       */actions/workflows/ci.yml/runs\?*) [[ ! -e $T/api-fails ]] && cat "$T/run.json" ;;
       *) exit 1 ;;
     esac ;;
@@ -75,8 +75,19 @@ ci_run() { # ci_run <status> <conclusion> [<head_sha>] [<branch>] [<event>]
   jq -n --arg s "$1" --arg c "$2" --arg h "${3:-$sha}" --arg b "${4:-main}" --arg e "${5:-push}" \
     '{workflow_runs: [{id: 4242, run_attempt: 3, status: $s, conclusion: $c, head_sha: $h, head_branch: $b, event: $e}]}' >"$tmp/run.json"
 }
-# The jobs of .github/workflows/ci.yml, by the names GitHub shows.
+# The jobs of .github/workflows/ci.yml, by the names GitHub shows: flutter-tests is one
+# job for each part of its matrix, the only one there is.
 ci_jobs=$(sed -n '/^jobs:/,$p' "$here/../.github/workflows/ci.yml" | sed -nE 's/^    name: "?([^"]*)"?$/\1/p')
+read -r -a parts <<<"$(sed -nE 's/^        part: \[(.*)\]$/\1/p' "$here/../.github/workflows/ci.yml" | tr -d ,)"
+# shellcheck disable=SC2016 # GitHub's expressions, not the shell's
+ci_jobs=$(while IFS= read -r name; do
+  if [[ $name == *'${{ matrix.part }}'* ]]; then
+    name=${name//'${{ strategy.job-total }}'/${#parts[@]}}
+    for part in "${parts[@]}"; do echo "${name//'${{ matrix.part }}'/$part}"; done
+  else
+    echo "$name"
+  fi
+done <<<"$ci_jobs")
 ios='ios (simulator build, native tests)'
 journeys_ios='journeys-ios (simulator, five journeys against Go)'
 # jobs [<jq filter>]: the jobs of that run's last attempt, every one green, then
@@ -119,6 +130,7 @@ check "a deployment: accepted" step request
 
 echo "== the images of the CI run that was checked"
 ci_run completed success
+jobs
 artifact
 check "a green run: its images are downloaded and verified" step images
 check "... by that run's id and the commit's name" calls "gh run download 4242 --repo example/lookly --name images-$sha --dir $tmp/runner/images"
@@ -131,6 +143,30 @@ for state in "completed failure" "completed cancelled" "in_progress null"; do
   check "CI is '$state': stopped before any download" stops images
   check "... nothing downloaded" sh -c "! grep '^gh run' '$tmp/calls'"
 done
+
+echo "== a green run in which not every job ran"
+ci_run completed success
+while IFS= read -r name; do
+  jobs "(job(\"$name\") | .conclusion) = \"skipped\""
+  artifact
+  check "'$name' skipped: stopped" stops images
+  check "... naming it" says "did not run: $name)"
+  check "... nothing downloaded" sh -c "! grep '^gh run' '$tmp/calls'"
+done <<<"$ci_jobs"
+for change in '.jobs |= .[1:] | .total_count -= 1' '.jobs += [.jobs[0]] | .total_count += 1' '.jobs[0].name = "new"' \
+  '.total_count += 1' '.jobs[0].head_sha = "x"' '.jobs[0].run_id = 1' '.jobs[0].status = "queued"' '., .' \
+  '{total_count: 0, jobs: []}' '{message: "x"}'; do
+  jobs "$change"
+  artifact
+  check "jobs changed by '$change': stopped" stops images
+done
+jobs '(job("dart client from OpenAPI (non-blocking)") | .conclusion) = "failure"'
+artifact
+check "the job that blocks nothing failed: accepted, as GitHub counts it" step images
+jobs
+touch "$tmp/jobs-fail"
+check "GitHub does not list the jobs of a green run: stopped" stops images
+rm "$tmp/jobs-fail"
 
 echo "== a run that failed only because GitHub had no Mac for an iOS job"
 check "the script knows every job of ci.yml, by its name" diff <(sort <<<"$ci_jobs") \
@@ -200,6 +236,7 @@ ci_run completed timed_out
 check "... and one that timed out" stops images
 
 echo "== no run to take the images from"
+jobs
 echo '{"workflow_runs": []}' >"$tmp/run.json"
 check "no CI run: stopped" stops images
 ci_run completed success "$old"

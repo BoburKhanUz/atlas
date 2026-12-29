@@ -11,8 +11,8 @@ session is not a result.
 ## The rules
 
 1. **Red, then green.** Write the test first, run it, and see it fail for the expected
-   reason. Then write the smallest code that makes it pass, then run the whole suite of
-   the touched app. Code written before its test is rewritten test-first.
+   reason. Then write the smallest code that makes it pass, then run the tests of
+   the changed part ("How much to run"). Code written before its test is rewritten test-first.
 2. **Every bug gets a regression test** that fails on the old code before it is fixed.
 3. **Test behaviour through public interfaces** at the agreed seam: the HTTP handler for
    the backend, the notifier or the screen for Flutter, the page for web. Do not test
@@ -24,8 +24,21 @@ session is not a result.
 6. **Never skip, disable, loosen or delete a test to get green.** A flaky test is a bug:
    find the race or the hidden dependency and fix it. Re-running until green is not a fix.
 7. **Verify before you claim.** Run the command, read the whole output, report the
-   numbers ("754 passed, 0 failed"). Do not rely on a subagent's or an earlier run's
-   claim: re-run it yourself. Say plainly what you did not run.
+   numbers ("754 passed, 0 failed"). Do not rely on a claim (a subagent's, a summary's):
+   read that run's own output, or CI's log, for the very code you report on; run it
+   yourself when there is none. Say plainly what you did not run.
+
+## How much to run (owner decision, 2026-12-29)
+
+- **While working:** only the tests of what changed: the test file, its package or
+  folder, and the tests elsewhere that read the changed files (`JOBS_OF` in
+  `.github/scripts/changed_parts.py` names the files other apps' tests read).
+- **Never repeat a run that passed on unchanged code**, by you, a subagent or CI. A run
+  counts for the code it ran on; any later change to what it covers ends that.
+- **At the end, one full run** on the finished code: every suite of the touched apps. A CI
+  run that ran those suites on the same code is that run: do not repeat it locally. A
+  pull request's CI skips the parts the change does not concern; the push to `main`
+  after the merge runs everything.
 
 ## What a finished change has
 

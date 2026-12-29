@@ -30,6 +30,9 @@ module and binary). The product name users see is **Lookly**.
    feature called done. No test may be skipped, disabled or weakened to get green.
 8. **Production and user data:** deploying to production, running migrations there,
    restoring or moving backups, and changing storage need the owner's go-ahead each time.
+9. **Tests while working** (owner decision, 2026-12-29): run only the tests of what
+   changed; never repeat a run that passed on unchanged code; one full run at the end of
+   the work, on the finished code (`lookly-testing`, "How much to run").
 
 ## Where things are
 
@@ -120,6 +123,10 @@ CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, ios (simula
 build and native tests, macOS), journeys-android and journeys-ios (the app's five main
 journeys on an emulator and a simulator against Go, `docs/plan/M6.md`), android-release
 (a signed App Bundle with a throwaway key, `docs/release/android-release.md`), dart-client,
-docker, secret-scan and repo-rules jobs on every pull request and on pushes to `main` and
-the branch staging is deployed from; a branch without a pull request gets no run. The web
-job also runs `brand:check`. A red CI on our branch is the next task, before anything else.
+docker, ops, monitor, secret-scan and repo-rules jobs. A push to `main` or to the branch
+staging is deployed from runs all of them; a pull request runs those its changed files
+concern (`.github/scripts/changed_parts.py`: the one mapping; a new folder at the top, or a
+test that reads another app's file, may need a row), the others show as skipped; a branch
+without a pull request gets no run. `mobile` gathers `flutter-build` and `flutter-tests`
+(four parallel parts). Never rename a job: the ruleset on `main` requires them by name. The
+web job also runs `brand:check`. A red CI on our branch is the next task, before anything else.

@@ -4,6 +4,13 @@ name: CI
 # a second one for the push. The branches named here are the ones servers and the
 # store release are built from: Deploy and the Android release accept only a run of
 # a push to them (deploy/github-deploy.sh, apps/mobile/tool/release/ci_passed.sh).
+#
+# A push runs every job; a pull request into main only those its changed files concern (owner,
+# 2026-12-29). The mapping is .github/scripts/changed_parts.py, run by repo-rules, which
+# every other job but secret-scan waits for; its output names the jobs to skip, and a
+# job that is not named runs, also when repo-rules failed (it is a required check, so
+# that blocks the merge as well). A required check skipped by its job's `if` counts as
+# passed. Never rename a job: the ruleset on main requires these checks by name.
 on:
   push:
     branches: [main, claude/kind-lovelace-jcagr9]
@@ -20,6 +27,8 @@ concurrency:
 jobs:
   web:
     name: web (lint, typecheck, test, build)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',web,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -53,6 +62,8 @@ jobs:
 
   e2e:
     name: e2e (playwright)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',e2e,') }}
     # Pinned: Playwright installs browsers and their system packages per
     # Ubuntu release, and the pinned @playwright/test has none for a release
     # newer than it (ubuntu-latest moved to 26.04 and the install failed).
@@ -132,6 +143,8 @@ jobs:
     # Non-blocking: proves the OpenAPI document generates a compilable Dart
     # client for the mobile app. Pinned images; nothing generated is committed.
     name: dart client from OpenAPI (non-blocking)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',dart-client,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     continue-on-error: true
@@ -163,6 +176,8 @@ jobs:
     # tagged with the commit, tested below, and on a push kept as the artifact
     # images-<commit>, which the Deploy workflow sends to the server.
     name: docker (images, the stack through Caddy, compose config)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',docker,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -367,6 +382,8 @@ jobs:
     # gh and ssh (ADR 0022). The backup image is built and tested in the docker
     # job, which keeps it for the servers.
     name: ops (deployment command, backup scripts)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',ops,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -417,6 +434,8 @@ jobs:
     # Go backend (apps/api). The tests run on the toolchain pinned
     # in go.mod (checksum-verified); tool versions are pinned here.
     name: "api (Go: generate, vet, staticcheck, test, integration, vulncheck)"
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',api,') }}
     runs-on: ubuntu-24.04
     # 15 to 17 minutes on a usual runner; a slow one took over 20 (2026-12-25).
     timeout-minutes: 35
@@ -493,13 +512,22 @@ jobs:
   repo-rules:
     # Workflow security (actionlint, zizmor) and the Claude Code project
     # skills (frontmatter, length, referenced files). Tool versions pinned.
+    # First of all it says which jobs a pull request does not need.
     name: repo-rules (workflow lint, zizmor, skills)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.parts.outputs.skip }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 2 # a pull request's merge and its base
           persist-credentials: false
+      - name: The jobs this change does not need
+        id: parts
+        run: python3 -I -B .github/scripts/changed_parts.py >> "$GITHUB_OUTPUT"
+      - name: The mapping of changed files to jobs (its tests)
+        run: python3 -I -B .github/scripts/changed_parts_test.py
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
       - name: zizmor (offline audits)
@@ -512,6 +540,8 @@ jobs:
     # (pinned image) and its tests, which put fakes for curl, docker, df,
     # openssl, flock and the clock first on PATH. No network, no secret.
     name: monitor (shellcheck, tests)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',monitor,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -528,12 +558,79 @@ jobs:
         run: deploy/monitor/test.sh
 
   mobile:
-    # Flutter app (apps/mobile). Pinned toolchain; no secrets: the debug APK
-    # uses the committed development config, release signing is only probed
-    # with Gradle dry runs.
+    # The Flutter app's one required check: green only when flutter-build and every
+    # part of flutter-tests are (or no changed file concerns the tests).
     name: mobile (format, analyze, test, debug APK, API client drift)
+    needs: [repo-rules, flutter-build, flutter-tests]
+    if: ${{ always() && !contains(needs.repo-rules.outputs.skip, ',mobile,') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The build and every part of the tests passed
+        env:
+          BUILD: ${{ needs.flutter-build.result }}
+          TESTS: ${{ needs.flutter-tests.result }}
+          SKIP: ${{ needs.repo-rules.outputs.skip }}
+        run: |
+          echo "flutter-build: $BUILD; flutter-tests: $TESTS; not needed: $SKIP"
+          if [ "$BUILD" != success ]; then exit 1; fi
+          if [ "$TESTS" = success ]; then exit 0; fi
+          case "$TESTS $SKIP" in "skipped "*,flutter-tests,*) exit 0 ;; esac
+          exit 1
+
+  flutter-tests:
+    # All of apps/mobile/test in parallel parts (tool/test_part.sh). In one piece it took
+    # 26 to 40 minutes (2026-12-29); by the slowest run's log the longest of the four
+    # parts holds 12 of those 40. Another number of parts: also deploy/github-deploy.sh.
+    name: flutter-tests (part ${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',flutter-tests,') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # each part tells its own failures
+      matrix:
+        part: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+      - name: Test
+        # Real-backend integration tests skip themselves without
+        # ATLAS_ITEST_BASE_URL; they run against a disposable backend only.
+        # The golden tests require UTC (test/goldens: requireUtc), so it is pinned.
+        env:
+          TZ: UTC
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          list=$(tool/test_part.sh "$PART" "$PARTS")
+          mapfile -t files <<<"$list"
+          echo "part $PART of $PARTS: ${#files[@]} test files"
+          flutter test "${files[@]}"
+
+  flutter-build:
+    # Flutter app (apps/mobile), all but its tests. Pinned toolchain; no secrets: the
+    # debug APK uses the committed development config, release signing is only probed
+    # with Gradle dry runs.
+    name: flutter-build (format, analyze, debug APK, API client drift)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',flutter-build,') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/mobile
@@ -581,19 +678,14 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test tool integration_test
       - name: Analyze
         run: flutter analyze
-      - name: Test
-        # Real-backend integration tests skip themselves without
-        # ATLAS_ITEST_BASE_URL; they run against a disposable backend only.
-        # The golden tests require UTC (test/goldens: requireUtc), so it is pinned.
-        env:
-          TZ: UTC
-        run: flutter test
       - name: Repository hygiene (no signing material, builds or local config)
         run: |
           bad=$(git ls-files . | grep -E '(^|/)(key\.properties|local\.properties)$|\.(jks|keystore|p12|apk|aab|ipa)$|^config/(staging|production)\.json$' || true)
           if [ -n "$bad" ]; then echo "tracked files that must not be committed:"; echo "$bad"; exit 1; fi
           grep -q 'cleartextTrafficPermitted="false"' android/app/src/main/res/xml/network_security_config.xml
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+      - name: The tests' parts hold every test file once
+        run: tool/test_part_test.sh
       - name: The build's second try after a refused download (its tests)
         run: tool/gradle_retry_test.sh
       - name: Build debug APK (development config)
@@ -611,6 +703,8 @@ jobs:
     # and checked, and bundles that are wrong. No secret is used and nothing is
     # kept: this bundle talks to api.example.com and can not be published.
     name: android-release (signed App Bundle with a throwaway key, its checks)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',android-release,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -639,7 +733,7 @@ jobs:
           flutter-version: 3.47.6
           cache: true
       - name: Gradle's cache (only read)
-        # What the mobile job kept; that job says why only it saves.
+        # What the flutter-build job kept; that job says why only it saves.
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -660,6 +754,8 @@ jobs:
     # no secrets; TestFlight on a real iPhone needs the Apple account and is
     # separate. macOS runners are free for this public repository.
     name: ios (simulator build, native tests)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',ios,') }}
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -719,6 +815,8 @@ jobs:
     # the debug app on an Android emulator against the real Go API and worker
     # with the mock AI (no key, no paid call), on a fresh PostgreSQL 16.
     name: journeys-android (emulator, five journeys against Go)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',journeys-android,') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
@@ -752,7 +850,7 @@ jobs:
           flutter-version: 3.47.6
           cache: true
       - name: Gradle's cache (only read)
-        # What the mobile job kept; that job says why only it saves.
+        # What the flutter-build job kept; that job says why only it saves.
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -831,7 +929,7 @@ jobs:
       - name: The five journeys
         # The emulator reaches the runner's port 8080 at 10.0.2.2.
         working-directory: apps/mobile
-        # Again only when Gradle could not download, as the mobile job's APK
+        # Again only when Gradle could not download, as flutter-build's APK
         # build; a journey that fails fails at once.
         run: >-
           tool/gradle_retry.sh flutter test integration_test/journeys_test.dart -d emulator-5554
@@ -846,6 +944,8 @@ jobs:
     # The same journeys on an iPhone simulator (iOS 17 or later). macOS
     # runners have no service containers: PostgreSQL 16 comes from Homebrew.
     name: journeys-ios (simulator, five journeys against Go)
+    needs: repo-rules
+    if: ${{ !cancelled() && !contains(needs.repo-rules.outputs.skip, ',journeys-ios,') }}
     runs-on: macos-15
     timeout-minutes: 60
     env:

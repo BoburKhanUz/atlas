@@ -55,7 +55,7 @@ jobs:
           flutter-version: 3.47.6
           cache: true
       - name: Gradle's cache (only read)
-        # What CI's mobile job kept (.github/workflows/ci.yml says why only it saves).
+        # What CI's flutter-build job kept (.github/workflows/ci.yml says why only it saves).
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
