@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -138,4 +139,21 @@ func RegisterBodyAt(now time.Time) BodyRule {
 // ProfilePatchBodyAt is ProfilePatchBody judged at the moment now.
 func ProfilePatchBodyAt(now time.Time) BodyRule {
 	return func(raw []byte) ([]byte, *apierr.Error) { return judgeProfilePatch(raw, now) }
+}
+
+// LegalConsentBodyAt is LegalConsentBody judged at the moment now.
+func LegalConsentBodyAt(now time.Time) BodyRule {
+	return func(raw []byte) ([]byte, *apierr.Error) { return legalConsentBody(raw, now) }
+}
+
+// AIRoutes are the routes the gate refuses without the AI consents, sorted.
+func AIRoutes() []string {
+	var out []string
+	for pattern, rule := range routes {
+		if rule.ai {
+			out = append(out, pattern)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

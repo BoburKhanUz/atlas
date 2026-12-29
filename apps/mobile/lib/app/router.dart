@@ -29,6 +29,7 @@ import '../features/intro/providers.dart';
 import '../features/language/presentation/language_screen.dart';
 import '../features/language/presentation/language_settings_screen.dart';
 import '../features/legal/presentation/consent_screen.dart';
+import '../features/legal/presentation/consents_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/maintenance/maintenance_gate.dart';
 import '../features/maintenance/presentation/maintenance_screen.dart';
@@ -272,6 +273,7 @@ GoRouter buildRouter({
     ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profileConsents, builder: (_, _) => const ConsentsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
     // The Premium offer (B11): opened from a Premium-only refusal or the
     // profile, a modal page over the tab it came from.

@@ -66,43 +66,67 @@ test.describe('accounts', () => {
     expect(bad.body.code).toBe('VALIDATION_ERROR')
   })
 
-  test('sign-up since 2026-12-03: the consent box and an optional birth date, kept in the profile', async ({ api }) => {
-    // What the app sends now: the box (terms, privacy and, for a minor, a guardian's consent), no "18 or older".
-    const user = uniqueUser('b9')
-    const box = { acceptedLegalVersion: CONSENT.acceptedLegalVersion, guardianConsent: true }
-    const res = await api.post('/api/v1/auth/register', { mobile: true, data: { ...user, ...box, birthDate: '2012-04-30' } })
+  test('sign-up is for adults: the birth date is required, changed in the profile and never cleared', async ({ api }) => {
+    const user = uniqueUser('a1')
+    const box = { acceptedLegalVersion: CONSENT.acceptedLegalVersion, ageConfirmed: true }
+    const TOO_YOUNG = 'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.'
+    const res = await api.post('/api/v1/auth/register', { mobile: true, data: { ...user, ...box, birthDate: '2000-02-29' } })
     expect(res.status).toBe(201)
     const token = (res.body as { accessToken: string }).accessToken
+    expect((await api.get('/api/v1/auth/me', { bearer: token })).body).toMatchObject({ consentRequired: false, ageStatus: 'ok' })
     const read = await api.get('/api/v1/profile', { bearer: token })
-    expect((read.body.user as { birthDate: string | null }).birthDate).toBe('2012-04-30')
+    expect((read.body.user as { birthDate: string | null }).birthDate).toBe('2000-02-29')
 
-    const changed = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '2000-02-29' } })
+    const changed = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '1999-04-30' } })
     expect(changed.status).toBe(200)
-    expect((changed.body.user as { birthDate: string | null }).birthDate).toBe('2000-02-29')
-    const future = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '2999-01-01' } })
-    expect(future.status).toBe(400)
-    expect(future.body).toMatchObject({ code: 'VALIDATION_ERROR', error: 'Tug‘ilgan sana noto‘g‘ri.' })
-    // 13 or older (owner decision, 2026-12-03): a child's date is refused, at sign-up too.
-    const child = new Date(Date.now() + 5 * 3600_000 - 11 * 365 * 86400_000).toISOString().slice(0, 10)
-    const young = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: child } })
-    expect(young.status).toBe(400)
-    expect(young.body).toMatchObject({ code: 'VALIDATION_ERROR', error: 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.' })
-    const youngSignUp = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('b9-child'), ...box, birthDate: child } })
-    expect(youngSignUp.status).toBe(400)
-    expect(youngSignUp.body).toMatchObject({ details: [{ path: 'birthDate', message: 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.' }] })
-    const cleared = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: null } })
-    expect((cleared.body.user as { birthDate: string | null }).birthDate).toBeNull()
+    expect((changed.body.user as { birthDate: string | null }).birthDate).toBe('1999-04-30')
+    // 18 or older (owner decision, 2026-12-28): a minor's date is refused, at sign-up too.
+    const minor = new Date(Date.now() + 5 * 3600_000 - 17 * 365 * 86400_000).toISOString().slice(0, 10)
+    for (const [birthDate, error] of [['2999-01-01', 'Tug‘ilgan sana noto‘g‘ri.'], [null, 'Tug‘ilgan sana noto‘g‘ri.'], [minor, TOO_YOUNG]]) {
+      const refused = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate } })
+      expect(refused.status, String(birthDate)).toBe(400)
+      expect(refused.body).toMatchObject({ code: 'VALIDATION_ERROR', error })
+    }
+    const minorSignUp = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('a1-minor'), ...box, guardianConsent: true, birthDate: minor } })
+    expect(minorSignUp.status).toBe(400)
+    expect(minorSignUp.body).toMatchObject({ details: [{ path: 'birthDate', message: TOO_YOUNG }] })
+    const undated = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('a1-undated'), ...box } })
+    expect(undated.status).toBe(400)
+    expect(undated.body).toMatchObject({ details: [{ path: 'birthDate', message: 'Tug‘ilgan sanangizni kiriting.' }] })
 
-    // The renewed consent takes the box too; the box not ticked is refused on its own field.
+    // The renewed consent; the box of the apps released before it still counts, and not ticked it is refused on its own field.
     expect((await api.post('/api/v1/legal/consent', { bearer: token, data: box })).status).toBe(200)
-    const unticked = await api.post('/api/v1/legal/consent', { bearer: token, data: { ...box, guardianConsent: false } })
+    const earlier = { acceptedLegalVersion: CONSENT.acceptedLegalVersion, guardianConsent: true }
+    expect((await api.post('/api/v1/legal/consent', { bearer: token, data: earlier })).status).toBe(200)
+    const unticked = await api.post('/api/v1/legal/consent', { bearer: token, data: { ...earlier, guardianConsent: false } })
     expect(unticked.status).toBe(400)
     expect((unticked.body.details as { path: string }[])[0].path).toBe('guardianConsent')
 
     // A new password needs a letter and a digit.
-    const weak = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('weak'), password: 'parolsiz', ...box } })
+    const weak = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('weak'), password: 'parolsiz', ...box, birthDate: '2000-02-29' } })
     expect(weak.status).toBe(400)
     expect(weak.body.error).toBe('Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.')
+  })
+
+  test('the AI consents: given and withdrawn one at a time; the stylist answers only with both', async ({ api }) => {
+    const { acceptedLegalVersion, ageConfirmed, birthDate } = CONSENT
+    const res = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('a1-ai'), acceptedLegalVersion, ageConfirmed, birthDate } })
+    expect(res.status).toBe(201)
+    const bearer = (res.body as { accessToken: string }).accessToken
+    const inForce = (body: unknown) => (body as { consents: { kind: string; granted: boolean }[] }).consents.map((c) => [c.kind, c.granted])
+    const ask = () => api.post('/api/v1/stylist/chat', { bearer, data: { message: 'Bugun nima kiysam bo‘ladi?' } })
+    const change = (kind: string, granted: boolean) => api.call('PUT', `/api/v1/consents/${kind}`, { bearer, data: granted ? { granted, acceptedLegalVersion } : { granted } })
+
+    expect(inForce((await api.get('/api/v1/consents', { bearer })).body)).toEqual([['ai_processing', false], ['cross_border', false]])
+    expect((await ask()).body.code).toBe('AI_CONSENT_REQUIRED')
+    expect(inForce((await change('ai_processing', true)).body)).toEqual([['ai_processing', true], ['cross_border', false]])
+    const half = await ask()
+    expect(half.status).toBe(403)
+    expect(half.body.code).toBe('AI_CONSENT_REQUIRED')
+    expect((await change('cross_border', true)).status).toBe(200)
+    expect((await ask()).status).toBe(202)
+    expect(inForce((await change('ai_processing', false)).body)).toEqual([['ai_processing', false], ['cross_border', true]])
+    expect((await ask()).status).toBe(403)
   })
 
   test('password reset: the e-mailed token sets a new password once and signs every session out', async ({ api }) => {

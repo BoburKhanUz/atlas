@@ -84,6 +84,8 @@ class _Auth {
 
 const _legalChanged = 'Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.';
 
+final _adult = DateTime(1998, 3, 15);
+
 void main() {
   group('LoginController', () {
     test('signs in with the e-mail trimmed; no error', () async {
@@ -171,7 +173,7 @@ void main() {
       a.c.invalidate(legalDocumentsProvider);
       final running = a.c
           .read(registerControllerProvider.notifier)
-          .submit(email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       await pumpEventQueue();
       await a.leave();
       documents.complete(JsonReply(200, legalJson()));
@@ -187,7 +189,7 @@ void main() {
       a.c.invalidate(legalDocumentsProvider);
       final running = a.c
           .read(registerControllerProvider.notifier)
-          .submit(email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       await pumpEventQueue();
       await a.leave();
       documents.complete(JsonReply(200, legalJson()));
@@ -213,7 +215,7 @@ void main() {
       a.emailCode(on: true);
       final answer = Completer<FakeReply>();
       a.h.backend.handlers[P.registerCode] = (_) => answer.future;
-      final running = a.register.submit(email: 'n@test.local', password: 'long-enough-pw1');
+      final running = a.register.submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       await pumpEventQueue();
       await pumpEventQueue();
       await a.leave();
@@ -224,30 +226,36 @@ void main() {
   });
 
   group('RegisterController', () {
-    test('under 13: nothing is loaded or sent', () async {
+    test('under 18: asked about first; confirmed, nothing is loaded or sent', () async {
       final a = _Auth(extra: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))]);
       await a.start();
       final legalLoads = a.h.backend.calls(P.legal);
-      final outcome = await a.c
-          .read(registerControllerProvider.notifier)
-          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 4));
-      expect(outcome, RegisterSubmit.tooYoung);
+      Future<RegisterSubmit> submit(DateTime birthDate, {bool confirmed = false}) => a.register.submit(
+        email: 'n@test.local',
+        password: 'long-enough-pw1',
+        birthDate: birthDate,
+        ageConfirmed: confirmed,
+      );
+      expect(await submit(DateTime(2008, 12, 4)), RegisterSubmit.confirmAge);
+      expect(await submit(DateTime(2008, 12, 4), confirmed: true), RegisterSubmit.tooYoung);
+      expect(await submit(DateTime(1990)), RegisterSubmit.tooYoung, reason: 'an older date right after does not pass');
       expect(a.h.backend.calls(P.register), 0);
       expect(a.h.backend.calls(P.legal), legalLoads);
+      expect(a.h.kv.values.toString(), isNot(contains('2008')), reason: 'the date typed is not kept');
     });
 
-    test('13 today: registers with the loaded version and the date, no name (the form asks none)', () async {
+    test('18 today: registers with the loaded version and the date, no name (the form asks none)', () async {
       final a = _Auth(extra: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))]);
       await a.start();
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(email: ' n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 3));
+          .submit(email: ' n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2008, 12, 3));
       expect(outcome, RegisterSubmit.sent);
       final body = jsonDecode(a.h.backend.to(P.register).single.bodyText) as Map<String, Object?>;
       expect(body['email'], 'n@test.local');
       expect(body.containsKey('name'), isFalse);
-      expect(body['birthDate'], '2013-12-03');
+      expect(body['birthDate'], '2008-12-03');
       expect(body['acceptedLegalVersion'], '2026-10-17-draft');
       expect(a.h.session.state, isA<Authenticated>());
       final s = a.c.read(registerControllerProvider);
@@ -269,7 +277,9 @@ void main() {
           ),
         ),
       ]);
-      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       final legalLoads = a.h.backend.calls(P.legal);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, _legalChanged);
@@ -283,7 +293,9 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
-      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.');
       expect(s.consentResets, 0);
@@ -295,7 +307,9 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.handlers[P.register] = (_) => throw StateError('a bug');
-      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, isNotNull);
       expect(s.loadingLegal, isFalse);
@@ -305,7 +319,9 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
-      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, isNotNull);
       expect(s.loadingLegal, isFalse);
@@ -320,7 +336,7 @@ void main() {
       a.h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       expect(outcome, RegisterSubmit.sent);
       expect(a.h.backend.calls(P.register), 1);
     });
@@ -331,9 +347,12 @@ void main() {
       final gate = a.h.backend.gates[P.register] = Gate();
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       final ctl = a.c.read(registerControllerProvider.notifier);
-      final first = ctl.submit(email: 'n@test.local', password: 'long-enough-pw1');
+      final first = ctl.submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       await pumpEventQueue();
-      expect(await ctl.submit(email: 'n@test.local', password: 'long-enough-pw1'), RegisterSubmit.notSent);
+      expect(
+        await ctl.submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult),
+        RegisterSubmit.notSent,
+      );
       gate.open();
       expect(await first, RegisterSubmit.sent);
       expect(a.h.backend.calls(P.register), 1);
@@ -345,7 +364,7 @@ void main() {
       a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: _adult);
       expect(outcome, RegisterSubmit.notSent);
       expect(a.c.read(registerControllerProvider).error, isNotNull);
       expect(a.h.backend.calls(P.register), 0);
@@ -359,7 +378,7 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.sent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.sent);
       expect(a.h.backend.calls(P.registerCode), 0);
       expect(a.body(P.register).containsKey('emailCode'), isFalse);
       expect(a.h.session.state, isA<Authenticated>());
@@ -370,7 +389,10 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local', resendAfterSeconds: 45))]);
-      expect(await a.register.submit(email: '  N@test.local ', password: ok), RegisterSubmit.codeSent);
+      expect(
+        await a.register.submit(email: '  N@test.local ', password: ok, birthDate: _adult),
+        RegisterSubmit.codeSent,
+      );
       expect(a.body(P.registerCode), {'email': 'N@test.local'});
       expect(a.h.backend.calls(P.register), 0);
       final step = a.registerState.code!;
@@ -393,7 +415,9 @@ void main() {
         'password': ok,
         'deviceName': 'Test device',
         'acceptedLegalVersion': '2026-10-17-draft',
-        'guardianConsent': true,
+        'ageConfirmed': true,
+        'aiProcessingConsent': false,
+        'crossBorderConsent': false,
         'birthDate': '2000-05-06',
         'emailCode': '123456',
         // The app's language, kept with the new account (M3).
@@ -407,7 +431,7 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.verify('12345');
       expect(a.registerState.code!.error, 'Kod 6 ta raqamdan iborat bo‘lishi kerak.');
       expect(a.h.backend.calls(P.register), 0);
@@ -424,7 +448,7 @@ void main() {
           errorBody('EMAIL_CODE_INVALID', error: 'Kod noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin.'),
         ),
       ]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.verify('000000');
       final step = a.registerState.code!;
       expect(step.codeRejected, isTrue);
@@ -442,7 +466,7 @@ void main() {
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
       a.h.backend.script(P.register, [JsonReply(400, errorBody('EMAIL_CODE_EXPIRED'))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       final resets = a.registerState.code!.codeResets;
       await a.register.verify('123456');
       final step = a.registerState.code!;
@@ -459,7 +483,7 @@ void main() {
       a.h.backend.script(P.register, [
         JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': '120'}),
       ]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.verify('123456');
       expect(a.registerState.code!.error, 'Juda ko‘p urinish. 2 daqiqadan so‘ng qayta urinib ko‘ring.');
     });
@@ -470,7 +494,7 @@ void main() {
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
       a.h.backend.script(P.register, [TransportFailure(DioExceptionType.connectionError), JsonReply(201, pairJson(1))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.verify('123456');
       expect(a.registerState.code!.error, isNotNull);
       expect(a.registerState.code!.busy, isFalse);
@@ -483,7 +507,7 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(409, errorBody('CONFLICT'))]);
-      expect(await a.register.submit(email: 'a@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'a@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.registerState.error, 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.');
       expect(a.registerState.code, isNull);
     });
@@ -497,11 +521,11 @@ void main() {
         TransportFailure(DioExceptionType.connectionError),
         JsonReply(200, emailCodeJson('n@test.local')),
       ]);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.registerState.error, 'Juda ko‘p urinish. 45 soniyadan so‘ng qayta urinib ko‘ring.');
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.registerState.error, isNotNull);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.codeSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.codeSent);
       expect(a.registerState.error, isNull);
     });
 
@@ -509,7 +533,7 @@ void main() {
       final a = _Auth(extra: [emailCodeRepositoryProvider.overrideWithValue(_BrokenCodeRepository())]);
       await a.start();
       a.emailCode(on: true);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.registerState.requestingCode, isFalse);
       expect(a.registerState.error, isNotNull);
     });
@@ -519,14 +543,17 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       a.register.changeEmail();
       a.now = a.now.add(const Duration(seconds: 20));
-      expect(await a.register.submit(email: 'N@test.local', password: 'another-pw2'), RegisterSubmit.codeSent);
+      expect(
+        await a.register.submit(email: 'N@test.local', password: 'another-pw2', birthDate: _adult),
+        RegisterSubmit.codeSent,
+      );
       expect(a.h.backend.calls(P.registerCode), 1);
       // Another address asks again.
       a.register.changeEmail();
-      expect(await a.register.submit(email: 'm@test.local', password: ok), RegisterSubmit.codeSent);
+      expect(await a.register.submit(email: 'm@test.local', password: ok, birthDate: _adult), RegisterSubmit.codeSent);
       expect(a.h.backend.calls(P.registerCode), 2);
     });
 
@@ -536,9 +563,9 @@ void main() {
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       a.register.changeEmail();
-      await a.register.submit(email: 'n@test.local', password: 'another-pw2');
+      await a.register.submit(email: 'n@test.local', password: 'another-pw2', birthDate: _adult);
       await a.register.verify('123456');
       expect(a.body(P.register)['password'], 'another-pw2');
     });
@@ -548,7 +575,7 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.resend();
       expect(a.h.backend.calls(P.registerCode), 1, reason: 'still counting down');
       final resets = a.registerState.code!.codeResets;
@@ -565,7 +592,7 @@ void main() {
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.sent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.sent);
       expect(a.c.read(featureSwitchesProvider).emailVerification, isFalse);
       expect(a.body(P.register).containsKey('emailCode'), isFalse);
       expect(a.h.session.state, isA<Authenticated>());
@@ -594,7 +621,10 @@ void main() {
           }),
         ]);
         a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-        expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.codeSent);
+        expect(
+          await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult),
+          RegisterSubmit.codeSent,
+        );
         expect(a.c.read(featureSwitchesProvider).emailVerification, isTrue);
         expect(a.registerState.code?.email, 'n@test.local');
       },
@@ -616,7 +646,7 @@ void main() {
           ),
         ),
       ]);
-      await a.register.submit(email: 'n@test.local', password: ok);
+      await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await a.register.verify('123456');
       final s = a.registerState;
       expect(s.backToForm, 1);
@@ -645,7 +675,7 @@ void main() {
       await a.start();
       a.emailCode(on: true);
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.codeSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.codeSent);
       return a;
     }
 
@@ -672,7 +702,7 @@ void main() {
         expect(a.c.read(featureSwitchesProvider).emailVerification, isFalse);
         a.register.changeEmail(); // the screen's pop
         a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-        expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.sent);
+        expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.sent);
         expect(a.h.session.state, isA<Authenticated>());
       });
     }
@@ -683,9 +713,9 @@ void main() {
       a.emailCode(on: true);
       final answer = Completer<FakeReply>();
       a.h.backend.handlers[P.registerCode] = (_) => answer.future;
-      final first = a.register.submit(email: 'n@test.local', password: ok);
+      final first = a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       await pumpEventQueue();
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       answer.complete(JsonReply(200, emailCodeJson('n@test.local')));
       expect(await first, RegisterSubmit.codeSent);
       expect(a.h.backend.calls(P.registerCode), 1);
@@ -694,8 +724,8 @@ void main() {
     test('two quick taps with the same address while its code counts down open the code screen once', () async {
       final a = await onCodeScreen();
       a.register.changeEmail();
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.codeSent);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.codeSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.h.backend.calls(P.registerCode), 1);
     });
 
@@ -706,12 +736,12 @@ void main() {
       final policy = Completer<FakeReply>();
       a.h.backend.handlers['/api/v1/app/version'] = (_) => policy.future;
       a.h.backend.script(P.registerCode, [JsonReply(200, emailCodeJson('n@test.local'))]);
-      final first = a.register.submit(email: 'n@test.local', password: ok);
+      final first = a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult);
       for (var i = 0; i < 5; i++) {
         await pumpEventQueue();
       }
       expect(a.registerState.requestingCode, isTrue, reason: 'the button shows busy');
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       policy.complete(JsonReply(200, versionWith(emailCode: true)));
       expect(await first, RegisterSubmit.codeSent);
       expect(a.h.backend.calls(P.register), 1);
@@ -726,7 +756,7 @@ void main() {
         await a.start();
         a.h.backend.script(P.register, [missingCode()]);
         a.h.backend.script('/api/v1/app/version', [policyReply]);
-        expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+        expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
         expect(a.registerState.error, 'Nimadir xato ketdi. Qayta urinib ko‘ring.');
         expect(a.registerState.requestingCode, isFalse);
         expect(a.registerState.code, isNull);
@@ -740,7 +770,7 @@ void main() {
       a.h.backend.script(P.register, [missingCode()]);
       a.h.backend.script('/api/v1/app/version', [JsonReply(200, versionWith(emailCode: true))]);
       a.h.backend.script(P.registerCode, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.notSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.notSent);
       expect(a.registerState.error, 'Nimadir xato ketdi. Qayta urinib ko‘ring.');
       expect(a.registerState.requestingCode, isFalse);
       expect(a.h.backend.calls(P.register), 1, reason: 'no loop of registrations');
@@ -752,7 +782,7 @@ void main() {
       await a.register.verify('123456');
       expect(a.registerState.code!.ended, isTrue);
       a.register.changeEmail();
-      expect(await a.register.submit(email: 'n@test.local', password: ok), RegisterSubmit.codeSent);
+      expect(await a.register.submit(email: 'n@test.local', password: ok, birthDate: _adult), RegisterSubmit.codeSent);
       expect(a.h.backend.calls(P.registerCode), 2);
       expect(a.registerState.code!.ended, isFalse);
     });

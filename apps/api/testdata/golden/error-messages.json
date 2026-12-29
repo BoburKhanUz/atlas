@@ -11,6 +11,7 @@
   "CLIENT_MISMATCH": "Bu sessiya boshqa ilova turi uchun. Qayta kiring.",
   "CONFLICT": "Ziddiyat",
   "CONSENT_REQUIRED": "Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.",
+  "AI_CONSENT_REQUIRED": "Bu imkoniyat uchun ma’lumotlaringizni sun’iy intellekt xizmatida qayta ishlashga va chet elga uzatishga rozilik kerak.",
   "EMAIL_CODE_EXPIRED": "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.",
   "EMAIL_CODE_INVALID": "Kod noto‘g‘ri. Qayta urinib ko‘ring.",
   "FEATURE_DISABLED": "Bu bo‘lim vaqtincha ishlamayapti.",

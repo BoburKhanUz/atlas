@@ -61,6 +61,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('PURCHASE_IN_USE', 409, ApiErrorKind.conflict, false),
   ('PAYMENT_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('WARDROBE_TOO_SMALL', 409, ApiErrorKind.conflict, false),
+  ('AI_CONSENT_REQUIRED', 403, ApiErrorKind.aiConsentRequired, true),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -71,7 +72,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 49 contract codes', () {
+  test('the mapper knows exactly the 50 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/legal/ai_consent_sheet.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/subscription/premium_offer_button.dart';
@@ -32,6 +36,7 @@ class AddItemScreen extends ConsumerWidget {
     final c = ref.read(addItemControllerProvider.notifier);
     final batch = ref.watch(batchAddProvider);
     final b = ref.read(batchAddProvider.notifier);
+    ref.watch(aiConsentsProvider); // known by the time a source is tapped
     // Accepted: the wardrobe shows the photo while it is analysed.
     ref.listen(addItemControllerProvider.select((s) => s.phase), (_, phase) {
       if (phase == AddPhase.sent) context.go(AtlasRoutes.wardrobe);
@@ -88,7 +93,11 @@ class AddItemScreen extends ConsumerWidget {
                     ).createShader(rect),
                     child: switch (s.phase) {
                       _ when batch.active => _Batch(state: batch),
-                      AddPhase.choose => _Choose(onPick: c.pick),
+                      // The photo goes to the AI service: the consents come
+                      // before the photo is taken.
+                      AddPhase.choose => _Choose(
+                        onPick: (source) => _whenConsented(context, ref, () => c.pick(source)),
+                      ),
                       AddPhase.preparing => Center(
                         child: _Padded(
                           child: _ProgressCard(key: const Key('add.preparing'), label: context.l10n.selfiePreparing),
@@ -110,6 +119,12 @@ class AddItemScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Runs [action], which sends a photo to the AI service, once the consents
+/// allow it (asked for here when one is missing).
+Future<void> _whenConsented(BuildContext context, WidgetRef ref, FutureOr<void> Function() action) async {
+  if (await ensureAiConsents(context, ref) && context.mounted) await action();
 }
 
 /// The round frosted back button and the title centred (the mockup's top).
@@ -502,7 +517,7 @@ class _Upload extends ConsumerWidget {
                 key: const Key('add.retry'),
                 label: context.l10n.commonRetry,
                 expand: true,
-                onPressed: c.upload,
+                onPressed: () => _whenConsented(context, ref, c.upload),
               ),
               const SizedBox(height: AtlasSpacing.sm),
               LooklyPillButton(
@@ -527,7 +542,7 @@ class _Upload extends ConsumerWidget {
                 key: const Key('add.upload'),
                 label: context.l10n.addUpload,
                 expand: true,
-                onPressed: c.upload,
+                onPressed: () => _whenConsented(context, ref, c.upload),
               ),
               const SizedBox(height: AtlasSpacing.sm),
               LooklyPillButton(
@@ -660,7 +675,7 @@ class _Batch extends ConsumerWidget {
             key: const Key('batch.retry'),
             label: context.l10n.commonRetry,
             expand: true,
-            onPressed: b.retry,
+            onPressed: () => _whenConsented(context, ref, b.retry),
           ),
           const SizedBox(height: AtlasSpacing.sm),
         ],

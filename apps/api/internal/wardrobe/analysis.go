@@ -113,7 +113,8 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
 		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
 	case errors.As(err, &failure) && failure.Final:
-		// The provider answered, but the answer cannot be used (not the
+		// Nothing may be sent for the user (a consent withdrawn since), or
+		// the provider answered, but the answer cannot be used (not the
 		// expected JSON, or a broken contract): asked again on every
 		// attempt, it would bill each answer (a photo made to derail the
 		// model costs one analysis, not six). The upload ends failed now,

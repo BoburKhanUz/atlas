@@ -2324,16 +2324,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileEditTitle => 'Profilni tahrirlash';
 
   @override
-  String get birthTooYoung => 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
-
-  @override
-  String get birthLabelOptional => 'Tug‘ilgan sana (ixtiyoriy)';
+  String get birthTooYoung => 'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.';
 
   @override
   String get birthHidden => 'Boshqalarga ko‘rinmaydi.';
-
-  @override
-  String get birthClear => 'Sanani olib tashlash';
 
   @override
   String get birthLabel => 'Tug‘ilgan sana';
@@ -2342,7 +2336,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get birthPick => 'Tug‘ilgan sanani tanlang';
 
   @override
-  String get birthHelper => 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.';
+  String get birthHelper => 'Boshqalarga ko‘rinmaydi.';
 
   @override
   String get birthNotChosen => 'Tanlanmagan';
@@ -2583,7 +2577,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get registerConsentRequired =>
-      'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
+      'Ro‘yxatdan o‘tish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
 
   @override
   String get authWithPhone => 'Telefon raqam bilan';
@@ -2722,7 +2716,8 @@ class AppLocalizationsUz extends AppLocalizations {
       'Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.';
 
   @override
-  String get consentRequired => 'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
+  String get consentRequired =>
+      'Davom etish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
 
   @override
   String get consentAccept => 'Qabul qilaman';
@@ -2764,7 +2759,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String legalConsent(String terms, String privacy) {
-    return '$terms va $privacy roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
+    return '$terms va $privacy roziman. 18 yoshga to‘lganman.';
   }
 
   @override
@@ -3272,4 +3267,99 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get purchasePaymentsPaused =>
       'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.';
+
+  @override
+  String get birthRequired => 'Tug‘ilgan sanangizni kiriting.';
+
+  @override
+  String get birthConfirmTitle => 'Sana to‘g‘rimi?';
+
+  @override
+  String birthConfirmMessage(String date) {
+    return 'Tug‘ilgan sanangiz: $date.';
+  }
+
+  @override
+  String get birthConfirmYes => 'Ha, to‘g‘ri';
+
+  @override
+  String get consentAgeTitle => 'Yana bir qadam';
+
+  @override
+  String get consentAgeSubtitle => 'Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.';
+
+  @override
+  String get consentUnderAgeTitle => 'Lookly 18 yoshga to‘lganlar uchun';
+
+  @override
+  String get consentUnderAgeSubtitle =>
+      'Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.';
+
+  @override
+  String get aiConsentProcessing =>
+      'Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.';
+
+  @override
+  String get aiConsentCrossBorder =>
+      'Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.';
+
+  @override
+  String get aiConsentOptional =>
+      'Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.';
+
+  @override
+  String get aiConsentSheetTitle => 'Sun’iy intellekt uchun rozilik';
+
+  @override
+  String get aiConsentSheetBody =>
+      'Kiyim qo‘shish va stilist sun’iy intellekt yordamida ishlaydi. Buning uchun roziligingiz kerak.';
+
+  @override
+  String get aiConsentAgree => 'Roziman';
+
+  @override
+  String get aiConsentNotNow => 'Hozir emas';
+
+  @override
+  String get aiConsentTickAll => 'Davom etish uchun belgilang.';
+
+  @override
+  String get errorAiConsentRequired =>
+      'Buning uchun sun’iy intellekt roziligi kerak. Uni Profil → Roziliklar bo‘limida berasiz.';
+
+  @override
+  String get consentsTitle => 'Roziliklar';
+
+  @override
+  String get consentsIntro =>
+      'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.';
+
+  @override
+  String get consentsProcessingName => 'Sun’iy intellektda qayta ishlash';
+
+  @override
+  String get consentsCrossBorderName => 'Xorijga yuborish';
+
+  @override
+  String consentsGiven(String date) {
+    return '$date berilgan';
+  }
+
+  @override
+  String consentsWithdrawn(String date) {
+    return '$date qaytarib olingan';
+  }
+
+  @override
+  String get consentsNotGiven => 'Berilmagan';
+
+  @override
+  String get consentsWithdrawTitle => 'Rozilikni qaytarib olasizmi?';
+
+  @override
+  String get consentsWithdrawMessage =>
+      'Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.';
+
+  @override
+  String get consentsWithdraw => 'Qaytarib olish';
 }

@@ -28,7 +28,8 @@ import (
 // PostgreSQL, the day's quota and River's tables, with the model faked: the
 // message is stored answering with its job, the job's answer ends it.
 
-// fakeText answers each request with the next of its answers.
+// fakeText answers each request with the next of its answers; as the real
+// client, it sends nothing without the request's permit.
 type fakeText struct {
 	provider string
 	mu       sync.Mutex
@@ -38,7 +39,10 @@ type fakeText struct {
 
 func (f *fakeText) TextProviderOf(ai.Feature) (string, string) { return f.provider, "model-test" }
 
-func (f *fakeText) GenerateText(_ context.Context, _ ai.Feature, r ai.TextRequest) (ai.TextResult, error) {
+func (f *fakeText) GenerateText(ctx context.Context, _ ai.Feature, r ai.TextRequest) (ai.TextResult, error) {
+	if err := r.Permit.Check(ctx); err != nil {
+		return ai.TextResult{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked = append(f.asked, r.Messages)
@@ -110,12 +114,14 @@ func (e *events) refunds() []string {
 }
 
 type world struct {
-	t       *testing.T
-	pool    *pgxpool.Pool
-	text    *fakeText
-	events  *events
-	on      bool
-	stylist *stylist.Service
+	t      *testing.T
+	pool   *pgxpool.Pool
+	text   *fakeText
+	events *events
+	on     bool
+	// consented is what the consent check answers.
+	consented func(user string) (bool, error)
+	stylist   *stylist.Service
 }
 
 type options struct {
@@ -139,6 +145,7 @@ func newWorld(t *testing.T, o options, answers ...func() (ai.TextResult, error))
 		t.Fatal(err)
 	}
 	w := &world{t: t, pool: pool, text: &fakeText{provider: config.AIOpenAI, answers: answers}, events: &events{}, on: true}
+	w.consented = func(string) (bool, error) { return true, nil }
 	if o.mock {
 		w.text.provider = config.AIMock
 	}
@@ -149,7 +156,7 @@ func newWorld(t *testing.T, o options, answers ...func() (ai.TextResult, error))
 	w.stylist = stylist.New(stylist.Config{
 		Pool: pool, Keys: idempotency.New(pool), Client: w.text, Quotas: quota.New(pool, w.events, log), Monitor: w.events,
 		Route: config.AIRoute{Timeout: 5 * time.Second}, Rollout: rollout, Log: log, Queue: queue,
-		Allowed: func(context.Context) bool { return w.on }, Events: w.events,
+		Allowed: func(context.Context) bool { return w.on }, Consented: func(_ context.Context, user string) (bool, error) { return w.consented(user) }, Events: w.events,
 	})
 	w.exec(`INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ('u1', 'u1@test.local', 'x', now()), ('u2', 'u2@test.local', 'x', now())`)
 	w.exec(`INSERT INTO "WardrobeItem" ("id","userId","category","subcategory","colors","season","style","formality","confidences","correctionLog","updatedAt")

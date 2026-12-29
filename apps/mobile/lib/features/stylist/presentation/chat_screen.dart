@@ -13,6 +13,8 @@ import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/app_date.dart' show clockTime;
 import '../../../core/l10n/l10n.dart';
+import '../../../core/legal/ai_consent_sheet.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -64,6 +66,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _send() async {
+    if (!await ensureAiConsents(context, ref) || !mounted) return;
     final c = ref.read(chatControllerProvider(widget.chatKey).notifier);
     var result = await c.send(_draft.text, occasion: _occasion);
     if (result == SendResult.needsConfirmation && mounted) {
@@ -86,6 +89,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final provider = chatControllerProvider(widget.chatKey);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
+    ref.watch(aiConsentsProvider); // known by the time a message is sent
     // Switched off by the owner (P1.4): the history stays readable, nothing
     // new can be written.
     final on = ref.watch(featureSwitchesProvider.select((f) => f.stylist));
@@ -117,7 +121,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         onImageExpired: s.conversationId == null ? null : () => unawaited(c.refresh()),
         onReported: c.answerReported,
         onReportGone: () => unawaited(c.answerGone()),
-        onRetry: on ? (id) => unawaited(c.retry(id)) : null,
+        onRetry: on
+            ? (id) async {
+                if (await ensureAiConsents(context, ref) && mounted) unawaited(c.retry(id));
+              }
+            : null,
         onSuggest: on
             ? (q) => _draft.value = TextEditingValue(
                 text: q,

@@ -99,7 +99,9 @@ ADMIN_PASSWORD=... go run ./cmd/lookly admin reset --email <e-mail>
   (`docs/ai/monitoring.md`).
 - `demo-seed`: the store reviewers' demo account from a manifest and its photos, no AI
   call (`deploy/demo/README.md`, including how to run it in the API container). Dry run
-  without `--apply`; `--reset` replaces an existing demo wardrobe. It needs the server's
+  without `--apply`; `--reset` replaces an existing demo wardrobe. The account gets a
+  birth date and the consents, except one that existed and this command had not made:
+  those stay its user's to give, and the command says so. It needs the server's
   configuration (database, storage) and refuses an invalid one; the password comes from
   `DEMO_PASSWORD` and is never printed. Exit 0 ok, 1 a failure, 2 usage or configuration.
 - `admin` (B8, `docs/plan/B8.md` stories 1 and 1a): the admin panel's way in from the

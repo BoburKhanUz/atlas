@@ -215,6 +215,22 @@ func (w *world) signIn(a demo.Account) (string, error) {
 	return user.ID, err
 }
 
+// everyFunctionOpen: the account is an adult's that no consent step holds,
+// with both AI consents, recorded as the server's.
+func (w *world) everyFunctionOpen(id string) {
+	w.t.Helper()
+	s := legal.NewService(w.pool)
+	if standing, err := s.Standing(context.Background(), id); err != nil || standing.ConsentRequired || standing.Age != legal.AgeOK {
+		w.t.Errorf("the account's standing %+v, %v", standing, err)
+	}
+	if ok, err := s.AIAllowed(context.Background(), id); err != nil || !ok {
+		w.t.Errorf("the AI allowed %v, %v", ok, err)
+	}
+	if n := w.count(`SELECT count(*) FROM "UserConsent" WHERE "userId" = $1 AND "grantedVia" = 'server' AND "withdrawnAt" IS NULL`, id); n != len(legal.Kinds) {
+		w.t.Errorf("%d consents given by the server, want %d", n, len(legal.Kinds))
+	}
+}
+
 func TestADryRunChecksThePhotosAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -259,6 +275,7 @@ func TestApplyCreatesTheAccountWithItsWardrobe(t *testing.T) {
 	if got := w.text(`SELECT "version" || '|' || "ageConfirmed"::text FROM "LegalConsent" WHERE "userId" = $1`, id); got != legal.Version+"|true" {
 		t.Errorf("consent %s", got)
 	}
+	w.everyFunctionOpen(id)
 
 	// The items, with the manifest's attributes, given by hand.
 	rows, err := w.pool.Query(context.Background(), `
@@ -474,14 +491,39 @@ func TestAnExistingAccountWithoutItemsBecomesTheDemoAccount(t *testing.T) {
 	if out.Created || out.UserID != "u_old" || out.Items != 3 {
 		t.Errorf("outcome %+v", out)
 	}
-	for _, table := range []string{"LegalConsent", "UserProfile", "UserPreferences"} {
+	for _, table := range []string{"UserProfile", "UserPreferences"} {
 		if n := w.count(`SELECT count(*) FROM "` + table + `" WHERE "userId" = 'u_old'`); n != 1 {
 			t.Errorf("%d rows in %s", n, table)
 		}
 	}
+	// It was not made by this tool: its birth date and its consents are its
+	// user's to give, never the server's.
+	if n := w.count(`SELECT (SELECT count(*) FROM "UserConsent") + (SELECT count(*) FROM "LegalConsent") + (SELECT count(*) FROM "User" WHERE "birthDate" IS NOT NULL)`); n != 0 || !out.ConsentsLeft {
+		t.Errorf("%d consents and birth dates made up for an account that is not a demo account; outcome %+v", n, out)
+	}
 	if id, err := w.signIn(demoAccount); err != nil || id != "u_old" {
 		t.Errorf("sign-in %q, %v", id, err)
 	}
+}
+
+// A demo account made before A1 has neither a birth date nor the AI
+// consents: a run that replaces its wardrobe adds both.
+func TestAnEarlierDemoAccountGetsWhatItLacks(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.threePhotos()
+	first, err := w.seed(demoAccount, threeItems, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(context.Background(), `WITH gone AS (DELETE FROM "UserConsent") UPDATE "User" SET "birthDate" = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	out, err := w.seed(demoAccount, threeItems, true)
+	if err != nil || out.UserID != first.UserID || out.ConsentsLeft {
+		t.Fatalf("outcome %+v, %v", out, err)
+	}
+	w.everyFunctionOpen(first.UserID)
 }
 
 func TestAPhotoThePipelineRefusesStopsTheRunWithItsNameAndLeavesNoFile(t *testing.T) {

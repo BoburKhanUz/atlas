@@ -188,9 +188,11 @@ type RegisterInput struct {
 	Name         *string
 	LegalVersion string    // the accepted version (the current one: validated by the caller)
 	Consent      legal.Box // what the consent box said
-	// BirthDate is the optional birth date (a valid one: validated by the
+	// BirthDate is the birth date (of someone old enough: validated by the
 	// caller), at midnight UTC. Personal data: never logged.
-	BirthDate *time.Time
+	BirthDate time.Time
+	// Consents are the AI consents given with the registration, if any.
+	Consents legal.Given
 	// EmailCodeRequired: the e-mail code is on (the owner's switch and the
 	// server's mail, decided by the caller); EmailCode is the code the
 	// request carries (six digits, validated by the caller), nil for none.
@@ -272,7 +274,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 			}
 		}
 		if err := q.CreateUser(ctx, store.CreateUserParams{
-			ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: in.BirthDate, EmailVerified: in.EmailCodeRequired,
+			ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: &in.BirthDate, EmailVerified: in.EmailCodeRequired,
 		}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
 		}
@@ -288,7 +290,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		}); err != nil {
 			return fmt.Errorf("record the consent: %w", err)
 		}
-		return nil
+		return in.Consents.RecordIn(ctx, q, user.ID, in.LegalVersion)
 	})
 	if err != nil {
 		// The email is taken, whether long ago or by a registration running
@@ -435,9 +437,11 @@ type Me struct {
 	Phone     *string
 	Name      *string
 	CreatedAt time.Time
-	// ConsentRequired: the legal texts changed; the user must accept them
-	// before using the app.
+	// ConsentRequired: the user must pass the consent step before using the
+	// app (legal.Standing); Age says whether it asks for the birth date, or
+	// cannot be passed.
 	ConsentRequired bool
+	Age             legal.AgeStatus
 }
 
 // Exists reports whether the account is there.
@@ -471,11 +475,11 @@ func (s *Service) Me(ctx context.Context, userID string) (Me, error) {
 	} else if err != nil {
 		return Me{}, fmt.Errorf("load the user: %w", err)
 	}
-	required, err := s.consent.ConsentRequired(ctx, row.ID)
+	standing, err := s.consent.Standing(ctx, row.ID)
 	if err != nil {
 		return Me{}, err
 	}
-	return Me{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name, CreatedAt: row.CreatedAt, ConsentRequired: required}, nil
+	return Me{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name, CreatedAt: row.CreatedAt, ConsentRequired: standing.ConsentRequired, Age: standing.Age}, nil
 }
 
 // storable is a name as it can be stored: PostgreSQL refuses the NUL

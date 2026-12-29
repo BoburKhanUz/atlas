@@ -60,10 +60,17 @@ land where the server reads them (or in the R2 bucket).
 
 - **A new account**: as a registration makes one: the user (the manifest's name), a
   profile, preferences (language `uz`, the manifest's preferred styles and favourite
-  colours) and the current legal version accepted with 18+ confirmed.
+  colours), an adult's birth date, the current legal version accepted with 18+ confirmed
+  and both AI consents, recorded as given by the server (ADR 0024).
 - **An existing account** keeps its id; its name, password and preferences are
-  updated, a missing profile, preferences or consent is made. A changed password ends
+  updated, a missing profile or preferences are made. A changed password ends
   its sessions (signed-in reviewers sign in again); the same password keeps them.
+  - One this command made (it has a garment or a consent of the command's) also gets a
+    missing birth date, acceptance or AI consent. **A demo account made before the 18+
+    release (A1) needs this:** run it with `--apply --reset`, because without `--reset`
+    an account with a wardrobe is refused and gets nothing.
+  - Any other account gets none of them: they are its user's to give, in the app's consent
+    step, and the command says so. So do not seed onto an account someone registered.
 - **The wardrobe**: an account that already has items is refused (exit 1) and nothing
   changes, unless `--reset` is given: then the earlier items are deleted and their
   files removed. Each item is made as an upload makes one: the photo through the image

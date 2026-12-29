@@ -903,11 +903,12 @@
             "description": "The admin's note; trimmed, then at most 500 characters. Empty or null for none."
           },
           "reason": {
-            "description": "Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).",
+            "description": "Spam, Qoidabuzarlik (abuse), Xavfsizlik (security), 18 yoshga to‘lmagan (underage: there is reason to believe that the user is under 18) or Boshqa (other).",
             "enum": [
               "spam",
               "abuse",
               "security",
+              "underage",
               "other"
             ],
             "type": "string"
@@ -1749,6 +1750,7 @@
               "spam",
               "abuse",
               "security",
+              "underage",
               "other"
             ],
             "type": "string"
@@ -3240,7 +3242,8 @@
               "PURCHASE_INVALID",
               "PURCHASE_IN_USE",
               "PAYMENT_UNAVAILABLE",
-              "WARDROBE_TOO_SMALL"
+              "WARDROBE_TOO_SMALL",
+              "AI_CONSENT_REQUIRED"
             ],
             "type": "string"
           },
@@ -3375,18 +3378,127 @@
             "type": "string"
           },
           "ageConfirmed": {
-            "deprecated": true,
-            "description": "Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+            "description": "The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.",
             "type": "boolean"
           },
           "guardianConsent": {
             "const": true,
-            "description": "The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+            "deprecated": true,
+            "description": "Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.",
             "type": "boolean"
+          },
+          "aiProcessingConsent": {
+            "description": "Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.",
+            "type": "boolean"
+          },
+          "crossBorderConsent": {
+            "description": "Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.",
+            "type": "boolean"
+          },
+          "birthDate": {
+            "description": "The birth date, YYYY-MM-DD, of an account that has none (`ageStatus` is `missing` in GET /api/v1/auth/me): required then. An account that has one keeps it: the same date is accepted (a repeated request), another is refused on field `birthDate`, and so is any request of an account whose date is of someone under 18. Judged as at registration: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
+            "format": "date",
+            "type": "string"
           }
         },
         "required": [
           "acceptedLegalVersion"
+        ],
+        "type": "object"
+      },
+      "ConsentKind": {
+        "description": "What a consent is for (docs/plan/A1-adults-and-consents.md). ai_processing: the user's clothing photos, stylist messages and the summary that goes with them are processed by the AI service. cross_border: that data is transferred abroad. Every AI function needs both. More kinds may be added: a client leaves out one it does not know.",
+        "enum": [
+          "ai_processing",
+          "cross_border"
+        ],
+        "type": "string"
+      },
+      "Consent": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ConsentKind"
+          },
+          "granted": {
+            "description": "In force now: given, not withdrawn, and to legal texts that still count (a consent lapses with their version, as the acceptance of the texts does)",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the legal texts the last consent was given to; null when none was ever given"
+          },
+          "grantedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last consent was given; null when none was ever given"
+          },
+          "withdrawnAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last consent was withdrawn; null while it is not"
+          }
+        },
+        "required": [
+          "kind",
+          "granted",
+          "version",
+          "grantedAt",
+          "withdrawnAt"
+        ],
+        "type": "object"
+      },
+      "ConsentsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "consents": {
+            "description": "One entry for each kind, always in the same order: ai_processing, cross_border",
+            "items": {
+              "$ref": "#/components/schemas/Consent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "consents"
+        ],
+        "type": "object"
+      },
+      "ConsentChangeRequest": {
+        "properties": {
+          "granted": {
+            "description": "true gives the consent, false withdraws it. Giving one already given to this version, or withdrawing one that is not given, changes nothing.",
+            "type": "boolean"
+          },
+          "acceptedLegalVersion": {
+            "description": "The `version` from GET /api/v1/legal the user saw. Required, and the current one, when `granted` is true; not read otherwise.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "granted"
         ],
         "type": "object"
       },
@@ -3496,8 +3608,17 @@
         "additionalProperties": false,
         "properties": {
           "consentRequired": {
-            "description": "The legal texts changed: the user must accept them (POST /api/v1/legal/consent) before using the app",
+            "description": "The user must pass the consent step (POST /api/v1/legal/consent) before using the app: the legal texts changed, or the account has no birth date or one of someone under 18 (`ageStatus`)",
             "type": "boolean"
+          },
+          "ageStatus": {
+            "description": "What the account's birth date says (18 and older only, owner decision 2026-12-28). ok: an adult's. missing: none is stored; POST /api/v1/legal/consent takes it. under_age: of someone under 18; the account cannot be used, only signed out of or deleted. Sent by every server since 2026-12-28; absent from an older one.",
+            "enum": [
+              "ok",
+              "missing",
+              "under_age"
+            ],
+            "type": "string"
           },
           "user": {
             "$ref": "#/components/schemas/MeUser"
@@ -4325,7 +4446,7 @@
           "pickId"
         ],
         "type": "object",
-        "description": "The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored"
+        "description": "The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the consents `ai_processing` and `cross_border` not both in force, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored"
       },
       "OutfitListQuery": {
         "properties": {
@@ -5231,16 +5352,9 @@
             "type": "object"
           },
           "birthDate": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider."
+            "description": "The birth date, YYYY-MM-DD. It can be changed, not cleared (null is refused): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
+            "format": "date",
+            "type": "string"
           },
           "language": {
             "$ref": "#/components/schemas/Language",
@@ -5533,8 +5647,13 @@
             "type": "string"
           },
           "ageConfirmed": {
+            "description": "The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.",
+            "type": "boolean"
+          },
+          "guardianConsent": {
+            "const": true,
             "deprecated": true,
-            "description": "Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+            "description": "Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.",
             "type": "boolean"
           },
           "deviceName": {
@@ -5559,13 +5678,16 @@
             "type": "string",
             "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo\u2018lsin va harf hamda raqamni o\u2018z ichiga olsin.\""
           },
-          "guardianConsent": {
-            "const": true,
-            "description": "The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+          "aiProcessingConsent": {
+            "description": "Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.",
+            "type": "boolean"
+          },
+          "crossBorderConsent": {
+            "description": "Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.",
             "type": "boolean"
           },
           "birthDate": {
-            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
+            "description": "The birth date, YYYY-MM-DD, required: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 18 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
             "format": "date",
             "type": "string"
           },
@@ -5582,7 +5704,8 @@
         "required": [
           "email",
           "password",
-          "acceptedLegalVersion"
+          "acceptedLegalVersion",
+          "birthDate"
         ],
         "type": "object"
       },
@@ -17790,6 +17913,27 @@
               "APP_UPDATE_REQUIRED"
             ]
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (more than 30 consents given in an hour, here and with PUT /api/v1/consents/{kind}; nothing of the request is recorded, the acceptance included; without `aiProcessingConsent: true` or `crossBorderConsent: true` the request is never limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -17833,7 +17977,295 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Accept the current legal texts after they changed (ends CONSENT_REQUIRED)",
+        "summary": "Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)",
+        "tags": [
+          "legal"
+        ]
+      }
+    },
+    "/api/v1/consents": {
+      "get": {
+        "operationId": "listConsents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentsResponse"
+                }
+              }
+            },
+            "description": "The consents"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The user's consents for each purpose, and whether each is in force (served also while the consent step is due)",
+        "tags": [
+          "legal"
+        ]
+      }
+    },
+    "/api/v1/consents/{kind}": {
+      "put": {
+        "operationId": "changeConsent",
+        "description": "Each kind is given and withdrawn on its own. Withdrawing works at any time, also while the consent step is due. After either is withdrawn nothing more is sent to the AI service: work already waiting ends without it, and the day's unit is given back.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConsentKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentsResponse"
+                }
+              }
+            },
+            "description": "The consents after the change"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED (CONSENT_REQUIRED only for `granted: true`: the consent step comes first)",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (no such kind)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (more than 30 consents given in an hour; withdrawing is never limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Give or withdraw the consent for one purpose",
         "tags": [
           "legal"
         ]
@@ -19660,11 +20092,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | AI_CONSENT_REQUIRED (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {
@@ -20260,11 +20693,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | AI_CONSENT_REQUIRED (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {
@@ -20628,12 +21062,13 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED (WARDROBE_LIMIT_REACHED here: the free wardrobe is full; `details` holds one entry, path `limit`, whose message is the free wardrobe limit as a whole number, e.g. \"100\", for a client that writes its own text)",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED | AI_CONSENT_REQUIRED (WARDROBE_LIMIT_REACHED here: the free wardrobe is full; `details` holds one entry, path `limit`, whose message is the free wardrobe limit as a whole number, e.g. \"100\", for a client that writes its own text) (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
               "ACCOUNT_BLOCKED",
-              "WARDROBE_LIMIT_REACHED"
+              "WARDROBE_LIMIT_REACHED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {
@@ -21512,11 +21947,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | AI_CONSENT_REQUIRED (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {
@@ -22751,7 +23187,7 @@
       "post": {
         "operationId": "verifyPhoneCode",
         "summary": "Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
-        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent; the birth date can then be given with PATCH /api/v1/profile. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
         "tags": [
           "auth"
         ],
@@ -26369,12 +26805,13 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium)",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED | AI_CONSENT_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium) (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
               "ACCOUNT_BLOCKED",
-              "PREMIUM_REQUIRED"
+              "PREMIUM_REQUIRED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {
@@ -27058,12 +27495,13 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium)",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED | AI_CONSENT_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium) (AI_CONSENT_REQUIRED: the consents `ai_processing` and `cross_border` are not both in force; answered before the body is read)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
               "ACCOUNT_BLOCKED",
-              "PREMIUM_REQUIRED"
+              "PREMIUM_REQUIRED",
+              "AI_CONSENT_REQUIRED"
             ]
           },
           "404": {

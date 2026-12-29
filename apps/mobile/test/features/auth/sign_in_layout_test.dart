@@ -154,7 +154,7 @@ void main() {
   });
 
   testWidgets('registration (design/m8-register-short.jpg): the logo row and the rack, labelled fields with no card '
-      'and no name, one consent box, "Davom etish", back to sign-in', (tester) async {
+      'and no name, one required consent box and two optional ones, "Davom etish", back to sign-in', (tester) async {
     await pumpSignedOut(tester);
     await openRegister(tester);
     final screen = find.byType(RegisterScreen);
@@ -178,7 +178,7 @@ void main() {
     for (final (label, key) in [
       ('Email', 'register.email'),
       ('Parol', 'register.password'),
-      ('Tug‘ilgan sana (ixtiyoriy)', 'register.birthDate'),
+      ('Tug‘ilgan sana', 'register.birthDate'),
     ]) {
       final title = find.descendant(of: screen, matching: find.text(label));
       expect(title, findsOneWidget, reason: label);
@@ -195,7 +195,7 @@ void main() {
       expect(node.label, label, reason: '$label names the field itself');
       expect(node.getSemanticsData().flagsCollection.isTextField, isTrue, reason: '$label on the text field');
     }
-    expect(find.bySemanticsLabel('Tug‘ilgan sana (ixtiyoriy)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tug‘ilgan sana'), findsOneWidget);
     semantics.dispose();
     expect(
       glyphsIn(tester, RegisterScreen),
@@ -203,10 +203,12 @@ void main() {
     );
     expect(glyphsIn(tester, RegisterScreen), isNot(contains(LucideGlyph.userRound)));
     expect(find.byKey(const Key('password.rule.length')), findsOneWidget);
-    expect(find.byType(Checkbox), findsOneWidget, reason: 'one consent box');
+    final consentBox = find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox));
+    expect(consentBox, findsOneWidget);
+    expect(find.byType(Checkbox), findsNWidgets(3), reason: 'the two AI consents are asked for on their own');
     // The box beside the sentence's first line, not halfway down it.
     final sentence = find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(RichText));
-    expect(tester.getCenter(find.byType(Checkbox)).dy, lessThan(tester.getTopLeft(sentence.first).dy + 30));
+    expect(tester.getCenter(consentBox).dy, lessThan(tester.getTopLeft(sentence.first).dy + 30));
     final submit = find.byKey(const Key('register.submit'));
     expect(find.descendant(of: submit, matching: find.text('Davom etish')), findsOneWidget);
     expect(

@@ -7,8 +7,8 @@ import '../l10n/l10n.dart';
 import 'legal_document_kind.dart';
 
 /// The consent of registration and of the changed texts (owner decision,
-/// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and a
-/// parent's or guardian's consent for a user under 18. The box's accessible
+/// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and that
+/// the user is 18 or older (owner decision, 2026-12-28). The box's accessible
 /// name; [LegalConsentLabel] draws it with the links.
 String get consentSentence =>
     AppStrings.current.legalConsent(LegalDocumentKind.terms.link, LegalDocumentKind.privacy.link);
@@ -20,21 +20,30 @@ String get consentSentence =>
 /// Tapping the text ticks the box too, except on a link.
 class ConsentCheckboxField extends FormField<bool> {
   ConsentCheckboxField({
-    super.key,
+    Key? key,
     required String label,
     required String requiredMessage,
     Widget? title,
-    ValueChanged<bool>? onChanged,
+    bool enabled = true,
+  }) : this._(key: key, label: label, requiredMessage: requiredMessage, title: title, enabled: enabled);
+
+  /// A box the form goes ahead without: an optional consent.
+  ConsentCheckboxField.optional({Key? key, required String label, bool enabled = true})
+    : this._(key: key, label: label, requiredMessage: null, title: null, enabled: enabled);
+
+  ConsentCheckboxField._({
+    super.key,
+    required String label,
+    required String? requiredMessage,
+    required Widget? title,
     super.enabled,
   }) : super(
          initialValue: false,
+         // Null for an optional box: it never stops the form.
          validator: (v) => v == true ? null : requiredMessage,
          builder: (field) {
            final enabled = field.widget.enabled;
-           void toggle(bool v) {
-             field.didChange(v);
-             onChanged?.call(v);
-           }
+           void toggle(bool v) => field.didChange(v);
 
            final context = field.context;
            return Column(

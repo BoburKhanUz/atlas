@@ -49,6 +49,10 @@ lib/src/model/color_profile_response.dart
 lib/src/model/color_profile_response_one_of.dart
 lib/src/model/color_profile_response_one_of1.dart
 lib/src/model/color_profile_response_one_of1_color_profile.dart
+lib/src/model/consent.dart
+lib/src/model/consent_change_request.dart
+lib/src/model/consent_kind.dart
+lib/src/model/consents_response.dart
 lib/src/model/conversation_list_response.dart
 lib/src/model/conversation_list_response_conversations_inner.dart
 lib/src/model/conversation_response.dart
