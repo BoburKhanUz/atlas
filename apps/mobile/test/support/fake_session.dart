@@ -321,6 +321,10 @@ abstract final class P {
   static const telegramVerify = '/api/v1/auth/telegram/verify';
   static const telegramSmsCode = '/api/v1/auth/telegram/sms-code';
   static const telegramSmsVerify = '/api/v1/auth/telegram/sms-verify';
+  static const profileTelegram = '/api/v1/profile/telegram';
+  static const telegramLink = '/api/v1/profile/telegram/link';
+  static const telegramLinkVerify = '/api/v1/profile/telegram/link/verify';
+  static const telegramNotifications = '/api/v1/profile/telegram/notifications';
   static const subscription = '/api/v1/subscription';
   static const trial = '/api/v1/subscription/trial';
   static const googlePurchase = '/api/v1/subscription/google';
@@ -347,6 +351,54 @@ Map<String, Object?> legalJson({String version = '2026-10-17-draft', bool draft 
         ],
       },
   ],
+};
+
+/// GET /api/v1/profile/telegram; linked when [settings] are given.
+Map<String, Object?> profileTelegramJson({
+  Map<String, Object?>? settings,
+  bool blocked = false,
+  bool canUnlink = true,
+  String? botUrl = 'https://t.me/lookly_bot',
+  bool newSignIn = true,
+  bool premium = true,
+  bool garmentAnalysis = true,
+  bool morningOutfit = true,
+}) => {
+  'linked': settings != null,
+  'linkedAt': settings == null ? null : '2026-10-02T06:30:00.000Z',
+  'blocked': blocked,
+  'botUrl': botUrl,
+  'canUnlink': settings != null && canUnlink,
+  'offered': {
+    'newSignIn': newSignIn,
+    'premium': premium,
+    'morningOutfit': morningOutfit,
+    'garmentAnalysis': garmentAnalysis,
+  },
+  'notifications': settings,
+};
+
+/// POST /api/v1/profile/telegram/link.
+Map<String, Object?> telegramLinkStartJson([int n = 1]) => {
+  'url': 'https://t.me/lookly_bot?start=ln_secret-$n',
+  'expiresInSeconds': 900,
+};
+
+/// What the bot sends: the server's own start, unless said otherwise.
+Map<String, Object?> telegramNoticesJson({
+  bool newSignIn = true,
+  bool premium = true,
+  bool garmentAnalysis = false,
+  bool morningOutfit = false,
+  String morningTime = '08:00',
+  String? morningCity,
+}) => {
+  'newSignIn': newSignIn,
+  'premium': premium,
+  'garmentAnalysis': garmentAnalysis,
+  'morningOutfit': morningOutfit,
+  'morningTime': morningTime,
+  'morningCity': morningCity,
 };
 
 /// GET /api/v1/profile of user u1 (no name, no preferences).
@@ -429,6 +481,19 @@ class SessionHarness {
     backend.script(P.profile, [JsonReply(200, defaultProfileJson())]);
     backend.script(P.colorProfile, [
       JsonReply(200, {'status': 'not_analyzed', 'colorProfile': null, 'message': 'Selfie yuklang.'}),
+    ]);
+    // No Telegram account is linked, and the notifications are switched off.
+    backend.script(P.profileTelegram, [
+      JsonReply(
+        200,
+        profileTelegramJson(
+          botUrl: null,
+          newSignIn: false,
+          premium: false,
+          garmentAnalysis: false,
+          morningOutfit: false,
+        ),
+      ),
     ]);
     // The consent screen and the legal pages read the documents.
     backend.script(P.legal, [JsonReply(200, legalJson())]);

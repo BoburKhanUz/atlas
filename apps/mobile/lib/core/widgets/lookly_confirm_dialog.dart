@@ -42,7 +42,8 @@ class LooklyConfirmDialog extends StatelessWidget {
         backgroundColor: context.palette.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
-        child: Padding(
+        // A long question at large text on a small phone scrolls.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.lg, AtlasSpacing.md, AtlasSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -3104,6 +3104,150 @@ class AppLocalizationsEn extends AppLocalizations {
       'This number already has an account, but this Telegram is not linked to it. Please sign in another way.';
 
   @override
+  String get telegramTitle => 'Telegram';
+
+  @override
+  String get telegramLinkIntro => 'Link your Telegram, and the Lookly bot will send you important messages.';
+
+  @override
+  String get telegramLinkSignsIn => 'You will also be able to sign in to your account with it.';
+
+  @override
+  String get telegramLinkGets => 'What you will get';
+
+  @override
+  String get telegramLinkStart => 'Link Telegram';
+
+  @override
+  String get telegramLinkCodeLine => 'The bot sends a 6-digit code that you type in the app.';
+
+  @override
+  String get telegramLinkOff => 'Linking Telegram isn’t available right now.';
+
+  @override
+  String get telegramLinkWarning => 'Never tell anyone the code.';
+
+  @override
+  String get telegramLinkEndedBody =>
+      'The time to link has passed or the code no longer works. Get a new code in Telegram.';
+
+  @override
+  String get telegramLinkInUseTitle => 'This Telegram is taken';
+
+  @override
+  String get telegramLinked => 'Telegram is linked.';
+
+  @override
+  String get telegramLinkedValue => 'Linked';
+
+  @override
+  String telegramLinkedSince(String date) {
+    return 'Linked on $date';
+  }
+
+  @override
+  String get telegramUnlink => 'Unlink';
+
+  @override
+  String get telegramUnlinkTitle => 'Unlink Telegram?';
+
+  @override
+  String get telegramUnlinkBody =>
+      'The bot will stop sending you messages, and this Telegram can no longer sign in to your account. You can link it again later.';
+
+  @override
+  String get telegramUnlinked => 'Telegram is unlinked.';
+
+  @override
+  String get telegramOnlySignIn =>
+      'It can’t be unlinked now: there is no other way in to your account. First link an email or confirm your number with an SMS code.';
+
+  @override
+  String get telegramBlocked =>
+      'The Lookly bot can’t write to you, so no messages come. Open the bot and press “Start”.';
+
+  @override
+  String get telegramOpenBot => 'Open the bot';
+
+  @override
+  String get telegramBotNotOpened => 'Telegram didn’t open. Check that it is on your phone.';
+
+  @override
+  String get telegramNotices => 'Notifications';
+
+  @override
+  String get telegramNoticesOff => 'The bot isn’t sending notifications right now. Your choices are kept.';
+
+  @override
+  String get telegramNoticeNewSignIn => 'New sign-in';
+
+  @override
+  String get telegramNoticeNewSignInLine => 'We tell you at once when someone signs in to your account.';
+
+  @override
+  String get telegramNoticePremium => 'Premium';
+
+  @override
+  String get telegramNoticePremiumLine => 'When a payment is received and when Premium is about to end.';
+
+  @override
+  String get telegramNoticeGarments => 'Clothes analysis';
+
+  @override
+  String get telegramNoticeGarmentsLine => 'When the photos you sent have been analysed.';
+
+  @override
+  String get telegramNoticeMorning => 'Morning outfit';
+
+  @override
+  String get telegramNoticeMorningLine => 'One outfit every morning, right for the weather.';
+
+  @override
+  String get telegramMorningTime => 'Time';
+
+  @override
+  String get telegramMorningTimeTitle => 'When should the outfit come?';
+
+  @override
+  String get telegramMorningTimeZone => 'Tashkent time.';
+
+  @override
+  String get telegramMorningCity => 'City';
+
+  @override
+  String get telegramMorningCityKept => 'The city you choose for the weather is kept on our server.';
+
+  @override
+  String get telegramMorningNeeds =>
+      'Your wardrobe needs a top with a bottom (or a dress) and shoes. Without them no message comes.';
+
+  @override
+  String get phoneChangeUnlinksTelegram =>
+      'Linking a new number unlinks your Telegram. You can link it again afterwards.';
+
+  @override
+  String get emailConfirmTakesTelegram =>
+      'For safety, confirming the email unlinks your Telegram. You can link it again afterwards.';
+
+  @override
+  String get emailConfirmTakesPhoneTelegram =>
+      'For safety, confirming the email takes the phone number and Telegram off the account. You can link them again afterwards.';
+
+  @override
+  String get errorTelegramLinkExpired => 'Linking Telegram has expired or is not valid. Please start again.';
+
+  @override
+  String get errorTelegramAlreadyLinked => 'Another Telegram is linked to your account. Unlink it first.';
+
+  @override
+  String get errorTelegramInUse =>
+      'This Telegram is linked to another Lookly account. Unlink it there, or link another Telegram.';
+
+  @override
+  String get errorTelegramLastSignIn =>
+      'Without Telegram you could not sign in to your account. First link an email or confirm your number with an SMS code.';
+
+  @override
   String get signInConnecting => 'Connecting…';
 
   @override

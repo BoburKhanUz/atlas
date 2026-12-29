@@ -63,7 +63,7 @@ class LooklySettingsRow extends StatelessWidget {
                       ),
                     ),
                     if (value case final value?)
-                      Flexible(
+                      Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(left: AtlasSpacing.xs, right: AtlasSpacing.xxs),
                           child: Text(

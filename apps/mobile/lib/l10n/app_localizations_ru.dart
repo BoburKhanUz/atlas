@@ -3185,6 +3185,150 @@ class AppLocalizationsRu extends AppLocalizations {
       'С этим номером уже есть аккаунт, но этот Telegram к нему не привязан. Войдите другим способом.';
 
   @override
+  String get telegramTitle => 'Telegram';
+
+  @override
+  String get telegramLinkIntro => 'Привяжите Telegram, и бот Lookly будет присылать вам важные сообщения.';
+
+  @override
+  String get telegramLinkSignsIn => 'Через него также можно будет входить в аккаунт.';
+
+  @override
+  String get telegramLinkGets => 'Что будет приходить';
+
+  @override
+  String get telegramLinkStart => 'Привязать Telegram';
+
+  @override
+  String get telegramLinkCodeLine => 'Бот пришлёт 6-значный код, который нужно ввести в приложении.';
+
+  @override
+  String get telegramLinkOff => 'Привязка Telegram сейчас недоступна.';
+
+  @override
+  String get telegramLinkWarning => 'Никому не сообщайте код.';
+
+  @override
+  String get telegramLinkEndedBody =>
+      'Время привязки вышло или код больше не действует. Получите новый код в Telegram.';
+
+  @override
+  String get telegramLinkInUseTitle => 'Этот Telegram занят';
+
+  @override
+  String get telegramLinked => 'Telegram привязан.';
+
+  @override
+  String get telegramLinkedValue => 'Привязан';
+
+  @override
+  String telegramLinkedSince(String date) {
+    return 'Привязан $date';
+  }
+
+  @override
+  String get telegramUnlink => 'Отвязать';
+
+  @override
+  String get telegramUnlinkTitle => 'Отвязать Telegram?';
+
+  @override
+  String get telegramUnlinkBody =>
+      'Бот перестанет присылать вам сообщения, и войти в аккаунт через этот Telegram будет нельзя. Позже его можно привязать снова.';
+
+  @override
+  String get telegramUnlinked => 'Telegram отвязан.';
+
+  @override
+  String get telegramOnlySignIn =>
+      'Сейчас отвязать нельзя: другого способа войти в аккаунт нет. Сначала привяжите эл. почту или подтвердите номер кодом из SMS.';
+
+  @override
+  String get telegramBlocked =>
+      'Бот Lookly не может вам написать, поэтому сообщения не приходят. Откройте бота и нажмите «Start» («Начать»).';
+
+  @override
+  String get telegramOpenBot => 'Открыть бота';
+
+  @override
+  String get telegramBotNotOpened => 'Telegram не открылся. Проверьте, что он есть на телефоне.';
+
+  @override
+  String get telegramNotices => 'Уведомления';
+
+  @override
+  String get telegramNoticesOff => 'Сейчас бот не присылает уведомления. Ваш выбор сохранён.';
+
+  @override
+  String get telegramNoticeNewSignIn => 'Новый вход в аккаунт';
+
+  @override
+  String get telegramNoticeNewSignInLine => 'Сразу сообщим, если кто-то войдёт в ваш аккаунт.';
+
+  @override
+  String get telegramNoticePremium => 'Premium';
+
+  @override
+  String get telegramNoticePremiumLine => 'О полученной оплате и об окончании срока.';
+
+  @override
+  String get telegramNoticeGarments => 'Анализ одежды';
+
+  @override
+  String get telegramNoticeGarmentsLine => 'Когда отправленные вами фото проанализированы.';
+
+  @override
+  String get telegramNoticeMorning => 'Образ на утро';
+
+  @override
+  String get telegramNoticeMorningLine => 'Каждое утро один образ по погоде.';
+
+  @override
+  String get telegramMorningTime => 'Время';
+
+  @override
+  String get telegramMorningTimeTitle => 'Когда присылать образ?';
+
+  @override
+  String get telegramMorningTimeZone => 'По ташкентскому времени.';
+
+  @override
+  String get telegramMorningCity => 'Город';
+
+  @override
+  String get telegramMorningCityKept => 'Выбранный для погоды город хранится на нашем сервере.';
+
+  @override
+  String get telegramMorningNeeds =>
+      'В гардеробе нужны верх и низ (или платье), а также обувь. Без них сообщение не придёт.';
+
+  @override
+  String get phoneChangeUnlinksTelegram =>
+      'При привязке нового номера Telegram будет отвязан. Потом его можно привязать снова.';
+
+  @override
+  String get emailConfirmTakesTelegram =>
+      'Для безопасности при подтверждении эл. почты привязанный Telegram будет отвязан. Потом его можно привязать снова.';
+
+  @override
+  String get emailConfirmTakesPhoneTelegram =>
+      'Для безопасности при подтверждении эл. почты номер телефона и Telegram будут отвязаны от аккаунта. Потом их можно привязать снова.';
+
+  @override
+  String get errorTelegramLinkExpired => 'Время привязки Telegram истекло, или она недействительна. Начните заново.';
+
+  @override
+  String get errorTelegramAlreadyLinked => 'К вашему аккаунту привязан другой Telegram. Сначала отвяжите его.';
+
+  @override
+  String get errorTelegramInUse =>
+      'Этот Telegram привязан к другому аккаунту Lookly. Отвяжите его там или привяжите другой Telegram.';
+
+  @override
+  String get errorTelegramLastSignIn =>
+      'Без Telegram вы не сможете войти в аккаунт. Сначала привяжите эл. почту или подтвердите номер кодом из SMS.';
+
+  @override
   String get signInConnecting => 'Подключение…';
 
   @override

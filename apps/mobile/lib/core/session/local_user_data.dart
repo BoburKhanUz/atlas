@@ -21,6 +21,9 @@ abstract final class LocalUserData {
   /// again only when the choice differs.
   static String languageSyncedKey(String userId) => 'atlas.language.synced.v1.${_safe(userId)}';
 
+  /// The linking of a Telegram account that is under way (the profile).
+  static String telegramLinkKey(String userId) => 'atlas.telegram.link.v1.${_safe(userId)}';
+
   static String _safe(String userId) => userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
 
   static List<String> keysFor(String userId) => [
@@ -29,6 +32,7 @@ abstract final class LocalUserData {
     weatherCityKey(userId),
     reminderKey(userId),
     languageSyncedKey(userId),
+    telegramLinkKey(userId),
   ];
 
   /// Deletes them; a failure is logged (type only) and the rest continue.

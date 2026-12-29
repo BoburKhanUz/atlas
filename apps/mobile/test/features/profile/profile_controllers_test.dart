@@ -494,6 +494,7 @@ void main() {
         p.h.kv.values[CityStore.keyFor(u)] = 'tashkent';
         p.h.kv.values[LocalUserData.reminderKey(u)] = '{"v":1,"enabled":true,"minutes":480,"cardDone":true}';
         p.h.kv.values[LocalUserData.languageSyncedKey(u)] = 'uz';
+        p.h.kv.values[LocalUserData.telegramLinkKey(u)] = '{}';
       }
       p.c.listen(deleteAccountControllerProvider, (_, _) {});
       return (p, p.c.read(deleteAccountControllerProvider.notifier));

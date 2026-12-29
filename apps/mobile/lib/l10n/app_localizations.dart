@@ -5655,6 +5655,270 @@ abstract class AppLocalizations {
   /// **'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.'**
   String get errorTelegramNotLinked;
 
+  /// No description provided for @telegramTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram'**
+  String get telegramTitle;
+
+  /// Profile → Telegram, nothing linked yet.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni ulasangiz, Lookly boti sizga muhim xabarlarni yuboradi.'**
+  String get telegramLinkIntro;
+
+  /// After telegramLinkIntro, while signing in through Telegram is on.
+  ///
+  /// In uz, this message translates to:
+  /// **'Keyin hisobingizga shu Telegram orqali ham kira olasiz.'**
+  String get telegramLinkSignsIn;
+
+  /// Above the list of messages the bot can send, before linking.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nimalar keladi'**
+  String get telegramLinkGets;
+
+  /// No description provided for @telegramLinkStart.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni ulash'**
+  String get telegramLinkStart;
+
+  /// Under the button telegramLinkStart.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bot 6 xonali kod yuboradi, uni ilovaga yozasiz.'**
+  String get telegramLinkCodeLine;
+
+  /// No description provided for @telegramLinkOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni ulash hozir ishlamayapti.'**
+  String get telegramLinkOff;
+
+  /// The third of three steps' warning, above the code boxes.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kodni hech kimga aytmang.'**
+  String get telegramLinkWarning;
+
+  /// The linking expired, was used, or took five wrong codes; the server does not say which.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulash vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.'**
+  String get telegramLinkEndedBody;
+
+  /// The title over errorTelegramInUse.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu Telegram band'**
+  String get telegramLinkInUseTitle;
+
+  /// No description provided for @telegramLinked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram ulandi.'**
+  String get telegramLinked;
+
+  /// A Telegram account is linked to the user's account.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulangan'**
+  String get telegramLinkedValue;
+
+  /// date is dateFull.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date} kuni ulangan'**
+  String telegramLinkedSince(String date);
+
+  /// No description provided for @telegramUnlink.
+  ///
+  /// In uz, this message translates to:
+  /// **'Uzish'**
+  String get telegramUnlink;
+
+  /// No description provided for @telegramUnlinkTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram uzilsinmi?'**
+  String get telegramUnlinkTitle;
+
+  /// No description provided for @telegramUnlinkBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.'**
+  String get telegramUnlinkBody;
+
+  /// No description provided for @telegramUnlinked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram uzildi.'**
+  String get telegramUnlinked;
+
+  /// In place of telegramUnlink; the button under it opens signInMethodsTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir uzib bo‘lmaydi: hisobingizga kirishning boshqa yo‘li yo‘q. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.'**
+  String get telegramOnlySignIn;
+
+  /// The user blocked the bot, or never started one connected since; the server does not say which.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly boti sizga yoza olmayapti, shuning uchun xabarlar kelmaydi. Botni oching va «Start» («Boshlash») tugmasini bosing.'**
+  String get telegramBlocked;
+
+  /// No description provided for @telegramOpenBot.
+  ///
+  /// In uz, this message translates to:
+  /// **'Botni ochish'**
+  String get telegramOpenBot;
+
+  /// No description provided for @telegramBotNotOpened.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram ochilmadi. U telefoningizda borligini tekshiring.'**
+  String get telegramBotNotOpened;
+
+  /// The heading over the switches of what the bot sends.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bildirishnomalar'**
+  String get telegramNotices;
+
+  /// The owner switched every kind off.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir bot bildirishnoma yubormayapti. Tanlovlaringiz saqlanib turadi.'**
+  String get telegramNoticesOff;
+
+  /// No description provided for @telegramNoticeNewSignIn.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobga yangi kirish'**
+  String get telegramNoticeNewSignIn;
+
+  /// No description provided for @telegramNoticeNewSignInLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kimdir hisobingizga kirsa, darhol xabar beramiz.'**
+  String get telegramNoticeNewSignInLine;
+
+  /// No description provided for @telegramNoticePremium.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium'**
+  String get telegramNoticePremium;
+
+  /// No description provided for @telegramNoticePremiumLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'To‘lov qabul qilingani va muddat tugashi haqida.'**
+  String get telegramNoticePremiumLine;
+
+  /// No description provided for @telegramNoticeGarments.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim tahlili'**
+  String get telegramNoticeGarments;
+
+  /// No description provided for @telegramNoticeGarmentsLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuborgan rasmlaringiz tahlil qilib bo‘linganda.'**
+  String get telegramNoticeGarmentsLine;
+
+  /// No description provided for @telegramNoticeMorning.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ertalabki obraz'**
+  String get telegramNoticeMorning;
+
+  /// No description provided for @telegramNoticeMorningLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Har kuni ertalab ob-havoga mos bitta obraz.'**
+  String get telegramNoticeMorningLine;
+
+  /// No description provided for @telegramMorningTime.
+  ///
+  /// In uz, this message translates to:
+  /// **'Vaqti'**
+  String get telegramMorningTime;
+
+  /// No description provided for @telegramMorningTimeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obraz qachon kelsin?'**
+  String get telegramMorningTimeTitle;
+
+  /// No description provided for @telegramMorningTimeZone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Toshkent vaqti bilan.'**
+  String get telegramMorningTimeZone;
+
+  /// No description provided for @telegramMorningCity.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shahar'**
+  String get telegramMorningCity;
+
+  /// Told before and while the morning outfit is on: the city is otherwise kept only on the phone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ob-havo uchun tanlangan shahar serverimizda saqlanadi.'**
+  String get telegramMorningCityKept;
+
+  /// No description provided for @telegramMorningNeeds.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobda ustki va pastki kiyim (yoki ayollar ko‘ylagi) hamda poyabzal bo‘lishi kerak. Bo‘lmasa, xabar kelmaydi.'**
+  String get telegramMorningNeeds;
+
+  /// On the step where a new phone number is typed, while a Telegram account is linked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi raqam ulansa, hozir ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.'**
+  String get phoneChangeUnlinksTelegram;
+
+  /// emailConfirmTakesPhone for an account with a Telegram account and no number.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.'**
+  String get emailConfirmTakesTelegram;
+
+  /// emailConfirmTakesPhone while a Telegram account is linked too.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.'**
+  String get emailConfirmTakesPhoneTelegram;
+
+  /// No description provided for @errorTelegramLinkExpired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.'**
+  String get errorTelegramLinkExpired;
+
+  /// No description provided for @errorTelegramAlreadyLinked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizga boshqa Telegram ulangan. Avval uni uzing.'**
+  String get errorTelegramAlreadyLinked;
+
+  /// No description provided for @errorTelegramInUse.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.'**
+  String get errorTelegramInUse;
+
+  /// No description provided for @errorTelegramLastSignIn.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.'**
+  String get errorTelegramLastSignIn;
+
   /// The first screen while the app asks the server which ways to sign in it has.
   ///
   /// In uz, this message translates to:

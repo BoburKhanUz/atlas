@@ -1709,6 +1709,106 @@
   "errorTelegramSignInExpired": "Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
   "errorTelegramProofRequired": "Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.",
   "errorTelegramNotLinked": "Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.",
+  "telegramTitle": "Telegram",
+  "telegramLinkIntro": "Telegramni ulasangiz, Lookly boti sizga muhim xabarlarni yuboradi.",
+  "@telegramLinkIntro": {
+    "description": "Profile → Telegram, nothing linked yet."
+  },
+  "telegramLinkSignsIn": "Keyin hisobingizga shu Telegram orqali ham kira olasiz.",
+  "@telegramLinkSignsIn": {
+    "description": "After telegramLinkIntro, while signing in through Telegram is on."
+  },
+  "telegramLinkGets": "Nimalar keladi",
+  "@telegramLinkGets": {
+    "description": "Above the list of messages the bot can send, before linking."
+  },
+  "telegramLinkStart": "Telegramni ulash",
+  "telegramLinkCodeLine": "Bot 6 xonali kod yuboradi, uni ilovaga yozasiz.",
+  "@telegramLinkCodeLine": {
+    "description": "Under the button telegramLinkStart."
+  },
+  "telegramLinkOff": "Telegramni ulash hozir ishlamayapti.",
+  "telegramLinkWarning": "Kodni hech kimga aytmang.",
+  "@telegramLinkWarning": {
+    "description": "The third of three steps' warning, above the code boxes."
+  },
+  "telegramLinkEndedBody": "Ulash vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.",
+  "@telegramLinkEndedBody": {
+    "description": "The linking expired, was used, or took five wrong codes; the server does not say which."
+  },
+  "telegramLinkInUseTitle": "Bu Telegram band",
+  "@telegramLinkInUseTitle": {
+    "description": "The title over errorTelegramInUse."
+  },
+  "telegramLinked": "Telegram ulandi.",
+  "telegramLinkedValue": "Ulangan",
+  "@telegramLinkedValue": {
+    "description": "A Telegram account is linked to the user's account."
+  },
+  "telegramLinkedSince": "{date} kuni ulangan",
+  "@telegramLinkedSince": {
+    "description": "date is dateFull.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "telegramUnlink": "Uzish",
+  "telegramUnlinkTitle": "Telegram uzilsinmi?",
+  "telegramUnlinkBody": "Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.",
+  "telegramUnlinked": "Telegram uzildi.",
+  "telegramOnlySignIn": "Hozir uzib bo‘lmaydi: hisobingizga kirishning boshqa yo‘li yo‘q. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
+  "@telegramOnlySignIn": {
+    "description": "In place of telegramUnlink; the button under it opens signInMethodsTitle."
+  },
+  "telegramBlocked": "Lookly boti sizga yoza olmayapti, shuning uchun xabarlar kelmaydi. Botni oching va «Start» («Boshlash») tugmasini bosing.",
+  "@telegramBlocked": {
+    "description": "The user blocked the bot, or never started one connected since; the server does not say which."
+  },
+  "telegramOpenBot": "Botni ochish",
+  "telegramBotNotOpened": "Telegram ochilmadi. U telefoningizda borligini tekshiring.",
+  "telegramNotices": "Bildirishnomalar",
+  "@telegramNotices": {
+    "description": "The heading over the switches of what the bot sends."
+  },
+  "telegramNoticesOff": "Hozir bot bildirishnoma yubormayapti. Tanlovlaringiz saqlanib turadi.",
+  "@telegramNoticesOff": {
+    "description": "The owner switched every kind off."
+  },
+  "telegramNoticeNewSignIn": "Hisobga yangi kirish",
+  "telegramNoticeNewSignInLine": "Kimdir hisobingizga kirsa, darhol xabar beramiz.",
+  "telegramNoticePremium": "Premium",
+  "telegramNoticePremiumLine": "To‘lov qabul qilingani va muddat tugashi haqida.",
+  "telegramNoticeGarments": "Kiyim tahlili",
+  "telegramNoticeGarmentsLine": "Yuborgan rasmlaringiz tahlil qilib bo‘linganda.",
+  "telegramNoticeMorning": "Ertalabki obraz",
+  "telegramNoticeMorningLine": "Har kuni ertalab ob-havoga mos bitta obraz.",
+  "telegramMorningTime": "Vaqti",
+  "telegramMorningTimeTitle": "Obraz qachon kelsin?",
+  "telegramMorningTimeZone": "Toshkent vaqti bilan.",
+  "telegramMorningCity": "Shahar",
+  "telegramMorningCityKept": "Ob-havo uchun tanlangan shahar serverimizda saqlanadi.",
+  "@telegramMorningCityKept": {
+    "description": "Told before and while the morning outfit is on: the city is otherwise kept only on the phone."
+  },
+  "telegramMorningNeeds": "Garderobda ustki va pastki kiyim (yoki ayollar ko‘ylagi) hamda poyabzal bo‘lishi kerak. Bo‘lmasa, xabar kelmaydi.",
+  "phoneChangeUnlinksTelegram": "Yangi raqam ulansa, hozir ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.",
+  "@phoneChangeUnlinksTelegram": {
+    "description": "On the step where a new phone number is typed, while a Telegram account is linked."
+  },
+  "emailConfirmTakesTelegram": "Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.",
+  "@emailConfirmTakesTelegram": {
+    "description": "emailConfirmTakesPhone for an account with a Telegram account and no number."
+  },
+  "emailConfirmTakesPhoneTelegram": "Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.",
+  "@emailConfirmTakesPhoneTelegram": {
+    "description": "emailConfirmTakesPhone while a Telegram account is linked too."
+  },
+  "errorTelegramLinkExpired": "Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
+  "errorTelegramAlreadyLinked": "Hisobingizga boshqa Telegram ulangan. Avval uni uzing.",
+  "errorTelegramInUse": "Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.",
+  "errorTelegramLastSignIn": "Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
   "signInConnecting": "Ulanmoqda…",
   "@signInConnecting": {
     "description": "The first screen while the app asks the server which ways to sign in it has."

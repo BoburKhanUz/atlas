@@ -67,6 +67,10 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('TELEGRAM_SIGN_IN_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
   ('TELEGRAM_PROOF_REQUIRED', 409, ApiErrorKind.conflict, false),
   ('TELEGRAM_NOT_LINKED', 409, ApiErrorKind.conflict, false),
+  ('TELEGRAM_LINK_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
+  ('TELEGRAM_ALREADY_LINKED', 409, ApiErrorKind.conflict, false),
+  ('TELEGRAM_IN_USE', 409, ApiErrorKind.conflict, false),
+  ('TELEGRAM_LAST_SIGN_IN', 409, ApiErrorKind.conflict, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -116,6 +120,28 @@ void main() {
         'TELEGRAM_NOT_LINKED',
         409,
         'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.',
+      ),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.userMessage, text, reason: code);
+    }
+  });
+
+  test('linking Telegram in the profile: the codes read in the server\'s own words (TG3)', () {
+    for (final (code, status, text) in [
+      ('TELEGRAM_LINK_EXPIRED', 400, 'Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.'),
+      ('TELEGRAM_ALREADY_LINKED', 409, 'Hisobingizga boshqa Telegram ulangan. Avval uni uzing.'),
+      (
+        'TELEGRAM_IN_USE',
+        409,
+        'Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.',
+      ),
+      (
+        'TELEGRAM_LAST_SIGN_IN',
+        409,
+        'Telegramni uzsangiz, hisobingizga kira olmay qolasiz. '
+            'Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.',
       ),
     ]) {
       final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;

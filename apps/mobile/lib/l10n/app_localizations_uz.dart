@@ -3010,6 +3010,149 @@ class AppLocalizationsUz extends AppLocalizations {
       'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.';
 
   @override
+  String get telegramTitle => 'Telegram';
+
+  @override
+  String get telegramLinkIntro => 'Telegramni ulasangiz, Lookly boti sizga muhim xabarlarni yuboradi.';
+
+  @override
+  String get telegramLinkSignsIn => 'Keyin hisobingizga shu Telegram orqali ham kira olasiz.';
+
+  @override
+  String get telegramLinkGets => 'Nimalar keladi';
+
+  @override
+  String get telegramLinkStart => 'Telegramni ulash';
+
+  @override
+  String get telegramLinkCodeLine => 'Bot 6 xonali kod yuboradi, uni ilovaga yozasiz.';
+
+  @override
+  String get telegramLinkOff => 'Telegramni ulash hozir ishlamayapti.';
+
+  @override
+  String get telegramLinkWarning => 'Kodni hech kimga aytmang.';
+
+  @override
+  String get telegramLinkEndedBody => 'Ulash vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.';
+
+  @override
+  String get telegramLinkInUseTitle => 'Bu Telegram band';
+
+  @override
+  String get telegramLinked => 'Telegram ulandi.';
+
+  @override
+  String get telegramLinkedValue => 'Ulangan';
+
+  @override
+  String telegramLinkedSince(String date) {
+    return '$date kuni ulangan';
+  }
+
+  @override
+  String get telegramUnlink => 'Uzish';
+
+  @override
+  String get telegramUnlinkTitle => 'Telegram uzilsinmi?';
+
+  @override
+  String get telegramUnlinkBody =>
+      'Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.';
+
+  @override
+  String get telegramUnlinked => 'Telegram uzildi.';
+
+  @override
+  String get telegramOnlySignIn =>
+      'Hozir uzib bo‘lmaydi: hisobingizga kirishning boshqa yo‘li yo‘q. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.';
+
+  @override
+  String get telegramBlocked =>
+      'Lookly boti sizga yoza olmayapti, shuning uchun xabarlar kelmaydi. Botni oching va «Start» («Boshlash») tugmasini bosing.';
+
+  @override
+  String get telegramOpenBot => 'Botni ochish';
+
+  @override
+  String get telegramBotNotOpened => 'Telegram ochilmadi. U telefoningizda borligini tekshiring.';
+
+  @override
+  String get telegramNotices => 'Bildirishnomalar';
+
+  @override
+  String get telegramNoticesOff => 'Hozir bot bildirishnoma yubormayapti. Tanlovlaringiz saqlanib turadi.';
+
+  @override
+  String get telegramNoticeNewSignIn => 'Hisobga yangi kirish';
+
+  @override
+  String get telegramNoticeNewSignInLine => 'Kimdir hisobingizga kirsa, darhol xabar beramiz.';
+
+  @override
+  String get telegramNoticePremium => 'Premium';
+
+  @override
+  String get telegramNoticePremiumLine => 'To‘lov qabul qilingani va muddat tugashi haqida.';
+
+  @override
+  String get telegramNoticeGarments => 'Kiyim tahlili';
+
+  @override
+  String get telegramNoticeGarmentsLine => 'Yuborgan rasmlaringiz tahlil qilib bo‘linganda.';
+
+  @override
+  String get telegramNoticeMorning => 'Ertalabki obraz';
+
+  @override
+  String get telegramNoticeMorningLine => 'Har kuni ertalab ob-havoga mos bitta obraz.';
+
+  @override
+  String get telegramMorningTime => 'Vaqti';
+
+  @override
+  String get telegramMorningTimeTitle => 'Obraz qachon kelsin?';
+
+  @override
+  String get telegramMorningTimeZone => 'Toshkent vaqti bilan.';
+
+  @override
+  String get telegramMorningCity => 'Shahar';
+
+  @override
+  String get telegramMorningCityKept => 'Ob-havo uchun tanlangan shahar serverimizda saqlanadi.';
+
+  @override
+  String get telegramMorningNeeds =>
+      'Garderobda ustki va pastki kiyim (yoki ayollar ko‘ylagi) hamda poyabzal bo‘lishi kerak. Bo‘lmasa, xabar kelmaydi.';
+
+  @override
+  String get phoneChangeUnlinksTelegram =>
+      'Yangi raqam ulansa, hozir ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
+  String get emailConfirmTakesTelegram =>
+      'Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
+  String get emailConfirmTakesPhoneTelegram =>
+      'Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.';
+
+  @override
+  String get errorTelegramLinkExpired => 'Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.';
+
+  @override
+  String get errorTelegramAlreadyLinked => 'Hisobingizga boshqa Telegram ulangan. Avval uni uzing.';
+
+  @override
+  String get errorTelegramInUse =>
+      'Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.';
+
+  @override
+  String get errorTelegramLastSignIn =>
+      'Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.';
+
+  @override
   String get signInConnecting => 'Ulanmoqda…';
 
   @override
