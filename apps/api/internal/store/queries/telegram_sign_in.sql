@@ -103,19 +103,21 @@ SELECT id, email, phone, name, "blockedAt" FROM "User" WHERE id = $1 FOR SHARE;
 -- The Telegram account linked to a user. The caller holds the user's row.
 SELECT "telegramId" FROM "TelegramAccount" WHERE "userId" = $1;
 
--- name: UnlinkTelegram :exec
--- The caller holds the user's row.
-DELETE FROM "TelegramAccount" WHERE "userId" = $1;
+-- name: UnlinkTelegram :many
+-- The caller holds the user's row, and tells the Telegram account
+-- (accounts.tellUnlinked), as with the two queries below.
+DELETE FROM "TelegramAccount" WHERE "userId" = $1 RETURNING *;
 
 -- name: LinkTelegram :exec
 -- The caller holds the user's row, and removed its earlier link.
 INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (sqlc.arg(telegram_id), sqlc.arg(user_id));
 
--- name: UnlinkTelegramOfOtherPhone :exec
+-- name: UnlinkTelegramOfOtherPhone :many
 -- Before the user's number becomes phone: a link rests on the number it was
 -- made with. The same number keeps it. The caller holds the user's row.
 DELETE FROM "TelegramAccount" t USING "User" u
- WHERE t."userId" = sqlc.arg(user_id) AND u.id = t."userId" AND u.phone IS DISTINCT FROM sqlc.arg(phone)::text;
+ WHERE t."userId" = sqlc.arg(user_id) AND u.id = t."userId" AND u.phone IS DISTINCT FROM sqlc.arg(phone)::text
+RETURNING t.*;
 
 -- name: CountTelegramAccounts :one
 SELECT count(*) FROM "TelegramAccount";
@@ -126,9 +128,10 @@ SELECT count(*) FROM "TelegramAccount";
 UPDATE "TelegramBot" SET "webhookWorks" = sqlc.arg(works)
  WHERE id = 1 AND "botId" = sqlc.arg(bot_id) AND "connectedAt" = sqlc.arg(connected_at) AND "webhookWorks" <> sqlc.arg(works);
 
--- name: UnlinkTelegramNotByNumber :exec
+-- name: UnlinkTelegramNotByNumber :many
 -- Removes a link that does not stand on the account's number: one made in
 -- the profile, or of an account without a number. The caller holds the
 -- user's row.
 DELETE FROM "TelegramAccount" t USING "User" u
- WHERE t."userId" = sqlc.arg(user_id) AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL);
+ WHERE t."userId" = sqlc.arg(user_id) AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL)
+RETURNING t.*;

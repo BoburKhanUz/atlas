@@ -17,7 +17,9 @@
 --
 -- "TelegramNotice" is a message the bot is to send, or sent. "key" names
 -- what it is about and is unique for its user, so one thing is told once.
--- "data" holds dates and counts, never a text, a name or a number. The
+-- "data" holds dates and counts, never a text, a name or a number.
+-- "telegramId" is whom it goes to when that is no longer to be read from the
+-- link: a Telegram account that lost it. It is cleared when the message is over. The
 -- states: waiting, sending (Telegram may have it already, so it is never
 -- sent again), then sent, dropped (not wanted, or too late) or unsure (its
 -- answer never came).
@@ -73,6 +75,7 @@ CREATE TABLE public."TelegramNotice" (
     kind text NOT NULL,
     key text NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "telegramId" bigint,
     state text DEFAULT 'waiting' NOT NULL,
     tries integer DEFAULT 0 NOT NULL,
     "createdAt" timestamp(3) without time zone DEFAULT atlas_now() NOT NULL,
@@ -80,9 +83,10 @@ CREATE TABLE public."TelegramNotice" (
     "expiresAt" timestamp(3) without time zone NOT NULL,
     "endedAt" timestamp(3) without time zone,
     CONSTRAINT "TelegramNotice_pkey" PRIMARY KEY (id),
-    CONSTRAINT "TelegramNotice_kind_check" CHECK (kind IN ('linked', 'sign_in', 'payment', 'premium_end', 'morning', 'analysis')),
+    CONSTRAINT "TelegramNotice_kind_check" CHECK (kind IN ('linked', 'unlinked', 'sign_in', 'payment', 'premium_end', 'morning', 'analysis')),
     CONSTRAINT "TelegramNotice_state_check" CHECK (state IN ('waiting', 'sending', 'sent', 'dropped', 'unsure')
         AND ("endedAt" IS NULL) = (state IN ('waiting', 'sending'))),
+    CONSTRAINT "TelegramNotice_telegramId_check" CHECK ("telegramId" IS NULL OR "endedAt" IS NULL),
     CONSTRAINT "TelegramNotice_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX "TelegramNotice_userId_key_key" ON public."TelegramNotice" USING btree ("userId", key);

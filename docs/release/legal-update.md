@@ -28,7 +28,8 @@ lawyer the facts below and ask for the new wording; do not write it yourself.
   a payment and the end of Premium, unless they switch them off; photos analysed and the morning outfit
   only when they switch them on. The morning outfit names their garments, the city they chose and its
   weather. The city is stored on the server only while the morning outfit is on. That a message was
-  due, its kind, time and counts, not its text, is kept for a week after it is over.
+  due, its kind, time and counts, not its text, is kept for a week after it is over. A Telegram account that loses its link gets one last word
+  about it, for which its id is kept an hour at most.
 - **The mail service.** What the policy says it gets: the e-mail address together with a
   one-time code (to sign in, link the address, register or reset a password), not only a reset
   link.

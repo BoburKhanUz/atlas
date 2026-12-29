@@ -274,7 +274,7 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 
 		if reset {
 			// Whoever tried the demo account may have linked their Telegram.
-			if err := q.UnlinkTelegram(ctx, id); err != nil {
+			if _, err := q.UnlinkTelegram(ctx, id); err != nil {
 				return fmt.Errorf("remove the Telegram account: %w", err)
 			}
 		}

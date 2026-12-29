@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const addLinkedNotice = `-- name: AddLinkedNotice :exec
@@ -29,15 +30,34 @@ func (q *Queries) AddLinkedNotice(ctx context.Context, arg AddLinkedNoticeParams
 	return err
 }
 
+const addUnlinkedNotice = `-- name: AddUnlinkedNotice :exec
+INSERT INTO "TelegramNotice" ("userId", kind, key, "telegramId", "expiresAt")
+VALUES ($1, 'unlinked', 'unlinked:' || (extract(epoch FROM $2::timestamp) * 1000)::bigint,
+        $3::bigint, atlas_now() + interval '1 hour')
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+type AddUnlinkedNoticeParams struct {
+	UserID     string
+	LinkedAt   time.Time
+	TelegramID int64
+}
+
+// A word to the Telegram account that just lost the link made at linked_at.
+func (q *Queries) AddUnlinkedNotice(ctx context.Context, arg AddUnlinkedNoticeParams) error {
+	_, err := q.db.Exec(ctx, addUnlinkedNotice, arg.UserID, arg.LinkedAt, arg.TelegramID)
+	return err
+}
+
 const claimTelegramNotice = `-- name: ClaimTelegramNotice :one
 UPDATE "TelegramNotice" n SET state = 'sending', tries = n.tries + 1, "dueAt" = atlas_now()
-  FROM "TelegramAccount" t, "User" u
- WHERE n.id = $1 AND n.state = 'waiting' AND n."expiresAt" > atlas_now()
-   AND t."userId" = n."userId" AND u.id = n."userId"
-   AND t."linkedAt" <= n."createdAt" AND t."blockedAt" IS NULL AND u."blockedAt" IS NULL
-   AND CASE n.kind WHEN 'linked' THEN true WHEN 'sign_in' THEN t."newSignIn" WHEN 'morning' THEN t."morningOutfit"
-            WHEN 'analysis' THEN t."garmentAnalysis" ELSE t.premium END
-RETURNING t."telegramId", n.tries
+  FROM "User" u LEFT JOIN "TelegramAccount" t ON t."userId" = u.id
+ WHERE n.id = $1 AND n.state = 'waiting' AND n."expiresAt" > atlas_now() AND u.id = n."userId" AND u."blockedAt" IS NULL
+   AND CASE WHEN n."telegramId" IS NOT NULL
+       THEN NOT EXISTS (SELECT 1 FROM "TelegramAccount" o WHERE o."telegramId" = n."telegramId" AND (n.kind = 'unlinked' OR o."blockedAt" IS NOT NULL))
+       ELSE t."linkedAt" <= n."createdAt" AND t."blockedAt" IS NULL AND CASE n.kind WHEN 'linked' THEN true WHEN 'sign_in' THEN t."newSignIn" WHEN 'morning' THEN t."morningOutfit"
+            WHEN 'analysis' THEN t."garmentAnalysis" ELSE t.premium END END
+RETURNING coalesce(n."telegramId", t."telegramId")::bigint AS "telegramId", n.tries
 `
 
 type ClaimTelegramNoticeRow struct {
@@ -46,7 +66,9 @@ type ClaimTelegramNoticeRow struct {
 }
 
 // The last look before Telegram is asked, which is told whom to send to: no
-// row when the message is not to be sent any more. "dueAt" is then since when
+// row when the message is not to be sent any more. One that names its
+// Telegram account asks nothing of the link, but that it did not block the
+// bot; a Telegram account that is linked again is not told that it is not. "dueAt" is then since when
 // it is being sent.
 func (q *Queries) ClaimTelegramNotice(ctx context.Context, id int64) (ClaimTelegramNoticeRow, error) {
 	row := q.db.QueryRow(ctx, claimTelegramNotice, id)
@@ -158,13 +180,16 @@ func (q *Queries) CollectPremiumEndNotices(ctx context.Context) (int64, error) {
 const collectSignInNotices = `-- name: CollectSignInNotices :execrows
 INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), f."createdAt" + interval '1 hour'
-  FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId"
+  FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId" JOIN "User" u ON u.id = f."userId"
  WHERE f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > t."linkedAt" AND t."newSignIn"
+   FOR KEY SHARE OF u SKIP LOCKED
 ON CONFLICT ("userId", key) DO NOTHING
 `
 
 // The sessions that began after the link was made: the one the link was
-// made with is not news.
+// made with is not news. An account that is being changed is left for the
+// next minute: the change may write the same messages (KeepSignInNotices),
+// and the two would wait for each other.
 func (q *Queries) CollectSignInNotices(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, collectSignInNotices)
 	if err != nil {
@@ -174,7 +199,7 @@ func (q *Queries) CollectSignInNotices(ctx context.Context) (int64, error) {
 }
 
 const dropTelegramNotice = `-- name: DropTelegramNotice :exec
-UPDATE "TelegramNotice" SET state = 'dropped', "endedAt" = atlas_now() WHERE id = $1 AND state = 'waiting'
+UPDATE "TelegramNotice" SET state = 'dropped', "endedAt" = atlas_now(), "telegramId" = NULL WHERE id = $1 AND state = 'waiting'
 `
 
 func (q *Queries) DropTelegramNotice(ctx context.Context, id int64) error {
@@ -186,7 +211,7 @@ const dueTelegramNotices = `-- name: DueTelegramNotices :many
 SELECT n.id FROM "TelegramNotice" n
  WHERE n.state = 'waiting' AND n."dueAt" <= atlas_now() AND n."expiresAt" > atlas_now()
    AND (n.kind <> 'premium_end' OR extract(hour FROM atlas_now() + interval '5 hours') BETWEEN 9 AND 20)
- ORDER BY array_position(ARRAY['linked', 'sign_in', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
+ ORDER BY array_position(ARRAY['linked', 'sign_in', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
  LIMIT $1
 `
 
@@ -213,7 +238,7 @@ func (q *Queries) DueTelegramNotices(ctx context.Context, rowLimit int32) ([]int
 }
 
 const endTelegramNotices = `-- name: EndTelegramNotices :execrows
-UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now()
+UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now(), "telegramId" = NULL
  WHERE (state = 'waiting' AND "expiresAt" <= atlas_now()) OR (state = 'sending' AND "dueAt" <= atlas_now() - interval '2 minutes')
 `
 
@@ -228,7 +253,7 @@ func (q *Queries) EndTelegramNotices(ctx context.Context) (int64, error) {
 }
 
 const finishTelegramNotice = `-- name: FinishTelegramNotice :exec
-UPDATE "TelegramNotice" SET state = $1, "endedAt" = atlas_now() WHERE id = $2 AND state = 'sending'
+UPDATE "TelegramNotice" SET state = $1, "endedAt" = atlas_now(), "telegramId" = NULL WHERE id = $2 AND state = 'sending'
 `
 
 type FinishTelegramNoticeParams struct {
@@ -253,6 +278,29 @@ type HoldTelegramNoticesParams struct {
 
 func (q *Queries) HoldTelegramNotices(ctx context.Context, arg HoldTelegramNoticesParams) error {
 	_, err := q.db.Exec(ctx, holdTelegramNotices, arg.Seconds, arg.BotID)
+	return err
+}
+
+const keepSignInNotices = `-- name: KeepSignInNotices :exec
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "telegramId", "expiresAt")
+SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), $1::bigint, f."createdAt" + interval '1 hour'
+  FROM "SessionFamily" f
+ WHERE f."userId" = $2::text AND f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > $3::timestamp
+ON CONFLICT ("userId", key) DO UPDATE SET "telegramId" = EXCLUDED."telegramId"
+ WHERE "TelegramNotice".state = 'waiting' AND "TelegramNotice"."telegramId" IS NULL
+`
+
+type KeepSignInNoticesParams struct {
+	TelegramID int64
+	UserID     string
+	LinkedAt   time.Time
+}
+
+// The sign-ins the Telegram account was not told of yet go to it whatever
+// becomes of its link and of its switch: who signed in may be who changes
+// them. The caller holds the user's row.
+func (q *Queries) KeepSignInNotices(ctx context.Context, arg KeepSignInNoticesParams) error {
+	_, err := q.db.Exec(ctx, keepSignInNotices, arg.TelegramID, arg.UserID, arg.LinkedAt)
 	return err
 }
 
@@ -296,9 +344,9 @@ func (q *Queries) TelegramMayBeSent(ctx context.Context) (bool, error) {
 const telegramNoticeToSend = `-- name: TelegramNoticeToSend :one
 SELECT n."userId", n.kind, n.data, coalesce(p.language, 'uz')::text AS language, t."morningCity"
   FROM "TelegramNotice" n
-  JOIN "TelegramAccount" t ON t."userId" = n."userId"
+  LEFT JOIN "TelegramAccount" t ON t."userId" = n."userId"
   LEFT JOIN "UserPreferences" p ON p."userId" = n."userId"
- WHERE n.id = $1 AND n.state = 'waiting'
+ WHERE n.id = $1 AND n.state = 'waiting' AND (n."telegramId" IS NOT NULL OR t."userId" IS NOT NULL)
 `
 
 type TelegramNoticeToSendRow struct {

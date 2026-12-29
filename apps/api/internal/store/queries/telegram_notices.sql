@@ -7,6 +7,24 @@
 INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt")
 VALUES (sqlc.arg(user_id), 'linked', sqlc.arg(key), atlas_now() + interval '1 hour');
 
+-- name: AddUnlinkedNotice :exec
+-- A word to the Telegram account that just lost the link made at linked_at.
+INSERT INTO "TelegramNotice" ("userId", kind, key, "telegramId", "expiresAt")
+VALUES (sqlc.arg(user_id), 'unlinked', 'unlinked:' || (extract(epoch FROM sqlc.arg(linked_at)::timestamp) * 1000)::bigint,
+        sqlc.arg(telegram_id)::bigint, atlas_now() + interval '1 hour')
+ON CONFLICT ("userId", key) DO NOTHING;
+
+-- name: KeepSignInNotices :exec
+-- The sign-ins the Telegram account was not told of yet go to it whatever
+-- becomes of its link and of its switch: who signed in may be who changes
+-- them. The caller holds the user's row.
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "telegramId", "expiresAt")
+SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), sqlc.arg(telegram_id)::bigint, f."createdAt" + interval '1 hour'
+  FROM "SessionFamily" f
+ WHERE f."userId" = sqlc.arg(user_id)::text AND f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > sqlc.arg(linked_at)::timestamp
+ON CONFLICT ("userId", key) DO UPDATE SET "telegramId" = EXCLUDED."telegramId"
+ WHERE "TelegramNotice".state = 'waiting' AND "TelegramNotice"."telegramId" IS NULL;
+
 -- name: TryTelegramNoticesLock :one
 -- One run at a time in the whole system, so the pace is one. The session's
 -- lock: the caller keeps the connection, and lets go with the next query.
@@ -18,16 +36,19 @@ SELECT pg_advisory_unlock(hashtextextended('lookly:telegram-notices', 0));
 -- name: EndTelegramNotices :execrows
 -- What came too late is dropped. A message whose worker went away while it
 -- was sent may have arrived: it is not sent again.
-UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now()
+UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now(), "telegramId" = NULL
  WHERE (state = 'waiting' AND "expiresAt" <= atlas_now()) OR (state = 'sending' AND "dueAt" <= atlas_now() - interval '2 minutes');
 
 -- name: CollectSignInNotices :execrows
 -- The sessions that began after the link was made: the one the link was
--- made with is not news.
+-- made with is not news. An account that is being changed is left for the
+-- next minute: the change may write the same messages (KeepSignInNotices),
+-- and the two would wait for each other.
 INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), f."createdAt" + interval '1 hour'
-  FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId"
+  FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId" JOIN "User" u ON u.id = f."userId"
  WHERE f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > t."linkedAt" AND t."newSignIn"
+   FOR KEY SHARE OF u SKIP LOCKED
 ON CONFLICT ("userId", key) DO NOTHING;
 
 -- name: CollectPaymentNotices :execrows
@@ -100,35 +121,37 @@ ON CONFLICT ("userId", key) DO NOTHING;
 SELECT n.id FROM "TelegramNotice" n
  WHERE n.state = 'waiting' AND n."dueAt" <= atlas_now() AND n."expiresAt" > atlas_now()
    AND (n.kind <> 'premium_end' OR extract(hour FROM atlas_now() + interval '5 hours') BETWEEN 9 AND 20)
- ORDER BY array_position(ARRAY['linked', 'sign_in', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
+ ORDER BY array_position(ARRAY['linked', 'sign_in', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
  LIMIT sqlc.arg(row_limit);
 
 -- name: TelegramNoticeToSend :one
 SELECT n."userId", n.kind, n.data, coalesce(p.language, 'uz')::text AS language, t."morningCity"
   FROM "TelegramNotice" n
-  JOIN "TelegramAccount" t ON t."userId" = n."userId"
+  LEFT JOIN "TelegramAccount" t ON t."userId" = n."userId"
   LEFT JOIN "UserPreferences" p ON p."userId" = n."userId"
- WHERE n.id = $1 AND n.state = 'waiting';
+ WHERE n.id = $1 AND n.state = 'waiting' AND (n."telegramId" IS NOT NULL OR t."userId" IS NOT NULL);
 
 -- name: ClaimTelegramNotice :one
 -- The last look before Telegram is asked, which is told whom to send to: no
--- row when the message is not to be sent any more. "dueAt" is then since when
+-- row when the message is not to be sent any more. One that names its
+-- Telegram account asks nothing of the link, but that it did not block the
+-- bot; a Telegram account that is linked again is not told that it is not. "dueAt" is then since when
 -- it is being sent.
 UPDATE "TelegramNotice" n SET state = 'sending', tries = n.tries + 1, "dueAt" = atlas_now()
-  FROM "TelegramAccount" t, "User" u
- WHERE n.id = $1 AND n.state = 'waiting' AND n."expiresAt" > atlas_now()
-   AND t."userId" = n."userId" AND u.id = n."userId"
-   AND t."linkedAt" <= n."createdAt" AND t."blockedAt" IS NULL AND u."blockedAt" IS NULL
-   AND CASE n.kind WHEN 'linked' THEN true WHEN 'sign_in' THEN t."newSignIn" WHEN 'morning' THEN t."morningOutfit"
-            WHEN 'analysis' THEN t."garmentAnalysis" ELSE t.premium END
-RETURNING t."telegramId", n.tries;
+  FROM "User" u LEFT JOIN "TelegramAccount" t ON t."userId" = u.id
+ WHERE n.id = $1 AND n.state = 'waiting' AND n."expiresAt" > atlas_now() AND u.id = n."userId" AND u."blockedAt" IS NULL
+   AND CASE WHEN n."telegramId" IS NOT NULL
+       THEN NOT EXISTS (SELECT 1 FROM "TelegramAccount" o WHERE o."telegramId" = n."telegramId" AND (n.kind = 'unlinked' OR o."blockedAt" IS NOT NULL))
+       ELSE t."linkedAt" <= n."createdAt" AND t."blockedAt" IS NULL AND CASE n.kind WHEN 'linked' THEN true WHEN 'sign_in' THEN t."newSignIn" WHEN 'morning' THEN t."morningOutfit"
+            WHEN 'analysis' THEN t."garmentAnalysis" ELSE t.premium END END
+RETURNING coalesce(n."telegramId", t."telegramId")::bigint AS "telegramId", n.tries;
 
 -- name: DropTelegramNotice :exec
-UPDATE "TelegramNotice" SET state = 'dropped', "endedAt" = atlas_now() WHERE id = $1 AND state = 'waiting';
+UPDATE "TelegramNotice" SET state = 'dropped', "endedAt" = atlas_now(), "telegramId" = NULL WHERE id = $1 AND state = 'waiting';
 
 -- name: FinishTelegramNotice :exec
 -- How the sending ended: sent, dropped or unsure.
-UPDATE "TelegramNotice" SET state = sqlc.arg(state), "endedAt" = atlas_now() WHERE id = sqlc.arg(id) AND state = 'sending';
+UPDATE "TelegramNotice" SET state = sqlc.arg(state), "endedAt" = atlas_now(), "telegramId" = NULL WHERE id = sqlc.arg(id) AND state = 'sending';
 
 -- name: ReturnTelegramNotice :exec
 -- Telegram surely did not take it: it waits again.

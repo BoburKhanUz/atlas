@@ -484,17 +484,18 @@ type TelegramLink struct {
 }
 
 type TelegramNotice struct {
-	ID        int64
-	UserId    string
-	Kind      string
-	Key       string
-	Data      []byte
-	State     string
-	Tries     int32
-	CreatedAt time.Time
-	DueAt     time.Time
-	ExpiresAt time.Time
-	EndedAt   *time.Time
+	ID         int64
+	UserId     string
+	Kind       string
+	Key        string
+	Data       []byte
+	TelegramId *int64
+	State      string
+	Tries      int32
+	CreatedAt  time.Time
+	DueAt      time.Time
+	ExpiresAt  time.Time
+	EndedAt    *time.Time
 }
 
 type TelegramSignIn struct {

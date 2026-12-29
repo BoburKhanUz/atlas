@@ -315,8 +315,8 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep st
 	if keepNumber {
 		unlink = q.UnlinkTelegramNotByNumber
 	}
-	if err := unlink(ctx, userID); err != nil {
-		return 0, fmt.Errorf("remove the Telegram account: %w", err)
+	if err := tellUnlinked(ctx, q)(unlink(ctx, userID)); err != nil {
+		return 0, err
 	}
 	return families, startOver(ctx, q, userID, t)
 }

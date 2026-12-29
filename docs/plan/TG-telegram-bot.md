@@ -452,7 +452,16 @@ the owner's switch is on, or a **confirmed** e-mail address while the server sen
 count: the bot took it from a Telegram account, which can outlive the number. An old password does not
 either: the app has no screen for it. The refusal holds while Telegram sign-in is off as well, or the
 account could be lost the day it is turned on again. Unlinking removes the settings, the attempt
-under way and the messages not sent. Sessions stay. It works whatever the switches say.
+under way and the messages not sent, but the two below. Sessions stay. It works whatever the switches say.
+
+**The Telegram that loses the link is told**, by whatever removes it: here, a new password, another
+number, another Telegram account after an SMS proof. One last message says that it is no longer linked
+and what to do if that was not its owner. The sign-ins it was not told of yet go to it too, and also
+when only `newSignIn` is switched off: whoever got in could else silence the warning by unlinking. For
+that, and only until the message is over (an hour at most), the notice keeps the Telegram id. Not told:
+a Telegram that blocked the bot or is linked again by then, a deleted account (nothing is left of it), a
+blocked one, and one held at the consent step. So the first proof of a number or an address, which asks
+for the consent and the birth date again, tells nothing: the hold comes first.
 
 **Blocking the bot** marks the link (`"blockedAt"`): by Telegram's news of it, or by the 403 of a
 message. Nothing more is sent. Unblocking, `/start` or any message to the bot clears the mark; what came
@@ -467,6 +476,7 @@ up meanwhile is not sent later.
 | | | Premium ends within three days and does not renew itself (trial included), said between 09:00 and 21:00 | 1 day, or its end |
 | `morningOutfit` | off | the chosen time, 05:00 to 12:00 in half hours, 08:00 at first, Asia/Tashkent | 90 minutes |
 | `garmentAnalysis` | off | the photos sent are all analysed: one message for all of them, with how many became garments and how many did not | 1 hour |
+| unlinked | always | the Telegram account lost the link (see "Unlinking") | 1 hour |
 | linked | always | the link was made in the profile (whatever the kinds' switches say): a word to the Telegram account itself | 1 hour |
 
 **How.** One job, `telegram_notices`, every minute, on a queue of its own with one worker:
@@ -476,7 +486,7 @@ up meanwhile is not sent later.
    Each notice has a key (`sign-in:<family>`, `payment:<event>`, `premium-end:<time>`,
    `morning:<date>`) unique for its user, so collecting twice, by two workers too, makes one.
 2. **Sends** them, at most 25 a second. Before each, everything is asked again: the link stands and
-   is as old as the notice, the bot is not blocked, the owner's switch and the user's are on, the
+   is as old as the notice (or it is one of the last messages of "Unlinking"), the bot is not blocked, the owner's switch and the user's are on, the
    account is not blocked and not held at the consent step (which holds everyone without an adult's
    birth date, so the age pause too). Otherwise it is dropped.
 
@@ -519,8 +529,8 @@ address, a number, a photo, a device's name (whoever signs in writes it) or a wo
 - `TelegramAccount`: `"blockedAt"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
   `"morningOutfit"`, `"morningMinute"`, `"morningCity"`.
 - `TelegramLink`: the attempts to link, one per user; gone when over, or by the hourly cleanup.
-- `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text and no
-  Telegram id. Deleted a week after it is over.
+- `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text. The
+  Telegram id only of one that lost its link, until the message is over. Deleted a week after that.
 - `TelegramBot."sendAfter"`.
 - `SubscriptionEvent`: `paid` and `charge`; an index on `at`, and one on `SessionFamily."createdAt"`.
 

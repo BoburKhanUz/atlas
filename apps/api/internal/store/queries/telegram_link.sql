@@ -50,8 +50,11 @@ DELETE FROM "TelegramLink" WHERE "userId" = $1;
 -- The caller holds the user's row, which has no link.
 INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES (sqlc.arg(telegram_id), sqlc.arg(user_id), false);
 
--- name: SetTelegramNotifications :execrows
--- 0 rows: no Telegram account is linked.
+-- name: LinkedTelegram :one
+-- The user's link. The caller holds the user's row.
+SELECT * FROM "TelegramAccount" WHERE "userId" = $1;
+
+-- name: SetTelegramNotifications :exec
 UPDATE "TelegramAccount" SET "newSignIn" = sqlc.arg(new_sign_in), premium = sqlc.arg(premium), "garmentAnalysis" = sqlc.arg(garment_analysis),
        "morningOutfit" = sqlc.arg(morning_outfit), "morningMinute" = sqlc.arg(morning_minute), "morningCity" = sqlc.narg(morning_city)
  WHERE "userId" = sqlc.arg(user_id);

@@ -56,6 +56,30 @@ func (q *Queries) LinkTelegramInProfile(ctx context.Context, arg LinkTelegramInP
 	return err
 }
 
+const linkedTelegram = `-- name: LinkedTelegram :one
+SELECT "telegramId", "userId", "linkedAt", "blockedAt", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity" FROM "TelegramAccount" WHERE "userId" = $1
+`
+
+// The user's link. The caller holds the user's row.
+func (q *Queries) LinkedTelegram(ctx context.Context, userid string) (TelegramAccount, error) {
+	row := q.db.QueryRow(ctx, linkedTelegram, userid)
+	var i TelegramAccount
+	err := row.Scan(
+		&i.TelegramId,
+		&i.UserId,
+		&i.LinkedAt,
+		&i.BlockedAt,
+		&i.ByNumber,
+		&i.NewSignIn,
+		&i.Premium,
+		&i.GarmentAnalysis,
+		&i.MorningOutfit,
+		&i.MorningMinute,
+		&i.MorningCity,
+	)
+	return i, err
+}
+
 const lockTelegramLinkOfUser = `-- name: LockTelegramLinkOfUser :one
 SELECT id, "familyId", "telegramId", attempts, (coalesce("codeExpiresAt", "openUntil") <= atlas_now())::boolean AS expired
   FROM "TelegramLink" WHERE "userId" = $1 FOR UPDATE
@@ -165,7 +189,7 @@ func (q *Queries) PutTelegramLink(ctx context.Context, arg PutTelegramLinkParams
 	return err
 }
 
-const setTelegramNotifications = `-- name: SetTelegramNotifications :execrows
+const setTelegramNotifications = `-- name: SetTelegramNotifications :exec
 UPDATE "TelegramAccount" SET "newSignIn" = $1, premium = $2, "garmentAnalysis" = $3,
        "morningOutfit" = $4, "morningMinute" = $5, "morningCity" = $6
  WHERE "userId" = $7
@@ -181,9 +205,8 @@ type SetTelegramNotificationsParams struct {
 	UserID          string
 }
 
-// 0 rows: no Telegram account is linked.
-func (q *Queries) SetTelegramNotifications(ctx context.Context, arg SetTelegramNotificationsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTelegramNotifications,
+func (q *Queries) SetTelegramNotifications(ctx context.Context, arg SetTelegramNotificationsParams) error {
+	_, err := q.db.Exec(ctx, setTelegramNotifications,
 		arg.NewSignIn,
 		arg.Premium,
 		arg.GarmentAnalysis,
@@ -192,10 +215,7 @@ func (q *Queries) SetTelegramNotifications(ctx context.Context, arg SetTelegramN
 		arg.MorningCity,
 		arg.UserID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return err
 }
 
 const telegramLinkMessage = `-- name: TelegramLinkMessage :one

@@ -434,8 +434,8 @@ func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, t time.Time, row 
 		return telegramSignIn{}, err
 	}
 	out.replaced = true
-	if err := q.UnlinkTelegram(ctx, userID); err != nil {
-		return telegramSignIn{}, fmt.Errorf("remove the earlier Telegram account: %w", err)
+	if err := tellUnlinked(ctx, q)(q.UnlinkTelegram(ctx, userID)); err != nil {
+		return telegramSignIn{}, err
 	}
 	return out.link(ctx, q, row)
 }
