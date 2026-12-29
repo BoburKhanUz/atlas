@@ -92,6 +92,11 @@ const (
 	// profile (AU): whoever was signed in before may not have been them. A
 	// confirmation in the profile keeps the session that made it.
 	ReasonEmailConfirmed = "email_confirmed"
+	// ReasonPhoneProven: whoever has the account's number proved it by SMS
+	// at a sign-in, for the first time, or to put their Telegram account in
+	// the place of another (TG2): whoever was signed in before may not have
+	// been them.
+	ReasonPhoneProven = "phone_proven"
 )
 
 // User is the account a session belongs to. An account made by phone

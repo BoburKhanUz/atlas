@@ -63,7 +63,23 @@ DELETE FROM "PhoneCode" WHERE "id" = $1;
 DELETE FROM "PhoneCode" WHERE "id" = sqlc.arg(id) AND "codeHash" = sqlc.arg(code_hash);
 
 -- name: UserByPhone :one
-SELECT "id", "email", "phone", "name", "blockedAt" FROM "User" WHERE "phone" = sqlc.arg(phone)::text;
+-- The number's account, for whoever proved the number. No lock: it only
+-- tells which locks the sign-in takes next.
+SELECT "id", "email", "phone", "name", "blockedAt", "phoneProven" FROM "User" WHERE "phone" = sqlc.arg(phone)::text;
+
+-- name: LockNumberUser :one
+-- The account of a number just proven by SMS, after its session families.
+-- FOR UPDATE, as LockEmailUser and for its reason: the e-mail address may go
+-- (SecureByNumber).
+SELECT "id", "email", "phone", "name", "blockedAt", "phoneProven" FROM "User" WHERE "id" = $1 FOR UPDATE;
+
+-- name: SecureByNumber :exec
+-- The first SMS proof of an account's number: the bot made the account for
+-- whoever's Telegram account keeps the number, who may not be the one that
+-- has it, so what else could sign in to it goes
+-- (docs/architecture/sessions.md).
+UPDATE "User" SET "phoneProven" = true, "passwordHash" = NULL, "email" = NULL, "emailVerifiedAt" = NULL, "updatedAt" = atlas_now()
+ WHERE "id" = $1;
 
 -- name: UserPhone :one
 SELECT "phone" FROM "User" WHERE "id" = $1;
@@ -73,8 +89,11 @@ SELECT "phone" FROM "User" WHERE "id" = $1;
 SELECT EXISTS (SELECT 1 FROM "User" WHERE "phone" = sqlc.arg(phone)::text AND "id" <> sqlc.arg(user_id)) AS taken;
 
 -- name: CreatePhoneUser :exec
--- An account made by phone sign-in: no e-mail, no password, no name.
-INSERT INTO "User" ("id", "phone", "createdAt", "updatedAt") VALUES (sqlc.arg(id), sqlc.arg(phone)::text, atlas_now(), atlas_now());
+-- An account made for a number: no e-mail, no password, no name. proven:
+-- the number was proven by SMS, not only shared with the Telegram bot.
+INSERT INTO "User" ("id", "phone", "phoneProven", "createdAt", "updatedAt")
+VALUES (sqlc.arg(id), sqlc.arg(phone)::text, sqlc.arg(proven), atlas_now(), atlas_now());
 
 -- name: SetUserPhone :exec
-UPDATE "User" SET "phone" = sqlc.arg(phone)::text, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
+-- The number its owner proved by SMS.
+UPDATE "User" SET "phone" = sqlc.arg(phone)::text, "phoneProven" = true, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);

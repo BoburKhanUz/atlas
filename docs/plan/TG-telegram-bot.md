@@ -149,7 +149,7 @@ request's platform.
 | `PHONE_CODE_INVALID` | 400 | a wrong code; the message counts the tries left | stay on the code screen |
 | `PHONE_CODE_EXPIRED` | 400 | `sms-verify` only: the SMS code expired, had five wrong tries, or was not asked for | offer a new SMS; the attempt still stands |
 | `TELEGRAM_SIGN_IN_EXPIRED` (new) | 400 | the attempt is over: expired, used, five wrong tries, unknown, or the secret is not its own (never told apart) | drop the attempt, back to the sign-in window |
-| `TELEGRAM_PROOF_REQUIRED` (new) | 409 | `verify`: the code was right, the number has an account, and this Telegram account is not linked to it | ask for the SMS proof: `sms-code`, then `sms-verify` |
+| `TELEGRAM_PROOF_REQUIRED` (new) | 409 | `verify`: the code was right, the number has an account, and this Telegram account is not linked to it; from then on, whatever the code | ask for the SMS proof: `sms-code`, then `sms-verify` |
 | `TELEGRAM_NOT_LINKED` (new) | 409 | the same, while SMS is off | say so; offer the other ways to sign in |
 | `ACCOUNT_BLOCKED` | 403 | after the last proof only | as at every sign-in |
 | `SMS_UNAVAILABLE` | 503 | `sms-code`: the provider refused | try again |
@@ -184,7 +184,10 @@ first in the answer of `sms-code`.
 3. **Asked for the number**, by a job, with the button "Raqamni ulashish".
 4. **Code sent**, by a job: 5 minutes, five tries, once. The keyboard is removed.
 5. **Proven.** The right code either signs in and ends the attempt, or, for a known number,
-   gives 10 minutes for the SMS proof. The code itself never makes a session after that.
+   gives 10 minutes for the SMS proof. The code is over then: with the attempt's id and secret
+   `verify` gives the same 409 whatever is typed, makes no session and counts no try, also when
+   the number's account has gone. So an app that lost the answer, or was ended at the SMS step
+   and opened again at the code step, finds its way back.
 6. **Over.** The row, with the number, the Telegram id and the SMS code's hash, is deleted at
    once when the attempt is used or its tries run out; one left to expire goes at the next
    hourly cleanup.
@@ -200,9 +203,12 @@ type it only in Lookly, and that nobody from Lookly asks for it.
 
 A refusal (not the sender's own contact, forwarded, not +998, an ended link, too many codes) is
 the webhook's own answer, as in TG1. In a group the bot says nothing. While an attempt waits for
-the number, any other message is answered with "press the button". The warning is the first line
+the number, any other message is answered with "press the button"; a contact shared again after
+that is told that the code was sent, as is the link pressed again. The warning is the first line
 of the code's message, "if you did not ask for this, ignore it" the last. What moves an attempt forward is a job
-queued in the transaction that records the update, so it is neither lost nor doubled.
+queued in the transaction that records the update, so it is neither lost nor doubled. When
+Telegram answers 429, the job waits as long as it asks (`retry_after`), and gives up when the
+attempt would be over by then.
 
 **No button back to the app.** The app has no link of its own today (no custom scheme, no
 verified App Link or Universal Link). A custom scheme can be claimed by another app, and
@@ -218,7 +224,8 @@ Looked up after the right code, in this order:
    then the consent step with the birth date, where under 18 is refused), and linked.
 3. The number has an account: the SMS proof, then sign-in and the link. It replaces the
    account's earlier Telegram account: one account has one Telegram account and the reverse.
-   The right code sent again (an app that lost the answer) gets the same answer, and no more time.
+   The account's other sessions end when a link is replaced, also when the number was proven
+   long ago: they may be of whoever has the earlier Telegram account.
 
 It is looked up again at the SMS proof, and once more when the account's row is held: a number
 that went to another account signs in to that one, a number nobody has makes a new account, and
@@ -226,12 +233,33 @@ a Telegram account that was linked to another user meanwhile ends the attempt
 (`TELEGRAM_SIGN_IN_EXPIRED`); its link is never taken away. Until the right code, neither the bot's
 words nor an answer to the app differ between a known number and a new one.
 
+**Whose the number is.** An account made in step 2 has a number nobody proved by SMS: only a
+Telegram account keeps it, and a Telegram account outlives the number it was made with. So
+whoever had the number before could make the account first, and the person who has it now would
+sign in to it by SMS, with the stranger's Telegram and session still working. The account
+therefore remembers it (`"User"."phoneProven"`, false after step 2; the accounts made before
+TG2 got their numbers by SMS and count as proven):
+
+- An SMS sign-in, the SMS proof of an attempt and a number linked in the profile make it proven.
+- The **first** SMS proof secures the account for whoever proves it, as the first e-mail
+  confirmation does for an address (AU): every other session ends (`phone_proven`), the linked
+  Telegram account goes (at the SMS proof of an attempt the prover's own takes its place), the
+  password and the e-mail address, confirmed or not, are removed with the reset and link codes,
+  and the consent step with the birth date is asked again. The wardrobe stays: nearly always
+  both are the same person, who only passes the consent step again and links the e-mail again.
+- A blocked account is told so, and nothing of it changes.
+- Linking a number in the profile (`VerifyLink`) keeps answering `PHONE_IN_USE` for a number
+  another account has, proven or not. Whoever holds the number signs in to that account by SMS,
+  which makes it theirs, and can then delete it or give it another number.
+
 A link stands on the account's number, so it goes when the number goes or changes:
 
 | Event | The link |
 |---|---|
 | the number is changed (`VerifyLink`) | removed; the same number confirmed again keeps it |
 | the first e-mail confirmation secures the account (`secureForOwner`) | removed with the number, kept when the number is kept |
+| the first SMS proof secures the account (`secureByNumber`) | removed; through the bot, the prover's takes its place |
+| another Telegram account proves the number by SMS | replaced, and the account's other sessions end |
 | the account is deleted | removed (cascade); an attempt under way finds no link, and is over or makes a new account |
 | the demo account is reset | removed |
 | blocked by an admin | kept; every sign-in answers `ACCOUNT_BLOCKED` |
@@ -243,14 +271,17 @@ A link stands on the account's number, so it goes when the number goes or change
 | What | Limit |
 |---|---|
 | `start` | 30 an hour per client address (300 together without a trusted address) |
-| wrong codes, `verify` and `sms-verify` | shared with the SMS codes: 30 an hour per address (300) |
+| wrong bot codes (`verify`), and attempts that are unknown or have another secret (all three routes) | 30 an hour per client address (300 together), in a bucket of their own (`telegram-verify`) |
+| wrong SMS codes (`sms-verify`) | shared with SMS sign-in and linking (`phone-verify`): 30 an hour per address (300) |
 | codes per Telegram account; codes per number | 10 per Tashkent day each |
 | SMS proofs | the SMS limits, shared with sign-in and linking |
 | messages answered per chat | TG1's 20 per 10 minutes |
 
 Limits that apply together are taken together or not at all, and what did not count is given
 back. A wrong secret counts for the address and never for the attempt, so a stolen link
-cannot use up the owner's tries.
+cannot use up the owner's tries. Anybody can make up attempts and wrong bot codes, so they
+never count against a right SMS code: on the two SMS routes an unknown attempt is counted after
+it was looked for, and a known one is not refused for it.
 
 ### The switch and "working"
 
@@ -271,6 +302,30 @@ cannot use up the owner's tries.
   answer the feature is off.
 - `features.telegramSignIn` is true when the switches for the platform are on, a bot is
   connected and the last answer says it works.
+
+### Rolling the server back
+
+A server older than TG2 knows neither the links nor `phoneProven`: it changes a number, removes
+one, or signs in the number's holder by SMS, and leaves the Telegram link as it was. A link made
+before could then open an account that is somebody else's by now. The Deploy workflow does not
+get there: it refuses to go back to a release older than the database's migration 00028, and a
+restored backup from before it holds no links (`docs/deploy/staging.md`, "Going back to an
+earlier version"). If an older server was nevertheless started by hand on a database with 00028,
+clear the links **before** the newer server starts again (the owner's go-ahead first):
+
+```sql
+BEGIN;
+DELETE FROM "TelegramSignIn";
+DELETE FROM "TelegramAccount";
+COMMIT;
+```
+
+Nobody loses an account: each person links their Telegram again with one SMS code. While SMS
+sign-in is off they cannot, and those without an e-mail address stay out until it is on. This is
+a step and not a trigger in the database: a trigger could remove the link when the number
+changes, but not see that somebody proved the number by SMS on a server that does not record it.
+`phoneProven` needs nothing: an account the older server did not secure is secured at its next
+SMS sign-in on the newer one, at worst once without need.
 
 ### Safer defaults chosen here (the owner can change them)
 

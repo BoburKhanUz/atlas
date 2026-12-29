@@ -26,6 +26,22 @@ func (q *Queries) ClearTelegramSmsCode(ctx context.Context, arg ClearTelegramSms
 	return err
 }
 
+const codedTelegramSignIn = `-- name: CodedTelegramSignIn :one
+SELECT language FROM "TelegramSignIn"
+ WHERE "telegramId" = $1::bigint AND "codeExpiresAt" IS NOT NULL
+   AND coalesce("provenUntil", "codeExpiresAt") > atlas_now()
+ ORDER BY id LIMIT 1
+`
+
+// The language of the attempt of a Telegram account that has its code and
+// is not over.
+func (q *Queries) CodedTelegramSignIn(ctx context.Context, telegramID int64) (string, error) {
+	row := q.db.QueryRow(ctx, codedTelegramSignIn, telegramID)
+	var language string
+	err := row.Scan(&language)
+	return language, err
+}
+
 const countTelegramAccounts = `-- name: CountTelegramAccounts :one
 SELECT count(*) FROM "TelegramAccount"
 `
@@ -198,32 +214,6 @@ func (q *Queries) LockTelegramSignInsToOpen(ctx context.Context, arg LockTelegra
 	return items, nil
 }
 
-const lockTelegramUser = `-- name: LockTelegramUser :one
-SELECT id, email, phone, name, "blockedAt" FROM "User" WHERE id = $1 FOR NO KEY UPDATE
-`
-
-type LockTelegramUserRow struct {
-	ID        string
-	Email     *string
-	Phone     *string
-	Name      *string
-	BlockedAt *time.Time
-}
-
-// The account's row for a transaction that links a Telegram account to it.
-func (q *Queries) LockTelegramUser(ctx context.Context, id string) (LockTelegramUserRow, error) {
-	row := q.db.QueryRow(ctx, lockTelegramUser, id)
-	var i LockTelegramUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Phone,
-		&i.Name,
-		&i.BlockedAt,
-	)
-	return i, err
-}
-
 const lockWaitingTelegramSignIn = `-- name: LockWaitingTelegramSignIn :one
 SELECT id, language FROM "TelegramSignIn"
  WHERE "telegramId" = $1::bigint AND "codeExpiresAt" IS NULL AND "openUntil" > atlas_now()
@@ -259,8 +249,7 @@ func (q *Queries) OpenTelegramSignIn(ctx context.Context, arg OpenTelegramSignIn
 }
 
 const proveTelegramSignIn = `-- name: ProveTelegramSignIn :exec
-UPDATE "TelegramSignIn" SET attempts = 0,
-       "provenUntil" = coalesce("provenUntil", atlas_now() + make_interval(secs => $1::double precision))
+UPDATE "TelegramSignIn" SET "provenUntil" = atlas_now() + make_interval(secs => $1::double precision)
  WHERE id = $2
 `
 
@@ -270,8 +259,7 @@ type ProveTelegramSignInParams struct {
 }
 
 // The bot's code was right and the number has an account: the time for the
-// SMS proof starts, once. The tries start again, so that an app that lost
-// the answer may ask again.
+// SMS proof starts. The code is not looked at again.
 func (q *Queries) ProveTelegramSignIn(ctx context.Context, arg ProveTelegramSignInParams) error {
 	_, err := q.db.Exec(ctx, proveTelegramSignIn, arg.ProofSeconds, arg.ID)
 	return err
@@ -385,6 +373,18 @@ func (q *Queries) TelegramAccountUser(ctx context.Context, telegramid int64) (st
 	return userId, err
 }
 
+const telegramOfUser = `-- name: TelegramOfUser :one
+SELECT "telegramId" FROM "TelegramAccount" WHERE "userId" = $1
+`
+
+// The Telegram account linked to a user. The caller holds the user's row.
+func (q *Queries) TelegramOfUser(ctx context.Context, userid string) (int64, error) {
+	row := q.db.QueryRow(ctx, telegramOfUser, userid)
+	var telegramId int64
+	err := row.Scan(&telegramId)
+	return telegramId, err
+}
+
 const telegramSignInMessage = `-- name: TelegramSignInMessage :one
 SELECT "telegramId", language, ("codeExpiresAt" IS NULL AND "openUntil" > atlas_now())::boolean AS waiting,
        ("codeExpiresAt" IS NOT NULL AND "provenUntil" IS NULL AND "codeExpiresAt" > atlas_now())::boolean AS coded
@@ -410,6 +410,19 @@ func (q *Queries) TelegramSignInMessage(ctx context.Context, id string) (Telegra
 		&i.Coded,
 	)
 	return i, err
+}
+
+const telegramSignInSecondsLeft = `-- name: TelegramSignInSecondsLeft :one
+SELECT extract(epoch FROM coalesce("codeExpiresAt", "openUntil") - atlas_now())::double precision AS seconds
+  FROM "TelegramSignIn" WHERE id = $1
+`
+
+// How long a message of the attempt is still wanted.
+func (q *Queries) TelegramSignInSecondsLeft(ctx context.Context, id string) (float64, error) {
+	row := q.db.QueryRow(ctx, telegramSignInSecondsLeft, id)
+	var seconds float64
+	err := row.Scan(&seconds)
+	return seconds, err
 }
 
 const unlinkTelegram = `-- name: UnlinkTelegram :exec

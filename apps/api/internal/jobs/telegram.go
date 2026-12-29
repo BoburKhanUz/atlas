@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -58,12 +59,18 @@ type telegramSignInWorker struct {
 }
 
 // Work sends one message. An error makes River retry it with backoff, the
-// same message again, except when trying again cannot help.
+// same message again, except when trying again cannot help. When Telegram
+// asks to wait, the job waits that long, which is no attempt of its four:
+// the messenger ends it once the attempt would be over.
 func (w *telegramSignInWorker) Work(ctx context.Context, job *river.Job[TelegramSignInArgs]) error {
 	err := w.messenger.SendSignIn(ctx, job.Args.AttemptID, job.Args.Step)
 	if err != nil && telegram.Final(err) {
 		w.log.WarnContext(ctx, "telegram: a sign-in message cannot be sent", "jobId", job.ID, "step", job.Args.Step, "err", err.Error())
 		return river.JobCancel(err)
+	}
+	if later := (*telegram.LaterError)(nil); errors.As(err, &later) {
+		w.log.WarnContext(ctx, "telegram: asked to wait before a sign-in message", "jobId", job.ID, "step", job.Args.Step, "for", later.After.String())
+		return river.JobSnooze(later.After)
 	}
 	return err
 }

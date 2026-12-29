@@ -36,11 +36,17 @@ const (
 	purposeTelegram = "telegram"
 )
 
-// The attempts started per client address; TelegramStartShared takes its
-// place when the address is not known, as PhoneVerifyShared does.
+// The attempts started per client address, and the wrong bot codes with the
+// unknown attempts; the shared ones take their place when the address is not
+// known, as PhoneVerifyShared does. The latter are not counted with the wrong
+// SMS codes: tries anybody can make up must not close the SMS sign-in to
+// those who share the limit.
 var (
 	TelegramStartPerAddress = ratelimit.Rule{Name: "telegram-start:address", Limit: 30, Window: time.Hour}
 	TelegramStartShared     = ratelimit.Rule{Name: "telegram-start:shared", Limit: 300, Window: time.Hour}
+
+	TelegramVerifyPerAddress = ratelimit.Rule{Name: "telegram-verify:address", Limit: 30, Window: time.Hour}
+	TelegramVerifyShared     = ratelimit.Rule{Name: "telegram-verify:shared", Limit: 300, Window: time.Hour}
 )
 
 // TelegramAttempt names an attempt: ID is in the link, Secret with the app
@@ -91,13 +97,18 @@ type telegramSignIn struct {
 	// refused answers the try after its transaction committed (what it
 	// counted, and an attempt it ended, stay); nil: signed in.
 	refused error
-	// wrong: the code was wrong, or the attempt is not the caller's: the try
-	// stays counted against the client's limit.
-	wrong   bool
-	user    session.User
-	created bool
-	linked  bool
-	issued  session.Issued
+	// wrong: the code was wrong: the try stays counted against the client's
+	// limit. unknown: there is no such attempt, or it is not the caller's.
+	wrong, unknown bool
+	user           session.User
+	created        bool
+	linked         bool
+	// secured, replaced: other sessions of the account ended, families of
+	// them: the number was proven for the first time (secureByNumber), or
+	// another Telegram account's link was replaced.
+	secured, replaced bool
+	families          int
+	issued            session.Issued
 }
 
 // errTelegramOver answers for every attempt that cannot go on, without
@@ -108,13 +119,23 @@ func errTelegramOver() error { return apierr.New(apierr.TelegramSignInExpired) }
 // user, or to a new account made for the number shared (created true). A
 // number that has an account, from a Telegram account that is not linked to
 // it, is TELEGRAM_PROOF_REQUIRED (TELEGRAM_NOT_LINKED while smsOn is false):
-// a Telegram account can keep a number its owner has lost.
+// a Telegram account can keep a number its owner has lost. From then on the
+// attempt waits for the SMS proof and gets the same answer here whatever the
+// code is, also when the number's account has gone.
 //
 // The code, the account, the link and the session are one session-protocol
 // transaction. The attempt's row is locked first
 // (docs/architecture/sessions.md).
 func (s *Service) VerifyTelegramCode(ctx context.Context, a TelegramAttempt, code string, smsOn bool, c Client) (session.User, session.Issued, bool, error) {
-	return s.telegramProof(ctx, a, c, func(tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow) (telegramSignIn, error) {
+	bot := perClient(c, TelegramVerifyPerAddress, TelegramVerifyShared)
+	proofRequired := telegramSignIn{refused: apierr.New(apierr.TelegramProofRequired)}
+	if !smsOn {
+		proofRequired.refused = apierr.New(apierr.TelegramNotLinked)
+	}
+	return s.telegramProof(ctx, a, c, bot, func(tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow) (telegramSignIn, error) {
+		if row.Proven {
+			return proofRequired, nil
+		}
 		q := store.New(tx)
 		outcome, triesLeft, err := judgeTry(codeTry{
 			attempts: row.Attempts, maxTries: PhoneCodeMaxTries,
@@ -146,17 +167,14 @@ func (s *Service) VerifyTelegramCode(ctx context.Context, a TelegramAttempt, cod
 		}
 		switch _, err := q.UserByPhone(ctx, *row.Phone); {
 		case errors.Is(err, pgx.ErrNoRows):
-			return s.signInNew(ctx, tx, row)
+			return s.signInNew(ctx, tx, row, false)
 		case err != nil:
 			return telegramSignIn{}, fmt.Errorf("look up the number's account: %w", err)
 		}
 		if err := q.ProveTelegramSignIn(ctx, store.ProveTelegramSignInParams{ID: row.ID, ProofSeconds: telegramProofTime.Seconds()}); err != nil {
 			return telegramSignIn{}, fmt.Errorf("keep the proof: %w", err)
 		}
-		if !smsOn {
-			return telegramSignIn{refused: apierr.New(apierr.TelegramNotLinked)}, nil
-		}
-		return telegramSignIn{refused: apierr.New(apierr.TelegramProofRequired)}, nil
+		return proofRequired, nil
 	})
 }
 
@@ -167,25 +185,20 @@ func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt,
 	if s.sms == nil {
 		return CodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
-	try, err := s.takeVerifyTry(ctx, c)
-	if err != nil {
-		return CodeSent{}, err
-	}
 	var (
 		row   store.LockTelegramSignInRow
 		known bool
 	)
-	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) (err error) {
+	err := s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) (err error) {
 		row, known, err = lockTelegramSignIn(ctx, store.New(tx), a)
 		return err
 	})
-	if err != nil || known {
-		s.giveBack(ctx, try)
-	}
 	switch {
 	case err != nil:
 		return CodeSent{}, err
-	case !known || row.Expired || !row.Proven:
+	case !known:
+		return CodeSent{}, s.unknownTelegramSignIn(ctx, c)
+	case row.Expired || !row.Proven:
 		return CodeSent{}, errTelegramOver()
 	}
 	hits, err := s.takeSMSLimits(ctx, *row.Phone, c)
@@ -218,12 +231,13 @@ func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt,
 // VerifyTelegramSMSCode signs in with the SMS proof, and links the Telegram
 // account to the number's account (in place of an earlier one). The number
 // is looked up now: with its account gone meanwhile, a new one is made, as
-// at an SMS sign-in.
+// at an SMS sign-in. The number's first proof secures its account
+// (secureByNumber).
 func (s *Service) VerifyTelegramSMSCode(ctx context.Context, a TelegramAttempt, code string, c Client) (session.User, session.Issued, bool, error) {
 	if s.sms == nil {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
-	return s.telegramProof(ctx, a, c, func(tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow) (telegramSignIn, error) {
+	return s.telegramProof(ctx, a, c, perClient(c, PhoneVerifyPerAddress, PhoneVerifyShared), func(tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow) (telegramSignIn, error) {
 		q := store.New(tx)
 		if row.SmsCodeHash == nil {
 			return telegramSignIn{refused: codeExpired.err(0)}, nil
@@ -258,27 +272,22 @@ func (s *Service) VerifyTelegramSMSCode(ctx context.Context, a TelegramAttempt, 
 			return telegramSignIn{refused: errTelegramOver()}, endTelegramSignIn(ctx, q, row.ID)
 		}
 		if free {
-			return s.signInNew(ctx, tx, row)
+			return s.signInNew(ctx, tx, row, true)
 		}
-		return s.signInProven(ctx, tx, row, found.ID)
+		return s.signInProven(ctx, tx, t, row, found.ID)
 	})
 }
 
 // telegramProof runs one try on an attempt: decide gets the attempt, locked,
 // and says what the try comes to; then the session is made, in the same
 // transaction, so that nothing comes between the proof and the session and
-// a right code makes one session.
-func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client, decide func(pgx.Tx, time.Time, store.LockTelegramSignInRow) (telegramSignIn, error)) (session.User, session.Issued, bool, error) {
-	hits, err := s.takeVerifyTry(ctx, c)
-	if err != nil {
+// a right code makes one session. codes is the limit of the client's wrong
+// codes, taken as takeVerifyTry takes it.
+func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client, codes ratelimit.Hit, decide func(pgx.Tx, time.Time, store.LockTelegramSignInRow) (telegramSignIn, error)) (session.User, session.Issued, bool, error) {
+	if err := s.take(ctx, codes); err != nil {
 		return session.User{}, session.Issued{}, false, err
 	}
 	var out telegramSignIn
-	defer func() {
-		if !out.wrong {
-			s.giveBack(ctx, hits)
-		}
-	}()
 	attempt := func(tx pgx.Tx, t time.Time) error {
 		out = telegramSignIn{}
 		row, known, err := lockTelegramSignIn(ctx, store.New(tx), a)
@@ -286,7 +295,7 @@ func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client
 			return err
 		}
 		if !known || row.Expired {
-			out = telegramSignIn{refused: errTelegramOver(), wrong: !known}
+			out = telegramSignIn{refused: errTelegramOver(), unknown: !known}
 			return nil
 		}
 		result, err := decide(tx, t, row)
@@ -300,17 +309,23 @@ func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client
 		out.issued, err = s.sessions.StartIn(ctx, tx, t, out.user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
 		return err
 	}
+	var err error
 	for range telegramSignInAttempts {
 		if err = s.sessions.InTransaction(ctx, attempt); !telegramAccountMoved(err) {
 			break
 		}
 	}
+	if err != nil || !out.wrong {
+		s.giveBack(ctx, []ratelimit.Hit{codes})
+	}
+	if telegramAccountMoved(err) {
+		err = apierr.Busy()
+	}
 	if err != nil {
-		out.wrong = false
-		if telegramAccountMoved(err) {
-			err = apierr.Busy()
-		}
 		return session.User{}, session.Issued{}, false, err
+	}
+	if out.unknown {
+		return session.User{}, session.Issued{}, false, s.unknownTelegramSignIn(ctx, c)
 	}
 	if out.refused != nil {
 		return session.User{}, session.Issued{}, false, out.refused
@@ -321,7 +336,21 @@ func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client
 	case out.linked:
 		s.log.InfoContext(ctx, "telegram sign-in: Telegram account linked", "userId", out.user.ID)
 	}
+	if out.secured || out.replaced {
+		s.log.InfoContext(ctx, "telegram sign-in: number proven by SMS, the account's other sessions ended", "userId", out.user.ID, "firstProof", out.secured, "families", out.families)
+	}
 	return out.user, out.issued, out.created, nil
+}
+
+// unknownTelegramSignIn answers a try on an attempt there is not, or whose
+// secret is another, and counts it against the client's limit. After the
+// attempt was looked for, not before: a known one is never refused for the
+// unknown ones of others.
+func (s *Service) unknownTelegramSignIn(ctx context.Context, c Client) error {
+	if err := s.take(ctx, perClient(c, TelegramVerifyPerAddress, TelegramVerifyShared)); err != nil {
+		return err
+	}
+	return errTelegramOver()
 }
 
 // telegramAccountMoved: the number or the Telegram account got a user, or
@@ -376,23 +405,32 @@ func (s *Service) signInLinked(ctx context.Context, tx pgx.Tx, row store.LockTel
 }
 
 // signInProven links the Telegram account to the account of a number proven
-// by SMS, and signs in to it.
-func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, row store.LockTelegramSignInRow, userID string) (telegramSignIn, error) {
+// by SMS, and signs in to it. In the place of another Telegram account: then
+// the account's other sessions end too, which may be of whoever has that one.
+func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow, userID string) (telegramSignIn, error) {
 	q := store.New(tx)
-	user, err := q.LockTelegramUser(ctx, userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return telegramSignIn{}, errAccountMoved // deleted meanwhile
-	} else if err != nil {
-		return telegramSignIn{}, fmt.Errorf("lock the user: %w", err)
+	held, err := holdNumberAccount(ctx, tx, t, userID, *row.Phone)
+	if err != nil {
+		return telegramSignIn{}, err
 	}
-	if user.Phone == nil || *user.Phone != *row.Phone {
-		return telegramSignIn{}, errAccountMoved
-	}
-	out := telegramSignIn{user: session.User{ID: user.ID, Email: user.Email, Phone: user.Phone, Name: user.Name}}
-	if user.BlockedAt != nil {
+	out := telegramSignIn{user: held.user, secured: held.secured, families: held.families}
+	if held.blocked {
 		out.refused = apierr.New(apierr.AccountBlocked) // nothing of the account is changed
 		return out, endTelegramSignIn(ctx, q, row.ID)
 	}
+	earlier, err := q.TelegramOfUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out.link(ctx, q, row)
+	} else if err != nil {
+		return telegramSignIn{}, fmt.Errorf("look up the earlier Telegram account: %w", err)
+	}
+	if earlier == *row.TelegramId {
+		return out, endTelegramSignIn(ctx, q, row.ID) // linked meanwhile
+	}
+	if out.families, err = session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonPhoneProven); err != nil {
+		return telegramSignIn{}, err
+	}
+	out.replaced = true
 	if err := q.UnlinkTelegram(ctx, userID); err != nil {
 		return telegramSignIn{}, fmt.Errorf("remove the earlier Telegram account: %w", err)
 	}
@@ -400,10 +438,11 @@ func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, row store.LockTel
 }
 
 // signInNew makes the account of a number nobody has, as an SMS sign-in
-// does, linked.
-func (s *Service) signInNew(ctx context.Context, tx pgx.Tx, row store.LockTelegramSignInRow) (telegramSignIn, error) {
+// does, linked. proven: the number was proven by SMS, not only shared with
+// the bot.
+func (s *Service) signInNew(ctx context.Context, tx pgx.Tx, row store.LockTelegramSignInRow, proven bool) (telegramSignIn, error) {
 	q := store.New(tx)
-	user, err := createPhoneAccount(ctx, q, *row.Phone, i18n.Lang(row.Language))
+	user, err := createPhoneAccount(ctx, q, *row.Phone, proven, i18n.Lang(row.Language))
 	if err != nil {
 		return telegramSignIn{}, err
 	}

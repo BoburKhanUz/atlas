@@ -496,6 +496,7 @@ type User struct {
 	BlockedNote     *string
 	Phone           *string
 	EmailVerifiedAt *time.Time
+	PhoneProven     bool
 }
 
 type UserActiveDay struct {

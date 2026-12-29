@@ -84,6 +84,9 @@ var (
 		"This number is already linked to your account.", "Этот номер уже привязан к вашему аккаунту.")
 )
 
+// phoneSignInAttempts is as emailSignInAttempts.
+const phoneSignInAttempts = 3
+
 // The purposes of a code, as stored.
 const (
 	purposeSignIn = "sign_in"
@@ -406,7 +409,9 @@ func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit,
 // or to a new account made for it (created true). A new account has no
 // e-mail, no password and no consent yet: the app asks for the consent
 // next (CONSENT_REQUIRED), as after an e-mail registration. A new account
-// is given language (B10); an existing one keeps its own.
+// is given language (B10); an existing one keeps its own. An account the
+// Telegram bot made, whose number nobody had proven, is first secured for
+// whoever proves it (secureByNumber).
 func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language i18n.Lang, c Client) (session.User, session.Issued, bool, error) {
 	if s.sms == nil {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
@@ -421,15 +426,16 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 		user      session.User
 		created   bool
 		blocked   bool
+		held      numberAccount
 	)
 	defer func() {
 		if !outcome.wrongTry() {
 			s.giveBack(ctx, hits)
 		}
 	}()
-	attempt := func(tx pgx.Tx, _ time.Time) error {
+	attempt := func(tx pgx.Tx, t time.Time) error {
 		q := store.New(tx)
-		created, blocked = false, false
+		created, blocked, held = false, false, numberAccount{}
 		row, err := q.LockSignInCode(ctx, phone)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = codeExpired
@@ -446,22 +452,33 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 		case err == nil:
 			user = session.User{ID: found.ID, Email: found.Email, Phone: found.Phone, Name: found.Name}
 			blocked = found.BlockedAt != nil
+			if found.PhoneProven {
+				return nil
+			}
+			if held, err = holdNumberAccount(ctx, tx, t, found.ID, phone); err != nil {
+				return err
+			}
+			user, blocked = held.user, held.blocked
 			return nil
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("look up the number's account: %w", err)
 		}
-		user, err = createPhoneAccount(ctx, q, phone, language)
+		user, err = createPhoneAccount(ctx, q, phone, true, language)
 		created = err == nil
 		return err
 	}
 	// A session-protocol transaction, as linking's: bounded lock waits,
 	// and a store too busy is SESSION_BUSY.
-	err = s.sessions.InTransaction(ctx, attempt)
-	if isUniqueViolation(err, "User_phone_key") {
+	for range phoneSignInAttempts {
 		// The number was linked to an account while this one was being
-		// made: the whole try is rolled back and run again, and then finds
-		// that account.
-		err = s.sessions.InTransaction(ctx, attempt)
+		// made, or its account lost it: the whole try is rolled back and run
+		// again, and then finds what is there.
+		if err = s.sessions.InTransaction(ctx, attempt); !numberMoved(err) {
+			break
+		}
+	}
+	if numberMoved(err) {
+		err = apierr.Busy()
 	}
 	if err != nil {
 		return session.User{}, session.Issued{}, false, err
@@ -477,6 +494,9 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 	if created {
 		s.log.InfoContext(ctx, "phone sign-in: account created", "userId", user.ID, "phone", platform.MaskPhone(phone))
 	}
+	if held.secured {
+		s.log.InfoContext(ctx, "phone sign-in: number proven for the first time, the account secured for its owner", "userId", user.ID, "families", held.families)
+	}
 	// No password is involved: the code was the proof, and it is used up.
 	// The session is made only while the number is still the account's: the
 	// account may have been deleted since, or its address's owner have
@@ -490,11 +510,80 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 	return user, issued, created, nil
 }
 
+// numberMoved: the number got an account, or its account lost it, while a
+// try was deciding.
+func numberMoved(err error) bool {
+	return errors.Is(err, errAccountMoved) || isUniqueViolation(err, "User_phone_key")
+}
+
+// numberAccount is the account of a number just proven by SMS, with its
+// families and its row held.
+type numberAccount struct {
+	user session.User
+	// blocked: an admin blocked it, nothing was changed; secured: the number
+	// was proven for the first time, and families of its sessions ended.
+	blocked, secured bool
+	families         int
+}
+
+// holdNumberAccount locks the account a proven number was found to belong
+// to, its families first and then its row (docs/architecture/sessions.md),
+// looks again (errAccountMoved when it went or has another number), and
+// secures it at the number's first proof.
+func holdNumberAccount(ctx context.Context, tx pgx.Tx, t time.Time, userID, phone string) (numberAccount, error) {
+	if err := session.LockUserFamilies(ctx, tx, userID); err != nil {
+		return numberAccount{}, err
+	}
+	row, err := store.New(tx).LockNumberUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return numberAccount{}, errAccountMoved
+	} else if err != nil {
+		return numberAccount{}, fmt.Errorf("lock the user: %w", err)
+	}
+	if row.Phone == nil || *row.Phone != phone {
+		return numberAccount{}, errAccountMoved
+	}
+	out := numberAccount{user: session.User{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name}, blocked: row.BlockedAt != nil}
+	if out.blocked || row.PhoneProven {
+		return out, nil
+	}
+	if out.families, err = secureByNumber(ctx, tx, t, userID); err != nil {
+		return numberAccount{}, err
+	}
+	out.secured, out.user.Email = true, nil
+	return out, nil
+}
+
+// secureByNumber makes an account whose number nobody had proven the
+// number's holder's alone, when they first prove it by SMS: the bot made it
+// for a number a Telegram account keeps, and Telegram accounts outlive the
+// number they were made with. Every session ends, the Telegram account
+// linked to it goes, and so do the password and the e-mail address, which
+// only somebody signed in through that Telegram account can have added; and
+// what startOver takes. What the account holds stays: normally both are the
+// same person. The caller holds the account's families and row. It returns
+// how many families ended.
+func secureByNumber(ctx context.Context, tx pgx.Tx, t time.Time, userID string) (int, error) {
+	q := store.New(tx)
+	families, err := session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonPhoneProven)
+	if err != nil {
+		return 0, err
+	}
+	if err := q.SecureByNumber(ctx, userID); err != nil {
+		return 0, fmt.Errorf("secure the account: %w", err)
+	}
+	if err := q.UnlinkTelegram(ctx, userID); err != nil {
+		return 0, fmt.Errorf("remove the Telegram account: %w", err)
+	}
+	return families, startOver(ctx, q, userID, t)
+}
+
 // createPhoneAccount makes the account of a new number: its profile and
-// preferences, no e-mail, no password and no consent yet.
-func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, language i18n.Lang) (session.User, error) {
+// preferences, no e-mail, no password and no consent yet. proven: the number
+// was proven by SMS.
+func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, proven bool, language i18n.Lang) (session.User, error) {
 	user := session.User{ID: platform.NewID(), Phone: &phone}
-	if err := q.CreatePhoneUser(ctx, store.CreatePhoneUserParams{ID: user.ID, Phone: phone}); err != nil {
+	if err := q.CreatePhoneUser(ctx, store.CreatePhoneUserParams{ID: user.ID, Phone: phone, Proven: proven}); err != nil {
 		return session.User{}, fmt.Errorf("create the user: %w", err)
 	}
 	if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
@@ -509,7 +598,9 @@ func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, lan
 // VerifyLink links phone to the user's account with the code sent to it,
 // replacing the account's earlier number. A number another account has is
 // refused (PHONE_IN_USE) without saying which account, and only after the
-// right code: asking for a code never tells whether a number is taken.
+// right code: asking for a code never tells whether a number is taken. That
+// goes for an account whose number was never proven too: whoever holds the
+// number signs in to that account by SMS, which secures it for them.
 // sessionID is the caller's session: one that ended since the gate let the
 // request in links nothing.
 func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code string, c Client) (string, error) {

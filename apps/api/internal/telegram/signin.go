@@ -220,6 +220,10 @@ var (
 	linkOver       = answered{text: textLinkOver, keyboard: noKeyboard}
 )
 
+func codeSent(lang string) answered {
+	return answered{text: textCodeSent, lang: i18n.Lang(lang), keyboard: noKeyboard}
+}
+
 func tooManyCodes(lang string) answered {
 	return answered{text: textTooManyCodes, lang: i18n.Lang(lang), keyboard: noKeyboard}
 }
@@ -237,7 +241,18 @@ func (w *Webhook) take(ctx context.Context, tx pgx.Tx, s *signInMessage) (out an
 	q := store.New(tx)
 	waiting, err := q.LockWaitingTelegramSignIn(ctx, s.from)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return linkOver, s.contact, nil
+		if !s.contact {
+			return answered{}, false, nil
+		}
+		// Shared once more while its code is on its way, or waits to be
+		// typed: as the link pressed again.
+		lang, err := q.CodedTelegramSignIn(ctx, s.from)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return linkOver, true, nil
+		} else if err != nil {
+			return answered{}, false, fmt.Errorf("look up the attempt with a code: %w", err)
+		}
+		return codeSent(lang), true, nil
 	}
 	if err != nil {
 		return answered{}, false, fmt.Errorf("look up the attempt: %w", err)
@@ -280,7 +295,7 @@ func (w *Webhook) open(ctx context.Context, tx pgx.Tx, s *signInMessage) (answer
 	case opened == nil || opened.Expired || (opened.TelegramId != nil && *opened.TelegramId != s.from):
 		return linkOver, nil // whose it is, or was, is not said
 	case opened.Coded:
-		return answered{text: textCodeSent, lang: lang, keyboard: noKeyboard}, nil
+		return codeSent(opened.Language), nil
 	case opened.TelegramId != nil:
 		return answered{text: textAskNumber, lang: lang, keyboard: numberKeyboard}, nil
 	case s.limited:
@@ -340,15 +355,20 @@ func NewMessenger(c MessengerConfig) *Messenger {
 	return &Messenger{pool: c.Pool, client: c.Client, tokens: c.Tokens, key: c.Key, webhook: c.WebhookURL, log: c.Log}
 }
 
+// ErrTooLate: Telegram asks to wait for longer than the attempt lasts.
+var ErrTooLate = errors.New("telegram: the attempt is over before Telegram takes its message")
+
 // Final reports whether an error of SendSignIn cannot be helped by trying
-// again: the chat takes no messages, or the token no longer works.
+// again: the chat takes no messages, the token no longer works, or the
+// attempt would be over by then.
 func Final(err error) bool {
-	return errors.Is(err, ErrChat) || errors.Is(err, ErrToken) || errors.Is(err, ErrSealed)
+	return errors.Is(err, ErrChat) || errors.Is(err, ErrToken) || errors.Is(err, ErrSealed) || errors.Is(err, ErrTooLate)
 }
 
 // SendSignIn sends a message of the attempt whose row is id, unless the
 // attempt has moved on or is over, or no bot is connected. Tried again, it
-// says the same: a second code is never made.
+// says the same: a second code is never made. A LaterError says how long
+// Telegram asks to wait, when the attempt lasts longer.
 func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error {
 	q := store.New(s.pool)
 	attempt, err := q.TelegramSignInMessage(ctx, id)
@@ -386,6 +406,15 @@ func (s *Messenger) SendSignIn(ctx context.Context, id string, step Step) error 
 		// Nobody is offered a sign-in that cannot arrive.
 		if rerr := record(ctx, q, bot, false); rerr != nil {
 			return rerr
+		}
+	}
+	if later := (*LaterError)(nil); errors.As(err, &later) {
+		left, lerr := q.TelegramSignInSecondsLeft(ctx, id)
+		if errors.Is(lerr, pgx.ErrNoRows) || (lerr == nil && later.After.Seconds() >= left) {
+			return fmt.Errorf("%w (asked to wait %s)", ErrTooLate, later.After)
+		}
+		if lerr != nil {
+			return fmt.Errorf("read how long the attempt lasts: %w", lerr)
 		}
 	}
 	return err
