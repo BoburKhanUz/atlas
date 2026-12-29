@@ -8425,7 +8425,7 @@
       "TelegramSignInStart": {
         "type": "object",
         "additionalProperties": false,
-        "description": "A sign-in attempt through the Telegram bot. The app keeps attemptId and secret in its secure storage until the attempt ends.",
+        "description": "A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.",
         "properties": {
           "attemptId": {
             "type": "string",
@@ -15014,7 +15014,7 @@
             "adminCookie": []
           }
         ],
-        "summary": "Disconnect the Telegram bot",
+        "summary": "Turn signing in through the Telegram bot on or off",
         "tags": [
           "admin"
         ],
@@ -24377,7 +24377,7 @@
       "post": {
         "operationId": "startTelegramSignIn",
         "summary": "Begin a sign-in through the Telegram bot",
-        "description": "Makes an attempt and the link that opens it in the Telegram bot. The bot asks for the number with Telegram's own button (a Telegram account already linked to an account is not asked) and sends a six-digit code, which works once, for five minutes, and only together with this attempt's secret. The person has ten minutes to share the number. The answer says nothing about any account. At most 30 an hour per client address (300 shared when the server has no trusted client address). Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "description": "Makes an attempt and the link that opens it in the Telegram bot. The bot asks for the number with Telegram's own button (a Telegram account already linked to an account is not asked) and sends a six-digit code, which works once, for five minutes, and only together with this attempt's secret. The person has ten minutes from this answer to share the number (a linked Telegram account: to press Start in the bot); after that the attempt is over and a new one is needed. The answer says nothing about any account. At most 30 an hour per client address (300 shared when the server has no trusted client address). Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
         "tags": [
           "auth"
         ],
@@ -24519,7 +24519,7 @@
       "post": {
         "operationId": "verifyTelegramSignIn",
         "summary": "Sign in with the Telegram bot's code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
-        "description": "A right code signs in the account this Telegram account is linked to, or creates an account for a number that has none (no e-mail, no password; 201), links it and signs it in; a new account then passes the consent step as after an SMS sign-in. When the number has an account this Telegram account is not linked to, nobody is signed in: TELEGRAM_PROOF_REQUIRED asks for one more proof, once (POST /api/v1/auth/telegram/sms-code, then sms-verify, within ten minutes), or TELEGRAM_NOT_LINKED while SMS sign-in is off. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth ends the attempt. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "description": "A right code signs in the account this Telegram account is linked to, or creates an account for a number that has none (no e-mail, no password; 201), links it and signs it in; a new account then passes the consent step as after an SMS sign-in. When the number has an account this Telegram account is not linked to, nobody is signed in: TELEGRAM_PROOF_REQUIRED asks for one more proof, once (POST /api/v1/auth/telegram/sms-code, then sms-verify, within ten minutes of this answer), or TELEGRAM_NOT_LINKED while SMS sign-in is off. From then on this route gives the same answer for the attempt whatever the code, signs nobody in and counts no try. A new account's number is not proven by SMS: its first SMS proof secures the account (POST /api/v1/auth/phone/verify). A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth ends the attempt. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
         "tags": [
           "auth"
         ],
@@ -24663,7 +24663,7 @@
                 }
               }
             },
-            "description": "Error. code: RATE_LIMITED (too many wrong codes from the client address: 30 an hour, together with the SMS codes)",
+            "description": "Error. code: RATE_LIMITED (too many wrong bot codes and unknown attempts from the client address: 30 an hour, counted apart from the SMS codes)",
             "x-error-codes": [
               "RATE_LIMITED"
             ],
@@ -24841,10 +24841,11 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
               "SMS_UNAVAILABLE",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -24863,7 +24864,7 @@
       "post": {
         "operationId": "verifyTelegramSmsCode",
         "summary": "Finish a sign-in through the Telegram bot with the SMS proof",
-        "description": "A right SMS code signs in the account of the number and links the Telegram account to it, in place of an earlier one; from then the bot's code alone signs in. An account deleted meanwhile is made anew (201). A wrong code is PHONE_CODE_INVALID and its message counts the tries left. An SMS code that expired, had five wrong tries or was not asked for is PHONE_CODE_EXPIRED: ask for a new one, the attempt still stands. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "description": "A right SMS code signs in the account of the number and links the Telegram account to it; from then the bot's code alone signs in. In place of another Telegram account's link: every other session of the account ends. The first SMS proof of the number secures the account as POST /api/v1/auth/phone/verify does, but this Telegram account is linked. An account deleted meanwhile is made anew (201). A wrong code is PHONE_CODE_INVALID and its message counts the tries left. An SMS code that expired, had five wrong tries or was not asked for is PHONE_CODE_EXPIRED: ask for a new one, the attempt still stands. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
         "tags": [
           "auth"
         ],
@@ -24994,7 +24995,7 @@
                 }
               }
             },
-            "description": "Error. code: RATE_LIMITED (too many wrong codes from the client address: 30 an hour, together with the SMS codes)",
+            "description": "Error. code: RATE_LIMITED (too many wrong SMS codes from the client address: 30 an hour, together with the codes of the other SMS routes; unknown attempts are counted with those of POST /api/v1/auth/telegram/verify)",
             "x-error-codes": [
               "RATE_LIMITED"
             ],
@@ -25193,7 +25194,7 @@
       "post": {
         "operationId": "verifyPhoneCode",
         "summary": "Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
-        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. The first SMS proof of a number nobody has proven yet (its account was made with the Telegram bot's code) secures the account for the person who proves it: every other session of it ends, the Telegram account linked to it, its password, e-mail address, reset links and codes and unused link codes are removed, and its acceptance of the legal texts, its AI consents and its birth date are asked for again (CONSENT_REQUIRED until POST /api/v1/legal/consent); the wardrobe stays. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
         "tags": [
           "auth"
         ],

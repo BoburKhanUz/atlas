@@ -7858,7 +7858,7 @@ type TelegramAttemptRequest struct {
 	Secret string `json:"secret"`
 }
 
-// TelegramSignInStart A sign-in attempt through the Telegram bot. The app keeps attemptId and secret in its secure storage until the attempt ends.
+// TelegramSignInStart A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.
 type TelegramSignInStart struct {
 	// AttemptId Names the attempt; it is also in the link.
 	AttemptId string `json:"attemptId"`
@@ -8955,7 +8955,7 @@ type ServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request)
-	// PutAdminTelegramSignIn Disconnect the Telegram bot
+	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
 	// (PUT /api/admin/v1/telegram/sign-in)
 	PutAdminTelegramSignIn(w http.ResponseWriter, r *http.Request)
 	// MakeAdminTelegramTestLink Make a test link
@@ -28971,7 +28971,7 @@ type StrictServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(ctx context.Context, request DisconnectAdminTelegramRequestObject) (DisconnectAdminTelegramResponseObject, error)
-	// PutAdminTelegramSignIn Disconnect the Telegram bot
+	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
 	// (PUT /api/admin/v1/telegram/sign-in)
 	PutAdminTelegramSignIn(ctx context.Context, request PutAdminTelegramSignInRequestObject) (PutAdminTelegramSignInResponseObject, error)
 	// MakeAdminTelegramTestLink Make a test link

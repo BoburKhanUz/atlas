@@ -1167,6 +1167,41 @@ func (w *tgWorld) counted() int {
 	return query[int](w.api, `SELECT coalesce(sum(count), 0)::int FROM "RateLimitBucket"`)
 }
 
+// While another request holds the attempt too long, every step of it is
+// "busy, try again" (SESSION_BUSY): no try is counted and no SMS sent.
+func TestAStepThatWaitsTooLongIsBusy(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{lockTimeout: 200 * time.Millisecond})
+	w.phoneSignIn(w.sms, testPhone)
+	w.afterResend()
+	at, proof := w.provenFor(925, testPhone)
+	w.afterResend()
+	counted, sent := w.counted(), w.sms.count()
+	ctx := context.Background()
+	held, err := connectTo(t, w.api).Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(ctx) }()
+	if _, err := held.Exec(ctx, `SELECT 1 FROM "TelegramSignIn" FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	for path, code := range map[string]string{tgVerify: "123456", tgSMSCode: "", tgSMSVerify: wrongCode(proof)} {
+		busy := w.post(path, at.with(code))
+		w.is(busy, http.StatusServiceUnavailable, apierr.SessionBusy)
+		if busy.header.Get("Retry-After") != "1" {
+			t.Errorf("%s: Retry-After %q", path, busy.header.Get("Retry-After"))
+		}
+	}
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.counted(); n != counted || w.sms.count() != sent {
+		t.Errorf("%d counted, %d before; %d SMS, %d before", n, counted, w.sms.count(), sent)
+	}
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusOK, "")
+}
+
 // The SMS proof is under the SMS limits, shared with the SMS sign-in; one
 // that was not sent is given back.
 func TestTheSMSProofIsUnderTheSMSLimits(t *testing.T) {

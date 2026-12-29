@@ -153,10 +153,20 @@ request's platform.
 | `TELEGRAM_NOT_LINKED` (new) | 409 | the same, while SMS is off | say so; offer the other ways to sign in |
 | `ACCOUNT_BLOCKED` | 403 | after the last proof only | as at every sign-in |
 | `SMS_UNAVAILABLE` | 503 | `sms-code`: the provider refused | try again |
+| `FEATURE_DISABLED` | 503 | any route: the sign-in was switched off; `sms-code` and `sms-verify`: SMS sign-in was, or Telegram's | on the SMS routes, read the version check again: with `telegramSignIn` false leave the attempt, otherwise say that SMS does not work now and offer the other ways |
+| `SESSION_BUSY` | 503 | `verify`, `sms-code`, `sms-verify`: another request held the attempt or the account too long; nothing was counted or sent | try again |
 
-**What the app stores:** `attemptId`, `secret` and the deadline, in the secure storage,
-because the phone may end the app while Telegram is in front. They are deleted when the
-attempt ends, however it ends. The secret goes into no link, log or error report.
+**What the app stores**, in the secure storage, because the phone may end the app while Telegram
+or the SMS is in front:
+
+- `attemptId` and `secret`;
+- the step: the bot's code, or the SMS proof (from `TELEGRAM_PROOF_REQUIRED` on);
+- the step's deadline: `expiresInSeconds` counted from the answer of `start`; after
+  `TELEGRAM_PROOF_REQUIRED` a new one, 10 minutes counted from that 409;
+- once `sms-code` answered: the number it sent to, and when a code can be asked for again
+  (`resendAfterSeconds`).
+
+All of it is deleted when the attempt ends, however it ends. The secret goes into no link, log or error report.
 **What the app shows:** the code field at once (nothing to poll), "Telegramni ochish" again
 with the same `url`, and the SMS step after `TELEGRAM_PROOF_REQUIRED`. The number appears
 first in the answer of `sms-code`.
@@ -165,7 +175,8 @@ first in the answer of `sms-code`.
 
 1. **Started.** `attemptId` (`in_` and 43 random characters, 46 in all) goes into the link;
    `secret` (43 random characters) only to the app. The database holds the SHA-256 of each.
-   The person has 10 minutes to share the number.
+   The person has 10 minutes, counted from the answer of `start`, to share the number (a
+   linked account: to open the link). After that the attempt is over.
 2. **Opened.** The first Telegram account that opens the link in a private chat has the
    attempt; to any other the link is no longer valid. A newer attempt opened by the same
    account ends its earlier ones, so a shared contact belongs to one attempt.
