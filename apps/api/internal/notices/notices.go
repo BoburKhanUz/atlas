@@ -268,7 +268,10 @@ func (s *Service) send(ctx context.Context, outlet *telegram.Outlet, id int64, p
 	}
 	q := store.New(s.Pool)
 	if text == "" {
-		return false, q.DropTelegramNotice(ctx, id)
+		if err := q.DropTelegramNotice(ctx, id); ctx.Err() == nil {
+			return false, err
+		}
+		return false, nil
 	}
 	select {
 	case <-pace:
