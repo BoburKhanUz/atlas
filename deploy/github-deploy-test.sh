@@ -271,6 +271,13 @@ check "a version too short to tell: stopped" stops health
 printf '{}' >"$tmp/health.json"
 check "no version: stopped" stops health
 
+echo "== CI runs for what Deploy accepts"
+# Deploy takes only a CI run of a push. Without its branch here, no commit could go out.
+ci_push=$(sed -n '/^on:/,/^permissions:/p' "$here/../.github/workflows/ci.yml" | sed -n '/^  push:/,/^  [a-z_]*request:/p')
+for branch in main claude/kind-lovelace-jcagr9; do
+  check "a push to $branch has a CI run" grep -qE "^    branches: \\[(.*, )?$branch(, .*)?\\]$" <<<"$ci_push"
+done
+
 echo
 echo "github-deploy-test: $passed passed, $failed failed"
 [[ $failed == 0 ]]

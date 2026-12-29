@@ -24,7 +24,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | No cleartext in release | `android/app/src/main/res/xml/network_security_config.xml`; CI's repository hygiene step |
 | Tokens only in Keystore-backed secure storage, never logged | `lib/core/session/token_store.dart` and its tests; logging is off in release builds |
 | Release signing fails closed | `tool/check_release_signing_guard.sh` in CI |
-| The signed App Bundle can be built and is checked | `docs/release/android-release.md`; CI's job `android-release` builds one with a throwaway key on every push. Not yet run with the owner's key |
+| The signed App Bundle can be built and is checked | `docs/release/android-release.md`; CI's job `android-release` builds one with a throwaway key on every pull request. Not yet run with the owner's key |
 | R8 and resource shrinking on | `android/app/build.gradle.kts` (`isMinifyEnabled`, `isShrinkResources`) |
 | SDK levels | `minSdk` 24, `targetSdk` 36 (what Google Play requires since 2026-08-31), `compileSdk` 37 (flutter_local_notifications, ADR 0014), written out in `build.gradle.kts` and checked in the finished bundle. Check Google Play's target level again at submission |
 | Generated API client equals the contract | `tool/openapi/generate_api.sh --check` in CI |

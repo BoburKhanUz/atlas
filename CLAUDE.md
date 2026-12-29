@@ -120,5 +120,6 @@ CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, ios (simula
 build and native tests, macOS), journeys-android and journeys-ios (the app's five main
 journeys on an emulator and a simulator against Go, `docs/plan/M6.md`), android-release
 (a signed App Bundle with a throwaway key, `docs/release/android-release.md`), dart-client,
-docker, secret-scan and repo-rules jobs on every push; the web job also runs
-`brand:check`. A red CI on our branch is the next task, before anything else.
+docker, secret-scan and repo-rules jobs on every pull request and on pushes to `main` and
+the branch staging is deployed from; a branch without a pull request gets no run. The web
+job also runs `brand:check`. A red CI on our branch is the next task, before anything else.
