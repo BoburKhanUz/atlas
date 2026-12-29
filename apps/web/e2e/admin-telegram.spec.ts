@@ -71,9 +71,10 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   expect((await page.request.post(webhook!.url, { data: update, headers: { 'X-Telegram-Bot-Api-Secret-Token': webhook!.secret_token } })).status()).toBe(200)
   await expect(fact(page, 'Sinov xabari', 'Sinov chati')).toHaveText('Egasi')
   await expect(page.getByRole('link', { name: 'Botni ochish' })).toHaveCount(0)
+  const before = (await state()).sent.length // the stand-in keeps an earlier attempt's messages
   await page.getByRole('button', { name: 'Sinov xabari yuborish' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Sinov xabari yuborildi.' })).toBeVisible()
-  expect((await state()).sent.map((m) => m.chat_id)).toEqual([77])
+  expect((await state()).sent.slice(before).map((m) => m.chat_id)).toEqual([77])
   await accessible(page)
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -124,9 +125,11 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   await expect(card(page, 'Telegram bot').getByText('Ulanmagan', { exact: true })).toBeVisible()
   expect((await state()).webhook).toBeNull()
 
-  await page.goto('/admin/audit')
-  await expect(page.getByRole('cell', { name: 'Telegram bot uzildi' }).first()).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Telegram bot ulandi' }).first()).toBeVisible()
-  expect(await page.content()).not.toContain(TOKEN)
-  expect(await page.content()).not.toContain(NEW_TOKEN)
+  // Asked by action: the specs beside this one write to the same record, which shows its 50 newest entries.
+  for (const [action, label] of [['telegram.connected', 'Telegram bot ulandi'], ['telegram.disconnected', 'Telegram bot uzildi']]) {
+    await page.goto(`/admin/audit?action=${action}`)
+    await expect(page.getByRole('cell', { name: label }).first()).toBeVisible()
+    expect(await page.content()).not.toContain(TOKEN)
+    expect(await page.content()).not.toContain(NEW_TOKEN)
+  }
 })
