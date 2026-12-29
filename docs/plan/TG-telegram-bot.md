@@ -2,13 +2,12 @@
 
 Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", then "bot
 ochilgan tayyor" and "Kodini tayyor qil"). TG1 (ADR 0026) is in `main` since 2026-12-29 (pull
-request 14). TG2 (migration 00028, "TG2 design" below) is built on `claude/telegram-sign-in-app`
-(pull request 17); the owner approved its eight screens from pictures (2026-12-29, "Ha, oynalar
-ma'qul, davom et", then "Oynalar ma'qul"). Neither is deployed. TG3 ("TG3
-design" below, migration 00029): the server and the panel's switches are built on
-`claude/telegram-notifications`, its reviews are open; the app's part is built on
-`claude/telegram-notifications-app`, its eight screens approved by the owner from pictures
-(2026-12-29, "Telegram oynalari ma'qul"). TG4 is not started.
+request 14), TG2 (migration 00028, "TG2 design" below) too (pull request 17); the owner
+approved its eight screens from pictures (2026-12-29, "Ha, oynalar ma'qul, davom et", then
+"Oynalar ma'qul"). Neither is deployed. TG3 ("TG3 design" below, migration 00029) is built
+and reviewed on `claude/telegram-notifications-app`: the server, the panel's switches and the
+app's part, whose eight screens the owner approved from pictures (2026-12-29, "Telegram
+oynalari ma'qul"). TG4 is not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
