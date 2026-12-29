@@ -109,7 +109,7 @@ void main() {
     final h = Harness([
       JsonReply(200, {
         'minimumVersion': null,
-        'features': {'stylist': true, 'colorProfile': true, 'telegramSignIn': true},
+        'features': {'stylist': true, 'colorProfile': false, 'telegramSignIn': true},
       }),
       JsonReply(200, {
         'minimumVersion': null,
