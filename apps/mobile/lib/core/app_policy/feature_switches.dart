@@ -19,11 +19,11 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. A
 ///   screen whose section is on asks nothing: the server's refusal is what
 ///   tells the app.
-/// - The ways to sign in (SMS, e-mail, Telegram) are off until the server says on, so
-///   a failed start check hides them too. The screens that offer them
-///   [recheckSignIn] when they open and when the app comes back to the front
-///   (`SignInWaysRecheck`), under the same throttle and with no timer. With
-///   none on, the closed sign-in screen asks by itself.
+/// - The ways to sign in (SMS, e-mail, Telegram) are off until the server
+///   says on, so a failed start check hides them too. The screens that offer
+///   them [recheckSignIn] when they open and when the app comes back to the
+///   front (`SignInWaysRecheck`), under the same throttle and with no timer.
+///   With none on, the closed sign-in screen asks by itself.
 /// - Whether the server has said anything, and why the last ask failed, is
 ///   in `featureCheckProvider`.
 class FeatureSwitches extends Notifier<AppFeatures> {
@@ -87,9 +87,9 @@ class FeatureSwitches extends Notifier<AppFeatures> {
     if (!state.isOn(feature)) await _recheck();
   }
 
-  /// The same while one of the [ways] to sign in is off. [now]: the user asked for it, so
-  /// it is not held back. Neither is the first ask while the server has never
-  /// answered: a refusal alone says nothing about the rest.
+  /// The same while one of the [ways] to sign in is off. [now]: the user asked
+  /// for it, so it is not held back. Neither is the first ask while the server
+  /// has never answered: a refusal alone says nothing about the rest.
   Future<void> recheckSignIn({List<AppFeature> ways = signInWays, bool now = false}) async {
     if (ways.every(state.isOn)) return;
     await _recheck(atOnce: now || ref.read(featureCheckProvider.notifier).neverAsked);

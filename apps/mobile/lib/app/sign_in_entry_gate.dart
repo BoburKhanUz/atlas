@@ -34,12 +34,13 @@ enum SignInEntry {
 /// Which sign-in screen comes first: the phone number while SMS sign-in is on,
 /// otherwise the e-mail address while the server can mail codes, otherwise
 /// Telegram; a sign-in through Telegram that is under way ([telegramWaiting])
-/// goes on before any of them while Telegram is on. It waits for
-/// the start check ([firstCheck]: the version check, which also brings the
-/// switches, and the read of such a sign-in) at most [maxWait]; with no answer by then, or an error, no way to
-/// sign in is known ([SignInEntry.none]). Notifies once the wait ends and
-/// whenever [featuresChanged] says the switches changed, so the router looks
-/// again (it moves nobody who is already typing on a sign-in page).
+/// goes on before any of them while Telegram is on. It waits for the start
+/// check ([firstCheck]: the version check, which also brings the switches, and
+/// the read of such a sign-in) at most [maxWait]; with no answer by then, or
+/// an error, no way to sign in is known ([SignInEntry.none]). Notifies once
+/// the wait ends and whenever [featuresChanged] says the switches changed, so
+/// the router looks again (it moves nobody who is already typing on a sign-in
+/// page).
 class SignInEntryGate extends ChangeNotifier {
   SignInEntryGate({
     required Future<void> firstCheck,
