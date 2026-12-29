@@ -244,17 +244,21 @@ export class GoPipeline {
   }
 }
 
+// A case's colour profile stays in the case (the sets are pinned by their
+// hash) and is never part of a request: the models are asked the same with and
+// without one (owner decision of 2026-12-28).
+
 /** A stylist case as `lookly eval` reads one. */
 export function stylistRequest(c: StylistCase) {
   return {
     wardrobe: c.wardrobe, occasion: c.occasion ?? '', weather: c.weather ?? null, preferences: c.preferences ?? null,
-    colorProfile: c.colorProfile ?? null, message: c.message, occasionText: c.occasionText ?? null,
+    message: c.message, occasionText: c.occasionText ?? null,
   }
 }
 
 /** An outfit case as `lookly eval` reads one. */
 export function outfitRequest(c: OutfitCase) {
-  return { wardrobe: c.wardrobe, occasion: c.occasion ?? '', weather: c.weather ?? null, colorProfile: c.colorProfile ?? null, topN: c.topN ?? null }
+  return { wardrobe: c.wardrobe, occasion: c.occasion ?? '', weather: c.weather ?? null, topN: c.topN ?? null }
 }
 
 /** A real provider's key from the environment; refused (before any call) when it is not set. */

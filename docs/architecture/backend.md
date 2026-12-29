@@ -128,6 +128,7 @@ before listening. Values that hold credentials are never printed.
 | `LOOKLY_APPLE_ROOT_CA_SHA256` | none | the SHA-256 fingerprint of the Apple root file as Apple publishes it (64 hexadecimal digits, colons and spaces allowed). Required in production when the App Store is configured; whenever set, a file with another fingerprint stops the server at start |
 | `LOOKLY_APPLE_ROOT_CA_FILE`, `LOOKLY_APPLE_ENVIRONMENT`, `LOOKLY_APPLE_APP_ID` | none | the App Store (B11): the path of Apple Root CA - G3 (DER or PEM, downloaded from apple.com/certificateauthority; the server logs its SHA-256 to compare with Apple's), `Production` (refused on staging; it also takes a Sandbox transaction, from a test account alone: ADR 0023) or `Sandbox` (refused in production), and the app's Apple id (digits; required for `Production`). Unset, App Store purchases answer `PAYMENT_UNAVAILABLE` and the notifications are refused |
 | `AI_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | as the Next.js server had them | the AI providers, models, timeouts, prices, the rollout switches, percentage and allowlist: the variables the Next.js server read, by its rules (`internal/config/ai.go`; the variables are listed in `docs/ai/provider-architecture.md` and `docs/ai/rollout.md`; golden vectors `testdata/golden/ai-config.json`). Where the Next.js server checked `NODE_ENV=production`, Go checks `LOOKLY_ENV` `production` or `staging`: no provider may be left unset, a mock needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`, and (an owner decision of 2026-11-27, past the Next.js rules; the vectors it changes are restated in `internal/config/ai_owner_test.go`) Gemini is refused in every role and in `AI_APPROVED_PROVIDERS`, whose default there is `openai`. Keys are never printed or logged. Every role is served by the provider it names (the garment analysis since B6.4, the outfit ranking since B6.5, the stylist since B6.6) |
+| `LOOKLY_COLOR_PROFILE_ENABLED` | `0` | `1` lets the admin switch the colour profile on (`docs/ai/color-profile.md`). Any other value than `0` or `1`, and `1` in `production` or `staging`, stops the server |
 | `LOOKLY_GEOIP_DB` | none | absolute path of a GeoIP country (or city) database in MaxMind's MMDB format, read by `GET /api/v1/app/language` (B10, ADR 0017). Unset: the endpoint answers `null` for both values. Set but not readable, or a database of another type: `lookly serve` does not start |
 | `WEATHER_PROVIDER` | `open-meteo` | who is asked for the weather: `open-meteo` (the Open-Meteo forecast service) or `mock` (the same demo weather everywhere, labelled as such). `mock` is refused in production and staging; any other value stops the server |
 | `STORAGE_DRIVER` | `local` | `local` or `r2`; never guessed: an `R2_*` setting without it stops the server |
@@ -598,8 +599,8 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
 
 - **Generate** (`POST /api/v1/outfits/generate`): at most 20 a minute for a user
   (`outfits.GeneratePerUser`, `RATE_LIMITED` past it). One read-only transaction reads the
-  wardrobe, the preferences, the stored colour profile and the feedback of the last 30
-  days; the weather is the client's snapshot, else the weather of the place (through
+  wardrobe, the preferences, the stored colour profile (only while it is allowed) and
+  the feedback of the last 30 days; the weather is the client's snapshot, else the weather of the place (through
   the cache), else none; the engine; the deterministic explanation
   (`engine.Explanation`). Nothing is stored. The answer keeps the engine's order and
   texts; `pickId` names the stylist's choice that comes later (*AI*, below), or is null. Stored lists that are not lists count as empty
@@ -769,9 +770,10 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
     at most the stylist's 50 s deadline plus 30 s each): a bounded context read
     when the job runs (at most 40 items as W1…Wn with catalog values only, never
     ids or stored free text; the engine's top 3 candidates for the event's
-    occasion and a complete weather; the preferences; the colour profile's
-    summary; the last 12 meaningful messages), the mock (labelled "Demo rejim:")
-    or the provider with the prompt of version v2. The answer is validated and
+    occasion and a complete weather; the preferences; the last 12 meaningful
+    messages, without the answers of prompts before v3 and their questions; never
+    anything of a colour profile), the mock (labelled "Demo rejim:")
+    or the provider with the prompt of version v3. The answer is validated and
     its references checked; unknown references get one correction. The answer
     is stored and the message ends `answered` in one transaction. A provider
     failure worth trying again is returned for the next attempt; a malformed or
@@ -793,7 +795,9 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   - The list shows the 50 latest changed conversations with their last message;
     a conversation shows its newest 1000 messages, oldest first, each user
     message with its `replyState`.
-- **Colour profile** (`color.Service`, `/api/v1/color-profile`): a selfie (JPEG, PNG
+- **Colour profile** (`color.Service`, `/api/v1/color-profile`), off unless
+  `LOOKLY_COLOR_PROFILE_ENABLED` and the admin's switch both say on
+  (`docs/ai/color-profile.md`): a selfie (JPEG, PNG
   or WebP, at most 8 MB, shortest side at least 256) becomes a canvas in memory
   (`imaging.Processor.Canvas`: upright, within 320 pixels, on grey), is analysed by
   `color.AnalyzeCanvas` (color-analysis-v2: deterministic, no model, no network) and
@@ -921,8 +925,12 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
 - **Feature switches** (P1.4, `PUT /api/admin/v1/settings/features`, Super Admin): four
   `AppSetting` booleans (`features.*`, on unless stored as `false`) read with the app
   policy through `apppolicy.Cache` (15 s, refreshed after a save, fail-open). The
-  stylist chat and the colour analysis refuse new requests with `FEATURE_DISABLED`
-  (503) while theirs is off; the vision analyzer and the outfit ranker take an
+  colour profile is the exception, fail-closed: it is on only while stored as `true`
+  and the server's `LOOKLY_COLOR_PROFILE_ENABLED` is 1 (`Cache.ColorProfileAllowed`);
+  without the flag it is stored and shown as off, whatever is
+  sent, and it goes off while the settings cannot be read. The stylist chat refuses new requests, and
+  the colour profile every request but DELETE, with `FEATURE_DISABLED` (503) while
+  off; the vision analyzer and the outfit ranker take an
   `ai.Allowed` (the cache's `VisionAIAllowed`, `OutfitAIAllowed`) and, when it says no,
   use their non-AI path with the reason `admin_disabled`. `GET /api/v1/app/version`
   sends `features`. `AdminSettings.features` also shows the server's own AI switches.

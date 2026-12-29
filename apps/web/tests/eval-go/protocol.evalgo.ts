@@ -40,7 +40,7 @@ describe("the harness's protocol on Go", () => {
   it('the versions and a selfie', async () => {
     const go = new GoPipeline({ args: ['--provider=mock'] })
     try {
-      expect(await go.versions()).toEqual({ kind: 'versions', visionAnalysis: 'v2', stylistPrompt: 'v2', rankingPrompt: 'v2', engine: 'outfit-engine-v2', colorAnalysis: 'color-analysis-v2' })
+      expect(await go.versions()).toEqual({ kind: 'versions', visionAnalysis: 'v2', stylistPrompt: 'v3', rankingPrompt: 'v3', engine: 'outfit-engine-v2', colorAnalysis: 'color-analysis-v2' })
       const dark = await sharp({ create: { width: 320, height: 320, channels: 3, background: { r: 0, g: 0, b: 0 } } }).png().toBuffer()
       const r = await go.color(dark)
       expect(r.outcome).toEqual({ kind: 'rejected_quality', reason: 'too_dark' })

@@ -55,9 +55,17 @@ void main() {
       }),
     ]);
     final p = await AppPolicyRepository(h.client).get();
-    expect(p.features, const AppFeatures(stylist: false));
+    expect(p.features, const AppFeatures(stylist: false, colorProfile: true));
     expect(p.features.isOn(AppFeature.stylist), isFalse);
     expect(p.features.isOn(AppFeature.colorProfile), isTrue);
+  });
+
+  test('the colour profile is on only when the server says so: no `features` is off', () async {
+    final h = Harness([
+      JsonReply(200, {'minimumVersion': null}),
+    ]);
+    expect((await AppPolicyRepository(h.client).get()).features.isOn(AppFeature.colorProfile), isFalse);
+    expect(AppFeatures.defaults.colorProfile, isFalse);
   });
 
   test('SMS sign-in is on only when the server says so: absent (an older server) is off (M8)', () async {
@@ -72,7 +80,7 @@ void main() {
       }),
     ]);
     final repo = AppPolicyRepository(h.client);
-    expect((await repo.get()).features, const AppFeatures(smsSignIn: true));
+    expect((await repo.get()).features, const AppFeatures(colorProfile: true, smsSignIn: true));
     expect((await repo.get()).features.isOn(AppFeature.smsSignIn), isFalse);
     expect(AppFeatures.defaults.smsSignIn, isFalse);
   });
@@ -90,9 +98,9 @@ void main() {
     ]);
     final repo = AppPolicyRepository(h.client);
     final on = (await repo.get()).features;
-    expect(on, const AppFeatures(emailVerification: true));
+    expect(on, const AppFeatures(colorProfile: true, emailVerification: true));
     expect(on.isOn(AppFeature.emailVerification), isTrue);
-    expect(on.without(AppFeature.emailVerification), AppFeatures.defaults);
+    expect(on.without(AppFeature.emailVerification), const AppFeatures(colorProfile: true));
     expect((await repo.get()).features.isOn(AppFeature.emailVerification), isFalse);
     expect(AppFeatures.defaults.emailVerification, isFalse);
   });

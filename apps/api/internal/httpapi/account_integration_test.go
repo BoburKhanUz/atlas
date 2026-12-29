@@ -357,7 +357,7 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 
 func TestChangingTheProfile(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(map[string]any{"name": "Aziza"})
 	other := a.mobileRegister(map[string]any{"name": "Boshqa"})
 	id, otherID := a.userID(m.email), a.userID(other.email)
@@ -588,7 +588,7 @@ func TestAProfileChangeIsAllOrNothing(t *testing.T) {
 
 func TestProfileRefusals(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(map[string]any{"name": "Aziza"})
 	id := a.userID(m.email)
 

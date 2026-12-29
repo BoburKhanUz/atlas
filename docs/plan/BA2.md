@@ -210,7 +210,7 @@ verdict rules.
 
 **Checked in BA2.1 (2026-12-24): the threshold stays 60.** Over the engine's golden
 wardrobes (`testdata/golden/engine.json`, 163 cases) the engine's own top-three outfits
-are 364; 5 of them (1.4%) score below 60 (lowest 52), the 25th percentile is 84 and the
+are 364; 5 of them (1.4%) score below 60 (lowest 52), the 25th percentile is 85 and the
 median 87, far from "more than half below 60". The check is a test
 (`TestThePairingThresholdHoldsOverTheGoldenWardrobes`), so a change of the engine that
 moves these numbers is seen. The pairing numbers live in `tables.json` under `pairing`

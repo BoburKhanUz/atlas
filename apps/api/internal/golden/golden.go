@@ -1095,18 +1095,6 @@ type OutfitAI struct {
 			// Completeness is not part of the context.
 			Completeness float64 `json:"completeness"`
 		} `json:"weather"`
-		ColorProfile *struct {
-			Season     *string  `json:"season"`
-			Undertone  *string  `json:"undertone"`
-			Confidence *float64 `json:"confidence"`
-			// The rest is not part of the context.
-			SecondarySeason     *string  `json:"secondarySeason"`
-			UndertoneConfidence *float64 `json:"undertoneConfidence"`
-			SecondaryConfidence *float64 `json:"secondaryConfidence"`
-			RecommendedColors   []string `json:"recommendedColors"`
-			NeutralColors       []string `json:"neutralColors"`
-			CautionColors       []string `json:"cautionColors"`
-		} `json:"colorProfile"`
 		Context string `json:"context"`
 	} `json:"direct"`
 	Interpreted []struct {
@@ -1264,15 +1252,7 @@ type Stylist struct {
 				DislikedColors  []string `json:"dislikedColors"`
 				PreferredFit    *string  `json:"preferredFit"`
 			} `json:"preferences"`
-			Gender       *string `json:"gender"`
-			ColorProfile *struct {
-				Season            *string  `json:"season"`
-				Undertone         *string  `json:"undertone"`
-				ContrastLevel     *string  `json:"contrastLevel"`
-				RecommendedColors []string `json:"recommendedColors"`
-				NeutralColors     []string `json:"neutralColors"`
-				CautionColors     []string `json:"cautionColors"`
-			} `json:"colorProfile"`
+			Gender *string `json:"gender"`
 		} `json:"input"`
 		// TopN is how many outfits the engine was asked for.
 		TopN       float64    `json:"topN"`

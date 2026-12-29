@@ -181,7 +181,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
 	// app; a Super Admin's save reads it again at once. The payments'
 	// settings (B11) are read from it too.
-	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log, ColorProfile: cfg.ColorProfile})
 	// Premium (B11): each user's limits and features by their tier.
 	subs := subscriptions.New(pool, appPolicy, log)
 	tiers := subscriptions.Tiers{S: subs}
@@ -222,7 +222,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Outfits: outfits.New(pool, forecasts, limiter, outfits.NewPicker(outfits.PickerConfig{
 			Pool: pool, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout,
 			Allowed: appPolicy.OutfitAIAllowed, Consented: consent.AIAllowed, Queue: queue, Log: log,
-		}), log),
+		}), appPolicy.ColorProfileAllowed, log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
 			Analyzer: vision.NewAnalyzer(vision.AnalyzerConfig{
@@ -265,14 +265,15 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
 			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion), Log: log,
 		}),
-		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
-		Images:        images,
-		CookieSecure:  cfg.CookieSecure,
-		TrustProxy:    cfg.TrustProxy,
-		MinAppVersion: cfg.MinAppVersion,
-		AppPolicy:     appPolicy,
-		GeoIP:         geo,
-		ServerAI:      httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
+		Media:              media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
+		Images:             images,
+		CookieSecure:       cfg.CookieSecure,
+		TrustProxy:         cfg.TrustProxy,
+		MinAppVersion:      cfg.MinAppVersion,
+		AppPolicy:          appPolicy,
+		GeoIP:              geo,
+		ServerColorProfile: cfg.ColorProfile,
+		ServerAI:           httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
@@ -589,7 +590,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		log.Error("worker setup: AI providers", "err", err.Error())
 		return exitFailure
 	}
-	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log, ColorProfile: cfg.ColorProfile})
 	// Asked right before each call to an AI provider: a user may withdraw a
 	// consent, or be blocked, while the work waits.
 	consent := legal.NewService(pool)

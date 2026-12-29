@@ -12,7 +12,7 @@ part 'app_features.g.dart';
 ///
 /// Properties:
 /// * [stylist] - The stylist chat takes new messages.
-/// * [colorProfile] - The colour profile takes a new analysis.
+/// * [colorProfile] - The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 /// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 /// * [emailVerification] - Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 /// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
@@ -22,7 +22,7 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   @BuiltValueField(wireName: r'stylist')
   bool get stylist;
 
-  /// The colour profile takes a new analysis.
+  /// The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
   @BuiltValueField(wireName: r'colorProfile')
   bool get colorProfile;
 

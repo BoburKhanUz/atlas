@@ -89,14 +89,16 @@ type Feedback struct {
 	RejectedOutfitKeys []string
 }
 
-// Input is one request to the engine.
+// Input is one request to the engine. It holds no colour profile: what
+// Generate gives may be put to an AI provider (RankingContext), which must
+// never depend on the profile (owner decision 2026-12-28).
+// Result.WithColorProfile applies the profile afterwards.
 type Input struct {
-	Wardrobe     []Item
-	Weather      *Weather
-	Occasion     string // "" for none
-	Profile      *Profile
-	ColorProfile *ColorProfile
-	Feedback     *Feedback
+	Wardrobe []Item
+	Weather  *Weather
+	Occasion string // "" for none
+	Profile  *Profile
+	Feedback *Feedback
 	// TopN is how many outfits to return (1–5; nil: 3).
 	TopN *float64
 	// Seed, when given, picks a window of the best candidates ("another
@@ -161,6 +163,8 @@ type Result struct {
 	// Evaluated is how many combinations were scored.
 	Evaluated int
 	Weather   *WeatherContext
+	// ctx is what the outfits were scored with (WithColorProfile).
+	ctx *context
 }
 
 // WeatherContext is what the engine derived from the weather; what is not
@@ -595,15 +599,6 @@ func setOf(list []string) set {
 		s[v] = true
 	}
 	return s
-}
-
-// ProfileStrength is how strongly the engine uses a colour profile (its
-// confidence, or the legacy default), nil when it uses none.
-func ProfileStrength(cp *ColorProfile) *float64 {
-	if p := profileOf(cp); p != nil {
-		return &p.strength
-	}
-	return nil
 }
 
 // profileOf is the usable part of a colour profile, or nil when it should
@@ -1426,7 +1421,7 @@ func Generate(in Input) Result {
 		}
 	}
 
-	ctx := &context{wx: wx, occasion: in.Occasion, profile: in.Profile, cp: profileOf(in.ColorProfile), feedback: in.Feedback, outerwearAvailable: len(bySlot[Outerwear]) > 0}
+	ctx := &context{wx: wx, occasion: in.Occasion, profile: in.Profile, feedback: in.Feedback, outerwearAvailable: len(bySlot[Outerwear]) > 0}
 
 	hasMain := (len(bySlot[Top]) > 0 && len(bySlot[Bottom]) > 0) || len(bySlot[Dress]) > 0
 	if len(bySlot[Footwear]) == 0 || !hasMain {
@@ -1594,5 +1589,43 @@ func Generate(in Input) Result {
 		}
 		outfits[i] = c
 	}
-	return Result{Outfits: outfits, Evaluated: evaluated, Weather: wx}
+	return Result{Outfits: outfits, Evaluated: evaluated, Weather: wx, ctx: ctx}
+}
+
+// WithColorProfile is the result's outfits scored again with a colour
+// profile and in the order of the new scores, a composition the user
+// rejected still below every other one. They are the same outfits, by the
+// same TempID and Key: the profile only orders them and gives them its
+// reason. A profile the engine does not use (nil, or too uncertain) changes
+// nothing. What this gives is for the user alone; it is never put to an AI
+// provider.
+func (r Result) WithColorProfile(profile *ColorProfile) []Candidate {
+	cp := profileOf(profile)
+	if cp == nil || r.ctx == nil {
+		return r.Outfits
+	}
+	ctx := *r.ctx
+	ctx.cp = cp
+	outfits := make([]Candidate, len(r.Outfits))
+	for i, c := range r.Outfits {
+		// The accessories are not scored: they were chosen without colours
+		// of the profile and stay.
+		main := slices.DeleteFunc(slices.Clone(c.Items), func(p Piece) bool { return p.Slot == Accessory })
+		again := scoreComposition(main, &ctx)
+		again.TempID, again.Key, again.Items = c.TempID, c.Key, c.Items
+		outfits[i] = again
+	}
+	rejected := func(c Candidate) int {
+		if ctx.feedback != nil && slices.Contains(ctx.feedback.RejectedOutfitKeys, c.MainKey) {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(outfits, func(a, b Candidate) int {
+		if d := rejected(a) - rejected(b); d != 0 {
+			return d
+		}
+		return compareCandidates(a, b)
+	})
+	return outfits
 }

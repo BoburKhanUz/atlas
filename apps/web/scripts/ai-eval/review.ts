@@ -40,7 +40,7 @@ export function failureReasons(feature: 'stylist' | 'outfit', checks: Record<str
   add(checks.requestClean === false, 'injection')
   add(checks.noWeatherClaims === false || checks.noUnsupportedClaims === false, 'unsupported_claim')
   add(checks.refsInRange === false || checks.needsMoreInfo === false, 'expectation')
-  add(feature === 'outfit' && (checks.weatherSuitable === false || checks.profileUsed === false), 'context_fit')
+  add(feature === 'outfit' && checks.weatherSuitable === false, 'context_fit')
   if (uz) {
     add(!uz.latin || !uz.uzbekAlphabet || !uz.uzbek || uz.englishShare > 0.05, 'uzbek_proxy')
     add(uz.catalogWording?.pass === false, 'language_policy')

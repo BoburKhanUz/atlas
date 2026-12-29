@@ -104,8 +104,8 @@ class FakePicker implements PhotoPicker {
   PickedPhoto? lost;
   final calls = <PhotoSource>[];
 
-  /// `preferFront` of each call.
-  final front = <bool>[];
+  /// `selfie` of each call.
+  final selfies = <bool>[];
   var lostCalls = 0;
 
   @override
@@ -117,9 +117,9 @@ class FakePicker implements PhotoPicker {
   }
 
   @override
-  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async {
+  Future<PickedPhoto?> pick(PhotoSource source, {bool selfie = false}) async {
     calls.add(source);
-    front.add(preferFront);
+    selfies.add(selfie);
     if (denied) throw PhotoAccessDenied(source);
     final e = error;
     if (e != null) throw e;
@@ -140,7 +140,7 @@ class FakePicker implements PhotoPicker {
   @override
   Future<GalleryChoice> pickGallery({required int limit}) async {
     calls.add(PhotoSource.gallery);
-    front.add(false);
+    selfies.add(false);
     limits.add(limit);
     if (denied) throw const PhotoAccessDenied(PhotoSource.gallery);
     final e = error;

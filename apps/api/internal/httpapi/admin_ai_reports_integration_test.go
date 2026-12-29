@@ -177,7 +177,7 @@ func TestTheAdminReportListPagesFiltersAndCarriesNoContent(t *testing.T) {
 // a report whose opening cannot be written is not shown.
 func TestAReportsPageShowsWhatWasReportedAndEveryOpeningIsAudited(t *testing.T) {
 	t.Parallel()
-	w := newReportWorld(t, apiOptions{trustProxy: true})
+	w := newReportWorld(t, apiOptions{trustProxy: true, colorProfile: true})
 	w.adminClient = "198.51.100.7"
 	ids := w.chat(outfitT0.Add(-time.Hour), "user:Ishga nima kiyay?", "assistant:Oq <b>futbolka</b>, [havola](https://misol.uz).\nIkkinchi qator.")
 	pick := w.choice(w.user, "done", "Stilist tanlovi.", outfitT0.Add(-2*time.Hour))

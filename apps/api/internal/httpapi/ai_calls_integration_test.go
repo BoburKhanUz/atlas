@@ -91,7 +91,7 @@ func TestTheMockLeavesNoRecord(t *testing.T) {
 func TestEachCountedColourAnalysisLeavesARecord(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	a.is(a.do(analyzeCall(t, m, filePart("s.png", "image/png", []byte("not a picture at all")))), http.StatusUnprocessableEntity, "INVALID_IMAGE")
 	a.is(a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest")))), http.StatusOK, "")

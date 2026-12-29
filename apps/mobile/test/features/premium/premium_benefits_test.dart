@@ -44,13 +44,13 @@ void main() {
     expect(e.canBuy, isFalse);
     expect(e.premiumLimits, isNull);
     expect(e.storeAccountToken, isNull);
-    expect(premiumBenefits(e), isEmpty);
+    expect(premiumBenefits(e, colorProfile: true), isEmpty);
   });
 
   test('a free user: the Premium-only features in the server\'s order, then each limit Premium raises', () {
     final e = _read(entitlementJson(payments: true, premiumFeatures: ['unlimitedWardrobe', 'calendar']));
     expect(e.canBuy, isTrue);
-    expect(premiumBenefits(e), const [
+    expect(premiumBenefits(e, colorProfile: true), const [
       FeatureBenefit(PremiumFeature.unlimitedWardrobe, freeLimit: 10),
       FeatureBenefit(PremiumFeature.calendar),
       LimitBenefit(AiKind.stylistChat, premium: 50, free: 10),
@@ -62,7 +62,7 @@ void main() {
   test('a Premium user: Premium\'s own limits, no free wardrobe limit', () {
     final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
     expect(e.canBuy, isFalse, reason: 'an active subscription is not sold again');
-    expect(premiumBenefits(e), const [
+    expect(premiumBenefits(e, colorProfile: true), const [
       FeatureBenefit(PremiumFeature.colorProfile),
       FeatureBenefit(PremiumFeature.wardrobeInsights),
       FeatureBenefit(PremiumFeature.unlimitedWardrobe),
@@ -70,6 +70,17 @@ void main() {
       LimitBenefit(AiKind.outfitExplanation, premium: 30),
       LimitBenefit(AiKind.clothingAnalysis, premium: 50),
       LimitBenefit(AiKind.colorAnalysis, premium: 10),
+    ]);
+  });
+
+  test('the colour profile switched off: neither it nor its daily limit is listed', () {
+    final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
+    expect(premiumBenefits(e, colorProfile: false), const [
+      FeatureBenefit(PremiumFeature.wardrobeInsights),
+      FeatureBenefit(PremiumFeature.unlimitedWardrobe),
+      LimitBenefit(AiKind.stylistChat, premium: 50),
+      LimitBenefit(AiKind.outfitExplanation, premium: 30),
+      LimitBenefit(AiKind.clothingAnalysis, premium: 50),
     ]);
   });
 }

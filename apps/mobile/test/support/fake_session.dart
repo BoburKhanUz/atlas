@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/feature_switches.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/language/app_language_controller.dart';
@@ -533,6 +535,13 @@ class SessionHarness {
       .toList();
 }
 
+/// The colour profile switched on from the start: it ships off
+/// ([AppFeatures.defaults]) and only the server's answer switches it on.
+class ColorProfileOnSwitches extends FeatureSwitches {
+  @override
+  AppFeatures build() => const AppFeatures(colorProfile: true);
+}
+
 /// Provider overrides that run the whole app on [h]: its session, secure
 /// storage, Dio and API client (all against [FakeBackend]). With
 /// [onboarded], user u1 already has the "onboarding completed" marker. The
@@ -550,6 +559,7 @@ List<Override> appOverrides(
   bool realUpdateCheck = false,
   bool showIntro = false,
   bool reminderCard = false,
+  bool colorProfile = false,
   Future<void> Function(Duration)? uploadSleep,
   AppLanguage? language = AppLanguage.uz,
   Locale deviceLocale = const Locale('en', 'US'),
@@ -569,6 +579,7 @@ List<Override> appOverrides(
   }
 
   return [
+    if (colorProfile) featureSwitchesProvider.overrideWith(ColorProfileOnSwitches.new),
     // The intro slides count as seen, in a store of their own: h.kv holds
     // only what the app under test writes.
     if (!showIntro)

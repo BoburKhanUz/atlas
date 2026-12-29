@@ -97,6 +97,11 @@ type Config struct {
 	// an absolute path to a MaxMind DB file) that GET /api/v1/app/language
 	// reads; "" when unset: the country and language are never known.
 	GeoIPDB string
+	// ColorProfile lets the colour profile be used at all
+	// (LOOKLY_COLOR_PROFILE_ENABLED, 0 or 1; off when unset). It is the
+	// first of the conditions it needs; the admin panel's switch, off too
+	// until it is turned on, is the second.
+	ColorProfile bool
 
 	// SweepMaxRemovals is how many orphaned image files one storage sweep
 	// removes at most; a sweep that finds more removes nothing. Zero: the
@@ -383,6 +388,21 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 		}
 	}
 
+	if v, ok := value("LOOKLY_COLOR_PROFILE_ENABLED"); ok {
+		switch {
+		case v != "0" && v != "1":
+			fail("LOOKLY_COLOR_PROFILE_ENABLED", "must be 0 or 1")
+		case v == "1" && deployedEnv:
+			// The owner's decision of 2026-12-28: no user's skin tone is
+			// worked out or kept until the law's review has classified it
+			// and the user is asked for a separate consent, which this
+			// version does not do.
+			fail("LOOKLY_COLOR_PROFILE_ENABLED", "1 (the colour profile) is not allowed in %s: the user's separate consent and the legal review are missing", c.Env)
+		default:
+			c.ColorProfile = v == "1"
+		}
+	}
+
 	if v, ok := value("LOOKLY_GEOIP_DB"); ok {
 		if !filepath.IsAbs(v) {
 			fail("LOOKLY_GEOIP_DB", "must be an absolute path")
@@ -563,6 +583,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("weatherProvider", c.WeatherProvider),
 		slog.String("minAppVersion", c.minAppVersion()),
 		slog.String("geoipDB", c.GeoIPDB),
+		slog.Bool("colorProfile", c.ColorProfile),
 		slog.Any("ai", c.AI),
 	)
 }
@@ -572,10 +593,10 @@ func (c Config) String() string {
 	return fmt.Sprintf("Config{Env:%s HTTPAddr:%s DatabaseURL:[set] DBMaxConns:%d LogLevel:%s ShutdownGrace:%s "+
 		"JWTSecret:[set] SessionEncKey:[set] DecryptOnlyKeys:%d AccessTokenTTL:%s RefreshTokenTTL:%s CookieSecure:%t TrustProxy:%t "+
 		"MediaSigningSecret:[set] MediaURLTTL:%s "+
-		"PublicBaseURL:%s %s %s TelegramAPI:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s GeoIPDB:%s %s}",
+		"PublicBaseURL:%s %s %s TelegramAPI:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s GeoIPDB:%s ColorProfile:%t %s}",
 		c.Env, c.HTTPAddr, c.DBMaxConns, c.LogLevel, c.ShutdownGrace,
 		len(c.SessionDecryptKeys), c.AccessTokenTTL, c.RefreshTokenTTL, c.CookieSecure, c.TrustProxy, c.MediaURLTTL,
-		c.PublicBaseURL, c.Mail, c.SMS, c.TelegramAPI, c.Payments, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.GeoIPDB, c.AI)
+		c.PublicBaseURL, c.Mail, c.SMS, c.TelegramAPI, c.Payments, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.GeoIPDB, c.ColorProfile, c.AI)
 }
 
 // minAppVersion is the oldest app version served, or "any".

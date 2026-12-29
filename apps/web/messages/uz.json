@@ -65,9 +65,7 @@
       "outfitTitle": "Har kunga obraz",
       "outfitText": "Ob-havo va tadbirga qarab kiyimlaringizdan tayyor obraz.",
       "stylistTitle": "AI stilist",
-      "stylistText": "Savol bering: stilist faqat sizdagi kiyimlardan maslahat beradi.",
-      "colorTitle": "Rang profilingiz",
-      "colorText": "Bitta selfi — sizga mos ranglar palitrasi."
+      "stylistText": "Savol bering: stilist faqat sizdagi kiyimlardan maslahat beradi."
     },
     "how": {
       "title": "Qanday ishlaydi",
@@ -77,7 +75,6 @@
     },
     "privacy": {
       "title": "Ma’lumotlaringiz himoyada",
-      "selfie": "Selfi saqlanmaydi — faqat ranglar tahlil qilinadi",
       "photos": "Kiyim rasmlaringizni faqat siz ko‘rasiz",
       "delete": "Hisobingizni istalgan vaqtda o‘chirishingiz mumkin"
     },
@@ -91,7 +88,7 @@
       "phonesQ": "Qaysi telefonlarda ishlaydi?",
       "phonesA": "Android (7.0 va undan yangi) va iPhone (iOS 15 va undan yangi) telefonlarda. Ilova Google Play va App Store’da chiqadi.",
       "photosQ": "Rasmlarim qayerda saqlanadi?",
-      "photosA": "Kiyim rasmlaringiz Lookly serverida, faqat sizning hisobingizda saqlanadi va ularni faqat siz ko‘rasiz. Kiyimning turi va rangini aniqlash uchun rasm AI xizmatiga yuboriladi. Selfi saqlanmaydi: undan faqat ranglar aniqlanadi. Hisobingizni o‘chirsangiz, rasmlaringiz ham o‘chiriladi.",
+      "photosA": "Kiyim rasmlaringiz Lookly serverida, faqat sizning hisobingizda saqlanadi va ularni faqat siz ko‘rasiz. Kiyimning turi va rangini aniqlash uchun rasm AI xizmatiga yuboriladi. Hisobingizni o‘chirsangiz, rasmlaringiz ham o‘chiriladi.",
       "stylistQ": "AI stilist qanday ishlaydi?",
       "stylistA": "Savolingizni yozasiz — stilist garderobingizdagi kiyimlarni, ob-havo va tadbirni hisobga olib, faqat sizdagi kiyimlardan obraz taklif qiladi. Javoblar o‘zbek tilida."
     },
@@ -690,7 +687,7 @@
       },
       "featureHint": {
         "stylist": "O‘chirilsa, bo‘lim “Bu bo‘lim vaqtincha ishlamayapti” deb ko‘rsatiladi; eski suhbatlar o‘qiladi.",
-        "colorProfile": "O‘chirilsa, yangi tahlil qilinmaydi; saqlangan rang profili ko‘rinadi.",
+        "colorProfile": "Boshida o‘chiq. Yoqilsa, foydalanuvchi ilovada rang profilini aniqlab, o‘ziga mos ranglarni ko‘ra oladi. Serverda ham ruxsat berilgan bo‘lishi kerak.",
         "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
         "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
         "buyingAdvisor": "Yoqilsa, foydalanuvchi do‘kondagi kiyimni suratga olib, garderobiga mosligini tekshira oladi. Boshida o‘chiq. Faqat “Kiyim tahlilida AI” yoqilganda ishlaydi; kimga ochiqligi va kunlik chegaralar “Obuna va to‘lovlar” bo‘limida.",
@@ -699,7 +696,7 @@
       },
       "featureOff": {
         "stylist": "Foydalanuvchilar stilistga yangi xabar yoza olmaydi.",
-        "colorProfile": "Foydalanuvchilar yangi rang tahlilini o‘tkaza olmaydi.",
+        "colorProfile": "Rang profili ilovada ko‘rinmaydi va obrazlarda ishlatilmaydi; foydalanuvchi uni faqat o‘chira oladi.",
         "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
         "outfitAi": "Obrazlar AI izohisiz tuziladi.",
         "buyingAdvisor": "Foydalanuvchilar yangi kiyimni tekshira olmaydi; oldingi tekshiruvlari ko‘rinib turadi.",
@@ -707,12 +704,14 @@
         "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi."
       },
       "featureOn": {
+        "colorProfile": "Rang profili shaxsiy ma’lumot: huquqiy tekshiruv tugamaguncha yoqmang.",
         "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha.",
         "emailVerification": "Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring.",
         "buyingAdvisor": "Har bir tekshiruv bitta pullik AI tahlili: kunlik chegaralar “Obuna va to‘lovlar” bo‘limida."
       },
       "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi.",
       "serverSmsOff": "Serverda SMS xizmati sozlanmagan: SMS orqali kirish ikkalasi bo‘lganda ishlaydi.",
+      "serverColorProfileOff": "Serverda rang profiliga ruxsat berilmagan (LOOKLY_COLOR_PROFILE_ENABLED): u huquqiy tekshiruvgacha o‘chiq turadi.",
       "serverMailOff": "Serverda pochta sozlanmagan: avval MAIL_TRANSPORT ni sozlang.",
       "tabsLabel": "Sozlamalar bo‘limlari",
       "tabs": {

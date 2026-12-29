@@ -1,17 +1,16 @@
 /**
  * Reports of AI content (docs/plan/R4.md) made the way a user makes them: through the Go API as the phone app calls it
  * (X-Atlas-Client: mobile, a bearer token), on content the server itself holds: a stylist answer of the mock stylist,
- * an outfit saved from that answer, and a colour profile analysed from a synthetic selfie. The suite's server runs the
- * mock AI, which makes no stylist choice among generated outfits, so an outfit_choice report cannot be made here.
+ * and an outfit saved from that answer. The suite's server runs the mock AI, which makes no stylist choice among
+ * generated outfits, and the colour profile is off on it, so outfit_choice and color_profile reports cannot be made here.
  */
 import { expect, type APIRequestContext } from '@playwright/test'
 import sharp from 'sharp'
-import { selfie } from '../tests/unit/ai/selfie-fixtures'
 import { CONSENT, uniqueUser } from './helpers'
 
 export type Reporter = { email: string; name: string; id: string; token: string }
 type Reason = 'offensive' | 'dangerous' | 'wrong' | 'other'
-type Kind = 'stylist_answer' | 'outfit_choice' | 'saved_outfit' | 'color_profile'
+type Kind = 'stylist_answer' | 'outfit_choice' | 'saved_outfit'
 export type StoredReport = { id: string; kind: Kind; reason: Reason; createdAt: string }
 
 const mobile = (token: string) => ({ 'X-Atlas-Client': 'mobile', Authorization: `Bearer ${token}` })
@@ -73,15 +72,6 @@ export async function saveAnswerAsOutfit(request: APIRequestContext, u: Reporter
   expect([200, 201], 'save the answer as an outfit').toContain(res.status())
   const outfit = ((await res.json()) as { outfit: { id: string; explanation: string | null } }).outfit
   return { id: outfit.id, explanation: outfit.explanation ?? '' }
-}
-
-/** Analyses a synthetic selfie into the colour profile; returns what a report names: the id and its analyzedAt. */
-export async function colorProfile(request: APIRequestContext, u: Reporter): Promise<{ id: string; analyzedAt: string }> {
-  const buffer = await selfie({ skin: '#f1c9a5', hair: '#3b2416', eyes: '#5a3a22' })
-  const res = await request.post('/api/v1/color-profile/analyze', { headers: mobile(u.token), multipart: { file: { name: 'selfie.jpg', mimeType: 'image/jpeg', buffer } } })
-  expect(res.status(), 'colour analysis').toBe(200)
-  const profile = ((await res.json()) as { colorProfile: { id: string; analyzedAt: string } }).colorProfile
-  return { id: profile.id, analyzedAt: profile.analyzedAt }
 }
 
 /** Reports an object as the app's sheet sends it; a new report is 201. */

@@ -283,7 +283,7 @@ func TestEvalOutfitSetupNamesTheCandidatesAndTheFallback(t *testing.T) {
 	}
 	setup := lines[0]["setup"].(map[string]any)
 	candidates := setup["candidates"].([]any)
-	if len(candidates) != 2 || setup["weatherProvided"] != false || setup["profileSent"] != false || setup["profileStrength"] != nil || setup["problem"] != "" {
+	if len(candidates) != 2 || setup["weatherProvided"] != false || setup["problem"] != "" {
 		t.Errorf("setup %v", setup)
 	}
 	for i, c := range candidates {
@@ -349,7 +349,7 @@ func TestEvalNamesTheVersions(t *testing.T) {
 		t.Fatalf("exit %d %v", code, lines)
 	}
 	sameJSON(t, "versions", lines[0]["outcome"], map[string]string{
-		"kind": "versions", "visionAnalysis": "v2", "stylistPrompt": "v2", "rankingPrompt": "v2", "engine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2",
+		"kind": "versions", "visionAnalysis": "v2", "stylistPrompt": "v3", "rankingPrompt": "v3", "engine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2",
 	})
 }
 
@@ -456,31 +456,15 @@ func TestEvalAnalysesASelfie(t *testing.T) {
 	}
 }
 
-// Whether the colour profile is shown to the model (a confidence of at least
-// 0.3 and a known season) and how strongly the engine uses it (its
-// confidence, 0.3 for a profile without one, none under 0.25).
-func TestEvalOutfitSetupSaysHowTheProfileIsUsed(t *testing.T) {
+// A case that carries a colour profile is refused: the requests to a model
+// know none (owner decision of 2026-12-28).
+func TestEvalTakesNoColourProfile(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		profile  string
-		sent     bool
-		strength any
-	}{
-		{`{"season":"autumn","undertone":"warm","confidence":0.8}`, true, 0.8},
-		{`{"season":"autumn","undertone":"warm","confidence":0.28}`, false, 0.28},
-		{`{"season":"autumn","undertone":"warm","confidence":0.2}`, false, nil},
-		{`{"season":"autumn","undertone":"warm"}`, false, 0.3},
-		{`null`, false, nil},
-	} {
-		req := strings.Replace(outfitCase, `"occasion":"casual"`, `"occasion":"casual","colorProfile":`+c.profile, 1)
-		req = strings.Replace(req, `{"feature":"outfit",`, `{"feature":"outfit","dryRun":true,`, 1)
-		code, lines, stderr := runEval(t, nil, req+"\n", "--provider=mock")
-		if code != 0 || len(lines) != 1 || lines[0]["setup"] == nil {
-			t.Fatalf("%s: exit %d %v %s", c.profile, code, lines, stderr)
-		}
-		setup := lines[0]["setup"].(map[string]any)
-		if setup["profileSent"] != c.sent || setup["profileStrength"] != c.strength {
-			t.Errorf("%s: sent %v, strength %v", c.profile, setup["profileSent"], setup["profileStrength"])
+	for _, c := range []string{outfitCase, stylistCase} {
+		req := strings.Replace(c, `"case":{`, `"case":{"colorProfile":{"season":"autumn","undertone":"warm","confidence":0.8},`, 1)
+		_, lines, stderr := runEval(t, nil, req+"\n", "--provider=mock")
+		if len(lines) != 1 || !strings.Contains(fmt.Sprint(lines[0]["refused"]), `unknown field "colorProfile"`) {
+			t.Errorf("%v, %s; want refused for colorProfile", lines, stderr)
 		}
 	}
 }

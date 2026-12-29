@@ -8256,7 +8256,7 @@
           },
           "colorProfile": {
             "type": "boolean",
-            "description": "The colour profile takes a new analysis."
+            "description": "The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works."
           },
           "smsSignIn": {
             "type": "boolean",
@@ -8279,7 +8279,7 @@
       },
       "AdminFeatureSettings": {
         "additionalProperties": false,
-        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
+        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except colorProfile, smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
         "properties": {
           "stylist": {
             "type": "boolean",
@@ -8287,7 +8287,7 @@
           },
           "colorProfile": {
             "type": "boolean",
-            "description": "Rang profili: off refuses a new analysis (FEATURE_DISABLED)."
+            "description": "Rang profili: off by default; off, no colour profile is made, read, reported or used, by the app, the outfits or the buying advisor (FEATURE_DISABLED); a saved one can still be deleted. It is on only when the server allows it too (serverColorProfile): saved as on without that, it is stored and answered as off."
           },
           "visionAi": {
             "type": "boolean",
@@ -8319,6 +8319,10 @@
           "buyingAdvisor": {
             "type": "boolean",
             "description": "Xarid maslahati: off by default; off refuses new purchase checks (FEATURE_DISABLED) and the app hides its entry points; existing checks stay readable and deletable."
+          },
+          "serverColorProfile": {
+            "type": "boolean",
+            "description": "The server allows the colour profile (LOOKLY_COLOR_PROFILE_ENABLED); without it the colour profile stays off whatever the switch says. Read only."
           }
         },
         "required": [
@@ -8331,7 +8335,8 @@
           "serverSms",
           "emailVerification",
           "serverMail",
-          "buyingAdvisor"
+          "buyingAdvisor",
+          "serverColorProfile"
         ],
         "type": "object"
       },
@@ -11466,7 +11471,7 @@
           },
           "hasProfile": {
             "type": "boolean",
-            "description": "The user has a colour profile (false: the app may offer to make one)."
+            "description": "The user has a colour profile (false also while the colour profile is switched off; otherwise the app may offer to make one)."
           }
         }
       },
@@ -18431,7 +18436,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE (FEATURE_DISABLED: the colour profile is off)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -18441,6 +18446,7 @@
               }
             },
             "x-error-codes": [
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ]
           }
@@ -18661,7 +18667,7 @@
         "tags": [
           "profile"
         ],
-        "description": "While the owner has turned the colour profile off in the admin panel (P1.4), a new analysis is refused with 503 FEATURE_DISABLED; the saved profile stays readable and can be deleted."
+        "description": "The colour profile is off unless the server allows it (LOOKLY_COLOR_PROFILE_ENABLED) and the owner switched it on in the admin panel (GET /api/v1/app/version features.colorProfile). Off, a new analysis is refused with 503 FEATURE_DISABLED before the body is read."
       }
     },
     "/api/v1/legal": {
@@ -20732,7 +20738,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE (FEATURE_DISABLED: skinTone, skinUndertone, hairColor or eyeColor is given a value while the colour profile is off)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -20742,6 +20748,7 @@
               }
             },
             "x-error-codes": [
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ]
           }
@@ -24783,8 +24790,9 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE (FEATURE_DISABLED: a colour profile is reported while the colour profile is off)",
             "x-error-codes": [
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ],
             "headers": {

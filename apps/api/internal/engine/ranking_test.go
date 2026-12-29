@@ -53,13 +53,44 @@ func TestTheRankingContextOfTheEnginesOutfitsIsTheNextJSOne(t *testing.T) {
 			}
 			continue
 		}
-		if got := RankingContext(result.Outfits, input.Occasion, result.Weather, input.ColorProfile); got != want {
+		if got := RankingContext(result.Outfits, input.Occasion, result.Weather); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", c.Name, got, want)
 		}
 		compared++
 	}
 	if compared != len(contexts) || compared < 100 {
 		t.Errorf("compared %d of %d contexts", compared, len(contexts))
+	}
+}
+
+// The reason a colour profile gives an outfit is never told to the model,
+// whatever candidates the context is made of: it would say that the user
+// has a profile.
+func TestTheRankingContextNeverTellsTheColourProfilesReason(t *testing.T) {
+	t.Parallel()
+	reasoned := 0
+	for _, c := range loadGolden(t).Cases {
+		var in goldenInput
+		if err := json.Unmarshal(c.Input, &in); err != nil {
+			t.Fatal(err)
+		}
+		profile := in.colorProfile()
+		if profile == nil {
+			continue
+		}
+		result := Generate(in.input())
+		for _, o := range result.WithColorProfile(profile) {
+			if slices.Contains(o.Reasons, "color_profile") {
+				reasoned++
+			}
+		}
+		got := RankingContext(result.WithColorProfile(profile), in.Occasion, result.Weather)
+		if strings.Contains(got, "color_profile") || strings.Contains(strings.ToLower(got), "colorprofile") {
+			t.Errorf("%s: %s", c.Name, got)
+		}
+	}
+	if reasoned == 0 {
+		t.Error("no outfit has the colour profile's reason, so the test proves nothing")
 	}
 }
 
@@ -88,11 +119,7 @@ func TestTheRankingContextShowsOnlyCatalogValues(t *testing.T) {
 			if w := d.Weather; w != nil {
 				wx = &WeatherContext{Band: str(w.Band), FeelsLike: w.FeelsLike, Wet: str(w.Wet), Snow: w.Snow, Wind: str(w.Wind), UVHigh: w.UVHigh, Completeness: w.Completeness}
 			}
-			var profile *ColorProfile
-			if p := d.ColorProfile; p != nil {
-				profile = &ColorProfile{Season: p.Season, Undertone: p.Undertone, Confidence: p.Confidence}
-			}
-			if got := RankingContext(candidates, occasion, wx, profile); got != d.Context {
+			if got := RankingContext(candidates, occasion, wx); got != d.Context {
 				t.Errorf("\n got %s\nwant %s", got, d.Context)
 			}
 		})
