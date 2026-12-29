@@ -70,7 +70,10 @@ const (
 	// The buying advisor (BA2, docs/plan/BA2.md).
 	WardrobeTooSmall Code = "WARDROBE_TOO_SMALL"
 	// The Telegram bot (docs/plan/TG-telegram-bot.md).
-	TelegramUnavailable Code = "TELEGRAM_UNAVAILABLE"
+	TelegramUnavailable   Code = "TELEGRAM_UNAVAILABLE"
+	TelegramSignInExpired Code = "TELEGRAM_SIGN_IN_EXPIRED"
+	TelegramProofRequired Code = "TELEGRAM_PROOF_REQUIRED"
+	TelegramNotLinked     Code = "TELEGRAM_NOT_LINKED"
 )
 
 type entry struct {
@@ -207,6 +210,16 @@ var table = map[Code]entry{
 	TelegramUnavailable: {http.StatusServiceUnavailable, i18n.T("Telegram hozir javob bermayapti. Birozdan so‘ng qayta urinib ko‘ring.",
 		"Telegram is not answering right now. Please try again in a little while.",
 		"Telegram сейчас не отвечает. Попробуйте ещё раз немного позже.")},
+	// Sign-in through the bot (TG2).
+	TelegramSignInExpired: {http.StatusBadRequest, i18n.T("Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
+		"This Telegram sign-in has expired or is not valid. Please start again.",
+		"Время входа через Telegram истекло, или вход недействителен. Начните заново.")},
+	TelegramProofRequired: {http.StatusConflict, i18n.T("Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.",
+		"This number already has an account. To link Telegram to it, confirm the number once with an SMS code.",
+		"С этим номером уже есть аккаунт. Чтобы привязать к нему Telegram, один раз подтвердите номер кодом из SMS.")},
+	TelegramNotLinked: {http.StatusConflict, i18n.T("Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.",
+		"This number already has an account, but this Telegram is not linked to it. Please sign in another way.",
+		"С этим номером уже есть аккаунт, но этот Telegram к нему не привязан. Войдите другим способом.")},
 }
 
 // order is the contract's order (for Codes).
@@ -216,7 +229,7 @@ var order = []Code{
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 	WardrobeTooSmall,
-	TelegramUnavailable,
+	TelegramUnavailable, TelegramSignInExpired, TelegramProofRequired, TelegramNotLinked,
 }
 
 // Codes returns every code, in the contract's order.

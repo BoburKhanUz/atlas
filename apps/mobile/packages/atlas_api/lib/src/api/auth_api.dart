@@ -26,6 +26,10 @@ import 'package:atlas_api/src/model/phone_code_response.dart';
 import 'package:atlas_api/src/model/phone_verify_request.dart';
 import 'package:atlas_api/src/model/register_code_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
+import 'package:atlas_api/src/model/telegram_attempt_request.dart';
+import 'package:atlas_api/src/model/telegram_sign_in_start.dart';
+import 'package:atlas_api/src/model/telegram_sign_in_start_request.dart';
+import 'package:atlas_api/src/model/telegram_verify_request.dart';
 
 class AuthApi {
   final Dio _dio;
@@ -884,6 +888,91 @@ class AuthApi {
     );
   }
 
+  /// Send the SMS proof of a sign-in through the Telegram bot
+  /// After TELEGRAM_PROOF_REQUIRED: sends a code by SMS to the number shared in the bot and answers which number that is. The code works only for this attempt. The SMS limits of sign-in and linking apply, counted together with them. Before the bot&#39;s code was proven, and for an attempt that is over, TELEGRAM_SIGN_IN_EXPIRED. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request&#39;s platform (docs/plan/TG-telegram-bot.md, TG2 design).
+  ///
+  /// Parameters:
+  /// * [telegramAttemptRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [PhoneCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<PhoneCodeResponse>> requestTelegramSmsCode({
+    required TelegramAttemptRequest telegramAttemptRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/telegram/sms-code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(TelegramAttemptRequest);
+      _bodyData = _serializers.serialize(telegramAttemptRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    PhoneCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(PhoneCodeResponse))
+                as PhoneCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<PhoneCodeResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Set a new password with the e-mailed token. Every session of the account is signed out.
   ///
   ///
@@ -1052,6 +1141,91 @@ class AuthApi {
     );
   }
 
+  /// Begin a sign-in through the Telegram bot
+  /// Makes an attempt and the link that opens it in the Telegram bot. The bot asks for the number with Telegram&#39;s own button (a Telegram account already linked to an account is not asked) and sends a six-digit code, which works once, for five minutes, and only together with this attempt&#39;s secret. The person has ten minutes to share the number. The answer says nothing about any account. At most 30 an hour per client address (300 shared when the server has no trusted client address). Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request&#39;s platform (docs/plan/TG-telegram-bot.md, TG2 design).
+  ///
+  /// Parameters:
+  /// * [telegramSignInStartRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [TelegramSignInStart] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<TelegramSignInStart>> startTelegramSignIn({
+    required TelegramSignInStartRequest telegramSignInStartRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/telegram/start';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(TelegramSignInStartRequest);
+      _bodyData = _serializers.serialize(telegramSignInStartRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    TelegramSignInStart? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(TelegramSignInStart))
+                as TelegramSignInStart;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<TelegramSignInStart>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
   /// A right code signs the address&#39;s account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address&#39;s owner: every session of it ends, its password, phone number, reset links and codes and unused link codes are removed, and its acceptance of the legal texts, its AI consents and its birth date are asked for again (CONSENT_REQUIRED until POST /api/v1/legal/consent). A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.
   ///
@@ -1177,6 +1351,178 @@ class AuthApi {
     try {
       const _type = FullType(PhoneVerifyRequest);
       _bodyData = _serializers.serialize(phoneVerifyRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AuthResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AuthResponse)) as AuthResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AuthResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Sign in with the Telegram bot&#39;s code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+  /// A right code signs in the account this Telegram account is linked to, or creates an account for a number that has none (no e-mail, no password; 201), links it and signs it in; a new account then passes the consent step as after an SMS sign-in. When the number has an account this Telegram account is not linked to, nobody is signed in: TELEGRAM_PROOF_REQUIRED asks for one more proof, once (POST /api/v1/auth/telegram/sms-code, then sms-verify, within ten minutes), or TELEGRAM_NOT_LINKED while SMS sign-in is off. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth ends the attempt. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request&#39;s platform (docs/plan/TG-telegram-bot.md, TG2 design).
+  ///
+  /// Parameters:
+  /// * [telegramVerifyRequest]
+  /// * [xAtlasClient] - `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AuthResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AuthResponse>> verifyTelegramSignIn({
+    required TelegramVerifyRequest telegramVerifyRequest,
+    String? xAtlasClient,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/telegram/verify';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{if (xAtlasClient != null) r'X-Atlas-Client': xAtlasClient, ...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(TelegramVerifyRequest);
+      _bodyData = _serializers.serialize(telegramVerifyRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AuthResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AuthResponse)) as AuthResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AuthResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Finish a sign-in through the Telegram bot with the SMS proof
+  /// A right SMS code signs in the account of the number and links the Telegram account to it, in place of an earlier one; from then the bot&#39;s code alone signs in. An account deleted meanwhile is made anew (201). A wrong code is PHONE_CODE_INVALID and its message counts the tries left. An SMS code that expired, had five wrong tries or was not asked for is PHONE_CODE_EXPIRED: ask for a new one, the attempt still stands. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request&#39;s platform (docs/plan/TG-telegram-bot.md, TG2 design).
+  ///
+  /// Parameters:
+  /// * [telegramVerifyRequest]
+  /// * [xAtlasClient] - `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AuthResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AuthResponse>> verifyTelegramSmsCode({
+    required TelegramVerifyRequest telegramVerifyRequest,
+    String? xAtlasClient,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/telegram/sms-verify';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{if (xAtlasClient != null) r'X-Atlas-Client': xAtlasClient, ...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(TelegramVerifyRequest);
+      _bodyData = _serializers.serialize(telegramVerifyRequest, specifiedType: _type);
     } catch (error, stackTrace) {
       throw DioException(
         requestOptions: _options.compose(_dio.options, _path),

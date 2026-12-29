@@ -14,6 +14,8 @@ class _$AppFeatures extends AppFeatures {
   @override
   final bool? smsSignIn;
   @override
+  final bool? telegramSignIn;
+  @override
   final bool? emailSignIn;
   @override
   final bool? emailVerification;
@@ -27,6 +29,7 @@ class _$AppFeatures extends AppFeatures {
     required this.stylist,
     required this.colorProfile,
     this.smsSignIn,
+    this.telegramSignIn,
     this.emailSignIn,
     this.emailVerification,
     this.buyingAdvisor,
@@ -44,6 +47,7 @@ class _$AppFeatures extends AppFeatures {
         stylist == other.stylist &&
         colorProfile == other.colorProfile &&
         smsSignIn == other.smsSignIn &&
+        telegramSignIn == other.telegramSignIn &&
         emailSignIn == other.emailSignIn &&
         emailVerification == other.emailVerification &&
         buyingAdvisor == other.buyingAdvisor;
@@ -55,6 +59,7 @@ class _$AppFeatures extends AppFeatures {
     _$hash = $jc(_$hash, stylist.hashCode);
     _$hash = $jc(_$hash, colorProfile.hashCode);
     _$hash = $jc(_$hash, smsSignIn.hashCode);
+    _$hash = $jc(_$hash, telegramSignIn.hashCode);
     _$hash = $jc(_$hash, emailSignIn.hashCode);
     _$hash = $jc(_$hash, emailVerification.hashCode);
     _$hash = $jc(_$hash, buyingAdvisor.hashCode);
@@ -68,6 +73,7 @@ class _$AppFeatures extends AppFeatures {
           ..add('stylist', stylist)
           ..add('colorProfile', colorProfile)
           ..add('smsSignIn', smsSignIn)
+          ..add('telegramSignIn', telegramSignIn)
           ..add('emailSignIn', emailSignIn)
           ..add('emailVerification', emailVerification)
           ..add('buyingAdvisor', buyingAdvisor))
@@ -89,6 +95,10 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
   bool? _smsSignIn;
   bool? get smsSignIn => _$this._smsSignIn;
   set smsSignIn(bool? smsSignIn) => _$this._smsSignIn = smsSignIn;
+
+  bool? _telegramSignIn;
+  bool? get telegramSignIn => _$this._telegramSignIn;
+  set telegramSignIn(bool? telegramSignIn) => _$this._telegramSignIn = telegramSignIn;
 
   bool? _emailSignIn;
   bool? get emailSignIn => _$this._emailSignIn;
@@ -112,6 +122,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
       _stylist = $v.stylist;
       _colorProfile = $v.colorProfile;
       _smsSignIn = $v.smsSignIn;
+      _telegramSignIn = $v.telegramSignIn;
       _emailSignIn = $v.emailSignIn;
       _emailVerification = $v.emailVerification;
       _buyingAdvisor = $v.buyingAdvisor;
@@ -140,6 +151,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
           stylist: BuiltValueNullFieldError.checkNotNull(stylist, r'AppFeatures', 'stylist'),
           colorProfile: BuiltValueNullFieldError.checkNotNull(colorProfile, r'AppFeatures', 'colorProfile'),
           smsSignIn: smsSignIn,
+          telegramSignIn: telegramSignIn,
           emailSignIn: emailSignIn,
           emailVerification: emailVerification,
           buyingAdvisor: buyingAdvisor,

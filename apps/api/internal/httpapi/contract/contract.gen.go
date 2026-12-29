@@ -1650,6 +1650,9 @@ const (
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TELEGRAMNOTLINKED        ErrorResponseCode = "TELEGRAM_NOT_LINKED"
+	TELEGRAMPROOFREQUIRED    ErrorResponseCode = "TELEGRAM_PROOF_REQUIRED"
+	TELEGRAMSIGNINEXPIRED    ErrorResponseCode = "TELEGRAM_SIGN_IN_EXPIRED"
 	TELEGRAMUNAVAILABLE      ErrorResponseCode = "TELEGRAM_UNAVAILABLE"
 	TRIALALREADYUSED         ErrorResponseCode = "TRIAL_ALREADY_USED"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
@@ -1748,6 +1751,12 @@ func (e ErrorResponseCode) Valid() bool {
 	case SMSUNAVAILABLE:
 		return true
 	case SUBSCRIPTIONACTIVE:
+		return true
+	case TELEGRAMNOTLINKED:
+		return true
+	case TELEGRAMPROOFREQUIRED:
+		return true
+	case TELEGRAMSIGNINEXPIRED:
 		return true
 	case TELEGRAMUNAVAILABLE:
 		return true
@@ -6133,6 +6142,9 @@ type AppFeatures struct {
 
 	// Stylist The stylist chat takes new messages.
 	Stylist bool `json:"stylist"`
+
+	// TelegramSignIn Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
+	TelegramSignIn *bool `json:"telegramSignIn,omitempty"`
 }
 
 // AppLandingResponse defines model for AppLandingResponse.

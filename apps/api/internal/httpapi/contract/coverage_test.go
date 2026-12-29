@@ -14,7 +14,10 @@ import (
 // serve yet. Each stage moves its operations from here into
 // oapi-codegen.yaml together with their handlers; the list is empty at the
 // cutover (B7).
-var notYetImplemented = []string{}
+var notYetImplemented = []string{
+	// TG2 (docs/plan/TG-telegram-bot.md): the contract first, for the app.
+	"startTelegramSignIn", "verifyTelegramSignIn", "requestTelegramSmsCode", "verifyTelegramSmsCode",
+}
 
 // servedByHand are the operations served without generated code, each with
 // its reason.
