@@ -20,6 +20,10 @@ class ContactLinkFlow extends ContactCodeFlow {
   @override
   final ContactChannel channel;
 
+  /// The contact whose last check ended with neither its answer nor the
+  /// profile to say whether it was linked: the server may have used its code.
+  String? _unanswered;
+
   @override
   Future<ContactCodeSent> sendCode(String contact) =>
       ref.read(contactLinkRepositoryProvider).requestCode(channel, contact);
@@ -35,8 +39,14 @@ class ContactLinkFlow extends ContactCodeFlow {
         await ref.read(contactLinkRepositoryProvider).verify(channel, contact, code);
       } on ApiFailure catch (f) {
         // The answer was lost, so the code may have been accepted: the
-        // profile says. Unless it shows the contact, the failure stands.
-        if (definitelyNoEffect(f) || !_linked(await _readProfile(), contact)) rethrow;
+        // profile says. So it does when a code tried again after that is
+        // gone, as a used one is. Unless it shows the contact, the failure
+        // stands.
+        final usedBefore = _unanswered == contact && f is ApiHttpFailure && f.code == channel.expiredCode;
+        if (definitelyNoEffect(f) && !usedBefore) rethrow;
+        final profile = await _readProfile();
+        _unanswered = profile == null ? contact : null;
+        if (!_linked(profile, contact)) rethrow;
         return true;
       }
       // The profile as the server now has it, so "Kirish usullari" shows the
@@ -67,7 +77,7 @@ class ContactLinkFlow extends ContactCodeFlow {
   /// [contact] is the account's own on [profile], an address confirmed too.
   bool _linked(ProfileData? profile, String contact) => switch (channel) {
     ContactChannel.phone => profile?.phone == contact,
-    ContactChannel.email => profile != null && profile.email == contact && !profile.emailUnconfirmed,
+    ContactChannel.email => profile?.email == contact && profile?.emailVerified == true,
   };
 
   @override

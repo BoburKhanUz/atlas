@@ -692,6 +692,37 @@ void main() {
         expect(t.value(m.channel), m.shown);
       });
 
+      for (final (what, kept) in [('kept', true), ('not kept', false)]) {
+        testWidgets('the answer and the profile are both lost, then the same code is tried again (the server has $what '
+            'it): the used code is not taken for a failure', (tester) async {
+          final t = _App(tester);
+          await t.openMethods(m, value: m.oldOne);
+          await t.openStep(m.channel);
+          await t.askCode(m);
+          final reads = t.app.h.backend.handlers[P.profile]!;
+          t.app.h.backend.handlers[m.verifyPath] = (_) {
+            if (kept) t.linked(m);
+            return TransportFailure(DioExceptionType.receiveTimeout);
+          };
+          t.app.h.backend.handlers[P.profile] = (_) => TransportFailure(DioExceptionType.receiveTimeout);
+          await t.sendCode('275093');
+          expect(t.path, m.codeRoute);
+          // Online again: the server used the code at the first try.
+          t.app.h.backend.handlers[P.profile] = reads;
+          t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(400, errorBody(m.channel.expiredCode.wire));
+          await t.sendCode('275093');
+          if (kept) {
+            expect(t.path, AtlasRoutes.profileSignInMethods);
+            expect(find.text(m.done), findsOneWidget);
+            expect(t.value(m.channel), m.shown);
+          } else {
+            expect(t.path, m.codeRoute);
+            expect(find.textContaining('Kod eskirgan'), findsOneWidget);
+            expect(find.text(m.done), findsNothing);
+          }
+        });
+      }
+
       testWidgets('a refusal says what happened: the profile is not read for it', (tester) async {
         final t = _App(tester);
         await t.openMethods(m);
@@ -960,6 +991,23 @@ void main() {
       await passConsentStep(t, told: false);
       expect(t.value(_email), own);
       expect(t.value(_phone), 'Ulanmagan');
+    });
+
+    testWidgets('the answer is lost and the profile does not say the address is confirmed: not told as linked', (
+      tester,
+    ) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.confirm'));
+      await t.app.open(_key('email.submit'));
+      t.app.h.backend.handlers[email.verifyPath] = (_) => TransportFailure(DioExceptionType.receiveTimeout);
+      t.app.h.backend.handlers[P.profile] = (_) =>
+          JsonReply(200, profileJson(email: own, emailVerified: null, phone: '+998935550011'));
+      await t.sendCode('275093');
+      expect(t.path, email.codeRoute);
+      expect(find.text(email.done), findsNothing);
+      expect(_key('code.error'), findsOneWidget);
     });
 
     testWidgets('another address in its place: "Yana bir qadam" too, and the number stays', (tester) async {

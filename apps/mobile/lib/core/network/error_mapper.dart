@@ -29,6 +29,11 @@ abstract final class ApiErrorMapper {
   static ApiFailure _connectionFailure(DioException e, {required bool deviceHasNetwork}) {
     final cause = e.error;
     if (cause is HandshakeException || cause is TlsException) return const InsecureConnectionFailure();
+    // The JSON of an answer is cut off or broken. Dio gives neither the
+    // answer nor its status then, so the request may have been carried out.
+    if (cause is FormatException) {
+      return const UnexpectedResponseFailure(reason: 'the body is not valid JSON', mayHaveArrived: true);
+    }
     final response = e.response;
     if (response != null && cause is! SocketException && cause is! HttpException) {
       // The server answered, but the generated client could not deserialize

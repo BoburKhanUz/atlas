@@ -416,6 +416,18 @@ void main() {
       }, testOn: 'linux');
     }
 
+    test('a success whose JSON is cut off: the request was carried out, and nobody can read the answer', () async {
+      final h = Harness([RawReply(200, '{"sent":', contentType: 'application/json')]);
+      try {
+        await h.dio.post<Object?>('/api/v1/auth/email/code', data: {'email': 'a@test.local'});
+        fail('answered');
+      } on DioException catch (e) {
+        final f = ApiErrorMapper.fromDio(e, deviceHasNetwork: true);
+        expect(f, isA<UnexpectedResponseFailure>());
+        expect(f.mayHaveArrived, isTrue);
+      }
+    });
+
     test('an answer that is not the API\'s: a gateway that got none (502, 504) or a success nobody can read may have '
         'passed the request on; a refusal did not', () {
       for (final (status, arrived) in [(200, true), (502, true), (504, true), (503, false), (404, false)]) {
