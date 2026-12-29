@@ -614,14 +614,18 @@ use"), nothing has changed and it is run again.
 - **One page**, Profile → "Telegram" (`/profile/telegram`), shows how the account stands, and
   while one is being linked, the step it is at. Nothing names the Telegram account, as the server
   keeps only its id: the page says since when it is linked.
-- **While the notifications are switched off** nothing can be linked and the profile has no row,
-  except for who has an account linked already (also one linked at the sign-in): they still see
-  it, are told that the bot sends nothing now, and can unlink it. A linking under way ends.
+- **While the notifications are switched off**, by the owner or because the bot is disconnected or
+  its webhook down, nothing can be linked and the profile has no row, except for who has an account
+  linked already (also one linked at the sign-in): they still see it, are told that the bot sends
+  nothing now (over their switches, while kinds are still offered), and can unlink it. A linking
+  under way ends.
 - **Linking:** the link is stored before Telegram opens, per user, and removed however the linking
   ends. If the phone ended the app meanwhile, the code step opens again over the tabs; Telegram is
-  not opened by itself. Back from a step ends the linking. A lost answer, an expired linking and
-  "already linked" are settled by reading the account: linked is success. `TELEGRAM_IN_USE` says
-  that the Telegram account is another Lookly account's, never whose.
+  not opened by itself. Back from a step ends the linking. A lost answer and
+  an expired linking are settled by reading the account: linked is success. "Already linked" as
+  the answer to a code means another Telegram account than the code's: that one is shown, with
+  "unlink it first" and no success. `TELEGRAM_IN_USE` says that the Telegram account is another
+  Lookly account's, never whose.
 - **The switches** show the user's choice at once and send one request at a time, the last choice
   winning; a refusal puts them back with a message.
 - **The morning outfit** starts with the city of the app's weather, or asks for one; changing it
@@ -631,8 +635,14 @@ use"), nothing has changed and it is run again.
   the notice says that no messages come, with "Botni ochish". Its wording was changed after the
   owner saw the picture, which said that the user had blocked the bot.
 - **The only way in:** in place of "Uzish" the page says why, with the way to "Kirish usullari".
+- **The question before unlinking** also says that the bot sends one last message, that it is
+  unlinked. Its wording was changed after the owner saw the picture, which said that the bot would
+  write no more.
 - **The number and e-mail steps** say beforehand that a new number, or the account's own address
-  confirmed for the first time, unlinks Telegram.
+  confirmed for the first time, unlinks Telegram. Another address in place of one never confirmed
+  unlinks it unless it was linked through the number, which the app is not told: the step says that
+  Telegram may be unlinked. It says so too while the app does not know whether one is linked; the
+  link is read again when the step opens, and anew after the change.
 
 ## Risks to settle
 
