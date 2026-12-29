@@ -568,6 +568,23 @@ func TestACodeCountsWithItsOwnAttemptOnly(t *testing.T) {
 	w.is(w.post(tgVerify, second.with(next)), http.StatusCreated, "")
 }
 
+// The code counts from when the bot sends it: before, not even the right
+// digits do.
+func TestNoCodeCountsBeforeTheBotSentIt(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{})
+	at := w.start()
+	code := telegram.NewSignInKey([]byte("http-test-secret-http-test-secret-http")).Code(query[string](w.api, `SELECT id FROM "TelegramSignIn"`))
+	w.is(w.post(tgVerify, at.with(code)), http.StatusBadRequest, apierr.PhoneCodeInvalid) // not opened
+	w.silent(w.opens(775, at))
+	w.is(w.post(tgVerify, at.with(code)), http.StatusBadRequest, apierr.PhoneCodeInvalid) // no number
+	w.silent(w.shares(775, testPhone))
+	if sent := w.code(775); sent != code {
+		t.Fatalf("the bot sent %s, not %s", sent, code)
+	}
+	w.is(w.post(tgVerify, at.with(code)), http.StatusCreated, "")
+}
+
 func TestFiveWrongCodesEndTheAttempt(t *testing.T) {
 	t.Parallel()
 	w := newTGWorld(t, apiOptions{})
