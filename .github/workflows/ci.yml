@@ -1,7 +1,12 @@
 name: CI
 
+# Once for each change: a pull request's commits are checked by its own run, not by
+# a second one for the push. The branches named here are the ones servers and the
+# store release are built from: Deploy and the Android release accept only a run of
+# a push to them (deploy/github-deploy.sh, apps/mobile/tool/release/ci_passed.sh).
 on:
   push:
+    branches: [main, claude/kind-lovelace-jcagr9]
   pull_request:
 
 permissions:
