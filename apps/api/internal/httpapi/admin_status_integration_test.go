@@ -330,6 +330,21 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	if got := worker(); got != "down" {
 		t.Errorf("a job down: the worker is %s, want down", got)
 	}
+	// The notifications run each minute and are not tried again: one run that
+	// failed is not down, five minutes without a success are.
+	a.exec(`DELETE FROM river.river_job WHERE kind IN ('ai_budget_check', 'telegram_notices')`)
+	a.riverJob("ai_budget_check", "completed", at(noon))
+	a.riverJob("telegram_notices", "completed", at(noon.Add(-5*time.Minute)))
+	if got, w := jobs(), "ok ok ok ok ok ok ok"; strings.Join(got, " ") != w || worker() != "ok" {
+		t.Errorf("notifications 5 minutes ago: %v, want %s", got, w)
+	}
+	a.exec(`DELETE FROM river.river_job WHERE kind = 'telegram_notices'`)
+	a.riverJob("telegram_notices", "completed", at(noon.Add(-5*time.Minute-time.Second)))
+	if got, w := jobs(), "ok ok ok ok ok ok down"; strings.Join(got, " ") != w || worker() != "down" {
+		t.Errorf("notifications over 5 minutes ago: %v, want %s", got, w)
+	}
+	a.exec(`DELETE FROM river.river_job WHERE kind = 'telegram_notices'`)
+	a.riverJob("telegram_notices", "completed", at(noon))
 	// No success recorded: unknown while the leader was elected less than
 	// twice the interval ago, down after.
 	a.exec(`DELETE FROM river.river_job WHERE kind = 'storage_sweep'`)

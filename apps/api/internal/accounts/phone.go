@@ -572,8 +572,8 @@ func secureByNumber(ctx context.Context, tx pgx.Tx, t time.Time, userID string) 
 	if err := q.SecureByNumber(ctx, userID); err != nil {
 		return 0, fmt.Errorf("secure the account: %w", err)
 	}
-	if err := q.UnlinkTelegram(ctx, userID); err != nil {
-		return 0, fmt.Errorf("remove the Telegram account: %w", err)
+	if err := tellUnlinked(ctx, q)(q.UnlinkTelegram(ctx, userID)); err != nil {
+		return 0, err
 	}
 	return families, startOver(ctx, q, userID, t)
 }
@@ -657,8 +657,8 @@ func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code
 			return err // taken: the code stays used up
 		}
 		// A linked Telegram account stands on the number it was linked with.
-		if err := q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone}); err != nil {
-			return fmt.Errorf("remove the Telegram account: %w", err)
+		if err := tellUnlinked(ctx, q)(q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone})); err != nil {
+			return err
 		}
 		if err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID}); err != nil {
 			return fmt.Errorf("link the number: %w", err)

@@ -6929,7 +6929,7 @@
             "$ref": "#/components/schemas/AdminStatusState"
           }
         },
-        "description": "A scheduled job: ok when it last succeeded within twice its interval; unknown with no success while the worker just started; else down."
+        "description": "A scheduled job: ok when it last succeeded within twice its interval, or 5 minutes if that is longer; unknown with no success while the worker just started; else down."
       },
       "AdminSystemStatus": {
         "type": "object",

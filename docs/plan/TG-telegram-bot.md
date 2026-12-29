@@ -436,7 +436,10 @@ about a number: `phoneProven` stays as it was.
 
 **When it goes.** As in TG2's table. One row more: a link made in the profile does not stand on the
 number's proof (`"byNumber"` false), so the first e-mail confirmation of an account removes it
-always, also when the number is kept: somebody else's session may have made it. An account without
+always, also when the number is kept: somebody else's session may have made it. So does a new
+password, by a reset or a change, for the same reason: it ends the other sessions, and an intruder's own
+Telegram must not sign them in again. The link in progress goes too. An admin's block does not remove
+the link: the account is closed while it lasts, and support resets the password if it was stolen. An account without
 a number that gets one loses its link too, as at every change of the number.
 
 **The sign-in switched off.** Linking works: it is for the notifications, which have a switch of
@@ -451,21 +454,39 @@ the owner's switch is on, or a **confirmed** e-mail address while the server sen
 count: the bot took it from a Telegram account, which can outlive the number. An old password does not
 either: the app has no screen for it. The refusal holds while Telegram sign-in is off as well, or the
 account could be lost the day it is turned on again. Unlinking removes the settings, the attempt
-under way and the messages not sent. Sessions stay. It works whatever the switches say.
+under way and the messages not sent, but the two below. Sessions stay. It works whatever the switches say.
+
+**The Telegram that loses the link is told**, by whatever removes it: here, a new password, another
+number, another Telegram account after an SMS proof. One last message says that it is no longer linked
+and what to do if that was not its owner. The sign-ins it was not told of yet go to it too, and also
+when only `newSignIn` is switched off: whoever got in could else silence the warning by unlinking. For
+that, and only until the message is over (an hour at most), the notice keeps the Telegram id. Not told:
+a Telegram that blocked the bot or is linked again by then, a deleted account (nothing is left of it), a
+blocked one, and one held at the consent step. So the first proof of a number or an address, which asks
+for the consent and the birth date again, tells nothing: the hold comes first.
 
 **Blocking the bot** marks the link (`"blockedAt"`): by Telegram's news of it, or by the 403 of a
 message. Nothing more is sent. Unblocking, `/start` or any message to the bot clears the mark; what came
-up meanwhile is not sent later.
+up meanwhile is sent only if it is still within its time.
+
+**Another bot connected** has none of the users who started the one before, and Telegram lets it write to
+nobody who did not start it. The marks are cleared then, for nobody blocked the new one, and a message
+refused because the bot was never started marks the link as such (`"notStarted"`). The panel's "blocked
+the bot" does not count those. The app gets one answer for both, `blocked: true`, since the way out is
+the same: open the bot and press Start. So its words must not say that the user blocked it, only that
+the bot cannot write to them; telling the two apart, or counting them in the panel, would need another
+field in the contract.
 
 ### Notifications
 
 | Kind | Default | When | Dropped after |
 |---|---|---|---|
 | `newSignIn` | on | a session began in the account after the link was made, wherever; also a phone used before: nothing a client says of itself proves it is the same one | 1 hour |
-| `premium` | on | a payment: a `purchased` or `renewed` event of a real purchase | 6 hours |
+| `premium` | on | a payment that **arrived**: a subscription event marked `paid`, of a real purchase that is not refunded (see "A payment" below) | 6 hours |
 | | | Premium ends within three days and does not renew itself (trial included), said between 09:00 and 21:00 | 1 day, or its end |
 | `morningOutfit` | off | the chosen time, 05:00 to 12:00 in half hours, 08:00 at first, Asia/Tashkent | 90 minutes |
 | `garmentAnalysis` | off | the photos sent are all analysed: one message for all of them, with how many became garments and how many did not | 1 hour |
+| unlinked | always | the Telegram account lost the link (see "Unlinking") | 1 hour |
 | linked | always | the link was made in the profile (whatever the kinds' switches say): a word to the Telegram account itself | 1 hour |
 
 **How.** One job, `telegram_notices`, every minute, on a queue of its own with one worker:
@@ -475,16 +496,34 @@ up meanwhile is not sent later.
    Each notice has a key (`sign-in:<family>`, `payment:<event>`, `premium-end:<time>`,
    `morning:<date>`) unique for its user, so collecting twice, by two workers too, makes one.
 2. **Sends** them, at most 25 a second. Before each, everything is asked again: the link stands and
-   is as old as the notice, the bot is not blocked, the owner's switch and the user's are on, the
+   is as old as the notice (or it is one of the last messages of "Unlinking"), the bot is not blocked, the owner's switch and the user's are on, the
    account is not blocked and not held at the consent step (which holds everyone without an adult's
    birth date, so the age pause too). Otherwise it is dropped.
+
+**A payment.** `renewed` alone does not say that money came: Apple and Google also move the end of
+the period while the charge **fails** (the grace period), or as a gift. So the event itself says it
+(`"SubscriptionEvent".paid`), written where the store's word is read: a website order that was paid, a
+first purchase not in its grace period, and a renewal for which the store names another successful
+charge than before (Apple's transaction id, Google's `latestSuccessfulOrderId`, kept as `charge`). When
+that is not known, nothing is sent: so the first renewal after this update of a purchase made before it
+is silent. The renewal after a grace period is told once. "Premium ends soon" is not said in Google's
+grace period either, when Google is still charging. The history, Premium itself and the revenue do not
+change.
 
 **Once.** A notice is marked `sending`, and that is committed, before Telegram is asked. A refusal
 that says the message was not taken (429, a connection never made) puts it back until it is dropped.
 When the answer is lost nobody knows, and it is **not** sent again: a message lost now and then is
 better than one that comes twice. So is one whose worker died in between.
 
-**Pace.** One run at a time in the whole system (an advisory lock), 25 a second; the codes of the
+A run that ends finishes what it has claimed; a message that Telegram did not take, but that the
+database could not put back, is tried again three times before it is given up.
+
+**Pace.** One run at a time in the whole system (an advisory lock), 25 a second for 45 seconds of each
+minute: about 1,100 messages a minute, so about 100,000 in the 90 minutes a morning outfit is good for.
+With more users than that at one half hour the last ones get none; the log then says how many came
+too late (WARN, `dropped`), and the pace or the hours have to be spread. The log also says, once a run and
+not for each message, why messages did not go or why the run stopped. The panel calls the job down
+after five minutes without a good run, not after one that failed; the codes of the
 sign-in are apart and leave room under Telegram's 30. On 429 the run stops and no other starts before
 `"sendAfter"`, kept with the bot.
 
@@ -498,20 +537,23 @@ sent** that day; the page in the app should say what is needed.
 
 **The city.** The app kept it only on the phone. For this the server stores the id of one of the
 app's 13 cities, never a position, and only while the morning outfit was chosen. All who chose a
-city share its cached weather, and none of a user's own limits is used.
+city share its cached weather, and none of a user's own limits is used: each city has its own 30 questions
+an hour. After a failure it is not asked for five minutes, so an outage neither uses them up nor
+those of the app's users; the outfits go without weather meanwhile.
 
 **The texts** are in the account's language and end with where to switch them off. None has a name, an
 address, a number, a photo, a device's name (whoever signs in writes it) or a word from the stylist.
 
 ### Tables (migration 00029)
 
-- `TelegramAccount`: `"blockedAt"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
+- `TelegramAccount`: `"blockedAt"`, `"notStarted"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
   `"morningOutfit"`, `"morningMinute"`, `"morningCity"`.
 - `TelegramLink`: the attempts to link, one per user; gone when over, or by the hourly cleanup.
-- `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text and no
-  Telegram id. Deleted a week after it is over.
+- `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text. The
+  Telegram id only of one that lost its link, until the message is over. Deleted a week after that.
 - `TelegramBot."sendAfter"`.
-- An index each on `SessionFamily."createdAt"` and `SubscriptionEvent.at`.
+- `SubscriptionEvent`: `paid` and `charge`; an index on `at`, one on `SessionFamily."createdAt"`, and one on
+  `WardrobeUpload."updatedAt"` of the analyses that ended.
 
 ### Limits
 
@@ -544,7 +586,13 @@ A TG2 server ignores the new columns and tables and sends nothing. Links made in
 sign in as TG2's do. But it does not know `"byNumber"`: at an account's first e-mail confirmation it
 keeps a profile's link when it keeps the number. That narrow case is accepted, since the Deploy workflow
 does not go back past a migration. Migrating down removes the settings, the blocks and the notices;
-the links stay.
+the links stay. A code to link that waits on the queue `telegram_link`, which a TG2 worker does not
+work, is not sent (the monitor then reports a job that waits; delete it); its attempt has expired when a TG3 worker finds it. That queue is also why no code is
+lost while TG3 goes out and the old worker still runs: the new one sends it.
+
+**While the server runs.** The migration, up and down, takes the tables it changes all at once or none,
+and tries for half a minute; so it cannot deadlock with a sign-in. When it gives up ("the tables are in
+use"), nothing has changed and it is run again.
 
 ### Safer defaults chosen here (the owner can change them)
 

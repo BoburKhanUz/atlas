@@ -565,6 +565,8 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."SubscriptionEvent"."endsAt"`:                                    `timestamp with time zone`,
 		`column public."SubscriptionEvent"."subscriptionId"`:                            `text`,
 		`column public."SubscriptionEvent"."userId"`:                                    `text not null`,
+		`column public."SubscriptionEvent".charge`:                                      `text`,
+		`column public."SubscriptionEvent".paid`:                                        `boolean not null default false`,
 		`column public."SubscriptionEvent".at`:                                          `timestamp with time zone not null`,
 		`column public."SubscriptionEvent".id`:                                          `text not null`,
 		`column public."SubscriptionEvent".kind`:                                        `text not null`,
@@ -847,6 +849,10 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."TelegramNotice"."dueAt"`:                                    `timestamp(3) without time zone not null default atlas_now()`,
 		`column public."TelegramNotice"."endedAt"`:                                  `timestamp(3) without time zone`,
 		`column public."TelegramNotice"."expiresAt"`:                                `timestamp(3) without time zone not null`,
+		`column public."TelegramAccount"."notStarted"`:                              `boolean not null default false`,
+		`constraint public."TelegramAccount"."TelegramAccount_notStarted_check"`:    `CHECK (((NOT "notStarted") OR ("blockedAt" IS NOT NULL)))`,
+		`column public."TelegramNotice"."telegramId"`:                               `bigint`,
+		`constraint public."TelegramNotice"."TelegramNotice_telegramId_check"`:      `CHECK ((("telegramId" IS NULL) OR ("endedAt" IS NULL)))`,
 		`column public."TelegramNotice"."userId"`:                                   `text not null`,
 		`column public."TelegramNotice".data`:                                       `jsonb not null default '{}'::jsonb`,
 		`column public."TelegramNotice".id`:                                         `bigint not null identity a`,
@@ -861,7 +867,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`constraint public."TelegramLink"."TelegramLink_pkey"`:                      `PRIMARY KEY ("userId")`,
 		`constraint public."TelegramLink"."TelegramLink_startHash_check"`:           `CHECK ((octet_length("startHash") = 32))`,
 		`constraint public."TelegramLink"."TelegramLink_userId_fkey"`:               `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
-		`constraint public."TelegramNotice"."TelegramNotice_kind_check"`:            `CHECK ((kind = ANY (ARRAY['linked'::text, 'sign_in'::text, 'payment'::text, 'premium_end'::text, 'morning'::text, 'analysis'::text])))`,
+		`constraint public."TelegramNotice"."TelegramNotice_kind_check"`:            `CHECK ((kind = ANY (ARRAY['linked'::text, 'unlinked'::text, 'sign_in'::text, 'payment'::text, 'premium_end'::text, 'morning'::text, 'analysis'::text])))`,
 		`constraint public."TelegramNotice"."TelegramNotice_pkey"`:                  `PRIMARY KEY (id)`,
 		`constraint public."TelegramNotice"."TelegramNotice_state_check"`:           `CHECK (((state = ANY (ARRAY['waiting'::text, 'sending'::text, 'sent'::text, 'dropped'::text, 'unsure'::text])) AND (("endedAt" IS NULL) = (state = ANY (ARRAY['waiting'::text, 'sending'::text])))))`,
 		`constraint public."TelegramNotice"."TelegramNotice_userId_fkey"`:           `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
@@ -870,6 +876,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."TelegramLink_id_key"`:                                        `CREATE UNIQUE INDEX "TelegramLink_id_key" ON public."TelegramLink" USING btree (id)`,
 		`index public."TelegramLink_pkey"`:                                          `CREATE UNIQUE INDEX "TelegramLink_pkey" ON public."TelegramLink" USING btree ("userId")`,
 		`index public."TelegramLink_startHash_key"`:                                 `CREATE UNIQUE INDEX "TelegramLink_startHash_key" ON public."TelegramLink" USING btree ("startHash")`,
+		`index public."WardrobeUpload_ended_updatedAt_idx"`:                         `CREATE INDEX "WardrobeUpload_ended_updatedAt_idx" ON public."WardrobeUpload" USING btree ("updatedAt") WHERE (state <> 'analysing'::text)`,
 		`index public."TelegramNotice_endedAt_idx"`:                                 `CREATE INDEX "TelegramNotice_endedAt_idx" ON public."TelegramNotice" USING btree ("endedAt") WHERE ("endedAt" IS NOT NULL)`,
 		`index public."TelegramNotice_open_dueAt_idx"`:                              `CREATE INDEX "TelegramNotice_open_dueAt_idx" ON public."TelegramNotice" USING btree ("dueAt") WHERE ("endedAt" IS NULL)`,
 		`index public."TelegramNotice_pkey"`:                                        `CREATE UNIQUE INDEX "TelegramNotice_pkey" ON public."TelegramNotice" USING btree (id)`,
@@ -2585,6 +2592,66 @@ func TestTheTelegramSignInMigrationKeepsOneLinkAndRollsBack(t *testing.T) {
 	}
 }
 
+// The server goes on working while 00029 runs, and its transactions take the
+// same tables in more than one order: the migration waits for none of them
+// while it holds another.
+func TestTheTelegramNotificationsMigrationDeadlocksWithNobody(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const (
+		user    = `UPDATE "User" SET name = 'x' WHERE id = 'u1'`
+		link    = `UPDATE "TelegramAccount" SET "linkedAt" = now() WHERE "userId" = 'u1'`
+		session = `INSERT INTO "SessionFamily" (id, "userId", "clientType", "createdAt", "absoluteExpiresAt") VALUES ('f1', 'u1', 'web', now(), now())`
+		paid    = `INSERT INTO "SubscriptionEvent" (id, "userId", kind, source, at) VALUES ('e1', 'u1', 'trial_started', 'trial', now())`
+	)
+	for name, order := range map[string][]string{
+		"the user first": {user, link, session, paid}, "the link first": {`SELECT 1 FROM "TelegramAccount"`, user, session}, "the session first": {session, user, link},
+	} {
+		for _, up := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, up %t", name, up), func(t *testing.T) {
+				t.Parallel()
+				from := map[bool]int64{true: 28, false: 29}[up]
+				pool := upTo(t, from)
+				p := provider(t, pool)
+				if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u1', '+998901234567', now()); INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (1, 'u1')`); err != nil {
+					t.Fatal(err)
+				}
+				tx, err := pool.Begin(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback(ctx) }()
+				if _, err := tx.Exec(ctx, order[0]); err != nil {
+					t.Fatal(err)
+				}
+				done := make(chan error, 1)
+				go func() {
+					var err error
+					if up {
+						_, err = p.UpTo(ctx, 29)
+					} else {
+						_, err = p.DownTo(ctx, 28)
+					}
+					done <- err
+				}()
+				for _, sql := range order[1:] {
+					time.Sleep(200 * time.Millisecond) // the migration is at it
+					if _, err := tx.Exec(ctx, sql); err != nil {
+						t.Errorf("the server's transaction: %v", err)
+						break
+					}
+				}
+				if err := tx.Commit(ctx); err != nil {
+					t.Error(err)
+				}
+				if err := <-done; err != nil {
+					t.Errorf("the migration: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // 00029 adds what a linked user chose to receive, the attempts to link in
 // the profile and the messages to send (TG3). A server from before it keeps
 // linking; the links made before get a new link's settings.
@@ -2621,6 +2688,7 @@ func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T
 	exec(`INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil") VALUES ('u1', 'l1', 'f1', sha256('1'), 'uz', now())`)
 	set := func(what string) string { return `UPDATE "TelegramAccount" SET ` + what }
 	for name, sql := range map[string]string{
+		"a bot not started that can write":  set(`"notStarted" = true`),
 		"a morning before five":             set(`"morningMinute" = 270`),
 		"a morning after noon":              set(`"morningMinute" = 750`),
 		"a morning between the half hours":  set(`"morningMinute" = 495`),
@@ -2631,6 +2699,7 @@ func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T
 		"a message of nobody":               notice + `('u3', 'sign_in', 's', now())`,
 		"a message sent with no end":        `UPDATE "TelegramNotice" SET state = 'sent'`,
 		"a message waiting after its end":   `UPDATE "TelegramNotice" SET "endedAt" = now()`,
+		"whom it went to, after its end":    notice[:len(notice)-len(`"expiresAt") VALUES `)] + `"expiresAt", state, "endedAt", "telegramId") VALUES ('u1', 'unlinked', 'x', now(), 'sent', now(), 1)`,
 		"two attempts of one user":          `INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil") VALUES ('u1', 'l2', 'f1', sha256('2'), 'uz', now())`,
 		"a code to no Telegram account":     `UPDATE "TelegramLink" SET "codeExpiresAt" = now()`,
 	} {

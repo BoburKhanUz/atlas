@@ -400,10 +400,20 @@ func isUniqueViolation(err error) bool {
 
 // event records a change of a grant in the user's history.
 func event(ctx context.Context, q *store.Queries, row store.Subscription, kind string) error {
+	return paymentEvent(ctx, q, row, kind, "", false)
+}
+
+// paymentEvent is event with what is known of the payment: paid when one
+// arrived with the change, and the store's id of its last charge.
+func paymentEvent(ctx context.Context, q *store.Queries, row store.Subscription, kind, charge string, paid bool) error {
 	endsAt := row.EndsAt
-	err := q.InsertSubscriptionEvent(ctx, store.InsertSubscriptionEventParams{
-		ID: platform.NewID(), UserID: row.UserId, SubscriptionID: &row.ID, Kind: kind, Source: row.Source, EndsAt: &endsAt,
-	})
+	params := store.InsertSubscriptionEventParams{
+		ID: platform.NewID(), UserID: row.UserId, SubscriptionID: &row.ID, Kind: kind, Source: row.Source, EndsAt: &endsAt, Paid: paid,
+	}
+	if charge != "" {
+		params.Charge = &charge
+	}
+	err := q.InsertSubscriptionEvent(ctx, params)
 	if err != nil {
 		return fmt.Errorf("subscriptions: record %s: %w", kind, err)
 	}
@@ -437,7 +447,7 @@ func GrantPaid(ctx context.Context, q *store.Queries, userID string, source Sour
 	if err != nil {
 		return store.Subscription{}, fmt.Errorf("subscriptions: grant the order %s: %w", orderID, err)
 	}
-	return row, event(ctx, q, row, "purchased")
+	return row, paymentEvent(ctx, q, row, "purchased", "", true)
 }
 
 // RevokePaid takes back the period a website order gave (a refund), inside
@@ -490,6 +500,12 @@ type StoreWord struct {
 	// REFUND_REVERSED): the refunded grant gives Premium again, recorded
 	// as "restored".
 	RefundReversed bool
+	// Charge is the store's id of the last charge that succeeded; "": the
+	// store did not say.
+	Charge string
+	// InGrace: the last charge failed, and the store gives access while it
+	// tries again.
+	InGrace bool
 }
 
 // ErrPurchaseInUse: the purchase is another user's.
@@ -599,7 +615,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		case restored:
 			kind = "restored"
 		}
-		return row, event(ctx, q, row, kind)
+		return row, paymentEvent(ctx, q, row, kind, w.Charge, kind == "purchased" && !w.InGrace && !w.Lapsed)
 	case err != nil:
 		return store.Subscription{}, fmt.Errorf("subscriptions: find the purchase: %w", err)
 	}
@@ -663,8 +679,16 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 	if err != nil {
 		return store.Subscription{}, fmt.Errorf("subscriptions: update the purchase: %w", err)
 	}
+	// Another end of the period is a payment when the store charged for it:
+	// the end also moves in the grace period, or as a gift.
+	charged := false
+	if w.Charge != "" && !w.InGrace {
+		if charged, err = q.IsNewCharge(ctx, store.IsNewChargeParams{SubscriptionID: row.ID, Charge: w.Charge}); err != nil {
+			return store.Subscription{}, fmt.Errorf("subscriptions: compare the charges: %w", err)
+		}
+	}
 	for _, kind := range storeEvents(existing, row, w.RefundReversed) {
-		if err := event(ctx, q, row, kind); err != nil {
+		if err := paymentEvent(ctx, q, row, kind, w.Charge, charged && kind == "renewed"); err != nil {
 			return store.Subscription{}, err
 		}
 	}

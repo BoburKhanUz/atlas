@@ -31,6 +31,7 @@ const (
 	storageSlow       = 2 * time.Second
 	storageKept       = 60 * time.Second
 	leaderGrace       = 2 * time.Minute
+	jobGraceAtLeast   = 5 * time.Minute
 	openAIWindow      = 15 * time.Minute
 	openAISlow        = 15 * time.Second
 	openAIDownAtLeast = 3
@@ -342,9 +343,14 @@ func (s *SystemStatus) callStorage(ctx context.Context) error {
 	}
 }
 
-// jobStates: a job is ok when it succeeded within twice its interval;
+// lateAfter is how long after its last success a job is down: twice its
+// interval, and not less than jobGraceAtLeast, so that one failed run of a
+// job that runs each minute is no alarm.
+func lateAfter(interval time.Duration) time.Duration { return max(2*interval, jobGraceAtLeast) }
+
+// jobStates: a job is ok when it succeeded within lateAfter its interval;
 // with no success recorded, unknown while the leader was elected less than
-// twice the interval ago (the worker just started); else down.
+// that ago (the worker just started); else down.
 func jobStates(jobs []ScheduledJob, successes []store.StatusLastSuccessesRow, leader *store.StatusLeaderRow, now time.Time) []JobStatus {
 	last := map[string]time.Time{}
 	for _, r := range successes {
@@ -357,9 +363,9 @@ func jobStates(jobs []ScheduledJob, successes []store.StatusLastSuccessesRow, le
 		row := JobStatus{Kind: j.Kind, Interval: j.Interval, State: StateDown}
 		at, ok := last[j.Kind]
 		switch {
-		case ok && now.Sub(at) <= 2*j.Interval:
+		case ok && now.Sub(at) <= lateAfter(j.Interval):
 			row.State = StateOK
-		case !ok && leader != nil && now.Sub(leader.ElectedAt) < 2*j.Interval:
+		case !ok && leader != nil && now.Sub(leader.ElectedAt) < lateAfter(j.Interval):
 			row.State = StateUnknown
 		}
 		if ok {

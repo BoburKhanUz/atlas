@@ -425,32 +425,91 @@ func (q *Queries) TelegramSignInSecondsLeft(ctx context.Context, id string) (flo
 	return seconds, err
 }
 
-const unlinkTelegram = `-- name: UnlinkTelegram :exec
-DELETE FROM "TelegramAccount" WHERE "userId" = $1
+const unlinkTelegram = `-- name: UnlinkTelegram :many
+DELETE FROM "TelegramAccount" WHERE "userId" = $1 RETURNING "telegramId", "userId", "linkedAt", "blockedAt", "notStarted", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity"
 `
 
-// The caller holds the user's row.
-func (q *Queries) UnlinkTelegram(ctx context.Context, userid string) error {
-	_, err := q.db.Exec(ctx, unlinkTelegram, userid)
-	return err
+// The caller holds the user's row, and tells the Telegram account
+// (accounts.tellUnlinked), as with the two queries below.
+func (q *Queries) UnlinkTelegram(ctx context.Context, userid string) ([]TelegramAccount, error) {
+	rows, err := q.db.Query(ctx, unlinkTelegram, userid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TelegramAccount
+	for rows.Next() {
+		var i TelegramAccount
+		if err := rows.Scan(
+			&i.TelegramId,
+			&i.UserId,
+			&i.LinkedAt,
+			&i.BlockedAt,
+			&i.NotStarted,
+			&i.ByNumber,
+			&i.NewSignIn,
+			&i.Premium,
+			&i.GarmentAnalysis,
+			&i.MorningOutfit,
+			&i.MorningMinute,
+			&i.MorningCity,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const unlinkTelegramNotByNumber = `-- name: UnlinkTelegramNotByNumber :exec
+const unlinkTelegramNotByNumber = `-- name: UnlinkTelegramNotByNumber :many
 DELETE FROM "TelegramAccount" t USING "User" u
  WHERE t."userId" = $1 AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL)
+RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."notStarted", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
 `
 
 // Removes a link that does not stand on the account's number: one made in
 // the profile, or of an account without a number. The caller holds the
 // user's row.
-func (q *Queries) UnlinkTelegramNotByNumber(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, unlinkTelegramNotByNumber, userID)
-	return err
+func (q *Queries) UnlinkTelegramNotByNumber(ctx context.Context, userID string) ([]TelegramAccount, error) {
+	rows, err := q.db.Query(ctx, unlinkTelegramNotByNumber, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TelegramAccount
+	for rows.Next() {
+		var i TelegramAccount
+		if err := rows.Scan(
+			&i.TelegramId,
+			&i.UserId,
+			&i.LinkedAt,
+			&i.BlockedAt,
+			&i.NotStarted,
+			&i.ByNumber,
+			&i.NewSignIn,
+			&i.Premium,
+			&i.GarmentAnalysis,
+			&i.MorningOutfit,
+			&i.MorningMinute,
+			&i.MorningCity,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const unlinkTelegramOfOtherPhone = `-- name: UnlinkTelegramOfOtherPhone :exec
+const unlinkTelegramOfOtherPhone = `-- name: UnlinkTelegramOfOtherPhone :many
 DELETE FROM "TelegramAccount" t USING "User" u
  WHERE t."userId" = $1 AND u.id = t."userId" AND u.phone IS DISTINCT FROM $2::text
+RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."notStarted", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
 `
 
 type UnlinkTelegramOfOtherPhoneParams struct {
@@ -460,7 +519,35 @@ type UnlinkTelegramOfOtherPhoneParams struct {
 
 // Before the user's number becomes phone: a link rests on the number it was
 // made with. The same number keeps it. The caller holds the user's row.
-func (q *Queries) UnlinkTelegramOfOtherPhone(ctx context.Context, arg UnlinkTelegramOfOtherPhoneParams) error {
-	_, err := q.db.Exec(ctx, unlinkTelegramOfOtherPhone, arg.UserID, arg.Phone)
-	return err
+func (q *Queries) UnlinkTelegramOfOtherPhone(ctx context.Context, arg UnlinkTelegramOfOtherPhoneParams) ([]TelegramAccount, error) {
+	rows, err := q.db.Query(ctx, unlinkTelegramOfOtherPhone, arg.UserID, arg.Phone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TelegramAccount
+	for rows.Next() {
+		var i TelegramAccount
+		if err := rows.Scan(
+			&i.TelegramId,
+			&i.UserId,
+			&i.LinkedAt,
+			&i.BlockedAt,
+			&i.NotStarted,
+			&i.ByNumber,
+			&i.NewSignIn,
+			&i.Premium,
+			&i.GarmentAnalysis,
+			&i.MorningOutfit,
+			&i.MorningMinute,
+			&i.MorningCity,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -50,18 +50,28 @@ DELETE FROM "TelegramLink" WHERE "userId" = $1;
 -- The caller holds the user's row, which has no link.
 INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES (sqlc.arg(telegram_id), sqlc.arg(user_id), false);
 
--- name: SetTelegramNotifications :execrows
--- 0 rows: no Telegram account is linked.
+-- name: LinkedTelegram :one
+-- The user's link. The caller holds the user's row.
+SELECT * FROM "TelegramAccount" WHERE "userId" = $1;
+
+-- name: SetTelegramNotifications :exec
 UPDATE "TelegramAccount" SET "newSignIn" = sqlc.arg(new_sign_in), premium = sqlc.arg(premium), "garmentAnalysis" = sqlc.arg(garment_analysis),
        "morningOutfit" = sqlc.arg(morning_outfit), "morningMinute" = sqlc.arg(morning_minute), "morningCity" = sqlc.narg(morning_city)
  WHERE "userId" = sqlc.arg(user_id);
 
 -- name: MarkTelegramBlocked :exec
--- The Telegram account blocked the bot, or its messages come back.
-UPDATE "TelegramAccount" SET "blockedAt" = atlas_now() WHERE "telegramId" = $1 AND "blockedAt" IS NULL;
+-- The Telegram account blocked the bot, or its messages come back;
+-- not_started: because it never started this bot.
+UPDATE "TelegramAccount" SET "blockedAt" = coalesce("blockedAt", atlas_now()), "notStarted" = sqlc.arg(not_started)
+ WHERE "telegramId" = sqlc.arg(telegram_id) AND ("blockedAt" IS NULL OR ("notStarted" AND NOT sqlc.arg(not_started)));
 
 -- name: UnmarkTelegramBlocked :exec
-UPDATE "TelegramAccount" SET "blockedAt" = NULL WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL;
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL;
+
+-- name: ForgetTelegramBlocks :exec
+-- Another bot is connected: who blocked the one before did not block it.
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "blockedAt" IS NOT NULL;
 
 -- name: CountBlockedTelegramAccounts :one
-SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL;
+-- Who blocked the bot, without those who never started it.
+SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL AND NOT "notStarted";

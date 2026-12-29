@@ -260,8 +260,8 @@ func (s *Service) UnlinkTelegram(ctx context.Context, caller Session, smsOn bool
 		if !s.otherWayIn(row, smsOn) {
 			return apierr.New(apierr.TelegramLastSignIn)
 		}
-		if err := q.UnlinkTelegram(ctx, caller.UserID); err != nil {
-			return fmt.Errorf("remove the Telegram account: %w", err)
+		if err := tellUnlinked(ctx, q)(q.UnlinkTelegram(ctx, caller.UserID)); err != nil {
+			return err
 		}
 		unlinked = true
 		return nil
@@ -289,15 +289,22 @@ func (s *Service) SetTelegramNotifications(ctx context.Context, caller Session, 
 		n.MorningCity = nil
 	}
 	return s.changeTelegram(ctx, caller, func(q *store.Queries, _ string) error {
-		saved, err := q.SetTelegramNotifications(ctx, store.SetTelegramNotificationsParams{
+		linked, err := q.LinkedTelegram(ctx, caller.UserID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apierr.New(apierr.Conflict)
+		} else if err != nil {
+			return fmt.Errorf("look up the Telegram account: %w", err)
+		}
+		if !n.NewSignIn {
+			if err := keepSignIns(ctx, q, linked); err != nil {
+				return err
+			}
+		}
+		if err := q.SetTelegramNotifications(ctx, store.SetTelegramNotificationsParams{
 			UserID: caller.UserID, NewSignIn: n.NewSignIn, Premium: n.Premium, GarmentAnalysis: n.GarmentAnalysis,
 			MorningOutfit: n.MorningOutfit, MorningMinute: int32(n.MorningMinute), MorningCity: n.MorningCity,
-		})
-		if err != nil {
+		}); err != nil {
 			return fmt.Errorf("save the notifications: %w", err)
-		}
-		if saved == 0 {
-			return apierr.New(apierr.Conflict)
 		}
 		return nil
 	})

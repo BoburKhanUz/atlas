@@ -36,6 +36,7 @@ type noticeWorld struct {
 	ten     time.Time // UTC
 	service *notices.Service
 	sky     *sky
+	clock   time.Time // the server's own, for the pause after a weather failure
 }
 
 // sky is a weather provider that can fail and counts the questions.
@@ -61,7 +62,12 @@ func (s *sky) Current(ctx context.Context, cell weather.Cell) (weather.Current, 
 
 func newNoticeWorld(t *testing.T) *noticeWorld {
 	t.Helper()
-	w := &noticeWorld{tgWorld: newLinkWorld(t, apiOptions{}), sky: &sky{}}
+	return newNoticeWorldWith(t, apiOptions{})
+}
+
+func newNoticeWorldWith(t *testing.T, o apiOptions) *noticeWorld {
+	t.Helper()
+	w := &noticeWorld{tgWorld: newLinkWorld(t, o), sky: &sky{}, clock: time.Now()}
 	w.ten = time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1).Add(5 * time.Hour)
 	w.service = w.notifier()
 	return w
@@ -74,7 +80,7 @@ func (w *noticeWorld) notifier() *notices.Service {
 	return notices.New(notices.Config{
 		Pool: w.pool, Outlets: w.messenger, On: w.policy.TelegramNotificationsOn, Kinds: w.policy.TelegramNotices,
 		Standing: legal.NewService(w.pool).Standing, Premium: w.subs.StatusOfUser, Weather: forecasts.Current,
-		Morning: outfits.New(w.pool, forecasts, nil, nil, nil, log).Morning, Log: log,
+		Morning: outfits.New(w.pool, forecasts, nil, nil, nil, log).Morning, Log: log, Now: func() time.Time { return w.clock },
 	})
 }
 
@@ -153,7 +159,7 @@ func TestANewSignInIsTold(t *testing.T) {
 	w.at(5 * time.Minute)
 	w.phoneSignIn(w.sms, testPhone)
 	got := w.want("signed in", 900, codes+2)
-	if want := "Lookly hisobingizga kirildi: " + w.ten.Format("02.01.2006") + ", 10:05 (Toshkent vaqti).\n\nBu siz bo‘lsangiz, hech narsa qilish shart emas. Siz bo‘lmasangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help" + noticesOffUz; got != want {
+	if want := "Lookly hisobingizga kirildi: " + w.ten.Format("02.01.2006") + ", 10:05 (Toshkent vaqti).\n\nBu siz bo‘lsangiz, hech narsa qilish shart emas. Bu siz bo‘lmasangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help" + noticesOffUz; got != want {
 		t.Errorf("signed in: %q\nwant %q", got, want)
 	}
 	w.want("again", 900, codes+2)
@@ -222,7 +228,7 @@ func (w *noticeWorld) grant(p person, id, source, environment, state string, end
 		SELECT $1, $2, $3, $4, $5::text, CASE WHEN $5::text = 'revoked' THEN now END, now - interval '1 day', now + make_interval(secs => $6), $7, $8, $9, now, now
 		  FROM (SELECT atlas_now() AT TIME ZONE 'UTC' AS now) n`, id, p.id, source, plan, state, ends.Seconds(), renews, external, environment)
 	if event != "" {
-		w.exec(`INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, at) VALUES ('e-' || $1, $2, $1, $3, $4, atlas_now() AT TIME ZONE 'UTC')`, id, p.id, event, source)
+		w.exec(`INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, at, paid) VALUES ('e-' || $1, $2, $1, $3, $4, atlas_now() AT TIME ZONE 'UTC', $3 IN ('purchased', 'renewed'))`, id, p.id, event, source)
 	}
 }
 
@@ -509,7 +515,8 @@ func TestWhatStopsTheMessages(t *testing.T) {
 	w.want("on again", 950, 2)
 }
 
-// The number that changes takes the link away, and the messages with it.
+// The number that changes takes the link away, and the messages with it: the
+// Telegram account only hears that it is linked no more.
 func TestAChangedNumberStopsTheMessages(t *testing.T) {
 	t.Parallel()
 	w := newNoticeWorld(t)
@@ -519,7 +526,9 @@ func TestAChangedNumberStopsTheMessages(t *testing.T) {
 	const third = "+998901112233"
 	w.is(w.as(p, http.MethodPost, linkCodePath, map[string]any{"phone": third}), http.StatusOK, "")
 	w.is(w.as(p, http.MethodPost, linkVerifyPath, map[string]any{"phone": third, "code": w.sms.lastCode(t, third)}), http.StatusOK, "")
-	w.want("the number changed", 960, before)
+	if got := w.want("the number changed", 960, before+1); got != unlinkedUz {
+		t.Errorf("the number changed: %q", got)
+	}
 }
 
 func TestHowTelegramAnswersANotification(t *testing.T) {
@@ -635,6 +644,38 @@ func TestHowTelegramAnswersANotification(t *testing.T) {
 	if strings.Contains(w.logs(), "97000000") {
 		t.Error("a Telegram id is in the logs")
 	}
+}
+
+// Another bot is connected: who blocked the one before did not block it, and
+// who never started it is not counted as one who blocked it.
+func TestAnotherBotWasNotBlocked(t *testing.T) {
+	t.Parallel()
+	w := newNoticeWorld(t)
+	w.at(0)
+	p := w.linked(992)
+	w.exec(`UPDATE "TelegramAccount" SET "blockedAt" = atlas_now()`)
+	is := func(what string, blocked bool, counted int) {
+		t.Helper()
+		if got := w.profileOf(p).body["blocked"]; got != blocked {
+			t.Errorf("%s: the app is told blocked %v", what, got)
+		}
+		if got := section(t, w.bot(http.MethodGet, "", nil), "notifications"); !strings.Contains(got, fmt.Sprintf(`"blockedAccounts":%d,`, counted)) {
+			t.Errorf("%s: the panel: %s", what, got)
+		}
+	}
+	is("the first bot", true, 1)
+	w.is(w.connect("Lookly_Test_bot", botNewToken, w.code2()), http.StatusOK, "")
+	is("a new token of the same bot", true, 1)
+	w.is(w.connect("Other_Test_bot", otherBotToken, w.code2()), http.StatusOK, "")
+	is("another bot", false, 0)
+	w.at(time.Minute)
+	w.signsIn(p, "f")
+	w.fake.set(func() {
+		w.fake.fail["sendMessage"] = `{"ok":false,"error_code":403,"description":"Forbidden: bot can't initiate conversation with a user"}`
+	})
+	w.want("never started", 992, 0)
+	// No message comes, and Start ends it, as the app says for blocked.
+	is("never started", true, 0)
 }
 
 // Told to wait, the run ends: the many that are due do not all ask.

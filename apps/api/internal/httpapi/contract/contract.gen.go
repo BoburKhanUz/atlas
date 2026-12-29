@@ -5686,7 +5686,7 @@ type AdminSignInStep struct {
 // AdminSignInStepStep defines model for AdminSignInStep.Step.
 type AdminSignInStepStep string
 
-// AdminStatusJob A scheduled job: ok when it last succeeded within twice its interval; unknown with no success while the worker just started; else down.
+// AdminStatusJob A scheduled job: ok when it last succeeded within twice its interval, or 5 minutes if that is longer; unknown with no success while the worker just started; else down.
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
