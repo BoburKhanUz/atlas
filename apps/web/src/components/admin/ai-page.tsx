@@ -372,7 +372,7 @@ export function AiCentrePage() {
   const t = useTranslations('admin')
   const period = usePeriod()
   const superAdmin = useAdmin().role === 'super_admin'
-  const { result, retry } = useAdminData<AdminAiCentre>(`/ai?period=${period}`)
+  const { result, retry } = useAdminData<AdminAiCentre>(`/ai?period=${period}`, { remember: true })
   return (
     <AdminPage title={t('ai.title')} subtitle={tashkentDay(new Date())} withPeriod>
       {result.state === 'loading' && (
