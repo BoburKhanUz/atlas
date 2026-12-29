@@ -27,8 +27,9 @@ GitHub reaches a server with one SSH key that can run one command
    This replaces the `--build` of ADR 0021, item 1: the backup image is the release's own.
 2. **Built once, in CI's docker job**, tested there, and on a push kept as the artifact
    `images-<commit>` (`docker save`, gzip, with its sha256) for 30 days. A pull request
-   keeps none. That is about 300 MB for each push: free while the repository is public; in
-   a private one it counts against GitHub's artifact storage, so before the repository is
+   keeps none. (Since 2026-12-29 CI runs for a push only on `main` and the branch staging is
+   deployed from; another branch must be added to `ci.yml` before it can be deployed.)
+   That is about 300 MB for each push: free while the repository is public; in a private one it counts against GitHub's artifact storage, so before the repository is
    made private the days are shortened or the storage is paid for.
 3. **The Deploy workflow** checks that the last CI run of a push of this commit to this
    branch ended with success, downloads the artifact of that very run by its id, compares
