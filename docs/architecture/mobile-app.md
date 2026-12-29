@@ -616,10 +616,11 @@ flutter build apk --release --dart-define=ATLAS_ENV=production --dart-define=ATL
 
 - **IDs:** application ID and bundle identifier `uz.lookly.app`; display name "Lookly". The ID is permanent once the app is published to a store.
 - **Android:**
-  - minSdk 24, target and compile SDK 36. `INTERNET` permission in the main manifest.
+  - minSdk 24, target SDK 36, compile SDK 37, written out in `android/app/build.gradle.kts`. `INTERNET` permission in the main manifest.
   - Network security: release builds forbid cleartext. The debug variant allows cleartext only to `10.0.2.2`, `localhost` and `127.0.0.1` for the local backend.
   - `allowBackup="false"` and backup exclusion rules.
-  - Release signing comes from `android/key.properties`, which is not committed; without it release builds fail (3.10; local opt-in `-PallowDebugSigning=true` only). R8 shrinking is enabled for release: keep each release's `mapping.txt` to read its Java crash reports.
+  - Debug builds are an app of their own, `uz.lookly.app.debug`, "Lookly (debug)", next to the store's.
+  - Release signing comes from `android/key.properties`, which is not committed; without it release builds fail (3.10; local opt-in `-PallowDebugSigning=true` for a test APK only). Google Play's App Bundle is built, signed and checked as [`docs/release/android-release.md`](../release/android-release.md) says. R8 shrinking is enabled for release: keep each release's `mapping.txt` to read its Java crash reports.
   - `AtlasApplication` installs the crash records first (`CrashRecords.kt`): uncaught Java/Kotlin exceptions, and on Android 11+ native crashes and ANRs from the exit history, sent at the next start ([`docs/ai/monitoring.md`](../ai/monitoring.md)).
 - **iOS:**
   - The App Transport Security default applies with no exception (`test/app/ios_project_test.dart`). Local development needs none: iOS allows local addresses by default, and Dart's own sockets do not go through App Transport Security.

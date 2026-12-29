@@ -13,7 +13,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 |---|---|
 | Code | **Ready for a first Android build.** Every automated check passes locally and in CI (at F1.2: Flutter 2059 tests, the Go server with its database tests, the website and the browser suites). F1 audited security (`security-audit.md`) and performance (`docs/plan/F1.md`). The app shows "update the app" when the server stops serving its version (M7). |
 | Server | **Staging runs** on the owner's VPS at `lookly.uz` since 2026-12-07 (D1, `docs/deploy/staging.md`), deployed from GitHub by the owner. Production is not set up. |
-| Devices | **Not tested yet.** The owner's Uzbek checklist (`device-checklist-uz.md`, F1.3) is ready; results are recorded in `mobile-device-test-plan.md` as they come. |
+| Devices | **Earlier versions tried by the owner on two Android phones** (told on 2026-12-28; phones, versions and results are not written down). The release version is still to be checked. The owner's Uzbek checklist (`device-checklist-uz.md`, F1.3) is ready; results are recorded in `mobile-device-test-plan.md` as they come. |
 | Store | **Not ready.** Needs the owner's Google Play account, the upload key, the listing and the data safety form. |
 
 ## Done (checked automatically)
@@ -24,8 +24,9 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | No cleartext in release | `android/app/src/main/res/xml/network_security_config.xml`; CI's repository hygiene step |
 | Tokens only in Keystore-backed secure storage, never logged | `lib/core/session/token_store.dart` and its tests; logging is off in release builds |
 | Release signing fails closed | `tool/check_release_signing_guard.sh` in CI |
+| The signed App Bundle can be built and is checked | `docs/release/android-release.md`; CI's job `android-release` builds one with a throwaway key on every push. Not yet run with the owner's key |
 | R8 and resource shrinking on | `android/app/build.gradle.kts` (`isMinifyEnabled`, `isShrinkResources`) |
-| SDK levels | `minSdk` 24, `targetSdk` from Flutter 3.47.6 (36), `compileSdk` 37 (flutter_local_notifications, ADR 0014). Check Google Play's target level again at submission |
+| SDK levels | `minSdk` 24, `targetSdk` 36 (what Google Play requires since 2026-08-31), `compileSdk` 37 (flutter_local_notifications, ADR 0014), written out in `build.gradle.kts` and checked in the finished bundle. Check Google Play's target level again at submission |
 | Generated API client equals the contract | `tool/openapi/generate_api.sh --check` in CI |
 | Account deletion in the app | Profile → delete account; widget and backend tests; public page `/delete-account` (W0) |
 | Privacy policy and terms at a public address | `/privacy`, `/terms` on the website, linked in the app. The texts are drafts until legal review (below) |
@@ -42,12 +43,12 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | **Blocker: the reviewers' way in** | Owner decides, Claude builds | The app has no password sign-in (`docs/plan/AU-one-sign-in.md`), and the demo account has only an e-mail and a password: a reviewer cannot open it. Nothing is submitted to a store before it has a way in |
 | **Server first, then the app** | Claude, at release, with the owner's go-ahead | The app with one sign-in needs the server part of AU (migrations 00026 and 00027). With an older server it offers no e-mail sign-in, and with SMS off nobody can sign in |
 | **Mail or SMS must be on** | Owner | The app signs in only by a code: with mail and SMS both off it shows "Kirish hozircha yopiq" to everyone. Checked on the server before every rollout |
-| Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). Production config for the app (`config/production.json`) is made by the release pipeline, never committed |
+| Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). The release workflow takes the domain from the environment `android-release` |
 | Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid; the owner set a cap of $5 on 2026-12-19, set at the provider before the run) |
 | Google Play developer account | Owner | One-time fee. In the company's name: an organisation account, not a personal one (owner decision 2026-12-19) |
-| Upload key and Play App Signing | Owner, with Claude's steps | The key stays outside the repository (a GitHub secret and a password manager) |
+| Upload key and Play App Signing | Owner, with Claude's steps | Steps: `android-release.md`, "Once, before the first release". The key stays outside the repository (the GitHub environment `android-release` and a password manager) |
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
-| Release App Bundle on the internal testing track | Claude builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
+| Release App Bundle on the internal testing track | The workflow "Release Android" builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
 | Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored), no selfie (the colour profile is switched off, `docs/plan/CP-color-profile.md`), chat messages, crash reports (kept 90 days on our server, no stack) |
 | Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the age rule: 18 and older (owner decision 2026-12-28) |
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
