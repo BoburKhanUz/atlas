@@ -567,23 +567,30 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
   )
 }
 
-export function UserCardPage({ id }: { id: string }) {
+/** The card's frame while it loads; also the route's loading.tsx, so a row opens it at once. */
+export function UserCardLoading() {
   const t = useTranslations('admin.user')
   const tErr = useTranslations('admin.errors')
-  const { result, retry, reload, update } = useAdminData<AdminUserCard>(`/users/${encodeURIComponent(id)}`)
-  if (result.state === 'ready') return <CardBody card={result.data} update={update} reload={reload} />
   return (
     <AdminPage title={t('title')} back={{ href: '/admin/users', label: t('back') }}>
-      {result.state === 'loading' ? (
-        <div aria-busy="true" className="flex flex-col gap-4">
-          <p className="sr-only">{tErr('loading')}</p>
-          <Skeleton className="h-40 rounded-[20px]" />
-          <Skeleton className="h-56 rounded-[20px]" />
-        </div>
-      ) : (
-        // An unknown (or deleted) user: trying again cannot find it, the way back is above.
-        <LoadError message={result.message} onRetry={result.status === 404 ? undefined : retry} />
-      )}
+      <div aria-busy="true" className="flex flex-col gap-4">
+        <p className="sr-only">{tErr('loading')}</p>
+        <Skeleton className="h-40 rounded-[20px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
+      </div>
+    </AdminPage>
+  )
+}
+
+export function UserCardPage({ id }: { id: string }) {
+  const t = useTranslations('admin.user')
+  const { result, retry, reload, update } = useAdminData<AdminUserCard>(`/users/${encodeURIComponent(id)}`)
+  if (result.state === 'ready') return <CardBody card={result.data} update={update} reload={reload} />
+  if (result.state === 'loading') return <UserCardLoading />
+  return (
+    <AdminPage title={t('title')} back={{ href: '/admin/users', label: t('back') }}>
+      {/* An unknown (or deleted) user: trying again cannot find it, the way back is above. */}
+      <LoadError message={result.message} onRetry={result.status === 404 ? undefined : retry} />
     </AdminPage>
   )
 }

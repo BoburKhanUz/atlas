@@ -450,7 +450,7 @@ function Subscriptions() {
   if (source !== 'all') query.set('source', source)
   if (page > 1) query.set('page', String(page))
   const qs = query.toString()
-  const { result, retry } = useAdminData<AdminSubscriptionList>(`/subscriptions${qs ? `?${qs}` : ''}`)
+  const { result, retry } = useAdminData<AdminSubscriptionList>(`/subscriptions${qs ? `?${qs}` : ''}`, { remember: true })
   return (
     <section aria-labelledby="subscriptions-title" className={cn(CARD, 'flex flex-col gap-4 p-5')}>
       <div className="flex items-center gap-2.5">

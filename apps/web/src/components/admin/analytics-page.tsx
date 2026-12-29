@@ -230,7 +230,7 @@ function PurchaseChecks({ a }: { a: AdminAnalytics }) {
 
 export function AnalyticsPage() {
   const t = useTranslations('admin')
-  const { result, retry } = useAdminData<AdminAnalytics>('/analytics')
+  const { result, retry } = useAdminData<AdminAnalytics>('/analytics', { remember: true })
   return (
     <AdminPage title={t('analytics.title')} subtitle={tashkentDay(new Date())}>
       <PrivacyNote />

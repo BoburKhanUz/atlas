@@ -165,7 +165,7 @@ function Figures({ title, icon, rows }: { title: string; icon: LucideIcon; rows:
 
 export function StatusPage() {
   const t = useTranslations('admin')
-  const { result, retry, reload } = useAdminData<AdminSystemStatus>('/status')
+  const { result, retry, reload } = useAdminData<AdminSystemStatus>('/status', { remember: true })
   const [paused, setPaused] = useState(false)
   const lastInput = useRef(0)
 

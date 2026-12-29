@@ -118,23 +118,30 @@ function AiReportBody({ report, update }: { report: AdminAiReport; update: (chan
   )
 }
 
-export function AiReportPage({ id }: { id: string }) {
+/** The report's frame while it loads; also the route's loading.tsx, so a row opens it at once. */
+export function AiReportLoading() {
   const t = useTranslations('admin.report')
   const tErr = useTranslations('admin.errors')
-  const { result, retry, update } = useAdminData<AdminAiReport>(`/ai-reports/${encodeURIComponent(id)}`)
-  if (result.state === 'ready') return <AiReportBody report={result.data} update={update} />
   return (
     <AdminPage title={t('title')} back={{ href: '/admin/reports', label: t('back') }}>
-      {result.state === 'loading' ? (
-        <div aria-busy="true" className="flex flex-col gap-4">
-          <p className="sr-only">{tErr('loading')}</p>
-          <Skeleton className="h-12 rounded-xl" />
-          <Skeleton className="h-64 rounded-[20px]" />
-        </div>
-      ) : (
-        // An unknown report (or one deleted with its account): trying again cannot find it, the way back is above.
-        <LoadError message={result.message} onRetry={result.status === 404 ? undefined : retry} />
-      )}
+      <div aria-busy="true" className="flex flex-col gap-4">
+        <p className="sr-only">{tErr('loading')}</p>
+        <Skeleton className="h-12 rounded-xl" />
+        <Skeleton className="h-64 rounded-[20px]" />
+      </div>
+    </AdminPage>
+  )
+}
+
+export function AiReportPage({ id }: { id: string }) {
+  const t = useTranslations('admin.report')
+  const { result, retry, update } = useAdminData<AdminAiReport>(`/ai-reports/${encodeURIComponent(id)}`)
+  if (result.state === 'ready') return <AiReportBody report={result.data} update={update} />
+  if (result.state === 'loading') return <AiReportLoading />
+  return (
+    <AdminPage title={t('title')} back={{ href: '/admin/reports', label: t('back') }}>
+      {/* An unknown report (or one deleted with its account): trying again cannot find it, the way back is above. */}
+      <LoadError message={result.message} onRetry={result.status === 404 ? undefined : retry} />
     </AdminPage>
   )
 }
