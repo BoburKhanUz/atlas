@@ -197,7 +197,7 @@ export function AuditPage() {
 
   // A target too short for the API is left out of the request (the page shows why instead of the rows); the admins of the
   // last answer stay in the filter while the next one loads.
-  const { result, retry } = useAdminData<AdminAuditList>(`/audit?${query.toString()}`)
+  const { result, retry } = useAdminData<AdminAuditList>(`/audit?${query.toString()}`, { remember: true })
   const [admins, setAdmins] = useState<AdminAuditList['admins']>([])
   if (result.state === 'ready' && result.data.admins !== admins) setAdmins(result.data.admins)
 

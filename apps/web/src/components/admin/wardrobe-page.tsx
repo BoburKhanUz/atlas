@@ -210,7 +210,7 @@ function Series({ w, periodName }: { w: AdminWardrobeStatistics; periodName: str
 export function WardrobePage() {
   const t = useTranslations('admin')
   const period = usePeriod()
-  const { result, retry } = useAdminData<AdminWardrobeStatistics>(`/wardrobe?period=${period}`)
+  const { result, retry } = useAdminData<AdminWardrobeStatistics>(`/wardrobe?period=${period}`, { remember: true })
   return (
     <AdminPage title={t('wardrobe.title')} subtitle={tashkentDay(new Date())} withPeriod>
       <PrivacyNote />
