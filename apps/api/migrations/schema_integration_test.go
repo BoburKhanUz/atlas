@@ -849,6 +849,8 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."TelegramNotice"."dueAt"`:                                    `timestamp(3) without time zone not null default atlas_now()`,
 		`column public."TelegramNotice"."endedAt"`:                                  `timestamp(3) without time zone`,
 		`column public."TelegramNotice"."expiresAt"`:                                `timestamp(3) without time zone not null`,
+		`column public."TelegramAccount"."notStarted"`:                              `boolean not null default false`,
+		`constraint public."TelegramAccount"."TelegramAccount_notStarted_check"`:    `CHECK (((NOT "notStarted") OR ("blockedAt" IS NOT NULL)))`,
 		`column public."TelegramNotice"."telegramId"`:                               `bigint`,
 		`constraint public."TelegramNotice"."TelegramNotice_telegramId_check"`:      `CHECK ((("telegramId" IS NULL) OR ("endedAt" IS NULL)))`,
 		`column public."TelegramNotice"."userId"`:                                   `text not null`,
@@ -2685,6 +2687,7 @@ func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T
 	exec(`INSERT INTO "TelegramLink" ("userId", id, "familyId", "startHash", language, "openUntil") VALUES ('u1', 'l1', 'f1', sha256('1'), 'uz', now())`)
 	set := func(what string) string { return `UPDATE "TelegramAccount" SET ` + what }
 	for name, sql := range map[string]string{
+		"a bot not started that can write":  set(`"notStarted" = true`),
 		"a morning before five":             set(`"morningMinute" = 270`),
 		"a morning after noon":              set(`"morningMinute" = 750`),
 		"a morning between the half hours":  set(`"morningMinute" = 495`),

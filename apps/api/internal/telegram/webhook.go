@@ -237,7 +237,7 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 				if _, err := q.ClearTelegramTestChat(ctx, store.ClearTelegramTestChatParams{BotID: botID, ChatID: &u.Member.Chat.ID}); err != nil {
 					return fmt.Errorf("clear the test chat: %w", err)
 				}
-				if err := q.MarkTelegramBlocked(ctx, u.Member.Chat.ID); err != nil {
+				if err := q.MarkTelegramBlocked(ctx, store.MarkTelegramBlockedParams{TelegramID: u.Member.Chat.ID}); err != nil {
 					return fmt.Errorf("note that the bot is blocked: %w", err)
 				}
 			case u.Member != nil && u.Member.New.Status == "member":

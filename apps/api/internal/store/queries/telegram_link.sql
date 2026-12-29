@@ -60,11 +60,18 @@ UPDATE "TelegramAccount" SET "newSignIn" = sqlc.arg(new_sign_in), premium = sqlc
  WHERE "userId" = sqlc.arg(user_id);
 
 -- name: MarkTelegramBlocked :exec
--- The Telegram account blocked the bot, or its messages come back.
-UPDATE "TelegramAccount" SET "blockedAt" = atlas_now() WHERE "telegramId" = $1 AND "blockedAt" IS NULL;
+-- The Telegram account blocked the bot, or its messages come back;
+-- not_started: because it never started this bot.
+UPDATE "TelegramAccount" SET "blockedAt" = coalesce("blockedAt", atlas_now()), "notStarted" = sqlc.arg(not_started)
+ WHERE "telegramId" = sqlc.arg(telegram_id) AND ("blockedAt" IS NULL OR ("notStarted" AND NOT sqlc.arg(not_started)));
 
 -- name: UnmarkTelegramBlocked :exec
-UPDATE "TelegramAccount" SET "blockedAt" = NULL WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL;
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL;
+
+-- name: ForgetTelegramBlocks :exec
+-- Another bot is connected: who blocked the one before did not block it.
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "blockedAt" IS NOT NULL;
 
 -- name: CountBlockedTelegramAccounts :one
-SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL;
+-- Who blocked the bot, without those who never started it.
+SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL AND NOT "notStarted";

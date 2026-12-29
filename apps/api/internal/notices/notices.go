@@ -220,8 +220,8 @@ func (s *Service) send(ctx context.Context, outlet *telegram.Outlet, id int64, p
 	case err == nil:
 		return true, finish("sent")
 	case errors.Is(err, telegram.ErrChat):
-		// The user blocked the bot: nothing is wrong.
-		err = q.MarkTelegramBlocked(ctx, to.TelegramId)
+		// The user blocked the bot, or never started it: nothing is wrong.
+		err = q.MarkTelegramBlocked(ctx, store.MarkTelegramBlockedParams{TelegramID: to.TelegramId, NotStarted: errors.Is(err, telegram.ErrNotStarted)})
 		return false, finish("dropped")
 	case errors.As(err, &later):
 		return false, errors.Join(errStop, again(later.After))

@@ -274,6 +274,11 @@ func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken
 		}); err != nil {
 			return fmt.Errorf("store the bot: %w", err)
 		}
+		if row == nil || row.BotId != bot.ID {
+			if err := q.ForgetTelegramBlocks(ctx); err != nil {
+				return fmt.Errorf("forget who blocked the bot before it: %w", err)
+			}
+		}
 		details := map[string]any{}
 		if row != nil {
 			details["replaced"] = "@" + row.Username

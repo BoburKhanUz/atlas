@@ -2,7 +2,9 @@
 -- linked in the profile, and the bot's notifications.
 --
 -- "TelegramAccount" gains what its user chose to receive, and "blockedAt":
--- since when the user blocks the bot, NULL while it can write to them.
+-- since when the bot cannot write to them, NULL while it can: the user
+-- blocked it, or ("notStarted") never pressed Start in it, as everyone who
+-- linked their account before another bot was connected.
 -- "byNumber" is false for a link made in the profile, which stands on a
 -- signed-in session and not on the number's proof. The defaults are those
 -- of a new link, so an older server goes on linking; the links made before
@@ -59,6 +61,7 @@ END $$;
 -- +goose StatementEnd
 ALTER TABLE public."TelegramAccount"
     ADD COLUMN "blockedAt" timestamp(3) without time zone,
+    ADD COLUMN "notStarted" boolean DEFAULT false NOT NULL,
     ADD COLUMN "byNumber" boolean DEFAULT true NOT NULL,
     ADD COLUMN "newSignIn" boolean DEFAULT true NOT NULL,
     ADD COLUMN premium boolean DEFAULT true NOT NULL,
@@ -66,6 +69,7 @@ ALTER TABLE public."TelegramAccount"
     ADD COLUMN "morningOutfit" boolean DEFAULT false NOT NULL,
     ADD COLUMN "morningMinute" integer DEFAULT 480 NOT NULL,
     ADD COLUMN "morningCity" text,
+    ADD CONSTRAINT "TelegramAccount_notStarted_check" CHECK (NOT "notStarted" OR "blockedAt" IS NOT NULL),
     ADD CONSTRAINT "TelegramAccount_morningMinute_check" CHECK ("morningMinute" BETWEEN 300 AND 720 AND "morningMinute" % 30 = 0),
     ADD CONSTRAINT "TelegramAccount_morningCity_check" CHECK ("morningOutfit" = ("morningCity" IS NOT NULL));
 
@@ -146,6 +150,7 @@ DROP TABLE public."TelegramNotice";
 DROP TABLE public."TelegramLink";
 ALTER TABLE public."TelegramAccount"
     DROP COLUMN "blockedAt",
+    DROP COLUMN "notStarted",
     DROP COLUMN "byNumber",
     DROP COLUMN "newSignIn",
     DROP COLUMN premium,

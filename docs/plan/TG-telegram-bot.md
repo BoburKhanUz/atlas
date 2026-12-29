@@ -465,7 +465,15 @@ for the consent and the birth date again, tells nothing: the hold comes first.
 
 **Blocking the bot** marks the link (`"blockedAt"`): by Telegram's news of it, or by the 403 of a
 message. Nothing more is sent. Unblocking, `/start` or any message to the bot clears the mark; what came
-up meanwhile is not sent later.
+up meanwhile is sent only if it is still within its time.
+
+**Another bot connected** has none of the users who started the one before, and Telegram lets it write to
+nobody who did not start it. The marks are cleared then, for nobody blocked the new one, and a message
+refused because the bot was never started marks the link as such (`"notStarted"`). The panel's "blocked
+the bot" does not count those. The app gets one answer for both, `blocked: true`, since the way out is
+the same: open the bot and press Start. So its words must not say that the user blocked it, only that
+the bot cannot write to them; telling the two apart, or counting them in the panel, would need another
+field in the contract.
 
 ### Notifications
 
@@ -526,7 +534,7 @@ address, a number, a photo, a device's name (whoever signs in writes it) or a wo
 
 ### Tables (migration 00029)
 
-- `TelegramAccount`: `"blockedAt"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
+- `TelegramAccount`: `"blockedAt"`, `"notStarted"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
   `"morningOutfit"`, `"morningMinute"`, `"morningCity"`.
 - `TelegramLink`: the attempts to link, one per user; gone when over, or by the hourly cleanup.
 - `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text. The

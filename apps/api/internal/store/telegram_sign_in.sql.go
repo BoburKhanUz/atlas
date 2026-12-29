@@ -426,7 +426,7 @@ func (q *Queries) TelegramSignInSecondsLeft(ctx context.Context, id string) (flo
 }
 
 const unlinkTelegram = `-- name: UnlinkTelegram :many
-DELETE FROM "TelegramAccount" WHERE "userId" = $1 RETURNING "telegramId", "userId", "linkedAt", "blockedAt", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity"
+DELETE FROM "TelegramAccount" WHERE "userId" = $1 RETURNING "telegramId", "userId", "linkedAt", "blockedAt", "notStarted", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity"
 `
 
 // The caller holds the user's row, and tells the Telegram account
@@ -445,6 +445,7 @@ func (q *Queries) UnlinkTelegram(ctx context.Context, userid string) ([]Telegram
 			&i.UserId,
 			&i.LinkedAt,
 			&i.BlockedAt,
+			&i.NotStarted,
 			&i.ByNumber,
 			&i.NewSignIn,
 			&i.Premium,
@@ -466,7 +467,7 @@ func (q *Queries) UnlinkTelegram(ctx context.Context, userid string) ([]Telegram
 const unlinkTelegramNotByNumber = `-- name: UnlinkTelegramNotByNumber :many
 DELETE FROM "TelegramAccount" t USING "User" u
  WHERE t."userId" = $1 AND u.id = t."userId" AND (NOT t."byNumber" OR u.phone IS NULL)
-RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
+RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."notStarted", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
 `
 
 // Removes a link that does not stand on the account's number: one made in
@@ -486,6 +487,7 @@ func (q *Queries) UnlinkTelegramNotByNumber(ctx context.Context, userID string) 
 			&i.UserId,
 			&i.LinkedAt,
 			&i.BlockedAt,
+			&i.NotStarted,
 			&i.ByNumber,
 			&i.NewSignIn,
 			&i.Premium,
@@ -507,7 +509,7 @@ func (q *Queries) UnlinkTelegramNotByNumber(ctx context.Context, userID string) 
 const unlinkTelegramOfOtherPhone = `-- name: UnlinkTelegramOfOtherPhone :many
 DELETE FROM "TelegramAccount" t USING "User" u
  WHERE t."userId" = $1 AND u.id = t."userId" AND u.phone IS DISTINCT FROM $2::text
-RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
+RETURNING t."telegramId", t."userId", t."linkedAt", t."blockedAt", t."notStarted", t."byNumber", t."newSignIn", t.premium, t."garmentAnalysis", t."morningOutfit", t."morningMinute", t."morningCity"
 `
 
 type UnlinkTelegramOfOtherPhoneParams struct {
@@ -531,6 +533,7 @@ func (q *Queries) UnlinkTelegramOfOtherPhone(ctx context.Context, arg UnlinkTele
 			&i.UserId,
 			&i.LinkedAt,
 			&i.BlockedAt,
+			&i.NotStarted,
 			&i.ByNumber,
 			&i.NewSignIn,
 			&i.Premium,

@@ -11,9 +11,10 @@ import (
 )
 
 const countBlockedTelegramAccounts = `-- name: CountBlockedTelegramAccounts :one
-SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL
+SELECT count(*) FROM "TelegramAccount" WHERE "blockedAt" IS NOT NULL AND NOT "notStarted"
 `
 
+// Who blocked the bot, without those who never started it.
 func (q *Queries) CountBlockedTelegramAccounts(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countBlockedTelegramAccounts)
 	var count int64
@@ -41,6 +42,16 @@ func (q *Queries) DeleteTelegramLinkOfUser(ctx context.Context, userid string) e
 	return err
 }
 
+const forgetTelegramBlocks = `-- name: ForgetTelegramBlocks :exec
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "blockedAt" IS NOT NULL
+`
+
+// Another bot is connected: who blocked the one before did not block it.
+func (q *Queries) ForgetTelegramBlocks(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetTelegramBlocks)
+	return err
+}
+
 const linkTelegramInProfile = `-- name: LinkTelegramInProfile :exec
 INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES ($1, $2, false)
 `
@@ -57,7 +68,7 @@ func (q *Queries) LinkTelegramInProfile(ctx context.Context, arg LinkTelegramInP
 }
 
 const linkedTelegram = `-- name: LinkedTelegram :one
-SELECT "telegramId", "userId", "linkedAt", "blockedAt", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity" FROM "TelegramAccount" WHERE "userId" = $1
+SELECT "telegramId", "userId", "linkedAt", "blockedAt", "notStarted", "byNumber", "newSignIn", premium, "garmentAnalysis", "morningOutfit", "morningMinute", "morningCity" FROM "TelegramAccount" WHERE "userId" = $1
 `
 
 // The user's link. The caller holds the user's row.
@@ -69,6 +80,7 @@ func (q *Queries) LinkedTelegram(ctx context.Context, userid string) (TelegramAc
 		&i.UserId,
 		&i.LinkedAt,
 		&i.BlockedAt,
+		&i.NotStarted,
 		&i.ByNumber,
 		&i.NewSignIn,
 		&i.Premium,
@@ -132,12 +144,19 @@ func (q *Queries) LockTelegramLinkToOpen(ctx context.Context, starthash []byte) 
 }
 
 const markTelegramBlocked = `-- name: MarkTelegramBlocked :exec
-UPDATE "TelegramAccount" SET "blockedAt" = atlas_now() WHERE "telegramId" = $1 AND "blockedAt" IS NULL
+UPDATE "TelegramAccount" SET "blockedAt" = coalesce("blockedAt", atlas_now()), "notStarted" = $1
+ WHERE "telegramId" = $2 AND ("blockedAt" IS NULL OR ("notStarted" AND NOT $1))
 `
 
-// The Telegram account blocked the bot, or its messages come back.
-func (q *Queries) MarkTelegramBlocked(ctx context.Context, telegramid int64) error {
-	_, err := q.db.Exec(ctx, markTelegramBlocked, telegramid)
+type MarkTelegramBlockedParams struct {
+	NotStarted bool
+	TelegramID int64
+}
+
+// The Telegram account blocked the bot, or its messages come back;
+// not_started: because it never started this bot.
+func (q *Queries) MarkTelegramBlocked(ctx context.Context, arg MarkTelegramBlockedParams) error {
+	_, err := q.db.Exec(ctx, markTelegramBlocked, arg.NotStarted, arg.TelegramID)
 	return err
 }
 
@@ -284,7 +303,7 @@ func (q *Queries) TelegramProfile(ctx context.Context, id string) (TelegramProfi
 }
 
 const unmarkTelegramBlocked = `-- name: UnmarkTelegramBlocked :exec
-UPDATE "TelegramAccount" SET "blockedAt" = NULL WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL
+UPDATE "TelegramAccount" SET "blockedAt" = NULL, "notStarted" = false WHERE "telegramId" = $1 AND "blockedAt" IS NOT NULL
 `
 
 func (q *Queries) UnmarkTelegramBlocked(ctx context.Context, telegramid int64) error {

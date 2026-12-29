@@ -642,6 +642,38 @@ func TestHowTelegramAnswersANotification(t *testing.T) {
 	}
 }
 
+// Another bot is connected: who blocked the one before did not block it, and
+// who never started it is not counted as one who blocked it.
+func TestAnotherBotWasNotBlocked(t *testing.T) {
+	t.Parallel()
+	w := newNoticeWorld(t)
+	w.at(0)
+	p := w.linked(992)
+	w.exec(`UPDATE "TelegramAccount" SET "blockedAt" = atlas_now()`)
+	is := func(what string, blocked bool, counted int) {
+		t.Helper()
+		if got := w.profileOf(p).body["blocked"]; got != blocked {
+			t.Errorf("%s: the app is told blocked %v", what, got)
+		}
+		if got := section(t, w.bot(http.MethodGet, "", nil), "notifications"); !strings.Contains(got, fmt.Sprintf(`"blockedAccounts":%d,`, counted)) {
+			t.Errorf("%s: the panel: %s", what, got)
+		}
+	}
+	is("the first bot", true, 1)
+	w.is(w.connect("Lookly_Test_bot", botNewToken, w.code2()), http.StatusOK, "")
+	is("a new token of the same bot", true, 1)
+	w.is(w.connect("Other_Test_bot", otherBotToken, w.code2()), http.StatusOK, "")
+	is("another bot", false, 0)
+	w.at(time.Minute)
+	w.signsIn(p, "f")
+	w.fake.set(func() {
+		w.fake.fail["sendMessage"] = `{"ok":false,"error_code":403,"description":"Forbidden: bot can't initiate conversation with a user"}`
+	})
+	w.want("never started", 992, 0)
+	// No message comes, and Start ends it, as the app says for blocked.
+	is("never started", true, 0)
+}
+
 // Told to wait, the run ends: the many that are due do not all ask.
 func TestTooManyRequestsEndTheRun(t *testing.T) {
 	t.Parallel()

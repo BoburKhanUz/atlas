@@ -69,6 +69,9 @@ var (
 	// ErrChat: the message cannot reach the chat: the user blocked the bot,
 	// or the chat is gone.
 	ErrChat = errors.New("telegram: the chat does not take messages")
+	// ErrNotStarted is an ErrChat: the user never started this bot, so it may
+	// not write to them. Another bot was connected since they linked it.
+	ErrNotStarted = fmt.Errorf("%w: the bot was never started there", ErrChat)
 	// ErrNotTaken: the call surely changed nothing, and may be made again:
 	// it never left, or Telegram takes no more now without saying for how
 	// long. Always with ErrUnavailable.
@@ -178,7 +181,9 @@ func refusal(method string, e envelope) error {
 	switch {
 	case e.ErrorCode == http.StatusUnauthorized, e.ErrorCode == http.StatusNotFound:
 		return fmt.Errorf("%w (%s answered %d)", ErrToken, method, e.ErrorCode)
-	case method == "sendMessage" && (e.ErrorCode == http.StatusForbidden || strings.Contains(e.Description, "chat not found")):
+	case method == "sendMessage" && (strings.Contains(e.Description, "can't initiate conversation") || strings.Contains(e.Description, "chat not found")):
+		return ErrNotStarted
+	case method == "sendMessage" && e.ErrorCode == http.StatusForbidden:
 		return ErrChat
 	case e.ErrorCode == http.StatusTooManyRequests && e.Parameters.RetryAfter > 0:
 		return &LaterError{After: time.Duration(min(e.Parameters.RetryAfter, mostRetryAfter)) * time.Second}

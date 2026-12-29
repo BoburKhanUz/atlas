@@ -444,6 +444,7 @@ type TelegramAccount struct {
 	UserId          string
 	LinkedAt        time.Time
 	BlockedAt       *time.Time
+	NotStarted      bool
 	ByNumber        bool
 	NewSignIn       bool
 	Premium         bool

@@ -93,6 +93,7 @@ func TestAFailedCallSaysWhyWithoutTheToken(t *testing.T) {
 		"a token of another shape":      {answering(t, 404, `{"ok":false,"error_code":404,"description":"Not Found"}`), me, telegram.ErrToken},
 		"a blocked bot":                 {answering(t, 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}`), send, telegram.ErrChat},
 		"a chat that is gone":           {answering(t, 400, `{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`), send, telegram.ErrChat},
+		"a bot that was never started":  {answering(t, 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot can't initiate conversation with a user"}`), send, telegram.ErrNotStarted},
 		"too many calls":                {answering(t, 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 5"}`), send, telegram.ErrUnavailable},
 		"too many, for how long unsaid": {answering(t, 429, `{"ok":false,"error_code":429,"description":"Too Many Requests"}`), send, telegram.ErrNotTaken},
 		"a refused message":             {answering(t, 400, `{"ok":false,"error_code":400,"description":"Bad Request: message is too long"}`), send, telegram.ErrRefused},
