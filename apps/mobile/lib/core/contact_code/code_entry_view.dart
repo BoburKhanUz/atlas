@@ -14,8 +14,9 @@ import 'contact_code_flow.dart';
 /// the address the code went to in bold, "Kodni qayta yuborish" with its
 /// countdown, [submitLabel], and "Raqamni o‘zgartirish" or "Emailni
 /// o‘zgartirish", which leads back as the chevron does ([onChangeContact]);
-/// not with [changeable] false (a number the user did not type here). What
-/// happens once the code is accepted is the feature's: it listens to the
+/// not with [changeable] false (a number the user did not type here). With
+/// [enabled] false nothing can be typed, sent or asked for again. What happens
+/// once the code is accepted is the feature's: it listens to the
 /// flow's [ContactCodeStep.done].
 class CodeEntryView extends ConsumerWidget {
   const CodeEntryView({
@@ -24,12 +25,14 @@ class CodeEntryView extends ConsumerWidget {
     required this.submitLabel,
     required this.onChangeContact,
     this.changeable = true,
+    this.enabled = true,
   });
 
   final NotifierProvider<ContactCodeFlow, ContactCodeState> flow;
   final String submitLabel;
   final VoidCallback onChangeContact;
   final bool changeable;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,7 +84,7 @@ class CodeEntryView extends ConsumerWidget {
       codeLabel: codeLabel,
       submitLabel: submitLabel,
       busy: s.busy,
-      enabled: !s.switchedOff,
+      enabled: enabled && !s.switchedOff,
       // Codes that were switched off are no failure of the user's.
       error: s.switchedOff ? null : s.error,
       note: s.switchedOff ? s.error : s.note,
@@ -98,7 +101,7 @@ class CodeEntryView extends ConsumerWidget {
         key: const Key('code.resend'),
         resendAt: s.resendAt,
         now: ref.read(contactCodeClockProvider),
-        onResend: s.busy || s.switchedOff ? null : () => ref.read(flow.notifier).resend(),
+        onResend: !enabled || s.busy || s.switchedOff ? null : () => ref.read(flow.notifier).resend(),
       ),
       footer: changeable
           ? AuthTextLink(key: const Key('code.changeContact'), label: changeLabel, onPressed: s.busy ? null : change)

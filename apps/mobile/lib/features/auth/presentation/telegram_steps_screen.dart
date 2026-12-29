@@ -117,6 +117,8 @@ class _CodeStep extends ConsumerWidget {
     final s = ref.watch(telegramSignInProvider);
     final telegram = ref.read(telegramSignInProvider.notifier);
     final going = s.attempt != null;
+          // A blocked account ended it: only the notice is left to read.
+          enabled: s.attempt != null,
     final l = context.l10n;
     return CodeStepView(
       picture: const AuthIllustration.glyph(LucideGlyph.send, pictureKey: Key('code.illustration')),
