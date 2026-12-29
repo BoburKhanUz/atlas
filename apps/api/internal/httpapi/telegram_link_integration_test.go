@@ -119,6 +119,11 @@ func TestAUserLinksATelegramAccountInTheProfile(t *testing.T) {
 	// Without the bot nothing works yet, and it uses up nothing.
 	w.is(w.verifyLink(p, "123456"), http.StatusBadRequest, apierr.PhoneCodeInvalid)
 	w.silent(w.opensLink(800, start))
+	// An older worker, which still runs while a release goes out, does not
+	// know this message and would lose it: it is on a queue it does not work.
+	if q := query[string](w.api, `SELECT string_agg(queue, ' ') FROM river.river_job WHERE args->>'step' = 'link'`); q != "telegram_link" {
+		t.Errorf("the code is on the queue %q", q)
+	}
 	m := w.messages(800)
 	code := sixDigits.FindString(m[0]["text"].(string))
 	want := "Bu kodni hech kimga aytmang. U shu Telegramni Lookly hisobiga ulaydi, keyin bu Telegram o‘sha hisobga kira oladi. Kodni faqat o‘zingizning Lookly ilovangizga yozing.\n\nUlash kodi: " +

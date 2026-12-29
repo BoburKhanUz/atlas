@@ -25,6 +25,11 @@ const (
 	TelegramCheckInterval    = 5 * time.Minute
 	telegramCheckMaxAttempts = 3
 
+	// TelegramLinkQueue is of the codes that link an account in the profile
+	// (TG3). A worker released before them would take such a job from
+	// TelegramQueue for a sign-in that is over, and the code would be lost.
+	TelegramLinkQueue = "telegram_link"
+
 	// NoticesQueue is the notifications' own: a run may take most of its
 	// minute, and holds up no code of a sign-in.
 	NoticesQueue = "telegram_notices"
@@ -139,6 +144,11 @@ func (w *telegramNoticesWorker) Timeout(*river.Job[TelegramNoticesArgs]) time.Du
 // TelegramSignInTx queues, inside tx, a message of the sign-in attempt whose
 // row is id: the job exists if and only if tx commits.
 func (q *Queue) TelegramSignInTx(ctx context.Context, tx pgx.Tx, id string, step telegram.Step) error {
-	_, err := q.client.InsertTx(ctx, tx, TelegramSignInArgs{AttemptID: id, Step: step}, nil)
+	args := TelegramSignInArgs{AttemptID: id, Step: step}
+	opts := args.InsertOpts()
+	if step == telegram.StepLink {
+		opts.Queue = TelegramLinkQueue
+	}
+	_, err := q.client.InsertTx(ctx, tx, args, &opts)
 	return explain(err)
 }

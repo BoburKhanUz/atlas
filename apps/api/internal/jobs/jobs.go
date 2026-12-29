@@ -345,7 +345,7 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}, TelegramQueue: {MaxWorkers: TelegramWorkers}, NoticesQueue: {MaxWorkers: 1}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}, TelegramQueue: {MaxWorkers: TelegramWorkers}, TelegramLinkQueue: {MaxWorkers: TelegramWorkers}, NoticesQueue: {MaxWorkers: 1}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})

@@ -35,9 +35,28 @@
 --
 -- The two indexes find what is new without reading whole tables; building
 -- them locks writes to the tables for as long as that takes.
+--
+-- The server's transactions take these tables in more than one order, so the
+-- migration first takes them all at once or, for up to half a minute, none:
+-- it never holds one while it waits for another, and cannot deadlock.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
+-- +goose StatementBegin
+DO $$
+BEGIN
+    FOR try IN 1..600 LOOP
+        BEGIN
+            LOCK TABLE public."SessionFamily", public."User" IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+            LOCK TABLE public."SubscriptionEvent", public."TelegramBot", public."TelegramAccount" IN ACCESS EXCLUSIVE MODE NOWAIT;
+            RETURN;
+        EXCEPTION WHEN lock_not_available THEN
+            PERFORM pg_sleep(0.05);
+        END;
+    END LOOP;
+    RAISE lock_not_available USING MESSAGE = 'the tables are in use: run the migration again';
+END $$;
+-- +goose StatementEnd
 ALTER TABLE public."TelegramAccount"
     ADD COLUMN "blockedAt" timestamp(3) without time zone,
     ADD COLUMN "byNumber" boolean DEFAULT true NOT NULL,
@@ -104,6 +123,21 @@ CREATE INDEX "SubscriptionEvent_at_idx" ON public."SubscriptionEvent" USING btre
 -- their users chose to receive goes, and who blocked the bot; the messages
 -- not sent yet are never sent.
 SET LOCAL lock_timeout = '5s';
+-- +goose StatementBegin
+DO $$
+BEGIN
+    FOR try IN 1..600 LOOP
+        BEGIN
+            LOCK TABLE public."SessionFamily", public."User", public."SubscriptionEvent", public."TelegramBot", public."TelegramAccount",
+                public."TelegramLink", public."TelegramNotice" IN ACCESS EXCLUSIVE MODE NOWAIT;
+            RETURN;
+        EXCEPTION WHEN lock_not_available THEN
+            PERFORM pg_sleep(0.05);
+        END;
+    END LOOP;
+    RAISE lock_not_available USING MESSAGE = 'the tables are in use: run the migration again';
+END $$;
+-- +goose StatementEnd
 DROP INDEX public."SubscriptionEvent_at_idx";
 ALTER TABLE public."SubscriptionEvent" DROP COLUMN paid, DROP COLUMN charge;
 DROP INDEX public."SessionFamily_createdAt_idx";

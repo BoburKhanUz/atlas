@@ -2589,6 +2589,66 @@ func TestTheTelegramSignInMigrationKeepsOneLinkAndRollsBack(t *testing.T) {
 	}
 }
 
+// The server goes on working while 00029 runs, and its transactions take the
+// same tables in more than one order: the migration waits for none of them
+// while it holds another.
+func TestTheTelegramNotificationsMigrationDeadlocksWithNobody(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const (
+		user    = `UPDATE "User" SET name = 'x' WHERE id = 'u1'`
+		link    = `UPDATE "TelegramAccount" SET "linkedAt" = now() WHERE "userId" = 'u1'`
+		session = `INSERT INTO "SessionFamily" (id, "userId", "clientType", "createdAt", "absoluteExpiresAt") VALUES ('f1', 'u1', 'web', now(), now())`
+		paid    = `INSERT INTO "SubscriptionEvent" (id, "userId", kind, source, at) VALUES ('e1', 'u1', 'trial_started', 'trial', now())`
+	)
+	for name, order := range map[string][]string{
+		"the user first": {user, link, session, paid}, "the link first": {`SELECT 1 FROM "TelegramAccount"`, user, session}, "the session first": {session, user, link},
+	} {
+		for _, up := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, up %t", name, up), func(t *testing.T) {
+				t.Parallel()
+				from := map[bool]int64{true: 28, false: 29}[up]
+				pool := upTo(t, from)
+				p := provider(t, pool)
+				if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u1', '+998901234567', now()); INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (1, 'u1')`); err != nil {
+					t.Fatal(err)
+				}
+				tx, err := pool.Begin(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback(ctx) }()
+				if _, err := tx.Exec(ctx, order[0]); err != nil {
+					t.Fatal(err)
+				}
+				done := make(chan error, 1)
+				go func() {
+					var err error
+					if up {
+						_, err = p.UpTo(ctx, 29)
+					} else {
+						_, err = p.DownTo(ctx, 28)
+					}
+					done <- err
+				}()
+				for _, sql := range order[1:] {
+					time.Sleep(200 * time.Millisecond) // the migration is at it
+					if _, err := tx.Exec(ctx, sql); err != nil {
+						t.Errorf("the server's transaction: %v", err)
+						break
+					}
+				}
+				if err := tx.Commit(ctx); err != nil {
+					t.Error(err)
+				}
+				if err := <-done; err != nil {
+					t.Errorf("the migration: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // 00029 adds what a linked user chose to receive, the attempts to link in
 // the profile and the messages to send (TG3). A server from before it keeps
 // linking; the links made before get a new link's settings.

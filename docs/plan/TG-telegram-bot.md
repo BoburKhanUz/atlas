@@ -565,7 +565,13 @@ A TG2 server ignores the new columns and tables and sends nothing. Links made in
 sign in as TG2's do. But it does not know `"byNumber"`: at an account's first e-mail confirmation it
 keeps a profile's link when it keeps the number. That narrow case is accepted, since the Deploy workflow
 does not go back past a migration. Migrating down removes the settings, the blocks and the notices;
-the links stay.
+the links stay. A code to link that waits on the queue `telegram_link`, which a TG2 worker does not
+work, is not sent; its attempt has expired when a TG3 worker finds it. That queue is also why no code is
+lost while TG3 goes out and the old worker still runs: the new one sends it.
+
+**While the server runs.** The migration, up and down, takes the tables it changes all at once or none,
+and tries for half a minute; so it cannot deadlock with a sign-in. When it gives up ("the tables are in
+use"), nothing has changed and it is run again.
 
 ### Safer defaults chosen here (the owner can change them)
 
