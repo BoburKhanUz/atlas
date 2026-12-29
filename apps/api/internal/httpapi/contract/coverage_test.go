@@ -30,6 +30,9 @@ var servedByHand = map[string]string{
 	"paymeMerchantApi":       "Payme's JSON-RPC: every answer HTTP 200 with Payme's error codes",
 	"googlePlayNotification": "a Pub/Sub push checked against Google's OIDC token",
 	"appStoreNotification":   "an App Store notification checked against Apple's signature",
+	// Telegram reads the status and, in a 200, a call to make
+	// (internal/httpapi/server_telegram.go).
+	"telegramWebhook": "Telegram's protocol: its secret is checked before the body is read",
 }
 
 func contractOperations(t *testing.T) []string {

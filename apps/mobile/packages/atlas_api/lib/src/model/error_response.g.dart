@@ -112,6 +112,9 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_WARDROBE_TOO_SMALL = const E
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_AI_CONSENT_REQUIRED = const ErrorResponseCodeEnum._(
   'AI_CONSENT_REQUIRED',
 );
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE = const ErrorResponseCodeEnum._(
+  'TELEGRAM_UNAVAILABLE',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -218,6 +221,8 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_WARDROBE_TOO_SMALL;
     case 'AI_CONSENT_REQUIRED':
       return _$errorResponseCodeEnum_AI_CONSENT_REQUIRED;
+    case 'TELEGRAM_UNAVAILABLE':
+      return _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -277,6 +282,7 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE,
     _$errorResponseCodeEnum_WARDROBE_TOO_SMALL,
     _$errorResponseCodeEnum_AI_CONSENT_REQUIRED,
+    _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -335,6 +341,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
     'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
+    'TELEGRAM_UNAVAILABLE': 'TELEGRAM_UNAVAILABLE',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -388,6 +395,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
     'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
+    'TELEGRAM_UNAVAILABLE': 'TELEGRAM_UNAVAILABLE',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

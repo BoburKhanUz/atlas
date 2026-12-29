@@ -50,6 +50,7 @@ enum ApiErrorCode {
   purchaseInUse('PURCHASE_IN_USE', ApiErrorKind.conflict),
   paymentUnavailable('PAYMENT_UNAVAILABLE', ApiErrorKind.server),
   wardrobeTooSmall('WARDROBE_TOO_SMALL', ApiErrorKind.conflict),
+  telegramUnavailable('TELEGRAM_UNAVAILABLE', ApiErrorKind.server),
   aiConsentRequired('AI_CONSENT_REQUIRED', ApiErrorKind.aiConsentRequired),
   unknown('', ApiErrorKind.unknown);
 

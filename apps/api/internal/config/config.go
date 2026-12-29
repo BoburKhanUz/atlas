@@ -76,6 +76,10 @@ type Config struct {
 	Mail          Mail
 	// SMS sends the phone sign-in codes (B9); no provider by default.
 	SMS SMS
+	// TelegramAPI is the Bot API the bot is reached at
+	// (LOOKLY_TELEGRAM_API_URL): "" is Telegram's own. A stand-in for the
+	// tests; refused on a deployed server, whose bot's token would go there.
+	TelegramAPI string
 	// Payments are the keys of the payment ways (B11); none by default.
 	Payments Payments
 	// StorageDriver is where the images are kept: StorageLocal or StorageR2.
@@ -363,6 +367,16 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	c.Mail = loadMail(c.Env, c.PublicBaseURL, value, getenv, fail)
 	c.SMS = loadSMS(c.Env, value, getenv, fail)
+	if v, ok := value("LOOKLY_TELEGRAM_API_URL"); ok {
+		origin, err := parsePublicBaseURL(v, c.Env)
+		switch {
+		case deployedEnv:
+			fail("LOOKLY_TELEGRAM_API_URL", "is for development and tests only: the bot's token is sent to it")
+		case err != nil:
+			fail("LOOKLY_TELEGRAM_API_URL", "%v", err)
+		}
+		c.TelegramAPI = origin
+	}
 	c.Payments = loadPayments(c.Env, value, getenv, os.ReadFile, fail)
 
 	if v, ok := value("LOOKLY_MIN_APP_VERSION"); ok {
@@ -558,6 +572,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("smtpCredentials", setOrNot(c.Mail.Password)),
 		slog.String("mailOutboxDir", c.Mail.OutboxDir),
 		slog.Any("sms", c.SMS),
+		slog.String("telegramAPI", c.TelegramAPI),
 		slog.Any("payments", c.Payments),
 		slog.String("storageDriver", c.StorageDriver),
 		slog.String("storageLocalDir", c.StorageLocalDir),
@@ -578,10 +593,10 @@ func (c Config) String() string {
 	return fmt.Sprintf("Config{Env:%s HTTPAddr:%s DatabaseURL:[set] DBMaxConns:%d LogLevel:%s ShutdownGrace:%s "+
 		"JWTSecret:[set] SessionEncKey:[set] DecryptOnlyKeys:%d AccessTokenTTL:%s RefreshTokenTTL:%s CookieSecure:%t TrustProxy:%t "+
 		"MediaSigningSecret:[set] MediaURLTTL:%s "+
-		"PublicBaseURL:%s %s %s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s GeoIPDB:%s ColorProfile:%t %s}",
+		"PublicBaseURL:%s %s %s TelegramAPI:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s GeoIPDB:%s ColorProfile:%t %s}",
 		c.Env, c.HTTPAddr, c.DBMaxConns, c.LogLevel, c.ShutdownGrace,
 		len(c.SessionDecryptKeys), c.AccessTokenTTL, c.RefreshTokenTTL, c.CookieSecure, c.TrustProxy, c.MediaURLTTL,
-		c.PublicBaseURL, c.Mail, c.SMS, c.Payments, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.GeoIPDB, c.ColorProfile, c.AI)
+		c.PublicBaseURL, c.Mail, c.SMS, c.TelegramAPI, c.Payments, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.GeoIPDB, c.ColorProfile, c.AI)
 }
 
 // minAppVersion is the oldest app version served, or "any".

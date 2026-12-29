@@ -83,6 +83,10 @@ export const AUDIT_ACTION_LABELS = {
   'ai_report.reviewed': 'Shikoyat ko‘rib chiqildi',
   'user.subscription_viewed': 'Foydalanuvchi obunasi ko‘rildi',
   'subscriptions.listed': 'Obunalar ro‘yxati ko‘rildi',
+  'telegram.connected': 'Telegram bot ulandi',
+  'telegram.disconnected': 'Telegram bot uzildi',
+  'telegram.test_link_made': 'Bot sinov chati uchun havola olindi',
+  'telegram.test_message_sent': 'Bot sinov xabari yuborildi',
   'user.premium_ended': 'Foydalanuvchi Premiumi tugatildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS

@@ -105,6 +105,8 @@ abstract final class UserMessages {
       ApiErrorCode.paymentUnavailable => _l.errorPaymentUnavailable,
       // The server's own text names the minimum (BA2's purchase check).
       ApiErrorCode.wardrobeTooSmall => null,
+      // The admin panel's: the app has no call that answers it.
+      ApiErrorCode.telegramUnavailable => null,
       ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };

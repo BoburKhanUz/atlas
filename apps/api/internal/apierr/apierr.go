@@ -69,6 +69,8 @@ const (
 	PaymentUnavailable   Code = "PAYMENT_UNAVAILABLE"
 	// The buying advisor (BA2, docs/plan/BA2.md).
 	WardrobeTooSmall Code = "WARDROBE_TOO_SMALL"
+	// The Telegram bot (docs/plan/TG-telegram-bot.md).
+	TelegramUnavailable Code = "TELEGRAM_UNAVAILABLE"
 )
 
 type entry struct {
@@ -202,6 +204,9 @@ var table = map[Code]entry{
 	// The buying advisor (BA2): the owner's text of the unhappy path.
 	WardrobeTooSmall: {http.StatusConflict, i18n.T("Avval garderobingizga kamida 3 ta kiyim qo‘shing.",
 		"First add at least 3 garments to your wardrobe.", "Сначала добавьте в гардероб хотя бы 3 вещи.")},
+	TelegramUnavailable: {http.StatusServiceUnavailable, i18n.T("Telegram hozir javob bermayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+		"Telegram is not answering right now. Please try again in a little while.",
+		"Telegram сейчас не отвечает. Попробуйте ещё раз немного позже.")},
 }
 
 // order is the contract's order (for Codes).
@@ -211,6 +216,7 @@ var order = []Code{
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 	WardrobeTooSmall,
+	TelegramUnavailable,
 }
 
 // Codes returns every code, in the contract's order.

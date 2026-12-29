@@ -59,12 +59,14 @@ import (
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
+	"lookly/internal/sealing"
 	"lookly/internal/session"
 	"lookly/internal/storage"
 	"lookly/internal/stores"
 	"lookly/internal/stores/storestest"
 	"lookly/internal/stylist"
 	"lookly/internal/subscriptions"
+	"lookly/internal/telegram"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -167,6 +169,12 @@ type apiOptions struct {
 	// for (app.CheckAnalyzer): the test environment when empty, where the
 	// mock may analyse.
 	checkEnv config.Env
+	// telegramAt is where the Bot API answers (a stand-in; nowhere when
+	// empty); telegramKeys replaces the keys that seal the bot's token and
+	// noWebhook leaves the server without a public address.
+	telegramAt   string
+	telegramKeys *sealing.Keys
+	noWebhook    bool
 	// weather replaces the weather provider (the mock).
 	weather weather.Provider
 	// ai replaces the AI configuration (the mock everywhere, the rollout
@@ -453,9 +461,25 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if o.paymentKeys != nil {
 		paymentKeys = *o.paymentKeys
 	}
+	telegramKeys := sealing.Keys{Active: key}
+	if o.telegramKeys != nil {
+		telegramKeys = *o.telegramKeys
+	}
+	webhookAt := telegramWebhookAt
+	if o.noWebhook {
+		webhookAt = ""
+	}
 	server := httpapi.NewServer(httpapi.Services{
 		ServerColorProfile: o.colorProfileFlag,
-		AppPolicy:          a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
+		AdminTelegram: admin.NewTelegram(admin.TelegramConfig{
+			Service: a.admins, Limiter: limiter, Codes: a.admin, API: telegram.NewClient(o.telegramAt),
+			Tokens: telegram.NewTokens(telegramKeys), WebhookURL: webhookAt, Log: log,
+		}),
+		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
+			Pool: pool, Limiter: limiter, Site: "https://lookly.example",
+			Support: app.SupportContact(appsettings.New(pool, log, o.settingsEnv())), Log: log,
+		}),
+		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),
 		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, a.policy.ColorProfileAllowed, log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
@@ -617,8 +641,8 @@ func (a *api) do(c call) answer {
 	if c.path == "/api/health" {
 		wantCache = "no-store" // the database's state now
 	}
-	if strings.HasPrefix(c.path, "/api/v1/payments/") {
-		wantCache = "no-store" // nothing a payment provider or a store reads is kept (B11)
+	if strings.HasPrefix(c.path, "/api/v1/payments/") || c.path == telegram.WebhookPath {
+		wantCache = "no-store" // nothing a payment provider, a store (B11) or Telegram reads is kept
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while
@@ -626,7 +650,8 @@ func (a *api) do(c call) answer {
 	if got := w.Header().Get("Cache-Control"); got != wantCache {
 		a.t.Errorf("%s %s (%d): Cache-Control %q, want %q", c.method, c.path, w.Code, got, wantCache)
 	}
-	if w.Code >= 400 && (out.body["requestId"] == "" || out.body["requestId"] != w.Header().Get("X-Request-Id")) {
+	// Telegram's webhook answers in its own shape, never the error envelope.
+	if w.Code >= 400 && c.path != telegram.WebhookPath && (out.body["requestId"] == "" || out.body["requestId"] != w.Header().Get("X-Request-Id")) {
 		a.t.Errorf("%s %s: requestId %v, header %q", c.method, c.path, out.body["requestId"], w.Header().Get("X-Request-Id"))
 	}
 	return out

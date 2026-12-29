@@ -464,31 +464,35 @@ func (e AdminAppReleaseStatus) Valid() bool {
 
 // Defines values for AdminAuditAction.
 const (
-	Admin2faReset          AdminAuditAction = "admin.2fa_reset"
-	Admin2faSet            AdminAuditAction = "admin.2fa_set"
-	AdminAdded             AdminAuditAction = "admin.added"
-	AdminCreatedByCommand  AdminAuditAction = "admin.created_by_command"
-	AdminDisabled          AdminAuditAction = "admin.disabled"
-	AdminEnabled           AdminAuditAction = "admin.enabled"
-	AdminInviteAccepted    AdminAuditAction = "admin.invite_accepted"
-	AdminInviteResent      AdminAuditAction = "admin.invite_resent"
-	AdminPasswordChanged   AdminAuditAction = "admin.password_changed"
-	AdminResetByCommand    AdminAuditAction = "admin.reset_by_command"
-	AdminRoleChanged       AdminAuditAction = "admin.role_changed"
-	AdminSignInFailed      AdminAuditAction = "admin.sign_in_failed"
-	AdminSignedIn          AdminAuditAction = "admin.signed_in"
-	AdminSignedOut         AdminAuditAction = "admin.signed_out"
-	AiBudgetWarningSent    AdminAuditAction = "ai.budget_warning_sent"
-	AiReportOpened         AdminAuditAction = "ai_report.opened"
-	AiReportReviewed       AdminAuditAction = "ai_report.reviewed"
-	SettingChanged         AdminAuditAction = "setting.changed"
-	SubscriptionsListed    AdminAuditAction = "subscriptions.listed"
-	UserBlocked            AdminAuditAction = "user.blocked"
-	UserCardOpened         AdminAuditAction = "user.card_opened"
-	UserDeleted            AdminAuditAction = "user.deleted"
-	UserPremiumEnded       AdminAuditAction = "user.premium_ended"
-	UserSubscriptionViewed AdminAuditAction = "user.subscription_viewed"
-	UserUnblocked          AdminAuditAction = "user.unblocked"
+	Admin2faReset           AdminAuditAction = "admin.2fa_reset"
+	Admin2faSet             AdminAuditAction = "admin.2fa_set"
+	AdminAdded              AdminAuditAction = "admin.added"
+	AdminCreatedByCommand   AdminAuditAction = "admin.created_by_command"
+	AdminDisabled           AdminAuditAction = "admin.disabled"
+	AdminEnabled            AdminAuditAction = "admin.enabled"
+	AdminInviteAccepted     AdminAuditAction = "admin.invite_accepted"
+	AdminInviteResent       AdminAuditAction = "admin.invite_resent"
+	AdminPasswordChanged    AdminAuditAction = "admin.password_changed"
+	AdminResetByCommand     AdminAuditAction = "admin.reset_by_command"
+	AdminRoleChanged        AdminAuditAction = "admin.role_changed"
+	AdminSignInFailed       AdminAuditAction = "admin.sign_in_failed"
+	AdminSignedIn           AdminAuditAction = "admin.signed_in"
+	AdminSignedOut          AdminAuditAction = "admin.signed_out"
+	AiBudgetWarningSent     AdminAuditAction = "ai.budget_warning_sent"
+	AiReportOpened          AdminAuditAction = "ai_report.opened"
+	AiReportReviewed        AdminAuditAction = "ai_report.reviewed"
+	SettingChanged          AdminAuditAction = "setting.changed"
+	SubscriptionsListed     AdminAuditAction = "subscriptions.listed"
+	TelegramConnected       AdminAuditAction = "telegram.connected"
+	TelegramDisconnected    AdminAuditAction = "telegram.disconnected"
+	TelegramTestLinkMade    AdminAuditAction = "telegram.test_link_made"
+	TelegramTestMessageSent AdminAuditAction = "telegram.test_message_sent"
+	UserBlocked             AdminAuditAction = "user.blocked"
+	UserCardOpened          AdminAuditAction = "user.card_opened"
+	UserDeleted             AdminAuditAction = "user.deleted"
+	UserPremiumEnded        AdminAuditAction = "user.premium_ended"
+	UserSubscriptionViewed  AdminAuditAction = "user.subscription_viewed"
+	UserUnblocked           AdminAuditAction = "user.unblocked"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditAction enum.
@@ -531,6 +535,14 @@ func (e AdminAuditAction) Valid() bool {
 	case SettingChanged:
 		return true
 	case SubscriptionsListed:
+		return true
+	case TelegramConnected:
+		return true
+	case TelegramDisconnected:
+		return true
+	case TelegramTestLinkMade:
+		return true
+	case TelegramTestMessageSent:
 		return true
 	case UserBlocked:
 		return true
@@ -590,9 +602,10 @@ func (e AdminAuditListPageSize) Valid() bool {
 
 // Defines values for AdminAuditTargetType.
 const (
-	AdminAuditTargetTypeAdmin   AdminAuditTargetType = "admin"
-	AdminAuditTargetTypeSetting AdminAuditTargetType = "setting"
-	AdminAuditTargetTypeUser    AdminAuditTargetType = "user"
+	AdminAuditTargetTypeAdmin       AdminAuditTargetType = "admin"
+	AdminAuditTargetTypeSetting     AdminAuditTargetType = "setting"
+	AdminAuditTargetTypeTelegramBot AdminAuditTargetType = "telegram_bot"
+	AdminAuditTargetTypeUser        AdminAuditTargetType = "user"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditTargetType enum.
@@ -601,6 +614,8 @@ func (e AdminAuditTargetType) Valid() bool {
 	case AdminAuditTargetTypeAdmin:
 		return true
 	case AdminAuditTargetTypeSetting:
+		return true
+	case AdminAuditTargetTypeTelegramBot:
 		return true
 	case AdminAuditTargetTypeUser:
 		return true
@@ -1635,6 +1650,7 @@ const (
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TELEGRAMUNAVAILABLE      ErrorResponseCode = "TELEGRAM_UNAVAILABLE"
 	TRIALALREADYUSED         ErrorResponseCode = "TRIAL_ALREADY_USED"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
 	UNSUPPORTEDIMAGEFORMAT   ErrorResponseCode = "UNSUPPORTED_IMAGE_FORMAT"
@@ -1732,6 +1748,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case SMSUNAVAILABLE:
 		return true
 	case SUBSCRIPTIONACTIVE:
+		return true
+	case TELEGRAMUNAVAILABLE:
 		return true
 	case TRIALALREADYUSED:
 		return true
@@ -4825,7 +4843,7 @@ type AdminAuditList struct {
 // AdminAuditListPageSize defines model for AdminAuditList.PageSize.
 type AdminAuditListPageSize int
 
-// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.
+// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, a setting's key, or the bot's name), so it reads after the target is gone.
 type AdminAuditTarget struct {
 	Id    nullable.Nullable[string] `json:"id"`
 	Label nullable.Nullable[string] `json:"label"`
@@ -5724,6 +5742,75 @@ type AdminSystemStatus struct {
 
 // AdminSystemStatusAppPolicyPolicy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
 type AdminSystemStatusAppPolicyPolicy string
+
+// AdminTelegram The Telegram bot's state (docs/plan/TG-telegram-bot.md).
+type AdminTelegram struct {
+	// Available Whether a bot can be connected: the server has a public https address Telegram can call.
+	Available bool `json:"available"`
+
+	// Bot null while no bot is connected.
+	Bot nullable.Nullable[AdminTelegramBot] `json:"bot"`
+}
+
+// AdminTelegramBot The connected Telegram bot. The token is never in an answer.
+type AdminTelegramBot struct {
+	ConnectedAt time.Time `json:"connectedAt"`
+
+	// LastUpdateAt When Telegram last sent an update; null: none yet.
+	LastUpdateAt nullable.Nullable[time.Time] `json:"lastUpdateAt"`
+	Name         string                       `json:"name"`
+
+	// TestChat The name of the chat the test messages go to; null until a test link was opened in the bot.
+	TestChat nullable.Nullable[string] `json:"testChat"`
+
+	// TestLink true while a test link waits to be opened: it was made, not used, and has not expired.
+	TestLink bool `json:"testLink"`
+
+	// Username Without the @.
+	Username string `json:"username"`
+}
+
+// AdminTelegramCodeRequest A confirmation with the authenticator.
+type AdminTelegramCodeRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once.
+	Code string `json:"code"`
+}
+
+// AdminTelegramConnectRequest A bot's name and token, as BotFather gave them.
+type AdminTelegramConnectRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once.
+	Code string `json:"code"`
+
+	// Token The bot's token. Stored sealed; never given back, logged or audited.
+	Token string `json:"token"`
+
+	// Username The bot's username; a leading @ is dropped.
+	Username string `json:"username"`
+}
+
+// AdminTelegramTestLink A link that makes the chat it is opened in the test chat.
+type AdminTelegramTestLink struct {
+	// Url https://t.me/<bot>?start=...; works once, for ten minutes.
+	Url string `json:"url"`
+}
+
+// AdminTelegramWebhook How Telegram sees the bot's webhook.
+type AdminTelegramWebhook struct {
+	// LastErrorAt When Telegram last failed to deliver an update; it stays after later ones arrive.
+	LastErrorAt nullable.Nullable[time.Time] `json:"lastErrorAt"`
+
+	// LastErrorMessage Telegram's own words for that failure.
+	LastErrorMessage nullable.Nullable[string] `json:"lastErrorMessage"`
+
+	// Ours false: the bot's updates go to another server (the same bot was connected there), or nowhere.
+	Ours bool `json:"ours"`
+
+	// PendingUpdates Updates waiting to be sent to the server.
+	PendingUpdates int `json:"pendingUpdates"`
+
+	// TokenValid false: the token no longer works (revoked in BotFather, or sealed with a key the server no longer has); the bot must be connected again.
+	TokenValid bool `json:"tokenValid"`
+}
 
 // AdminTierLimits defines model for AdminTierLimits.
 type AdminTierLimits struct {
@@ -8165,6 +8252,12 @@ type PutAdminStoreSettingsJSONRequestBody = AdminStoreSettingsRequest
 // PutAdminSupportSettingsJSONRequestBody defines body for PutAdminSupportSettings for application/json ContentType.
 type PutAdminSupportSettingsJSONRequestBody = AdminSupportSettingsRequest
 
+// PutAdminTelegramJSONRequestBody defines body for PutAdminTelegram for application/json ContentType.
+type PutAdminTelegramJSONRequestBody = AdminTelegramConnectRequest
+
+// DisconnectAdminTelegramJSONRequestBody defines body for DisconnectAdminTelegram for application/json ContentType.
+type DisconnectAdminTelegramJSONRequestBody = AdminTelegramCodeRequest
+
 // BlockAdminUserJSONRequestBody defines body for BlockAdminUser for application/json ContentType.
 type BlockAdminUserJSONRequestBody = AdminBlockRequest
 
@@ -8633,6 +8726,24 @@ type ServerInterface interface {
 	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
 	// (GET /api/admin/v1/subscriptions)
 	ListAdminSubscriptions(w http.ResponseWriter, r *http.Request, params ListAdminSubscriptionsParams)
+	// GetAdminTelegram The Telegram bot's state
+	// (GET /api/admin/v1/telegram)
+	GetAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// PutAdminTelegram Connect the Telegram bot
+	// (PUT /api/admin/v1/telegram)
+	PutAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// DisconnectAdminTelegram Disconnect the Telegram bot
+	// (POST /api/admin/v1/telegram/disconnect)
+	DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// MakeAdminTelegramTestLink Make a test link
+	// (POST /api/admin/v1/telegram/test-link)
+	MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request)
+	// SendAdminTelegramTestMessage Send a test message
+	// (POST /api/admin/v1/telegram/test-message)
+	SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request)
+	// GetAdminTelegramWebhook How Telegram sees the bot's webhook
+	// (GET /api/admin/v1/telegram/webhook)
+	GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -9771,6 +9882,90 @@ func (siw *ServerInterfaceWrapper) ListAdminSubscriptions(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminSubscriptions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeAdminTelegramTestLink operation middleware
+func (siw *ServerInterfaceWrapper) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeAdminTelegramTestLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendAdminTelegramTestMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendAdminTelegramTestMessage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminTelegramWebhook operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminTelegramWebhook(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11798,6 +11993,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/outfits", wrapper.GetAdminOutfitStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/settings", wrapper.GetAdminSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/ai-budget", wrapper.PutAdminAiBudgetSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.GetAdminTelegram)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.PutAdminTelegram)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/disconnect", wrapper.DisconnectAdminTelegram)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram/webhook", wrapper.GetAdminTelegramWebhook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-link", wrapper.MakeAdminTelegramTestLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-message", wrapper.SendAdminTelegramTestMessage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/stores", wrapper.PutAdminStoreSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/support", wrapper.PutAdminSupportSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
@@ -15705,6 +15906,646 @@ func (response ListAdminSubscriptions500JSONResponse) VisitListAdminSubscription
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramRequestObject struct {
+}
+
+type GetAdminTelegramResponseObject interface {
+	VisitGetAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type GetAdminTelegram200JSONResponse AdminTelegram
+
+func (response GetAdminTelegram200JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegram401JSONResponse ErrorResponse
+
+func (response GetAdminTelegram401JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegram500JSONResponse ErrorResponse
+
+func (response GetAdminTelegram500JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramRequestObject struct {
+	Body *PutAdminTelegramJSONRequestBody
+}
+
+type PutAdminTelegramResponseObject interface {
+	VisitPutAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type PutAdminTelegram200JSONResponse AdminTelegram
+
+func (response PutAdminTelegram200JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram400JSONResponse ErrorResponse
+
+func (response PutAdminTelegram400JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram401JSONResponse ErrorResponse
+
+func (response PutAdminTelegram401JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram403JSONResponse ErrorResponse
+
+func (response PutAdminTelegram403JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram409JSONResponse ErrorResponse
+
+func (response PutAdminTelegram409JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram413JSONResponse ErrorResponse
+
+func (response PutAdminTelegram413JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminTelegram429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminTelegram429ResponseHeaders
+}
+
+func (response PutAdminTelegram429JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram500JSONResponse ErrorResponse
+
+func (response PutAdminTelegram500JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram503JSONResponse ErrorResponse
+
+func (response PutAdminTelegram503JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegramRequestObject struct {
+	Body *DisconnectAdminTelegramJSONRequestBody
+}
+
+type DisconnectAdminTelegramResponseObject interface {
+	VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type DisconnectAdminTelegram200JSONResponse AdminTelegram
+
+func (response DisconnectAdminTelegram200JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram400JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram400JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram401JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram401JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram403JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram403JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram409JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram409JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram413JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram413JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DisconnectAdminTelegram429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DisconnectAdminTelegram429ResponseHeaders
+}
+
+func (response DisconnectAdminTelegram429JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram500JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram500JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLinkRequestObject struct {
+}
+
+type MakeAdminTelegramTestLinkResponseObject interface {
+	VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error
+}
+
+type MakeAdminTelegramTestLink200JSONResponse AdminTelegramTestLink
+
+func (response MakeAdminTelegramTestLink200JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink401JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink401JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink403JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink403JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink409JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink409JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type MakeAdminTelegramTestLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers MakeAdminTelegramTestLink429ResponseHeaders
+}
+
+func (response MakeAdminTelegramTestLink429JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink500JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink500JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessageRequestObject struct {
+}
+
+type SendAdminTelegramTestMessageResponseObject interface {
+	VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error
+}
+
+type SendAdminTelegramTestMessage200JSONResponse OkResponse
+
+func (response SendAdminTelegramTestMessage200JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage401JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage401JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage403JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage403JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage409JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage409JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendAdminTelegramTestMessage429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendAdminTelegramTestMessage429ResponseHeaders
+}
+
+func (response SendAdminTelegramTestMessage429JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage500JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage500JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage503JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage503JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhookRequestObject struct {
+}
+
+type GetAdminTelegramWebhookResponseObject interface {
+	VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error
+}
+
+type GetAdminTelegramWebhook200JSONResponse AdminTelegramWebhook
+
+func (response GetAdminTelegramWebhook200JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook401JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook401JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook409JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook409JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetAdminTelegramWebhook429JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetAdminTelegramWebhook429ResponseHeaders
+}
+
+func (response GetAdminTelegramWebhook429JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook500JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook500JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook503JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook503JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -26247,6 +27088,24 @@ type StrictServerInterface interface {
 	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
 	// (GET /api/admin/v1/subscriptions)
 	ListAdminSubscriptions(ctx context.Context, request ListAdminSubscriptionsRequestObject) (ListAdminSubscriptionsResponseObject, error)
+	// GetAdminTelegram The Telegram bot's state
+	// (GET /api/admin/v1/telegram)
+	GetAdminTelegram(ctx context.Context, request GetAdminTelegramRequestObject) (GetAdminTelegramResponseObject, error)
+	// PutAdminTelegram Connect the Telegram bot
+	// (PUT /api/admin/v1/telegram)
+	PutAdminTelegram(ctx context.Context, request PutAdminTelegramRequestObject) (PutAdminTelegramResponseObject, error)
+	// DisconnectAdminTelegram Disconnect the Telegram bot
+	// (POST /api/admin/v1/telegram/disconnect)
+	DisconnectAdminTelegram(ctx context.Context, request DisconnectAdminTelegramRequestObject) (DisconnectAdminTelegramResponseObject, error)
+	// MakeAdminTelegramTestLink Make a test link
+	// (POST /api/admin/v1/telegram/test-link)
+	MakeAdminTelegramTestLink(ctx context.Context, request MakeAdminTelegramTestLinkRequestObject) (MakeAdminTelegramTestLinkResponseObject, error)
+	// SendAdminTelegramTestMessage Send a test message
+	// (POST /api/admin/v1/telegram/test-message)
+	SendAdminTelegramTestMessage(ctx context.Context, request SendAdminTelegramTestMessageRequestObject) (SendAdminTelegramTestMessageResponseObject, error)
+	// GetAdminTelegramWebhook How Telegram sees the bot's webhook
+	// (GET /api/admin/v1/telegram/webhook)
+	GetAdminTelegramWebhook(ctx context.Context, request GetAdminTelegramWebhookRequestObject) (GetAdminTelegramWebhookResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -27621,6 +28480,164 @@ func (sh *strictHandler) ListAdminSubscriptions(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminSubscriptionsResponseObject); ok {
 		if err := validResponse.VisitListAdminSubscriptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminTelegram operation middleware
+func (sh *strictHandler) GetAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminTelegramRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminTelegram(ctx, request.(GetAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitGetAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminTelegram operation middleware
+func (sh *strictHandler) PutAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminTelegramRequestObject
+
+	var body PutAdminTelegramJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminTelegram(ctx, request.(PutAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitPutAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectAdminTelegram operation middleware
+func (sh *strictHandler) DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectAdminTelegramRequestObject
+
+	var body DisconnectAdminTelegramJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisconnectAdminTelegram(ctx, request.(DisconnectAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitDisconnectAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MakeAdminTelegramTestLink operation middleware
+func (sh *strictHandler) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
+	var request MakeAdminTelegramTestLinkRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MakeAdminTelegramTestLink(ctx, request.(MakeAdminTelegramTestLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MakeAdminTelegramTestLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MakeAdminTelegramTestLinkResponseObject); ok {
+		if err := validResponse.VisitMakeAdminTelegramTestLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendAdminTelegramTestMessage operation middleware
+func (sh *strictHandler) SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request) {
+	var request SendAdminTelegramTestMessageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SendAdminTelegramTestMessage(ctx, request.(SendAdminTelegramTestMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendAdminTelegramTestMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendAdminTelegramTestMessageResponseObject); ok {
+		if err := validResponse.VisitSendAdminTelegramTestMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminTelegramWebhook operation middleware
+func (sh *strictHandler) GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminTelegramWebhookRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminTelegramWebhook(ctx, request.(GetAdminTelegramWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminTelegramWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminTelegramWebhookResponseObject); ok {
+		if err := validResponse.VisitGetAdminTelegramWebhookResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -402,9 +402,10 @@ void main() {
           'PURCHASE_INVALID',
           'PURCHASE_IN_USE',
           'PAYMENT_UNAVAILABLE',
+          'TELEGRAM_UNAVAILABLE',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 51); // 50 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 52); // 51 contract codes + unknown_default_open_api
     });
   });
 }

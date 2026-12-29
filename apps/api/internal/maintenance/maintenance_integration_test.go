@@ -789,3 +789,25 @@ func TestReportsReviewedAYearAgoAreDeleted(t *testing.T) {
 		t.Errorf("reports left: %s", got)
 	}
 }
+
+// The numbers of Telegram's updates are kept for two days: Telegram sends
+// an update again for one.
+func TestTelegramUpdatesOlderThanTwoDaysAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	edge := now.Add(-48 * time.Hour)
+	d.exec(`INSERT INTO "TelegramUpdate" ("botId", "updateId", "receivedAt") VALUES (42, 1, $1), (42, 2, $2), (42, 3, $3)`,
+		edge.Add(-time.Second), edge, now)
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldTelegramUpdates != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg("updateId"::text, ',' ORDER BY "updateId") FROM "TelegramUpdate"`); got != "2,3" {
+		t.Errorf("updates left: %s", got)
+	}
+}
