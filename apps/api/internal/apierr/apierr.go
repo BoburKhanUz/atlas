@@ -176,7 +176,7 @@ var table = map[Code]entry{
 		"The code is incorrect. Please try again.", "Неверный код. Попробуйте ещё раз.")},
 	PhoneCodeExpired: {http.StatusBadRequest, i18n.T("Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.",
 		"The code has expired or is invalid. Please request a new code.", "Код устарел или недействителен. Запросите новый код.")},
-	PhoneInUse: {http.StatusConflict, i18n.T("Bu telefon raqami boshqa hisobga bog‘langan.",
+	PhoneInUse: {http.StatusConflict, i18n.T("Bu telefon raqami boshqa hisobga ulangan.",
 		"This phone number is linked to another account.", "Этот номер телефона привязан к другому аккаунту.")},
 	SmsUnavailable: {http.StatusServiceUnavailable, i18n.T("SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
 		"The SMS could not be sent. Please try again shortly.", "Не удалось отправить SMS. Повторите попытку чуть позже.")},

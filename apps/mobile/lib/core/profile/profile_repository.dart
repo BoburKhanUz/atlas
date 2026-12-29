@@ -23,6 +23,7 @@ class ProfileRepository {
     ColorOption? color(String w) => ColorOption.values.where((o) => o.wire == w).firstOrNull;
     return ProfileData(
       email: r.user.email,
+      emailVerified: r.user.emailVerified,
       phone: r.user.phone,
       name: r.user.name,
       preferredStyles: parse(p?.preferredStyles, style),

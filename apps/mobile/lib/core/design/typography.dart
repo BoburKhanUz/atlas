@@ -8,17 +8,6 @@ import 'tokens.dart';
 abstract final class AtlasType {
   static const family = 'Manrope';
 
-  /// A screen's short title in its top row, beside the back chevron (the
-  /// password reset's code step, the password change): merged over the
-  /// theme's `titleLarge`.
-  static const headerTitle = TextStyle(
-    fontFamily: family,
-    fontSize: 22,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.3,
-    color: AtlasColors.ink,
-  );
-
   static const display = TextStyle(
     fontFamily: family,
     fontSize: 30,

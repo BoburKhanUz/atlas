@@ -29,12 +29,12 @@ void main() {
   });
 
   // Assembled at runtime; never realistic literals.
-  final password = ['pw', 'Sekret', '9431'].join('-');
+  final code = ['943', '178'].join();
   final mediaSig = ['sig', 'abc', 'def'].join('');
 
   List<String> secrets() => [
     for (var n = 1; n <= 60; n++) ...[access(n), refresh(n)],
-    password,
+    code,
     mediaSig,
     'atlas_at=',
     'atlas_rt=',
@@ -49,14 +49,14 @@ void main() {
     expect(text.toLowerCase(), isNot(contains('authorization')));
     expect(text.toLowerCase(), isNot(contains('bearer ')));
     expect(text.toLowerCase(), isNot(contains('cookie')));
-    expect(text, isNot(contains('a@test.local')), reason: 'login e-mail is not logged either');
+    expect(text, isNot(contains('a@test.local')), reason: 'the address signed in with is not logged either');
   }
 
-  test('login, authenticated request, 401 → refresh → retry, logout: nothing secret logged', () async {
+  test('sign-in, authenticated request, 401 → refresh → retry, logout: nothing secret logged', () async {
     final h = SessionHarness();
     await h.session.restore();
-    h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
-    await h.session.login(email: 'a@test.local', password: password);
+    h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
+    await h.session.signInWithEmail(email: 'a@test.local', code: code);
     h.backend.script(P.refresh, [JsonReply(200, pairJson(2))]);
     h.backend.script(P.me, [JsonReply(401, errorBody('UNAUTHORIZED')), JsonReply(200, meJson())]);
     await h.getMe();
@@ -67,11 +67,11 @@ void main() {
     expectNoSecrets();
   });
 
-  test('failed login (wrong password) and validation errors: password never logged', () async {
+  test('a refused sign-in (wrong code): the code never logged', () async {
     final h = SessionHarness();
     await h.session.restore();
-    h.backend.script(P.login, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
-    await expectLater(h.session.login(email: 'a@test.local', password: password), throwsA(isA<ApiFailure>()));
+    h.backend.script(P.emailVerify, [JsonReply(400, errorBody('EMAIL_CODE_INVALID'))]);
+    await expectLater(h.session.signInWithEmail(email: 'a@test.local', code: code), throwsA(isA<ApiFailure>()));
     expectNoSecrets();
   });
 
@@ -98,7 +98,7 @@ void main() {
     h.backend.script(P.refresh, [JsonReply(200, pairJson(2))]);
     h.backend.script(P.me, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
     await h.tryMe();
-    h.backend.script(P.login, [JsonReply(200, pairJson(3))]);
+    h.backend.script(P.emailVerify, [JsonReply(200, pairJson(3))]);
     expectNoSecrets();
   });
 

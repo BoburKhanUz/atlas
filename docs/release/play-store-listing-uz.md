@@ -6,8 +6,9 @@
 > which this session could not open) and must be checked by the owner before submitting.
 
 Only features that exist in the app today are described. Not mentioned on purpose:
-subscriptions (B11), the buying advisor, iOS, Russian and English (M3/B10), and the
-e-mail code at registration (B9-email, being built now).
+subscriptions (B11), the buying advisor, iOS, Russian and English (M3/B10). Signing in is by a
+code sent to a phone number or an e-mail address, with no password and no registration page
+(`docs/plan/AU-one-sign-in.md`): no text here may promise either.
 
 ## 1. Store texts
 
@@ -116,7 +117,7 @@ Owner's choices in the text:
 | Account deletion URL (Data safety, account deletion) | `https://lookly.uz/delete-account` | `apps/web/src/app/(legal)/delete-account/page.tsx` |
 | Ads | No ads | No ad SDK in `pubspec.yaml`; policy: "reklama uchun ishlatmaymiz" |
 | In-app purchases | None at launch | Subscriptions come in a later update (B11); the listing changes then |
-| App access (for reviewers) | Sign-in required: give the demo account | `lookly demo-seed` (B7.8, `apps/api/README.md`); its e-mail and password go only into the console, never into the repository. A demo account made before A1 is seeded again with `--apply --reset`, or the reviewer meets the consent step (`deploy/demo/README.md`) |
+| App access (for reviewers) | Sign-in required: give the demo account. **Open release blocker: reviewers cannot use it yet** | The app signs in only with a code sent to a phone or a mailbox, and the demo account has an e-mail and a password (`docs/plan/AU-one-sign-in.md`, "Open, before release"): how a reviewer gets in is the owner's decision, before the first submission. The account is made by `lookly demo-seed` (B7.8, `apps/api/README.md`); what signs in to it goes only into the console, never into the repository. A demo account made before A1 is seeded again with `--apply --reset`, or the reviewer meets the consent step (`deploy/demo/README.md`) |
 
 Before submitting, **egasi tekshirsin**:
 

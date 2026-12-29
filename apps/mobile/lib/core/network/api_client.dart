@@ -112,7 +112,11 @@ class AtlasApiClient {
     }
     final data = response.data;
     if (data == null) {
-      throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'empty body');
+      throw UnexpectedResponseFailure(
+        statusCode: response.statusCode,
+        reason: 'empty body',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(response.statusCode),
+      );
     }
     return data;
   }
@@ -127,7 +131,11 @@ class AtlasApiClient {
       throw await _failureFor(e, stack);
     }
     if (response.data == null) {
-      throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'empty body');
+      throw UnexpectedResponseFailure(
+        statusCode: response.statusCode,
+        reason: 'empty body',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(response.statusCode),
+      );
     }
     return response;
   }
@@ -150,6 +158,7 @@ class AtlasApiClient {
       return UnexpectedResponseFailure(
         statusCode: e.response?.statusCode,
         reason: 'response does not match the contract',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(e.response?.statusCode),
       );
     }
     if (cause is Error) Error.throwWithStackTrace(cause, stack);

@@ -35,8 +35,8 @@ void main() {
   });
 
   Future<void> signIn() async {
-    h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
-    await h.session.login(email: 'a@test.local', password: 'x');
+    h.backend.script(P.emailVerify, [JsonReply(200, pairJson(1))]);
+    await h.session.signInWithEmail(email: 'a@test.local', code: '123456');
     expect(h.session.state, isA<Authenticated>());
   }
 

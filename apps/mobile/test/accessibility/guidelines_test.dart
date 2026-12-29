@@ -3,6 +3,8 @@ import 'dart:ui' show SemanticsFlag;
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
@@ -100,14 +102,22 @@ Future<void> expectGuidelines(WidgetTester tester, String screen, {bool contrast
 }
 
 void main() {
-  testWidgets('signed-out screens: login and register', (tester) async {
+  testWidgets('signed-out screens: the number, the address and their code', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = A11yApp(tester, signedIn: false);
     await app.start();
-    expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.login);
-    await expectGuidelines(tester, 'login');
-    await app.go(AtlasRoutes.register);
-    await expectGuidelines(tester, 'register');
+    app.container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+    await app.go(AtlasRoutes.phoneSignIn);
+    await expectGuidelines(tester, 'number');
+    await app.go(AtlasRoutes.emailSignIn);
+    await expectGuidelines(tester, 'address');
+    app.h.backend.script(P.emailCode, [JsonReply(200, emailCodeJson('a@test.local'))]);
+    await tester.enterText(find.byKey(const Key('email.address')), 'a@test.local');
+    await app.tap(find.byKey(const Key('email.submit')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.emailSignInCode);
+    await expectGuidelines(tester, 'code');
     semantics.dispose();
   });
 

@@ -83,7 +83,7 @@ function Results({ path, status, onPage }: { path: string; status: Status; onPag
   const t = useTranslations('admin.reports')
   const tErr = useTranslations('admin.errors')
   const tl = useTranslations('admin.list')
-  const { result, retry } = useAdminData<AdminAiReportList>(path)
+  const { result, retry } = useAdminData<AdminAiReportList>(path, { remember: true })
   if (result.state === 'loading') {
     return (
       <div aria-busy="true" className={cn(CARD, 'flex flex-col gap-3 p-5')}>

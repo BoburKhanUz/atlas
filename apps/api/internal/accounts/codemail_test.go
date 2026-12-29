@@ -92,15 +92,15 @@ func TestTheSignInCodeMessagesInEachLanguage(t *testing.T) {
 	t.Parallel()
 	const (
 		uzSignIn = "Salom!\n\nLookly\u2019ga kirish uchun kodingiz: 012345\n\nKod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so\u2018ramagan bo\u2018lsangiz, bu xatni e\u2019tiborsiz qoldiring."
-		uzLink   = "Salom!\n\nBu emailni Lookly hisobiga bog\u2018lash uchun kod: 987650\n\nKod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so\u2018ramagan bo\u2018lsangiz, bu xatni e\u2019tiborsiz qoldiring: email bog\u2018lanmaydi."
+		uzLink   = "Salom!\n\nBu emailni Lookly hisobiga ulash uchun kod: 987650\n\nKod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so\u2018ramagan bo\u2018lsangiz, bu xatni e\u2019tiborsiz qoldiring: email ulanmaydi."
 	)
 	for _, c := range []struct {
 		lang               i18n.Lang
 		signIn, signInText string
 		link, linkText     string
 	}{
-		{i18n.Uzbek, "Lookly: kirish kodi", uzSignIn, "Lookly: emailni bog\u2018lash kodi", uzLink},
-		{"", "Lookly: kirish kodi", uzSignIn, "Lookly: emailni bog\u2018lash kodi", uzLink},
+		{i18n.Uzbek, "Lookly: kirish kodi", uzSignIn, "Lookly: emailni ulash kodi", uzLink},
+		{"", "Lookly: kirish kodi", uzSignIn, "Lookly: emailni ulash kodi", uzLink},
 		{i18n.English,
 			"Lookly: your sign-in code",
 			"Hello!\n\nYour code to sign in to Lookly: 012345\n\nThe code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email.",

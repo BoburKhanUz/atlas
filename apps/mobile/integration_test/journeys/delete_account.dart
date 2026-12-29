@@ -5,10 +5,10 @@ import '../support/garments.dart';
 import '../support/journey.dart';
 
 /// Journey 5 (docs/plan/M6.md): the account is deleted from the profile
-/// after typing the confirmation word; the app signs out and the old
-/// password no longer opens it.
+/// after typing the confirmation word; the app signs out, and the same
+/// address makes a new, empty account.
 void main() {
-  testWidgets('the account is deleted and can no longer be signed in to', (tester) async {
+  testWidgets('the account is deleted: its address opens a new, empty account', (tester) async {
     final app = JourneyApp(tester);
     await app.start();
     final who = await app.registerNewUser();
@@ -22,9 +22,14 @@ void main() {
     await app.type('delete.typed', 'O‘CHIRISH');
     await app.tapKey('delete.confirm');
 
-    await app.waitFor(find.byKey(const Key('login.email')));
+    await app.waitFor(find.byKey(const Key('email.address')));
     await app.signIn(who);
-    await app.waitFor(find.text('Email yoki parol noto‘g‘ri.'));
-    expect(find.byKey(const Key('home.addItem')), findsNothing);
+    // Asked as a new account is, and nothing of the old one is left.
+    await app.waitFor(find.text('Yana bir qadam'));
+    await app.passConsentStep();
+    await app.tapKey('onboarding.skipAll');
+    await app.waitFor(find.byKey(const Key('home.addItem')));
+    await app.tab('Garderob');
+    await app.waitFor(find.byKey(const Key('wardrobe.empty')));
   });
 }

@@ -22,8 +22,8 @@ final consentGateProvider = Provider<ConsentGate>((ref) {
 final aiConsentsProvider = NotifierProvider<AiConsentsController, AiConsentsState>(AiConsentsController.new);
 
 /// The current legal documents, loaded while a screen that shows or accepts
-/// them is open. No automatic retry: the screens offer one, and registration
-/// must not wait on background attempts.
+/// them is open. No automatic retry: the screens offer one, and the
+/// consent step must not wait on background attempts.
 final legalDocumentsProvider = FutureProvider.autoDispose<LegalBundle>(
   (ref) => ref.watch(legalRepositoryProvider).get(),
   retry: (_, _) => null,

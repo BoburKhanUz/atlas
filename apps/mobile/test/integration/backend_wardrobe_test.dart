@@ -3,7 +3,6 @@
 // and an upload across an expired access token. Skipped unless
 // ATLAS_IT_BASE_URL is set (local, disposable backend only — see
 // backend_session_test.dart).
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/media/image_preparer.dart';
@@ -20,9 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_session.dart' show MemorySecureStore;
 import '../support/jpeg_fixtures.dart';
 import 'analysed_upload.dart';
-import 'backend_session_test.dart' show Device, registered;
-
-final _base = Platform.environment['ATLAS_IT_BASE_URL'];
+import 'backend_session_test.dart' show backendSkip, Device, registered;
 
 /// The landscape fixture as the preparation pipeline outputs it (device
 /// metadata added, then stripped by our sanitizer).
@@ -46,7 +43,7 @@ Matcher failureWith(ApiErrorCode code, int status) =>
     isA<ApiHttpFailure>().having((f) => (f.code, f.statusCode), 'code/status', (code, status));
 
 void main() {
-  group('real backend: wardrobe', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
+  group('real backend: wardrobe', skip: backendSkip, () {
     test('upload → accepted → analysed → list → detail → delete → 404', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);

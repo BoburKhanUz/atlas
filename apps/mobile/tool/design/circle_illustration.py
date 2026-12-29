@@ -24,8 +24,8 @@ PICTURES = {
     # The SMS code's chat bubble with three dots.
     'sms_bubble': dict(src='design/m8-sms-code-error.jpg', box=(236, 236, 620, 500),
                        page=(248, 245, 252), disc=(242, 233, 254), circle=(427, 370, 117), keep_object=True),
-    # The password reset's envelope.
-    'reset_envelope': dict(src='design/m8-password-reset-code.jpg', box=(236, 206, 620, 470),
+    # The envelope of the e-mailed codes.
+    'envelope': dict(src='design/m8-password-reset-code.jpg', box=(236, 206, 620, 470),
                            page=(250, 247, 254), disc=(239, 229, 253), circle=(427, 340, 106), keep_object=True),
     # The SMS mockup's circle and sparkles without the bubble.
     'sparkles': dict(src='design/m8-sms-code-error.jpg', box=(236, 236, 620, 500),

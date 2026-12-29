@@ -216,12 +216,11 @@ void main() {
     final h = SessionHarness();
     h.backend.script(_version, [_on()]);
     h.backend.script(_support, [_contacts]);
-    h.backend.script(P.login, [_maintenance()]);
+    h.backend.script(P.emailCode, [_maintenance()]);
     final (_, c) = await pumpSignedOut(tester, h);
-    expect(path(c), AtlasRoutes.login);
-    await tester.enterText(find.byKey(const Key('login.email')), 'ali@test.local');
-    await tester.enterText(find.byKey(const Key('login.password')), 'right-pw-1');
-    final submit = find.byKey(const Key('login.submit'));
+    expect(path(c), AtlasRoutes.emailSignIn);
+    await tester.enterText(find.byKey(const Key('email.address')), 'ali@test.local');
+    final submit = find.byKey(const Key('email.submit'));
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await settle(tester);

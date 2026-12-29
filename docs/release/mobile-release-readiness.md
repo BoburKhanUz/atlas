@@ -32,13 +32,16 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Crash reports | Dart errors and Android native crashes reach the server log and are kept without the stack for 90 days for the admin panel (`POST /api/v1/client-errors`, `docs/ai/monitoring.md`) |
 | Old apps are sent to the store | The per-platform policy in the admin panel (`LOOKLY_MIN_APP_VERSION` for requests without a platform); the update screen with the owner's store link or the built-in Google Play link (M7, P0, `docs/plan/M7.md`, `docs/plan/P0-app-policy.md`); device check A48 |
 | A new version is offered; the app can be paused | The optional update sheet ("Keyinroq": 3 days per version) and the maintenance screen (P0.5, `docs/plan/P0-app-policy.md`); device checks A49, A50 |
-| A demo account for store reviewers | `lookly demo-seed` (B7.8); its user ID goes on the test accounts' list before a review (below). One made before A1 (ADR 0024) needs a birth date and both AI consents: run the seed again with `--apply --reset`; without `--reset` it adds nothing |
+| A demo account for store reviewers (made, but **reviewers cannot sign in to it yet**: see the blocker below) | `lookly demo-seed` (B7.8); its user ID goes on the test accounts' list before a review (below). One made before A1 (ADR 0024) needs a birth date and both AI consents: run the seed again with `--apply --reset`; without `--reset` it adds nothing |
 | App icon and splash | The Lookly mark (device check A47) |
 
 ## Open before the first Android release
 
 | Item | Who | Notes |
 |---|---|---|
+| **Blocker: the reviewers' way in** | Owner decides, Claude builds | The app has no password sign-in (`docs/plan/AU-one-sign-in.md`), and the demo account has only an e-mail and a password: a reviewer cannot open it. Nothing is submitted to a store before it has a way in |
+| **Server first, then the app** | Claude, at release, with the owner's go-ahead | The app with one sign-in needs the server part of AU (migrations 00026 and 00027). With an older server it offers no e-mail sign-in, and with SMS off nobody can sign in |
+| **Mail or SMS must be on** | Owner | The app signs in only by a code: with mail and SMS both off it shows "Kirish hozircha yopiq" to everyone. Checked on the server before every rollout |
 | Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). Production config for the app (`config/production.json`) is made by the release pipeline, never committed |
 | Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid; the owner set a cap of $5 on 2026-12-19, set at the provider before the run) |
 | Google Play developer account | Owner | One-time fee. In the company's name: an organisation account, not a personal one (owner decision 2026-12-19) |

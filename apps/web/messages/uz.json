@@ -137,7 +137,8 @@
       "loadFailed": "Ma’lumotlarni yuklab bo‘lmadi",
       "retry": "Qayta urinish",
       "noData": "Hozircha ma’lumot yo‘q",
-      "loading": "Yuklanmoqda…"
+      "loading": "Yuklanmoqda…",
+      "refreshing": "Yangilanmoqda…"
     },
     "signIn": {
       "title": "Admin panelga kirish",
@@ -693,7 +694,7 @@
         "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
         "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
         "buyingAdvisor": "Yoqilsa, foydalanuvchi do‘kondagi kiyimni suratga olib, garderobiga mosligini tekshira oladi. Boshida o‘chiq. Faqat “Kiyim tahlilida AI” yoqilganda ishlaydi; kimga ochiqligi va kunlik chegaralar “Obuna va to‘lovlar” bo‘limida.",
-        "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga bog‘lash mumkin bo‘ladi. Boshida o‘chiq.",
+        "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga ulash mumkin bo‘ladi. Boshida o‘chiq.",
         "emailVerification": "Yoqilsa, ro‘yxatdan o‘tishda emailga yuborilgan 6 xonali kod so‘raladi. Boshida o‘chiq. Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi."
       },
       "featureOff": {

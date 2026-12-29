@@ -40,7 +40,7 @@ class ConsentScreen extends ConsumerWidget {
   }
 }
 
-/// Registration's look with the logo alone (there is nothing to go back to)
+/// The sign-in steps' look with the logo alone (there is nothing to go back to)
 /// and a document on the mockups' circle (the owner's choice, 2026-12-22).
 AuthFormScaffold _page({
   required String title,

@@ -1,8 +1,9 @@
 # AU: One sign-in for everybody — a phone number or an e-mail address, and a code
 
 Status: **approved by the owner** (2026-12-29). The server part is built on the branch
-`claude/one-sign-in` (started at `41ab5b46`); not merged, not deployed. The app's screens are
-the next part, in the same stage.
+`claude/one-sign-in` (started at `41ab5b46`); not merged, not deployed. The app's part
+("App" below) is built on `claude/one-sign-in-app`, from it; not merged, not seen by the owner,
+not run on a device.
 Builds on: `B9.md` (codes, phone accounts), `B9-email.md` (the e-mail codes, whose request,
 job and limits are reused), `B10.md` (languages), `A1-adults-and-consents.md` (18+ and the
 consent step). `TG-telegram-bot.md`'s TG2 adds Telegram to the same screen later.
@@ -112,7 +113,7 @@ HTML part are those of the other code mails (`B9-email.md`).
 | Sign-in, uz | Lookly: kirish kodi | Lookly’ga kirish uchun kodingiz: 012345 · Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring. |
 | Sign-in, en | Lookly: your sign-in code | Your code to sign in to Lookly: 012345 · The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email. |
 | Sign-in, ru | Lookly: код для входа | Ваш код для входа в Lookly: 012345 · Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто проигнорируйте это письмо. |
-| Link, uz | Lookly: emailni bog‘lash kodi | Bu emailni Lookly hisobiga bog‘lash uchun kod: 012345 · Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email bog‘lanmaydi. |
+| Link, uz | Lookly: emailni ulash kodi | Bu emailni Lookly hisobiga ulash uchun kod: 012345 · Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email ulanmaydi. |
 | Link, en | Lookly: code to link your email | Your code to link this email to a Lookly account: 012345 · The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email: your address will not be linked. |
 | Link, ru | Lookly: код для привязки email | Код для привязки этого email к аккаунту Lookly: 012345 · Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, проигнорируйте это письмо: ваш email не будет привязан. |
 
@@ -161,6 +162,60 @@ What a stranger can still do, and why it is accepted:
 
 The password endpoints (`/auth/register`, `/auth/login`, the reset and the change) stay as they are.
 
+## App
+
+Built on the branch `claude/one-sign-in-app`. The approved picture is the owner's of 2026-12-29
+(number, address, code, "Yana bir qadam"); its Telegram buttons wait for TG2 and nothing of them is
+in the app.
+
+### Signing in
+
+- **The first screen** is the number (`/phone`) while SMS codes are on, else the address (`/email`)
+  while the server mails codes. Each offers the other under "yoki" only while the other is on. The
+  two are twins: one screen, one code step and one flow for both (`lib/core/contact_code/`).
+- **Neither is on, or the server has not said:** `/sign-in/closed` says "Kirish hozircha yopiq",
+  "Ulanib bo‘lmadi" or "Ulanmoqda…", with "Qayta urinish" and the support contacts. It asks again
+  when the app comes back to the front, and is left by itself once a way in is known. A server from
+  before AU with SMS off therefore cannot be signed in to with this app: **the server part is
+  deployed first.**
+- **A way switched off while its screens are open:** a snackbar says so and the other way's screen
+  opens, or the closed one.
+- **An answer that never came** (the request may have gone out: the connection broke after it was
+  open, no answer in time, or a gateway's 502 or 504): the code step opens and says the code may
+  still arrive; another can be asked for after 60 seconds. When the connection never opened, the
+  first step says so and stays.
+- **While a code is asked for,** the links to the texts do nothing: the answer opens the code step
+  and would close the text under the reader.
+- **A new account** goes to the consent step ("Yana bir qadam": the birth date and one box), then
+  onboarding, as a phone account always did.
+- **Removed:** the password sign-in, registration, the forgotten-password and reset-code screens and
+  the profile's password change, with their routes, strings, pictures and tests. Their old addresses
+  (`/login`, `/register`, `/forgot-password`) open the sign-in. The server's endpoints and the
+  website's reset page stay for older apps.
+
+### Kirish usullari
+
+- Profile → "Kirish usullari": a card for the number and one for the address, each with its value or
+  "Ulanmagan". Its actions, "Ulash" or "O‘zgartirish", show only while the server can send that
+  code. Both lead to the same two steps as the sign-in and back to the page.
+- An address never confirmed (`emailVerified` false) says "Tasdiqlanmagan" and adds "Tasdiqlash",
+  with the address filled in. A server that sends e-mail codes but no `emailVerified` does not say:
+  only "O‘zgartirish" shows. A server from before AU sends no `emailSignIn`: the address has no
+  action at all.
+- Until the server has said which codes it can send, the page shows loading, or why it could not
+  ask with "Qayta urinish", instead of cards without actions. While a way is off, this page and the
+  first sign-in steps ask again when they open and when the app comes back to the front, at most
+  every 30 seconds and with no timer.
+- **An answer to the code check that never came:** the profile is read again. If it has the number
+  or the confirmed address, it is linked; otherwise the code step says the check failed.
+- **The first confirmation secures the account** (above). When the account has a number, the screen
+  says before the code is asked for that the number will be taken off and can be linked again, while
+  the address typed is the account's own; another address in its place leaves the number, so the
+  notice goes. After either, the next request answers `CONSENT_REQUIRED`: the app shows "Yana bir
+  qadam", keeps the session, opens Home after it and reads the user's data again.
+- A number or an address of another account is refused on the code step, which says so, with
+  the way back to change it. Nothing can be unlinked.
+
 ## Database
 
 Migration `00026_email_sign_in`: the e-mail codes get the purposes `sign_in` (one per address) and
@@ -188,7 +243,7 @@ Migration 00027 adds a column the old release does not read.
   account without one cannot buy there. The page needs the code sign-in before payments open.
 - **The store reviewers' demo account signs in with a password** (`play-store-listing-uz.md`,
   `deploy/demo/README.md`), which the new app does not offer. It needs a way in before the first
-  store submission; how is the owner's decision.
+  store submission; how is the owner's decision (`mobile-release-readiness.md`).
 - **The legal texts** still describe passwords and what the mail service gets as before:
   `docs/release/legal-update.md` lists what the lawyer has to update.
 - **Mail or SMS must be on** where the new app is used: with both off nobody can sign in.
@@ -201,6 +256,13 @@ Migration 00027 adds a column the old release does not read.
 - Sign-in through Telegram (`TG-telegram-bot.md`, TG2).
 - Unlinking a number or an address without replacing it.
 
+## Accepted
+
+- **The phone ends the app on the code step** (it was in the background and memory ran out): the
+  app opens on the first step again, the number or address is typed again, and a new code can be
+  asked for once 60 seconds have passed since the last. The step, the contact and the countdown
+  are kept in memory only, so no number or address is written to the phone for it.
+
 ## Checks
 
 - Integration tests on PostgreSQL for each rule above, among them: the same answer for a known and
@@ -209,4 +271,7 @@ Migration 00027 adds a column the old release does not read.
   first confirmation in the profile, link requests held open during a takeover, and migrations
   00026 and 00027 up and down.
 - The code and the address are in no log and in no job's arguments.
+- The app: every state and refusal of both channels with one set of tests, the redirect table, the
+  confirmation that leads through the consent step, the screens' pictures in both looks at text 1.0
+  and 2.0; `test/integration` and the device journeys sign in by a mailed code (`M6.md`).
 - The reviews and the security gate of `lookly-workflow` before the merge.

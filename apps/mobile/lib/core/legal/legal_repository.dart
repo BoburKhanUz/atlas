@@ -41,7 +41,7 @@ class LegalDocumentData {
   final List<LegalSectionData> sections;
 }
 
-/// The current privacy policy and terms of use. Registration sends
+/// The current privacy policy and terms of use. The consent step sends
 /// [version] back as the accepted one.
 @immutable
 class LegalBundle {

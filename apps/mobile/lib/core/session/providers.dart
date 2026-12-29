@@ -66,8 +66,8 @@ final authStateProvider = Provider<AuthState>((ref) {
 });
 
 /// Bumped when everything loaded for the signed-in user must be read again,
-/// as at a new start: the maintenance mode ended, so what failed meanwhile
-/// is stale. The controllers that hold the user's data watch it next to the
+/// as at a new start: the maintenance mode ended or the consent step was
+/// passed, so what was refused meanwhile is stale. The controllers that hold the user's data watch it next to the
 /// user's id and start over when either changes.
 final userDataReloadsProvider = NotifierProvider<UserDataReloads, int>(UserDataReloads.new);
 

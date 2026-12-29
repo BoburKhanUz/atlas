@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types'
 import { useTranslations } from 'next-intl'
 import { Activity, ArrowLeft, Bot, Bug, ChartLine, CreditCard, UserCog, FileText, Flag, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
@@ -11,6 +12,7 @@ import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
 import type { AdminProfile, Period } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
+import { Refreshing } from './refreshing'
 import { BACKDROP, Brand, LoadError, Skeleton } from './ui'
 
 /**
@@ -43,6 +45,9 @@ const NAV_AFTER: NavItem[] = [
 // Last, and only for a Super Admin (the API refuses the others anyway).
 const NAV_SUPER_ADMIN: NavItem = { href: '/admin/admins', key: 'admins', icon: UserCog }
 
+/** The pages ahead wait this long, so the opened page's own requests go first. */
+const AHEAD_MS = 500
+
 const AdminContext = createContext<AdminProfile | null>(null)
 
 /** The signed-in admin, for a page inside the panel (its role decides which actions it offers; the API checks again). */
@@ -55,12 +60,29 @@ export function useAdmin(): AdminProfile {
 /** The address being shown, for coming back to it. */
 const here = () => `${window.location.pathname}${window.location.search}`
 
+/** Marks the pressed entry while its page is not here yet (pressed before the page was fetched ahead). */
+function Opening() {
+  return useLinkStatus().pending ? <span hidden data-opening /> : null
+}
+
 function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => void }) {
   const t = useTranslations('admin.shell')
   const pathname = usePathname()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const isCurrent = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`))
+
+  // The pages hold no data of their own (each asks the API when it opens), so every one is fetched ahead, whole: a click
+  // then opens it without waiting for the server. Those already here are not asked for again. Not <Link prefetch>: that
+  // waits until the entry is in view, and a phone's folded menu or a short screen's scrolled one would open slowly.
+  const superAdmin = admin.role === 'super_admin'
+  useEffect(() => {
+    const items = [...NAV, ...NAV_AFTER, ...(superAdmin ? [NAV_SUPER_ADMIN] : [])]
+    const timer = setTimeout(() => {
+      for (const href of [...items.map((i) => i.href), '/admin/password']) router.prefetch(href, { kind: PrefetchKind.FULL })
+    }, AHEAD_MS)
+    return () => clearTimeout(timer)
+  }, [router, superAdmin, pathname])
 
   async function signOut() {
     if (!mayLeave()) return
@@ -78,10 +100,12 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
     <li key={href}>
       <Link
         href={href}
+        prefetch={false}
         onClick={onNavigate}
         aria-current={isCurrent(href) ? 'page' : undefined}
-        className={cn(itemClass, isCurrent(href) ? 'bg-secondary font-bold text-primary' : 'text-foreground hover:bg-secondary/60')}
+        className={cn(itemClass, isCurrent(href) ? 'bg-secondary font-bold text-primary' : 'text-foreground hover:bg-secondary/60 has-data-opening:bg-secondary has-data-opening:text-primary')}
       >
+        <Opening />
         <Icon aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
         {t(`nav.${key}`)}
       </Link>
@@ -95,7 +119,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
         <ul className="flex flex-col gap-1">
           {NAV.map(navLink)}
           {NAV_AFTER.map(navLink)}
-          {admin.role === 'super_admin' && navLink(NAV_SUPER_ADMIN)}
+          {superAdmin && navLink(NAV_SUPER_ADMIN)}
         </ul>
       </nav>
       <div data-testid="admin-me" className="flex shrink-0 flex-col gap-1 border-t border-border/70 pt-3">
@@ -119,7 +143,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
             </p>
           </div>
         </div>
-        <Link href="/admin/password" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-3 px-1 text-[15px] font-medium text-primary hover:underline">
+        <Link href="/admin/password" prefetch={false} onClick={onNavigate} className="inline-flex min-h-11 items-center gap-3 px-1 text-[15px] font-medium text-primary hover:underline">
           <KeyRound aria-hidden className="size-5" strokeWidth={1.75} />
           {t('changePassword')}
         </Link>
@@ -289,6 +313,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </aside>
       </div>
       <div inert={open} className="min-w-0 flex-1">
+        <Refreshing />
         <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>
       </div>
     </div>

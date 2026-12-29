@@ -32,10 +32,10 @@ const (
 	signInCodeJob       = "sign_in_code_mail"
 
 	signInSubject    = "Lookly: kirish kodi"
-	linkSubject      = "Lookly: emailni bog‘lash kodi"
+	linkSubject      = "Lookly: emailni ulash kodi"
 	msgCodeGone      = "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang."
-	msgEmailYours    = "Bu email hisobingizga allaqachon bog‘langan."
-	msgEmailOfOther  = "Bu email boshqa hisobga bog‘langan."
+	msgEmailYours    = "Bu email hisobingizga allaqachon ulangan."
+	msgEmailOfOther  = "Bu email boshqa hisobga ulangan."
 	msgBadLogin      = "Email yoki parol noto‘g‘ri"
 	anotherClient    = "10.8.8.8"
 	secondTestNumber = "+998935550011"

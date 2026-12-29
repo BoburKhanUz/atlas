@@ -60,22 +60,22 @@ ATLAS_IT_BASE_URL=http://127.0.0.1:3100 flutter test test/integration/
 | `lib/core/widgets/` | Shared UI: buttons, cards, skeletons, empty, error and offline states |
 | `lib/core/config/` | `AtlasEnvironmentConfig` (environment, URL, logging, timeouts, retry) |
 | `lib/core/network/` | HTTP layer around the generated client: headers, Bearer, retry, errors, connectivity |
-| `lib/core/session/` | Secure token storage, auth state, login/register/logout, refresh and recovery (client-recovery-vectors.json), the per-user local keys removed on account deletion |
+| `lib/core/session/` | Secure token storage, auth state, sign-in by a code, logout, refresh and recovery (client-recovery-vectors.json), the per-user local keys removed on account deletion |
 | `lib/core/navigation/` | Route paths (`AtlasRoutes`); the router itself is in `lib/app/` |
 | `lib/core/media/` | Image pipeline: preparation (JPEG, EXIF/GPS removal), probe, hashing, photo picking, thumbnails |
 | `lib/core/profile/` | Profile data and choices, the birth date field and its rules, the one profile repository |
 | `lib/core/catalog/` | Wardrobe and outfit labels, the occasion list |
 | `lib/core/legal/` | Legal texts, the consent gate and checkbox |
-| `lib/core/phone/` | Phone number and SMS code steps shared by sign-in and linking: the code flow, its two views, the code boxes, leaving when SMS is switched off |
+| `lib/core/contact_code/` | The steps by a phone number or an e-mail address and a code, shared by sign-in and linking: the channels, the code flow, its two views, leaving when a channel is switched off |
 | `lib/core/app_policy/`, `lib/core/support/` | Feature switches, maintenance and version policy; support contacts |
 | `lib/core/analysis/`, `format/`, `text/`, `time/`, `links/`, `domain/` | Confidence bands, date and phone formats, Uzbek text normalisation, refresh throttle, link launching, list equality |
-| `lib/features/auth/` | Splash, sign-in and registration screens |
+| `lib/features/auth/` | Splash, sign-in by a phone number or an e-mail address, the closed sign-in |
 | `lib/features/onboarding/` | Onboarding gate, steps and the single profile save |
 | `lib/features/wardrobe/` | Wardrobe list, item detail, add flow, idempotent upload, analysis review (confidence levels), attribute editor (PATCH), interrupted-upload recovery |
 | `lib/core/weather/` | Location (one coarse read, rounded to ~1 km), manual city, current weather with an in-memory 30-minute cache |
 | `lib/features/outfits/` | Outfit suggestions (backend-made), save/feedback, saved and recent lists, detail (rename, unsave, delete) |
 | `lib/features/stylist/` | AI stylist: conversation list and chat (one POST per send, draft kept until confirmed, unknown-outcome handling) |
-| `lib/features/profile/` | Profile (name, birth date, style/colour preferences), linking a phone number by SMS code, colour profile + consented selfie analysis (EXIF-free JPEG ≤ 1024 px, memory only), account deletion with local clean-up |
+| `lib/features/profile/` | Profile (name, birth date, style/colour preferences), "Kirish usullari" (linking or changing the phone number and the e-mail address by a code), colour profile + consented selfie analysis (EXIF-free JPEG ≤ 1024 px, memory only), account deletion with local clean-up |
 | `lib/app/home/` | Today: the weather card and the entry to outfit suggestions |
 | `test/fixtures/images/` | Image fixtures for the preparation tests (see its README) |
 | `packages/atlas_api/` | Generated API client. **Never edit**; regenerate with `tool/openapi/generate_api.sh` |

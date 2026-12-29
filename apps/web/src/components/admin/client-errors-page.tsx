@@ -161,7 +161,7 @@ function Groups({ e }: { e: AdminClientErrors }) {
 export function ClientErrorsPage() {
   const t = useTranslations('admin')
   const period = usePeriod()
-  const { result, retry } = useAdminData<AdminClientErrors>(`/client-errors?period=${period}`)
+  const { result, retry } = useAdminData<AdminClientErrors>(`/client-errors?period=${period}`, { remember: true })
   return (
     <AdminPage title={t('clientErrors.title')} subtitle={tashkentDay(new Date())} withPeriod>
       <PrivacyNote />

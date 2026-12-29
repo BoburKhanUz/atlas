@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactStrictMode: false,
   poweredByHeader: false,
+  // How long a page fetched ahead opens without the server (seconds). The admin panel fetches its menu's pages ahead
+  // (src/components/admin/shell.tsx); they hold no data, and after 30 idle minutes the admin's session has ended.
+  experimental: { staleTimes: { static: 30 * 60 } },
   // The version in browser error reports (src/lib/client-errors.ts).
   env: { NEXT_PUBLIC_APP_VERSION: process.env.APP_VERSION || pkg.version },
   async headers() {
