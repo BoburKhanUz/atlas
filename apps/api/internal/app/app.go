@@ -57,6 +57,7 @@ import (
 	"lookly/internal/mail"
 	"lookly/internal/maintenance"
 	"lookly/internal/media"
+	"lookly/internal/notices"
 	"lookly/internal/outfits"
 	"lookly/internal/payments"
 	"lookly/internal/profile"
@@ -600,7 +601,8 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	// Asked right before each call to an AI provider: a user may withdraw a
 	// consent, or be blocked, while the work waits.
 	consent := legal.NewService(pool)
-	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: subscriptions.New(pool, policy, log)}))
+	premium := subscriptions.New(pool, policy, log)
+	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: premium}))
 	// One processor for both kinds of analysis: they share its memory.
 	pictures := imaging.NewProcessor(jobs.AnalysisWorkers)
 	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
@@ -633,9 +635,18 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Consented: consent.AIAllowed, Events: monitor, Log: log,
 	})
 	bot, botTokens, webhook := telegramBot(cfg)
+	messenger := telegram.NewMessenger(telegram.MessengerConfig{
+		Pool: pool, Client: bot, Tokens: botTokens, Key: telegram.NewSignInKey(cfg.JWTSecret), WebhookURL: webhook, Log: log,
+	})
+	forecasts := weather.New(pool, weatherProvider(cfg), ratelimit.New(pool, cfg.JWTSecret), log)
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
-		Telegram: telegram.NewMessenger(telegram.MessengerConfig{
-			Pool: pool, Client: bot, Tokens: botTokens, Key: telegram.NewSignInKey(cfg.JWTSecret), WebhookURL: webhook, Log: log,
+		Telegram: messenger,
+		Notices: notices.New(notices.Config{
+			Pool: pool, Outlets: messenger, On: policy.TelegramNotificationsOn, Kinds: policy.TelegramNotices,
+			Standing: consent.Standing, Premium: premium.StatusOfUser, Weather: forecasts.Current,
+			// Only the morning's outfits are asked of it: it needs no picker,
+			// no limits and no colour profile.
+			Morning: outfits.New(pool, forecasts, nil, nil, nil, log).Morning, Log: log,
 		}),
 		Cleanup:         maintenance.New(pool),
 		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),

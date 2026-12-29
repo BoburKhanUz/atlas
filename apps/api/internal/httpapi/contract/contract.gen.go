@@ -972,6 +972,7 @@ const (
 	MaintenanceCleanup            AdminStatusJobKind = "maintenance_cleanup"
 	StorageSweep                  AdminStatusJobKind = "storage_sweep"
 	StylistEndAbandonedAnswers    AdminStatusJobKind = "stylist_end_abandoned_answers"
+	TelegramNotices               AdminStatusJobKind = "telegram_notices"
 	TelegramWebhookCheck          AdminStatusJobKind = "telegram_webhook_check"
 	WardrobeRemoveRejectedUploads AdminStatusJobKind = "wardrobe_remove_rejected_uploads"
 )
@@ -986,6 +987,8 @@ func (e AdminStatusJobKind) Valid() bool {
 	case StorageSweep:
 		return true
 	case StylistEndAbandonedAnswers:
+		return true
+	case TelegramNotices:
 		return true
 	case TelegramWebhookCheck:
 		return true
@@ -5687,7 +5690,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check).
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -5695,7 +5698,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check).
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).

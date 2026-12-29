@@ -156,6 +156,7 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 	// abandoned answers 2 minutes ago, within its 5.
 	a.riverJob("stylist_end_abandoned_answers", "completed", at(noon.Add(-2*time.Minute)))
 	a.riverJob("telegram_webhook_check", "completed", at(noon.Add(-3*time.Minute)))
+	a.riverJob("telegram_notices", "completed", at(noon.Add(-time.Minute)))
 	a.riverJob("maintenance_cleanup", "completed", at(noon.Add(-90*time.Minute)))
 	a.riverJob("maintenance_cleanup", "completed", at(noon.Add(-30*time.Minute)))
 	a.riverJob("storage_sweep", "discarded", at(noon.Add(-5*time.Minute)))
@@ -193,7 +194,8 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 			`{"intervalMinutes":15,"kind":"ai_budget_check","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
 			`{"intervalMinutes":60,"kind":"wardrobe_remove_rejected_uploads","lastSuccessAt":null,"state":"unknown"},` +
 			`{"intervalMinutes":5,"kind":"stylist_end_abandoned_answers","lastSuccessAt":"` + noon.Add(-2*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
-			`{"intervalMinutes":5,"kind":"telegram_webhook_check","lastSuccessAt":"` + noon.Add(-3*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"}]`,
+			`{"intervalMinutes":5,"kind":"telegram_webhook_check","lastSuccessAt":"` + noon.Add(-3*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
+			`{"intervalMinutes":1,"kind":"telegram_notices","lastSuccessAt":"` + noon.Add(-time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"}]`,
 		"queue": `{"failed24h":2,"retrying":1,"waiting":2}`,
 		// No platform policy is set: the per-platform minimums are none;
 		// the server setting applies only to requests that name no
@@ -296,7 +298,7 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 		}
 		return out
 	}
-	for _, kind := range []string{"maintenance_cleanup", "storage_sweep", "ai_budget_check", "wardrobe_remove_rejected_uploads", "stylist_end_abandoned_answers", "telegram_webhook_check"} {
+	for _, kind := range []string{"maintenance_cleanup", "storage_sweep", "ai_budget_check", "wardrobe_remove_rejected_uploads", "stylist_end_abandoned_answers", "telegram_webhook_check", "telegram_notices"} {
 		a.riverJob(kind, "completed", at(noon.Add(-time.Minute)))
 	}
 	if got := worker(); got != "down" {
@@ -322,7 +324,7 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	a.riverLeader(noon.Add(-3*time.Hour), noon.Add(10*time.Second))
 	a.exec(`DELETE FROM river.river_job WHERE kind = 'ai_budget_check'`)
 	a.riverJob("ai_budget_check", "completed", at(noon.Add(-30*time.Minute-time.Second)))
-	if got, w := jobs(), "ok ok down ok ok ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok ok down ok ok ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a budget check late by over twice its interval: %v, want %s", got, w)
 	}
 	if got := worker(); got != "down" {
@@ -334,18 +336,18 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	a.exec(`DELETE FROM river.river_job WHERE kind = 'ai_budget_check'`)
 	a.riverJob("ai_budget_check", "completed", at(noon))
 	a.riverLeader(noon.Add(-2*time.Hour+time.Second), noon.Add(10*time.Second))
-	if got, w := jobs(), "ok unknown ok ok ok ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok unknown ok ok ok ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not yet run, the worker up 1:59:59: %v, want %s", got, w)
 	}
 	if got := worker(); got != "ok" {
 		t.Errorf("a job not yet run: the worker is %s, want ok", got)
 	}
 	a.riverLeader(noon.Add(-2*time.Hour), noon.Add(10*time.Second))
-	if got, w := jobs(), "ok down ok ok ok ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok down ok ok ok ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not run in the worker's 2 hours: %v, want %s", got, w)
 	}
 	a.exec(`DELETE FROM river.river_leader`)
-	if got, w := jobs(), "ok down ok ok ok ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok down ok ok ok ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not run and no leader: %v, want %s", got, w)
 	}
 

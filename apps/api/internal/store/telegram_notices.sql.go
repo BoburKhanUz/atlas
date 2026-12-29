@@ -28,3 +28,306 @@ func (q *Queries) AddLinkedNotice(ctx context.Context, arg AddLinkedNoticeParams
 	_, err := q.db.Exec(ctx, addLinkedNotice, arg.UserID, arg.Key)
 	return err
 }
+
+const claimTelegramNotice = `-- name: ClaimTelegramNotice :one
+UPDATE "TelegramNotice" n SET state = 'sending', tries = n.tries + 1, "dueAt" = atlas_now()
+  FROM "TelegramAccount" t, "User" u
+ WHERE n.id = $1 AND n.state = 'waiting' AND n."expiresAt" > atlas_now()
+   AND t."userId" = n."userId" AND u.id = n."userId"
+   AND t."linkedAt" <= n."createdAt" AND t."blockedAt" IS NULL AND u."blockedAt" IS NULL
+   AND CASE n.kind WHEN 'linked' THEN true WHEN 'sign_in' THEN t."newSignIn" WHEN 'morning' THEN t."morningOutfit"
+            WHEN 'analysis' THEN t."garmentAnalysis" ELSE t.premium END
+RETURNING t."telegramId", n.tries
+`
+
+type ClaimTelegramNoticeRow struct {
+	TelegramId int64
+	Tries      int32
+}
+
+// The last look before Telegram is asked, which is told whom to send to: no
+// row when the message is not to be sent any more. "dueAt" is then since when
+// it is being sent.
+func (q *Queries) ClaimTelegramNotice(ctx context.Context, id int64) (ClaimTelegramNoticeRow, error) {
+	row := q.db.QueryRow(ctx, claimTelegramNotice, id)
+	var i ClaimTelegramNoticeRow
+	err := row.Scan(&i.TelegramId, &i.Tries)
+	return i, err
+}
+
+const collectAnalysisNotices = `-- name: CollectAnalysisNotices :execrows
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
+SELECT done."userId", 'analysis', 'analysis:' || (extract(epoch FROM max(done.at)) * 1000)::bigint,
+       jsonb_build_object('at', max(done.at), 'added', count(*) FILTER (WHERE done.added), 'failed', count(*) FILTER (WHERE NOT done.added)),
+       atlas_now() + interval '1 hour'
+  FROM (SELECT w."userId", w."createdAt" AS at, true AS added FROM "WardrobeItem" w
+          JOIN "TelegramAccount" a ON a."userId" = w."userId" AND a."garmentAnalysis"
+         WHERE w."analyzedAt" = w."createdAt" AND w."createdAt" > atlas_now() - interval '1 hour'
+        UNION ALL
+        SELECT u."userId", u."updatedAt", false FROM "WardrobeUpload" u
+          JOIN "TelegramAccount" a ON a."userId" = u."userId" AND a."garmentAnalysis"
+         WHERE u.state <> 'analysing' AND u."updatedAt" > atlas_now() - interval '1 hour') done
+  JOIN "TelegramAccount" t ON t."userId" = done."userId"
+ WHERE done.at > t."linkedAt"
+   AND done.at > coalesce((SELECT max((n.data->>'at')::timestamp) FROM "TelegramNotice" n WHERE n."userId" = done."userId" AND n.kind = 'analysis'), '-infinity')
+   AND NOT EXISTS (SELECT 1 FROM "WardrobeUpload" u WHERE u."userId" = done."userId" AND u.state = 'analysing')
+ GROUP BY done."userId"
+HAVING max(done.at) <= atlas_now() - interval '1 minute'
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+// The photos analysed since the last message about them, in the last hour
+// and since the link was made: once none is being analysed and a minute has
+// passed, so a wardrobe sent at once is one message. A garment of a
+// purchase check keeps the check's own time and is not counted.
+func (q *Queries) CollectAnalysisNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, collectAnalysisNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const collectMorningNotices = `-- name: CollectMorningNotices :execrows
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
+SELECT t."userId", 'morning', 'morning:' || to_char(today.day, 'YYYY-MM-DD'), jsonb_build_object('at', today.day),
+       today.day + make_interval(mins => t."morningMinute" + 90) - interval '5 hours'
+  FROM "TelegramAccount" t, (SELECT date_trunc('day', atlas_now() + interval '5 hours') AS day, atlas_now() + interval '5 hours' AS wall) today
+ WHERE t."morningOutfit" AND today.wall >= today.day + make_interval(mins => t."morningMinute")
+   AND today.wall < today.day + make_interval(mins => t."morningMinute" + 90)
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+// The morning outfits of today (Asia/Tashkent, UTC+5 all year) whose time
+// has come and is not ninety minutes past.
+func (q *Queries) CollectMorningNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, collectMorningNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const collectPaymentNotices = `-- name: CollectPaymentNotices :execrows
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
+SELECT e."userId", 'payment', 'payment:' || e.id, jsonb_build_object('at', s."endsAt" AT TIME ZONE 'UTC'), e.at AT TIME ZONE 'UTC' + interval '6 hours'
+  FROM "SubscriptionEvent" e
+  JOIN "Subscription" s ON s.id = e."subscriptionId"
+  JOIN "TelegramAccount" t ON t."userId" = e."userId"
+ WHERE e.kind IN ('purchased', 'renewed') AND s.environment = 'production' AND s.state = 'active'
+   AND e.at > (atlas_now() - interval '6 hours') AT TIME ZONE 'UTC' AND e.at AT TIME ZONE 'UTC' > t."linkedAt"
+   AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC' AND t.premium
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+// The payments of the last six hours, renewals too; not a test purchase's,
+// nor one refunded since. Only read: the payments know nothing of the bot.
+func (q *Queries) CollectPaymentNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, collectPaymentNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const collectPremiumEndNotices = `-- name: CollectPremiumEndNotices :execrows
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
+SELECT s."userId", 'premium_end', 'premium-end:' || extract(epoch FROM max(s."endsAt"))::bigint,
+       jsonb_build_object('at', max(s."endsAt") AT TIME ZONE 'UTC'),
+       least(atlas_now() + interval '1 day', max(s."endsAt") AT TIME ZONE 'UTC')
+  FROM "Subscription" s JOIN "TelegramAccount" t ON t."userId" = s."userId"
+ WHERE s.state = 'active' AND s.environment = 'production' AND t.premium AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC'
+ GROUP BY s."userId"
+HAVING max(s."endsAt") <= (atlas_now() + interval '3 days') AT TIME ZONE 'UTC' AND NOT bool_or(s."autoRenew")
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+// Premium that ends within three days, once for each end. Whether it does,
+// and does not renew itself, the subscriptions say before it is sent.
+func (q *Queries) CollectPremiumEndNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, collectPremiumEndNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const collectSignInNotices = `-- name: CollectSignInNotices :execrows
+INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
+SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), f."createdAt" + interval '1 hour'
+  FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId"
+ WHERE f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > t."linkedAt" AND t."newSignIn"
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+// The sessions that began after the link was made: the one the link was
+// made with is not news.
+func (q *Queries) CollectSignInNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, collectSignInNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dropTelegramNotice = `-- name: DropTelegramNotice :exec
+UPDATE "TelegramNotice" SET state = 'dropped', "endedAt" = atlas_now() WHERE id = $1 AND state = 'waiting'
+`
+
+func (q *Queries) DropTelegramNotice(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, dropTelegramNotice, id)
+	return err
+}
+
+const dueTelegramNotices = `-- name: DueTelegramNotices :many
+SELECT n.id FROM "TelegramNotice" n
+ WHERE n.state = 'waiting' AND n."dueAt" <= atlas_now() AND n."expiresAt" > atlas_now()
+   AND (n.kind <> 'premium_end' OR extract(hour FROM atlas_now() + interval '5 hours') BETWEEN 9 AND 20)
+ ORDER BY array_position(ARRAY['linked', 'sign_in', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
+ LIMIT $1
+`
+
+// What waits and may be sent now, what cannot wait first. The end of
+// Premium is said between 09:00 and 21:00 (Tashkent).
+func (q *Queries) DueTelegramNotices(ctx context.Context, rowLimit int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, dueTelegramNotices, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const endTelegramNotices = `-- name: EndTelegramNotices :execrows
+UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now()
+ WHERE (state = 'waiting' AND "expiresAt" <= atlas_now()) OR (state = 'sending' AND "dueAt" <= atlas_now() - interval '2 minutes')
+`
+
+// What came too late is dropped. A message whose worker went away while it
+// was sent may have arrived: it is not sent again.
+func (q *Queries) EndTelegramNotices(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, endTelegramNotices)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishTelegramNotice = `-- name: FinishTelegramNotice :exec
+UPDATE "TelegramNotice" SET state = $1, "endedAt" = atlas_now() WHERE id = $2 AND state = 'sending'
+`
+
+type FinishTelegramNoticeParams struct {
+	State string
+	ID    int64
+}
+
+// How the sending ended: sent, dropped or unsure.
+func (q *Queries) FinishTelegramNotice(ctx context.Context, arg FinishTelegramNoticeParams) error {
+	_, err := q.db.Exec(ctx, finishTelegramNotice, arg.State, arg.ID)
+	return err
+}
+
+const holdTelegramNotices = `-- name: HoldTelegramNotices :exec
+UPDATE "TelegramBot" SET "sendAfter" = atlas_now() + make_interval(secs => $1::double precision) WHERE id = 1 AND "botId" = $2
+`
+
+type HoldTelegramNoticesParams struct {
+	Seconds float64
+	BotID   int64
+}
+
+func (q *Queries) HoldTelegramNotices(ctx context.Context, arg HoldTelegramNoticesParams) error {
+	_, err := q.db.Exec(ctx, holdTelegramNotices, arg.Seconds, arg.BotID)
+	return err
+}
+
+const releaseTelegramNoticesLock = `-- name: ReleaseTelegramNoticesLock :exec
+SELECT pg_advisory_unlock(hashtextextended('lookly:telegram-notices', 0))
+`
+
+func (q *Queries) ReleaseTelegramNoticesLock(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, releaseTelegramNoticesLock)
+	return err
+}
+
+const returnTelegramNotice = `-- name: ReturnTelegramNotice :exec
+UPDATE "TelegramNotice" SET state = 'waiting', "dueAt" = atlas_now() + make_interval(secs => $1::double precision)
+ WHERE id = $2 AND state = 'sending'
+`
+
+type ReturnTelegramNoticeParams struct {
+	Seconds float64
+	ID      int64
+}
+
+// Telegram surely did not take it: it waits again.
+func (q *Queries) ReturnTelegramNotice(ctx context.Context, arg ReturnTelegramNoticeParams) error {
+	_, err := q.db.Exec(ctx, returnTelegramNotice, arg.Seconds, arg.ID)
+	return err
+}
+
+const telegramMayBeSent = `-- name: TelegramMayBeSent :one
+SELECT ("webhookWorks" AND ("sendAfter" IS NULL OR "sendAfter" <= atlas_now()))::boolean FROM "TelegramBot" WHERE id = 1
+`
+
+// Whether the bot works and Telegram has not asked to wait.
+func (q *Queries) TelegramMayBeSent(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, telegramMayBeSent)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const telegramNoticeToSend = `-- name: TelegramNoticeToSend :one
+SELECT n."userId", n.kind, n.data, coalesce(p.language, 'uz')::text AS language, t."morningCity"
+  FROM "TelegramNotice" n
+  JOIN "TelegramAccount" t ON t."userId" = n."userId"
+  LEFT JOIN "UserPreferences" p ON p."userId" = n."userId"
+ WHERE n.id = $1 AND n.state = 'waiting'
+`
+
+type TelegramNoticeToSendRow struct {
+	UserId      string
+	Kind        string
+	Data        []byte
+	Language    string
+	MorningCity *string
+}
+
+func (q *Queries) TelegramNoticeToSend(ctx context.Context, id int64) (TelegramNoticeToSendRow, error) {
+	row := q.db.QueryRow(ctx, telegramNoticeToSend, id)
+	var i TelegramNoticeToSendRow
+	err := row.Scan(
+		&i.UserId,
+		&i.Kind,
+		&i.Data,
+		&i.Language,
+		&i.MorningCity,
+	)
+	return i, err
+}
+
+const tryTelegramNoticesLock = `-- name: TryTelegramNoticesLock :one
+SELECT pg_try_advisory_lock(hashtextextended('lookly:telegram-notices', 0))
+`
+
+// One run at a time in the whole system, so the pace is one. The session's
+// lock: the caller keeps the connection, and lets go with the next query.
+func (q *Queries) TryTelegramNoticesLock(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, tryTelegramNoticesLock)
+	var pg_try_advisory_lock bool
+	err := row.Scan(&pg_try_advisory_lock)
+	return pg_try_advisory_lock, err
+}

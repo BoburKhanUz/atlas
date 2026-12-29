@@ -13,8 +13,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -67,6 +69,13 @@ var (
 	// ErrChat: the message cannot reach the chat: the user blocked the bot,
 	// or the chat is gone.
 	ErrChat = errors.New("telegram: the chat does not take messages")
+	// ErrNotTaken: the call surely changed nothing, and may be made again:
+	// it never left, or Telegram takes no more now without saying for how
+	// long. Always with ErrUnavailable.
+	ErrNotTaken = errors.New("telegram: the call was not taken")
+	// ErrRefused: Telegram refused the call itself; the same call again is
+	// refused again. Always with ErrUnavailable.
+	ErrRefused = errors.New("telegram: the call was refused")
 )
 
 // LaterError: Telegram takes no more calls before After has passed (its
@@ -113,14 +122,20 @@ func (c *Client) call(ctx context.Context, token Token, method string, params, o
 	if err != nil {
 		return fmt.Errorf("telegram: %s: the parameters: %w", method, err)
 	}
+	// Set once the call may have left: what fails before it was not taken.
+	var written atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteHeaders: func() { written.Store(true) }})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/bot"+string(token)+"/"+method, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("%w: %s: the request could not be made", ErrUnavailable, method) // err quotes the address
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
+	if err != nil && !written.Load() {
+		return fmt.Errorf("%w: %w: %s: %s", ErrUnavailable, ErrNotTaken, method, kind(err)) // err quotes the address
+	}
 	if err != nil {
-		return fmt.Errorf("%w: %s: %s", ErrUnavailable, method, kind(err)) // err quotes the address
+		return fmt.Errorf("%w: %s: %s", ErrUnavailable, method, kind(err)) // as above
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
@@ -167,6 +182,10 @@ func refusal(method string, e envelope) error {
 		return ErrChat
 	case e.ErrorCode == http.StatusTooManyRequests && e.Parameters.RetryAfter > 0:
 		return &LaterError{After: time.Duration(min(e.Parameters.RetryAfter, mostRetryAfter)) * time.Second}
+	case e.ErrorCode == http.StatusTooManyRequests:
+		return fmt.Errorf("%w: %w: %s answered %d", ErrUnavailable, ErrNotTaken, method, e.ErrorCode)
+	case e.ErrorCode >= 400 && e.ErrorCode < 500:
+		return fmt.Errorf("%w: %w: %s answered %d: %s", ErrUnavailable, ErrRefused, method, e.ErrorCode, clip(e.Description))
 	}
 	return fmt.Errorf("%w: %s answered %d: %s", ErrUnavailable, method, e.ErrorCode, clip(e.Description))
 }

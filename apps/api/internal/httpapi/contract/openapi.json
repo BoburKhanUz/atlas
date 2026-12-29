@@ -6909,9 +6909,10 @@
               "ai_budget_check",
               "wardrobe_remove_rejected_uploads",
               "stylist_end_abandoned_answers",
-              "telegram_webhook_check"
+              "telegram_webhook_check",
+              "telegram_notices"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices)."
           },
           "intervalMinutes": {
             "type": "integer",

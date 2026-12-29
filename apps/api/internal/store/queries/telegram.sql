@@ -19,6 +19,7 @@ ON CONFLICT (id) DO UPDATE SET
     "botId" = EXCLUDED."botId", username = EXCLUDED.username, name = EXCLUDED.name, token = EXCLUDED.token,
     "webhookSecretHash" = EXCLUDED."webhookSecretHash", "webhookSecret" = EXCLUDED."webhookSecret", "connectedAt" = atlas_now(),
     "webhookWorks" = true,
+    "sendAfter" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."sendAfter" END,
     "testCodeHash" = NULL, "testCodeExpiresAt" = NULL,
     "lastUpdateAt" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."lastUpdateAt" END,
     "testChatId" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."testChatId" END,

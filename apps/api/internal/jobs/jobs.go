@@ -212,6 +212,10 @@ var periodic = []periodicJob{
 		// the same answer.
 		return TelegramCheckArgs{}, &river.InsertOpts{Queue: TelegramQueue, MaxAttempts: telegramCheckMaxAttempts}
 	}},
+	{TelegramNoticesInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: a run that finds another at it ends.
+		return TelegramNoticesArgs{}, &river.InsertOpts{Queue: NoticesQueue, MaxAttempts: 1}
+	}},
 }
 
 // Scheduled are the jobs NewClient runs on a schedule, with their
@@ -262,6 +266,8 @@ type Workers struct {
 	// Telegram sends the bot's messages of the sign-ins and checks its
 	// webhook (TG2).
 	Telegram TelegramMessenger
+	// Notices sends the bot's notifications (TG3).
+	Notices TelegramNotifier
 }
 
 // OutfitPicks make the stylist's choices among generated outfits
@@ -333,10 +339,13 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &telegramCheckWorker{messenger: w.Telegram}); err != nil {
 		return nil, err
 	}
+	if err := river.AddWorkerSafely(workers, &telegramNoticesWorker{notifier: w.Notices}); err != nil {
+		return nil, err
+	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}, TelegramQueue: {MaxWorkers: TelegramWorkers}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}, TelegramQueue: {MaxWorkers: TelegramWorkers}, NoticesQueue: {MaxWorkers: 1}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})
