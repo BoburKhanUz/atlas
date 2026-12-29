@@ -429,6 +429,7 @@ see_details="Why: on the server, sudo cat $details (its text can quote users' da
 stage=checks
 previous=$version
 back_up=''
+no_backup='none, the database was empty'
 ended() {
   status=$?
   trap - EXIT
@@ -446,7 +447,7 @@ ended() {
       if read_database; then
         echo "The database is at migration $db_schema (this release's newest is $schema): a migration that failed changed nothing, the ones before it stay." >&2
       fi
-      echo "The backup made before the migrations: ${back_up:-none, the database was empty}. Fix the cause in a new commit and deploy that." >&2
+      echo "The backup made before the migrations: ${back_up:-$no_backup}. Fix the cause in a new commit and deploy that." >&2
       ;;
     switching)
       {
@@ -548,6 +549,9 @@ start_database
   fail "the database is at migration $db_schema, newer than the newest of $commit ($schema); it is not deployed"
 if [ "$db_tables" -eq 0 ] && [ -z "$(recent)" ]; then
   echo "The database is empty and no release has run here: a first deployment, with nothing to back up"
+elif stack_backups_off deploy/server.env; then
+  no_backup='none, LOOKLY_BACKUPS=off on this staging server'
+  echo "NO BACKUP is made before this deployment: LOOKLY_BACKUPS=off on this staging server. If a migration damages the data, it cannot be brought back"
 else
   echo "Backing up before the deployment"
   back_up=$(LOOKLY_VERSION=$version deploy/backup.sh --reason pre-deploy </dev/null 2>>"$details" 9>&-) ||

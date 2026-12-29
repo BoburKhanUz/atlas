@@ -422,6 +422,10 @@ check_disk() {
 
 check_backup() {
   local dir name newest='' created epoch
+  if stack_backups_off "$env_file"; then
+    ok backup "Backups are switched off on this staging server (LOOKLY_BACKUPS=off)"
+    return
+  fi
   for dir in "$backup_dir"/*/; do
     name=$(basename "$dir")
     [[ $name =~ $backup_id_re && -f $dir/manifest.txt ]] || continue

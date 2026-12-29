@@ -680,6 +680,27 @@ load "$Y" good
 check "images loaded and never deployed go with the next load, except one a container uses" \
   test "$(kept | grep -E ":($Z|$Y) ")" = "$({ wanted "$Y"; echo "lookly-web:$Z "; } | sort)"
 
+echo "== a staging server without backups (LOOKLY_BACKUPS=off)"
+E0=$(commit E0)
+load "$E0" good
+echo LOOKLY_BACKUPS=off >>"$tmp/opt/deploy/server.env"
+check "a deployment goes on" server deploy "$E0"
+check "... no backup is made" sh -c "! grep 'backup.sh' '$tmp/calls' && grep -q ' migrate$' '$tmp/calls'"
+check "... it says so" says "NO BACKUP is made before this deployment"
+check "... and the record names none" test "$(tail -n 1 "$tmp/var/releases" | cut -f 2,3,9)" = "deployed	$E0	-"
+E1=$(commit E1)
+load "$E1" good
+echo LOOKLY_BACKUPS= >>"$tmp/opt/deploy/server.env"
+echo 'backup backup.sh' >"$tmp/fail"
+check "switched on again (the last line wins), a failed backup stops the deployment" refuses deploy "$E1"
+: >"$tmp/fail"
+settings staging
+for value in no OFF 'off '; do
+  echo "LOOKLY_BACKUPS=$value" >>"$tmp/opt/deploy/server.env"
+  check "LOOKLY_BACKUPS='$value' is refused" unchanged deploy "$E1"
+  settings staging
+done
+
 echo
 echo "remote-deploy-test: $passed passed, $failed failed"
 [[ $failed == 0 ]]

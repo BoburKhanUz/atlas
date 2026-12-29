@@ -167,6 +167,11 @@ server "$B" "deployed $A" "deployed $B"
 check "on the newest release" setup /opt/lookly 'n\nn\n'
 check "... the deployment command of the checkout is installed" current
 check "... and the key is kept" key_is OLDKEY
+check "... with the daily backup on" grep -qx 'systemctl enable --now lookly-backup.timer' "$tmp/calls"
+echo LOOKLY_BACKUPS=off >>"$s/opt/lookly/deploy/server.env"
+check "with LOOKLY_BACKUPS=off" setup /opt/lookly 'n\nn\n'
+check "... the daily backup is switched off" sh -c "grep -qx 'systemctl disable --now lookly-backup.timer' '$tmp/calls' && ! grep 'enable.*lookly-backup' '$tmp/calls'"
+check "... and it says so" says "this staging server makes no backups"
 
 echo "== another branch"
 "$tmp/fake/git" clone --quiet --branch main "$url" "$tmp/checkout"
