@@ -5748,7 +5748,7 @@ abstract class AppLocalizations {
   /// No description provided for @telegramUnlinkBody.
   ///
   /// In uz, this message translates to:
-  /// **'Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.'**
+  /// **'Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.'**
   String get telegramUnlinkBody;
 
   /// No description provided for @telegramUnlinked.
@@ -5894,6 +5894,24 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.'**
   String get emailConfirmTakesPhoneTelegram;
+
+  /// phoneChangeUnlinksTelegram while the app does not know whether a Telegram account is linked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizga Telegram ulangan bo‘lsa, yangi raqam ulanganda u uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.'**
+  String get phoneChangeMayUnlinkTelegram;
+
+  /// Above the e-mail field in the profile: another address is typed in place of the account's own, never confirmed one, which unlinks some Telegram accounts and not others; or the app does not know whether one is linked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.'**
+  String get emailMayUnlinkTelegram;
+
+  /// emailConfirmTakesPhone while the app does not know whether a Telegram account is linked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi, ulangan Telegram ham uzilishi mumkin. Keyin ularni qayta ulashingiz mumkin.'**
+  String get emailConfirmTakesPhoneMaybeTelegram;
 
   /// No description provided for @errorTelegramLinkExpired.
   ///

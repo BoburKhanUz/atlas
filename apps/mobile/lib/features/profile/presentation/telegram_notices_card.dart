@@ -244,28 +244,33 @@ class _ValueRow extends StatelessWidget {
         tile: false,
         label: label,
         line: line,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.accent),
-            ),
-            const SizedBox(width: AtlasSpacing.xxs),
-            LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
-          ],
-        ),
+        value: value,
+        gap: AtlasSpacing.xxs,
+        trailing: LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
       ),
     ),
   );
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.glyph, required this.label, this.line, this.trailing, this.tile = true});
+  const _Row({
+    required this.glyph,
+    required this.label,
+    this.line,
+    this.value,
+    this.trailing,
+    this.gap = AtlasSpacing.xs,
+    this.tile = true,
+  });
   final LucideGlyph glyph;
   final String label;
   final String? line;
+
+  /// At the end of the label's line; under it where the two do not fit.
+  final String? value;
+
+  /// Before [trailing].
+  final double gap;
   final Widget? trailing;
   final bool tile;
 
@@ -287,18 +292,34 @@ class _Row extends StatelessWidget {
             ),
             const SizedBox(width: AtlasSpacing.sm),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AtlasSpacing.xs,
                 children: [
-                  Text(
-                    label,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: p.ink),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: p.ink),
+                      ),
+                      if (line case final line?) Text(line, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+                    ],
                   ),
-                  if (line case final line?) Text(line, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+                  // A city is one word: a little smaller rather than broken.
+                  if (value case final value?)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        value,
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: p.accent),
+                      ),
+                    ),
                 ],
               ),
             ),
-            if (trailing case final trailing?) ...[const SizedBox(width: AtlasSpacing.xs), trailing],
+            if (trailing case final trailing?) ...[SizedBox(width: gap), trailing],
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/fake_session.dart';
 import '../support/main_screens.dart';
 import '../support/screens_app.dart';
 
@@ -9,8 +10,19 @@ import '../support/screens_app.dart';
 /// scrolled from top to bottom, nothing overflows (M4). Text that wraps or
 /// a page that scrolls is fine; a RenderFlex overflow fails the test.
 void main() {
+  final screens = [
+    ...mainScreens,
+    // The longest name of a city beside its label.
+    (
+      name: 'telegram_samarkand',
+      signedIn: true,
+      open: (ScreensApp a) => a.openTelegram(
+        profileTelegramJson(settings: telegramNoticesJson(morningOutfit: true, morningCity: 'samarkand')),
+      ),
+    ),
+  ];
   for (final size in const [Size(320, 568), Size(360, 800)]) {
-    for (final screen in mainScreens) {
+    for (final screen in screens) {
       for (final brightness in Brightness.values) {
         final look = brightness == Brightness.dark ? 'dark' : 'light';
         testWidgets('${screen.name}, ${size.width.toInt()}×${size.height.toInt()}, $look, text 2.0', (tester) async {

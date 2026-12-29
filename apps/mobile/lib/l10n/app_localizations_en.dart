@@ -3153,7 +3153,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'The bot will stop sending you messages, and this Telegram can no longer sign in to your account. You can link it again later.';
+      'The bot sends one last message saying it is unlinked, and no notifications after that. This Telegram can no longer sign in to your account. You can link it again later.';
 
   @override
   String get telegramUnlinked => 'Telegram is unlinked.';
@@ -3232,6 +3232,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get emailConfirmTakesPhoneTelegram =>
       'For safety, confirming the email takes the phone number and Telegram off the account. You can link them again afterwards.';
+
+  @override
+  String get phoneChangeMayUnlinkTelegram =>
+      'If a Telegram account is linked to your account, linking a new number may unlink it. You can link it again afterwards.';
+
+  @override
+  String get emailMayUnlinkTelegram =>
+      'For safety, confirming the email may unlink your linked Telegram. You can link it again afterwards.';
+
+  @override
+  String get emailConfirmTakesPhoneMaybeTelegram =>
+      'For safety, confirming the email takes the phone number off the account, and may unlink your linked Telegram too. You can link them again afterwards.';
 
   @override
   String get errorTelegramLinkExpired => 'Linking Telegram has expired or is not valid. Please start again.';

@@ -63,20 +63,37 @@ void _leaveWhenEnded(BuildContext context, WidgetRef ref, ContactChannel channel
 /// Step one: the number or the address. It links one to an account without
 /// it, or replaces the account's; [confirming] fills in the account's own
 /// address, not confirmed yet.
-class ContactLinkScreen extends ConsumerWidget {
+class ContactLinkScreen extends ConsumerStatefulWidget {
   const ContactLinkScreen({super.key, required this.channel, this.confirming = false});
 
   final ContactChannel channel;
   final bool confirming;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ContactLinkScreen> createState() => _ContactLinkScreenState();
+}
+
+class _ContactLinkScreenState extends ConsumerState<ContactLinkScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Telegram may have been linked on another phone since it was read.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(telegramLinkProvider.notifier).refresh());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ContactLinkScreen(:channel, :confirming) = widget;
     _leaveWhenEnded(context, ref, channel);
     // What it takes off the account is said before a code is asked for: a new
     // number, the linked Telegram; the account's own address confirmed for
-    // the first time, the number and Telegram (another address in its place
-    // leaves the number).
-    final telegram = ref.watch(telegramLinkProvider.select((t) => t.linked));
+    // the first time, the number and Telegram. Another address in its place
+    // leaves the number, and Telegram where that was linked through the
+    // number, which the app is not told: it says that Telegram may go. So it
+    // does while it does not know whether one is linked.
+    final telegram = ref.watch(telegramLinkProvider.select((t) => t.knownLinked));
     final (:phone, :unconfirmed) = ref.watch(
       profileProvider.select(
         (s) => (phone: s.profile?.phone, unconfirmed: (s.profile?.emailUnconfirmed ?? false) ? s.profile?.email : null),
@@ -103,30 +120,35 @@ class ContactLinkScreen extends ConsumerWidget {
       ),
     };
     final own = unconfirmed == null ? null : channel.normalized(unconfirmed);
-    final (key, notice, noticeWhen) = switch (channel) {
-      ContactChannel.phone => (
-        'phone.unlinksTelegram',
-        telegram ? l.phoneChangeUnlinksTelegram : null,
-        (String? typed) => typed != phone,
-      ),
-      ContactChannel.email => (
-        'email.takesPhone',
-        switch ((own != null && phone != null, own != null && telegram)) {
-          (true, true) => l.emailConfirmTakesPhoneTelegram,
-          (true, false) => l.emailConfirmTakesPhone,
-          (false, true) => l.emailConfirmTakesTelegram,
-          (false, false) => null,
-        },
-        (String? typed) => typed == own,
-      ),
+    String? takes(String? typed) => switch ((channel, telegram)) {
+      (ContactChannel.phone, true) when typed != phone => l.phoneChangeUnlinksTelegram,
+      (ContactChannel.phone, null) when typed != phone => l.phoneChangeMayUnlinkTelegram,
+      (ContactChannel.phone, _) => null,
+      (ContactChannel.email, _) when own == null => null,
+      (ContactChannel.email, final linked) when typed == own => switch ((phone != null, linked)) {
+        (true, true) => l.emailConfirmTakesPhoneTelegram,
+        (true, null) => l.emailConfirmTakesPhoneMaybeTelegram,
+        (true, false) => l.emailConfirmTakesPhone,
+        (false, true) => l.emailConfirmTakesTelegram,
+        (false, null) => l.emailMayUnlinkTelegram,
+        (false, false) => null,
+      },
+      (ContactChannel.email, false) => null,
+      (ContactChannel.email, _) => l.emailMayUnlinkTelegram,
     };
+    final key = Key(switch (channel) {
+      ContactChannel.phone => 'phone.unlinksTelegram',
+      ContactChannel.email => 'email.takesPhone',
+    });
     return ContactEntryView(
       flow: contactLinkFlowProvider(channel),
       title: title,
       subtitle: subtitle,
       initial: confirming ? profile?.email : null,
-      notice: notice == null ? null : AuthNotice(key: Key(key), message: notice, tone: AuthNoticeTone.info),
-      noticeWhen: notice == null ? null : noticeWhen,
+      noticeFor: (typed) => switch (takes(typed)) {
+        final message? => AuthNotice(key: key, message: message, tone: AuthNoticeTone.info),
+        null => null,
+      },
       onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileSignInMethods),
       onCodeStep: () => context.push(code),
     );

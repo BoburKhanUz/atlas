@@ -3058,7 +3058,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.';
+      'Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.';
 
   @override
   String get telegramUnlinked => 'Telegram uzildi.';
@@ -3137,6 +3137,18 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get emailConfirmTakesPhoneTelegram =>
       'Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.';
+
+  @override
+  String get phoneChangeMayUnlinkTelegram =>
+      'Hisobingizga Telegram ulangan bo‘lsa, yangi raqam ulanganda u uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
+  String get emailMayUnlinkTelegram =>
+      'Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.';
+
+  @override
+  String get emailConfirmTakesPhoneMaybeTelegram =>
+      'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi, ulangan Telegram ham uzilishi mumkin. Keyin ularni qayta ulashingiz mumkin.';
 
   @override
   String get errorTelegramLinkExpired => 'Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.';

@@ -115,6 +115,8 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
       ),
     );
     if (sure != true || !mounted) return;
+    // What was said about a linking no longer applies.
+    ref.read(telegramLinkFlowProvider.notifier).discard();
     final (:unlinked, :error) = await ref.read(telegramLinkProvider.notifier).unlink();
     final said = unlinked ? l.telegramUnlinked : error;
     if (said != null) messenger.showSnackBar(SnackBar(content: Text(said)));
@@ -132,7 +134,13 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
       // leaving the page gives up one that is still being asked for.
       canPop: flow.step == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || !flow.busy) notifier.discard();
+        // Not at once when the page goes: a redirect takes it away while the
+        // tree is being built, when a provider cannot change.
+        if (didPop) {
+          scheduleMicrotask(notifier.discard);
+        } else if (!flow.busy) {
+          notifier.discard();
+        }
       },
       child: switch (flow.step) {
         TelegramLinkStep.code => TelegramCodeStep(onSubmit: _verify),
@@ -182,7 +190,10 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
                       ),
                       children: [
                         if (s.failure case final f?) RefreshFailedBanner(message: f.userMessage, onRetry: _refresh),
-                        if (link.linked) ..._linked(context, s, link) else ..._notLinked(context, link, flow, on: on),
+                        if (link.linked)
+                          ..._linked(context, s, link, flow, off: check.known && !on)
+                        else
+                          ..._notLinked(context, link, flow, on: on),
                       ],
                     ),
                   ),
@@ -248,23 +259,27 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
     ];
   }
 
-  List<Widget> _linked(BuildContext context, TelegramLinkState s, TelegramLink link) {
+  List<Widget> _linked(
+    BuildContext context,
+    TelegramLinkState s,
+    TelegramLink link,
+    TelegramLinkFlowState flow, {
+    required bool off,
+  }) {
     final l = context.l10n;
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return [
+      if (flow.error case final error?) AuthNotice(key: const Key('telegram.error'), message: error),
       _AccountCard(
         value: l.telegramLinkedValue,
         linked: true,
         since: link.since,
         children: [
-          if (link.canUnlink)
-            AuthTextLink(
-              key: const Key('telegram.unlink'),
-              label: l.telegramUnlink,
-              tight: true,
-              onPressed: s.unlinking ? null : _unlink,
-            )
+          if (s.unlinking)
+            const _Unlinking()
+          else if (link.canUnlink)
+            AuthTextLink(key: const Key('telegram.unlink'), label: l.telegramUnlink, tight: true, onPressed: _unlink)
           else ...[
             const SizedBox(height: AtlasSpacing.xs),
             _besideAction(
@@ -288,10 +303,15 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
       ),
       const SizedBox(height: AtlasCards.gap),
       if (link.blocked) ...[_BlockedNotice(bot: link.bot), const SizedBox(height: AtlasCards.gap)],
-      if (link.offered.isEmpty)
-        LooklyNotice(key: const Key('telegram.noNotices'), message: l.telegramNoticesOff, glyph: LucideGlyph.info)
-      else if (s.settings case final settings?)
-        TelegramNoticesCard(offered: link.offered, settings: settings, enabled: !s.unlinking),
+      // Nothing is sent while the owner has them off or the bot is down, also
+      // when there are kinds to choose.
+      if (off || link.offered.isEmpty) ...[
+        LooklyNotice(key: const Key('telegram.noNotices'), message: l.telegramNoticesOff, glyph: LucideGlyph.info),
+        if (link.offered.isNotEmpty) const SizedBox(height: AtlasCards.gap),
+      ],
+      if (link.offered.isNotEmpty)
+        if (s.settings case final settings?)
+          TelegramNoticesCard(offered: link.offered, settings: settings, enabled: !s.unlinking),
     ];
   }
 }
@@ -370,6 +390,30 @@ class _AccountCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// In place of "Uzish" while the server unlinks, as tall as it.
+class _Unlinking extends StatelessWidget {
+  const _Unlinking();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('telegram.unlinking'),
+    height: 48,
+    child: _besideAction(
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: context.palette.accent,
+            semanticsLabel: context.l10n.wardrobeLoading,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// The bot cannot write to the user: so nothing comes, and the way to it.

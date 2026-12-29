@@ -182,7 +182,7 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
           _switchOff();
         case ApiErrorCode.telegramAlreadyLinked:
           // Linked elsewhere meanwhile: the page shows it.
-          final link = await ref.read(telegramLinkProvider.notifier).reread();
+          final link = await ref.read(telegramLinkProvider.notifier).readAnew();
           if (!givenUp()) state = TelegramLinkFlowState(error: link?.linked ?? false ? null : f.userMessage);
         default:
           state = TelegramLinkFlowState(step: step, error: f.tooManyTriesMessage ?? f.userMessage);
@@ -228,10 +228,8 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
       final answer = _codeOf(f);
       // The code may have been taken and its answer lost, now or at the last
       // try: a used one is over like an expired one. The account says.
-      if (!definitelyNoEffect(f) ||
-          answer == ApiErrorCode.telegramLinkExpired ||
-          answer == ApiErrorCode.telegramAlreadyLinked) {
-        final link = await ref.read(telegramLinkProvider.notifier).reread();
+      if (!definitelyNoEffect(f) || answer == ApiErrorCode.telegramLinkExpired) {
+        final link = await ref.read(telegramLinkProvider.notifier).readAnew();
         if (!ref.mounted || _user != user) return false;
         if (link?.linked ?? false) {
           discard();
@@ -257,6 +255,12 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
         _end(TelegramLinkStep.over);
       case ApiErrorCode.telegramInUse:
         _end(TelegramLinkStep.inUse);
+      case ApiErrorCode.telegramAlreadyLinked:
+        // Another Telegram account than the one of this code, linked
+        // elsewhere meanwhile: the page shows it.
+        discard();
+        state = TelegramLinkFlowState(error: f.userMessage);
+        unawaited(ref.read(telegramLinkProvider.notifier).readAnew());
       case ApiErrorCode.featureDisabled:
         _switchOff();
       default:

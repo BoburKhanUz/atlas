@@ -3234,7 +3234,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'Бот перестанет присылать вам сообщения, и войти в аккаунт через этот Telegram будет нельзя. Позже его можно привязать снова.';
+      'Бот пришлёт последнее сообщение о том, что Telegram отвязан, и больше не будет присылать уведомления. Войти в аккаунт через этот Telegram будет нельзя. Позже его можно привязать снова.';
 
   @override
   String get telegramUnlinked => 'Telegram отвязан.';
@@ -3313,6 +3313,18 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get emailConfirmTakesPhoneTelegram =>
       'Для безопасности при подтверждении эл. почты номер телефона и Telegram будут отвязаны от аккаунта. Потом их можно привязать снова.';
+
+  @override
+  String get phoneChangeMayUnlinkTelegram =>
+      'Если к вашему аккаунту привязан Telegram, при привязке нового номера он может быть отвязан. Потом его можно привязать снова.';
+
+  @override
+  String get emailMayUnlinkTelegram =>
+      'Для безопасности при подтверждении эл. почты привязанный Telegram может быть отвязан. Потом его можно привязать снова.';
+
+  @override
+  String get emailConfirmTakesPhoneMaybeTelegram =>
+      'Для безопасности при подтверждении эл. почты номер телефона будет отвязан от аккаунта, привязанный Telegram тоже может быть отвязан. Потом их можно привязать снова.';
 
   @override
   String get errorTelegramLinkExpired => 'Время привязки Telegram истекло, или она недействительна. Начните заново.';

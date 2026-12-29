@@ -29,6 +29,10 @@ class TelegramLinkState {
 
   bool get linked => link?.linked ?? false;
 
+  /// Whether an account is linked; null while that is not known: nothing was
+  /// read yet, or the last reading failed.
+  bool? get knownLinked => failure == null ? link?.linked : null;
+
   /// The settings to show: the user's last choice at once.
   TelegramNoticeSettings? get settings => wanted ?? link?.settings;
 }
@@ -64,6 +68,14 @@ class TelegramLinkController extends Notifier<TelegramLinkState> {
     if (state.loading || _saving || state.unlinking) return;
     state = TelegramLinkState(link: state.link, loading: true);
     await reread();
+  }
+
+  /// Reads it after something else changed it: what is still on its way began
+  /// before that, and is dropped.
+  Future<TelegramLink?> readAnew() {
+    _next();
+    state = TelegramLinkState(link: state.link, loading: true);
+    return reread();
   }
 
   /// What the server has now; null when it cannot be read, or when something

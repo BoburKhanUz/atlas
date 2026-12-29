@@ -1756,7 +1756,7 @@
   },
   "telegramUnlink": "Uzish",
   "telegramUnlinkTitle": "Telegram uzilsinmi?",
-  "telegramUnlinkBody": "Bot sizga boshqa xabar yubormaydi va bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.",
+  "telegramUnlinkBody": "Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.",
   "telegramUnlinked": "Telegram uzildi.",
   "telegramOnlySignIn": "Hozir uzib bo‘lmaydi: hisobingizga kirishning boshqa yo‘li yo‘q. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
   "@telegramOnlySignIn": {
@@ -1804,6 +1804,18 @@
   "emailConfirmTakesPhoneTelegram": "Xavfsizlik uchun email tasdiqlanganda telefon raqami va Telegram hisobdan olib tashlanadi. Keyin ularni qayta ulashingiz mumkin.",
   "@emailConfirmTakesPhoneTelegram": {
     "description": "emailConfirmTakesPhone while a Telegram account is linked too."
+  },
+  "phoneChangeMayUnlinkTelegram": "Hisobingizga Telegram ulangan bo‘lsa, yangi raqam ulanganda u uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.",
+  "@phoneChangeMayUnlinkTelegram": {
+    "description": "phoneChangeUnlinksTelegram while the app does not know whether a Telegram account is linked."
+  },
+  "emailMayUnlinkTelegram": "Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.",
+  "@emailMayUnlinkTelegram": {
+    "description": "Above the e-mail field in the profile: another address is typed in place of the account's own, never confirmed one, which unlinks some Telegram accounts and not others; or the app does not know whether one is linked."
+  },
+  "emailConfirmTakesPhoneMaybeTelegram": "Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi, ulangan Telegram ham uzilishi mumkin. Keyin ularni qayta ulashingiz mumkin.",
+  "@emailConfirmTakesPhoneMaybeTelegram": {
+    "description": "emailConfirmTakesPhone while the app does not know whether a Telegram account is linked."
   },
   "errorTelegramLinkExpired": "Telegramni ulash vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
   "errorTelegramAlreadyLinked": "Hisobingizga boshqa Telegram ulangan. Avval uni uzing.",

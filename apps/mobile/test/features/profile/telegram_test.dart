@@ -35,6 +35,7 @@ final _url = Uri.parse('https://t.me/lookly_bot?start=ln_secret-1');
 final _bot = Uri.parse('https://t.me/lookly_bot');
 final _lost = TransportFailure(DioExceptionType.receiveTimeout);
 final _failed = JsonReply(500, errorBody('INTERNAL'));
+final _tooMany = JsonReply(429, errorBody('RATE_LIMITED'), headers: {'retry-after': '45'});
 
 Finder _key(String k) => find.byKey(Key(k));
 
@@ -353,6 +354,28 @@ void main() {
       expect(_key('code.field'), findsOneWidget);
     });
 
+    testWidgets('started too often: how long to wait', (tester) async {
+      final t = _App(tester);
+      await t.start();
+      t.b.handlers[P.telegramLink] = (_) => _tooMany;
+      await t.press('telegram.link');
+      expect(find.descendant(of: _key('telegram.error'), matching: find.textContaining('45 soniya')), findsOneWidget);
+      expect(t.opened, isEmpty);
+    });
+
+    testWidgets('the app moves the user away while it is asked for: given up', (tester) async {
+      final t = _App(tester);
+      await t.start();
+      final gate = await t.pressAndWait('telegram.link', P.telegramLink);
+      t.app.router.go(AtlasRoutes.home);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await t.letThrough(gate, P.telegramLink);
+      expect(t.opened, isEmpty);
+      expect(t.attempt, isNull);
+    });
+
     testWidgets('linked on another phone meanwhile: shown as linked', (tester) async {
       final t = _App(tester);
       await t.start();
@@ -415,6 +438,35 @@ void main() {
       await t.press('telegram.again');
       expect(t.attempt, contains('ln_secret-2'));
       expect(_key('code.field'), findsOneWidget);
+    });
+
+    testWidgets('another Telegram was linked meanwhile: that one is shown, told so, no success', (tester) async {
+      final t = _App(tester);
+      await t.startLinking();
+      t.b.handlers[P.telegramLinkVerify] = (_) {
+        t.link();
+        return JsonReply(409, errorBody('TELEGRAM_ALREADY_LINKED'));
+      };
+      await t.sendCode();
+      expect(find.text('Ulangan'), findsOneWidget);
+      expect(find.text('Hisobingizga boshqa Telegram ulangan. Avval uni uzing.'), findsOneWidget);
+      expect(find.text('Telegram ulandi.'), findsNothing);
+      expect(t.attempt, isNull);
+      // Unlinked, as it says: there is nothing to say any more.
+      await t.press('telegram.unlink');
+      await t.press('telegram.confirmUnlink');
+      expect(_key('telegram.link'), findsOneWidget);
+      expect(_key('telegram.error'), findsNothing);
+    });
+
+    testWidgets('too many tries: how long to wait, the linking stays', (tester) async {
+      final t = _App(tester);
+      await t.startLinking();
+      t.b.handlers[P.telegramLinkVerify] = (_) => _tooMany;
+      await t.sendCode();
+      expect(find.textContaining('45 soniya'), findsOneWidget);
+      expect(_key('code.field'), findsOneWidget);
+      expect(t.attempt, isNotNull);
     });
 
     testWidgets('of a Telegram linked to another account: says only that', (tester) async {
@@ -669,6 +721,18 @@ void main() {
       expect(_key('telegram.link'), findsOneWidget);
     });
 
+    testWidgets('switched off while kinds are still offered (the bot is down): said so over the switches', (
+      tester,
+    ) async {
+      final t = _App(tester)..notices = telegramNoticesJson();
+      await t.start();
+      expect(_key('telegram.noNotices'), findsNothing);
+      t.app.container.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
+      await t.settle();
+      expect(_key('telegram.noNotices'), findsOneWidget);
+      expect(_key('telegram.notice.premium'), findsOneWidget);
+    });
+
     testWidgets('all of them switched off by the owner: said so, still unlinkable, nothing linked anew', (
       tester,
     ) async {
@@ -803,6 +867,29 @@ void main() {
       expect(_key('telegram.unlink'), findsOneWidget);
     });
 
+    testWidgets('tried too often: still linked, how long to wait', (tester) async {
+      final t = _App(tester)..notices = telegramNoticesJson();
+      await t.start();
+      t.b.handlers[P.profileTelegram] = (r) => r.method == 'DELETE' ? _tooMany : t.answer();
+      await t.press('telegram.unlink');
+      await t.press('telegram.confirmUnlink');
+      expect(find.text('Ulangan'), findsOneWidget);
+      expect(find.textContaining('45 soniya'), findsOneWidget);
+    });
+
+    testWidgets('shows that it is under way', (tester) async {
+      final t = _App(tester)..notices = telegramNoticesJson();
+      await t.start();
+      await t.press('telegram.unlink');
+      final gate = await t.pressAndWait('telegram.confirmUnlink', P.profileTelegram);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_key('telegram.unlinking'), findsOneWidget);
+      expect(_key('telegram.unlink'), findsNothing);
+      await t.letThrough(gate, P.profileTelegram);
+      expect(_key('telegram.unlinking'), findsNothing);
+      expect(find.text('Telegram uzildi.'), findsOneWidget);
+    });
+
     testWidgets('the only way in: said instead of the action, with the way to add another', (tester) async {
       final t = _App(tester)
         ..notices = telegramNoticesJson()
@@ -831,8 +918,16 @@ void main() {
   });
 
   group('changing the number', () {
-    Future<_App> at(WidgetTester tester, String route, {required bool linked, String? phone, bool? verified}) async {
+    Future<_App> at(
+      WidgetTester tester,
+      String route, {
+      required bool linked,
+      String? phone,
+      bool? verified,
+      bool readable = true,
+    }) async {
       final t = _App(tester);
+      if (!readable) t.b.handlers[P.profileTelegram] = (_) => _failed;
       if (linked) t.notices = telegramNoticesJson();
       t.b.handlers[P.profile] = (_) =>
           JsonReply(200, profileJson(email: 'a@test.local', phone: phone, emailVerified: verified));
@@ -861,6 +956,87 @@ void main() {
       await t.press('phone.submit');
       await t.sendCode();
       expect(t.app.container.read(telegramLinkProvider).linked, isFalse);
+    });
+
+    testWidgets('a reading begun before the change does not bring the link back', (tester) async {
+      final t = await at(tester, AtlasRoutes.profilePhone, linked: true, phone: '+998901234567');
+      final before = t.answer();
+      final gate = Gate();
+      var reads = 0;
+      t.b.handlers[P.profileTelegram] = (_) async {
+        if (reads++ > 0) return t.answer();
+        await gate.future;
+        return before;
+      };
+      unawaited(t.app.container.read(telegramLinkProvider.notifier).refresh());
+      t.b.handlers[P.phoneLinkCode] = (_) => JsonReply(200, phoneCodeJson());
+      t.b.handlers[P.phoneLinkVerify] = (_) {
+        t.notices = null;
+        return JsonReply(200, {'phone': '+998935550011'});
+      };
+      await tester.enterText(_key('phone.number'), '93 555 00 11');
+      await t.press('phone.submit');
+      await t.sendCode();
+      expect(t.app.container.read(telegramLinkProvider).linked, isFalse);
+      gate.open();
+      await t.settle();
+      expect(reads, 2);
+      expect(t.app.container.read(telegramLinkProvider).linked, isFalse);
+    });
+
+    testWidgets('linked on another phone since: read again on opening, and said', (tester) async {
+      final t = await at(tester, AtlasRoutes.profile, linked: false, phone: '+998901234567');
+      expect(t.app.container.read(telegramLinkProvider).link, isNotNull);
+      t.notices = telegramNoticesJson();
+      t.app.router.push(AtlasRoutes.profilePhone).ignore();
+      await t.settle();
+      expect(
+        find.text('Yangi raqam ulansa, hozir ulangan Telegram uziladi. Keyin uni qayta ulashingiz mumkin.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('not known whether one is linked: said that it may be unlinked', (tester) async {
+      final t = await at(tester, AtlasRoutes.profilePhone, linked: true, phone: '+998901234567', readable: false);
+      const hedged =
+          'Hisobingizga Telegram ulangan bo‘lsa, yangi raqam ulanganda u uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.';
+      expect(find.text(hedged), findsOneWidget);
+      t.app.router.pushReplacement(AtlasRoutes.profileEmailConfirm).ignore();
+      await t.settle();
+      // Confirmed already: it changes nothing here.
+      expect(_key('email.takesPhone'), findsNothing);
+    });
+
+    for (final (phone, text) in [
+      ('+998901234567', 'telefon raqami hisobdan olib tashlanadi, ulangan Telegram ham uzilishi mumkin'),
+      (null, 'ulangan Telegram uzilishi mumkin'),
+    ]) {
+      testWidgets('confirming the address (number: ${phone != null}), Telegram not known: hedged', (tester) async {
+        await at(tester, AtlasRoutes.profileEmailConfirm, linked: true, phone: phone, verified: false, readable: false);
+        expect(find.textContaining(text), findsOneWidget);
+      });
+    }
+
+    testWidgets('another address in place of one never confirmed: Telegram may go, the number stays', (tester) async {
+      await at(tester, AtlasRoutes.profileEmailConfirm, linked: true, phone: '+998901234567', verified: false);
+      await tester.enterText(find.byType(EditableText), 'boshqa@test.local');
+      await tester.pump();
+      expect(
+        find.text(
+          'Xavfsizlik uchun email tasdiqlanganda ulangan Telegram uzilishi mumkin. Keyin uni qayta ulashingiz mumkin.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(EditableText), 'a@test.local');
+      await tester.pump();
+      expect(find.textContaining('telefon raqami va Telegram'), findsOneWidget);
+    });
+
+    testWidgets('another address, no Telegram linked: nothing said', (tester) async {
+      await at(tester, AtlasRoutes.profileEmailConfirm, linked: false, phone: '+998901234567', verified: false);
+      await tester.enterText(find.byType(EditableText), 'boshqa@test.local');
+      await tester.pump();
+      expect(_key('email.takesPhone'), findsNothing);
     });
 
     testWidgets('nothing linked: nothing said', (tester) async {
