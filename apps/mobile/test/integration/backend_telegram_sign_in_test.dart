@@ -146,12 +146,12 @@ Future<(Device, TelegramAttempt)> _started() async {
   return (d, attempt);
 }
 
-/// An account with a proven number, made by e-mail.
-Future<(String id, String phone)> _accountWithNumber() async {
+/// An account with a number, [proven] by SMS or not, made by e-mail.
+Future<(String id, String phone)> _accountWithNumber({bool proven = true}) async {
   final d = await registered();
   final phone = _freshPhone();
   final id = d.stored!.user.id;
-  await inTestDatabase('UPDATE "User" SET "phone" = \'$phone\', "phoneProven" = true WHERE "id" = \'$id\'');
+  await inTestDatabase('UPDATE "User" SET "phone" = \'$phone\', "phoneProven" = $proven WHERE "id" = \'$id\'');
   return (id, phone);
 }
 
@@ -190,10 +190,14 @@ void main() {
         final (d, attempt) = await _started();
         await _smsSignIn(d, on: true);
         final code = await _Person().codeFor(attempt, phone: phone);
-        await expectLater(
-          d.session.signInWithTelegram(attemptId: attempt.id, secret: attempt.secret, code: code),
-          _refused(ApiErrorCode.telegramProofRequired),
-        );
+        // Asked again after a lost answer, whatever is typed: the same, more
+        // often than a code has tries.
+        for (final typed in [code, code, for (var i = 0; i < 6; i++) _not(code)]) {
+          await expectLater(
+            d.session.signInWithTelegram(attemptId: attempt.id, secret: attempt.secret, code: typed),
+            _refused(ApiErrorCode.telegramProofRequired),
+          );
+        }
         final sent = await TelegramSignInRepository(d.client).requestSmsCode(attempt);
         expect(sent.contact, phone);
         expect(sent.resendAfter, const Duration(seconds: 60));
@@ -203,13 +207,38 @@ void main() {
         await expectLater(prove(_not(sms)), _refused(ApiErrorCode.phoneCodeInvalid));
         await prove(sms);
         expect(d.stored!.user.id, id);
+        expect((await LegalRepository(d.client).standing()).consentRequired, isFalse);
       },
       skip: _smsSkip,
       timeout: const Timeout(Duration(minutes: 3)),
     );
 
     test(
-      'the same while SMS is off: TELEGRAM_NOT_LINKED',
+      'a number nobody proved by SMS before: its account asks for the consent step again',
+      () async {
+        final (id, phone) = await _accountWithNumber(proven: false);
+        final (d, attempt) = await _started();
+        await _smsSignIn(d, on: true);
+        final code = await _Person().codeFor(attempt, phone: phone);
+        await expectLater(
+          d.session.signInWithTelegram(attemptId: attempt.id, secret: attempt.secret, code: code),
+          _refused(ApiErrorCode.telegramProofRequired),
+        );
+        await TelegramSignInRepository(d.client).requestSmsCode(attempt);
+        await d.session.signInWithTelegramSms(
+          attemptId: attempt.id,
+          secret: attempt.secret,
+          code: await _smsCode(phone),
+        );
+        expect(d.stored!.user.id, id);
+        expect((await LegalRepository(d.client).standing()).consentRequired, isTrue);
+      },
+      skip: _smsSkip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test(
+      'a number with an account while SMS is off: TELEGRAM_NOT_LINKED, no proof offered',
       () async {
         final (_, phone) = await _accountWithNumber();
         final (d, attempt) = await _started();

@@ -465,6 +465,31 @@ void main() {
       expect(_attempt(app), isNull);
     });
 
+    testWidgets('the refusal lost on its way: the same code sent again leads to the SMS step', (tester) async {
+      final app = await _onCode(tester);
+      await _submit(app, '123456', TransportFailure(DioExceptionType.receiveTimeout));
+      expect(find.text(_proofLine), findsNothing);
+      await _submit(app, '123456', JsonReply(409, errorBody('TELEGRAM_PROOF_REQUIRED')));
+      expect(find.text(_proofLine), findsOneWidget);
+      expect(_attemptJson(app)['step'], 'proof');
+      await _askSms(app);
+      await _submit(app, '654321', JsonReply(200, pairJson(1)), path: P.telegramSmsVerify);
+      expect(app.path, AtlasRoutes.home);
+    });
+
+    testWidgets('the number proven by SMS for the first time (200): "Yana bir qadam" again', (tester) async {
+      final app = SignInApp(tester);
+      app.h.backend.script(P.me, [JsonReply(200, meJson(consentRequired: true, ageStatus: 'missing'))]);
+      await app.start(telegramOn: true, consentRequired: null);
+      await _press(app);
+      await _submit(app, '123456', JsonReply(409, errorBody('TELEGRAM_PROOF_REQUIRED')));
+      await _askSms(app);
+      await _submit(app, '654321', JsonReply(200, pairJson(1)), path: P.telegramSmsVerify);
+      expect(app.path, AtlasRoutes.consent);
+      expect(_key('consent.birthDate'), findsOneWidget);
+      expect(_attempt(app), isNull);
+    });
+
     testWidgets('a wrong SMS code, then a new one once the countdown ends', (tester) async {
       final app = await _onProof(tester);
       await _askSms(app);
@@ -521,6 +546,7 @@ void main() {
       expect(find.text(_proofLine), findsOneWidget);
       await _askSms(app, reply: JsonReply(503, errorBody('SESSION_BUSY')));
       expect(find.byKey(const Key('telegram.smsCode')), findsOneWidget, reason: 'nothing was sent');
+      expect(find.text('Server band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.'), findsOneWidget);
       expect(find.byType(CodeBoxes), findsNothing);
       expect(_attempt(app), isNotNull);
       await _askSms(app);
