@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_policy/app_policy.dart';
 import '../../../core/app_policy/providers.dart';
-import '../../../core/legal/ai_consents.dart';
 import '../../../core/legal/legal_version.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
@@ -97,18 +96,11 @@ enum RegisterSubmit {
 /// What the form held when it was sent: registration sends it again with
 /// the code. Kept here, never in the state the screens read.
 class _Form {
-  const _Form({
-    required this.email,
-    required this.password,
-    required this.birthDate,
-    required this.legalVersion,
-    required this.consents,
-  });
+  const _Form({required this.email, required this.password, required this.birthDate, required this.legalVersion});
   final String email;
   final String password;
   final DateTime birthDate;
   final String legalVersion;
-  final Set<ConsentPurpose> consents;
 }
 
 class RegisterController extends Notifier<RegisterState> {
@@ -132,8 +124,7 @@ class RegisterController extends Notifier<RegisterState> {
   /// server refuses it; nothing is sent).
   bool _tooYoung(DateTime birthDate) => !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()));
 
-  /// Registers with the version of the documents behind the screen's links
-  /// and the optional AI [consents] ticked, unless [birthDate] is of someone
+  /// Registers with the version of the documents behind the screen's links, unless [birthDate] is of someone
   /// under 18: that date is asked about once ([RegisterSubmit.confirmAge]),
   /// and confirmed ([ageConfirmed]) it starts the phone's pause. While the owner's e-mail
   /// code is on (`features.emailVerification`), a code is asked for
@@ -148,7 +139,6 @@ class RegisterController extends Notifier<RegisterState> {
     required String password,
     required DateTime birthDate,
     bool ageConfirmed = false,
-    Set<ConsentPurpose> consents = const {},
     VoidCallback? onGoingAhead,
   }) async {
     if (_submitting || _codeOpen) return RegisterSubmit.notSent;
@@ -162,13 +152,7 @@ class RegisterController extends Notifier<RegisterState> {
         await pause.begin();
         return RegisterSubmit.tooYoung;
       }
-      final outcome = await _submit(
-        email: email,
-        password: password,
-        birthDate: birthDate,
-        consents: consents,
-        onGoingAhead: onGoingAhead,
-      );
+      final outcome = await _submit(email: email, password: password, birthDate: birthDate, onGoingAhead: onGoingAhead);
       if (outcome == RegisterSubmit.codeSent) _codeOpen = true;
       return outcome;
     } finally {
@@ -180,7 +164,6 @@ class RegisterController extends Notifier<RegisterState> {
     required String email,
     required String password,
     required DateTime birthDate,
-    required Set<ConsentPurpose> consents,
     VoidCallback? onGoingAhead,
   }) async {
     onGoingAhead?.call();
@@ -200,7 +183,6 @@ class RegisterController extends Notifier<RegisterState> {
       password: password,
       birthDate: birthDate,
       legalVersion: legalVersion,
-      consents: consents,
     );
     if (ref.read(featureSwitchesProvider).emailVerification) {
       // Null: the switch turned out to be off; registration goes ahead without.
@@ -264,8 +246,6 @@ class RegisterController extends Notifier<RegisterState> {
             password: form.password,
             acceptedLegalVersion: form.legalVersion,
             birthDate: form.birthDate,
-            aiProcessingConsent: form.consents.contains(ConsentPurpose.aiProcessing),
-            crossBorderConsent: form.consents.contains(ConsentPurpose.crossBorder),
             emailCode: code,
           );
       _settleCodeStep();

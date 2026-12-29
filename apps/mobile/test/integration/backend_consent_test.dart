@@ -127,10 +127,10 @@ void main() {
       await expectLater(legal.accept(version: version, birthDate: DateTime(now.year - 17)), onBirthDate);
       expect((await legal.standing()).consentRequired, isTrue);
 
-      await legal.accept(version: version, birthDate: DateTime(1998, 3, 15), consents: {ConsentPurpose.aiProcessing});
+      await legal.accept(version: version, birthDate: DateTime(1998, 3, 15));
       final free = await legal.standing();
       expect((free.consentRequired, free.age), (false, AgeStatus.ok));
-      expect((await legal.consents()).missing, [ConsentPurpose.crossBorder]);
+      expect((await legal.consents()).missing, ConsentPurpose.values);
     },
     skip: _base == null || _psql == null ? 'set ATLAS_IT_BASE_URL and ATLAS_IT_PSQL to run' : null,
   );

@@ -2034,7 +2034,6 @@
   "consentUnderAgeSubtitle": "Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.",
   "aiConsentProcessing": "Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.",
   "aiConsentCrossBorder": "Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.",
-  "aiConsentOptional": "Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.",
   "aiConsentSheetTitle": "Sun’iy intellekt uchun rozilik",
   "aiConsentSheetBody": "Kiyim qo‘shish va stilist sun’iy intellekt yordamida ishlaydi. Buning uchun roziligingiz kerak.",
   "aiConsentAgree": "Roziman",

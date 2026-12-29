@@ -96,21 +96,17 @@ class LegalRepository {
   }
 
   /// POST /api/v1/legal/consent: the user, 18 or older, accepts [version]
-  /// (the current texts). [birthDate] for an account that has none;
-  /// [consents] the optional AI consents ticked with it.
-  Future<void> accept({required String version, DateTime? birthDate, Set<ConsentPurpose> consents = const {}}) =>
-      _client.callVoid(
-        (api) => api.getLegalApi().acceptLegalDocuments(
-          legalConsentRequest: LegalConsentRequest(
-            (b) => b
-              ..acceptedLegalVersion = version
-              ..ageConfirmed = true
-              ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
-              ..aiProcessingConsent = consents.contains(ConsentPurpose.aiProcessing)
-              ..crossBorderConsent = consents.contains(ConsentPurpose.crossBorder),
-          ),
-        ),
-      );
+  /// (the current texts). [birthDate] for an account that has none.
+  Future<void> accept({required String version, DateTime? birthDate}) => _client.callVoid(
+    (api) => api.getLegalApi().acceptLegalDocuments(
+      legalConsentRequest: LegalConsentRequest(
+        (b) => b
+          ..acceptedLegalVersion = version
+          ..ageConfirmed = true
+          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day),
+      ),
+    ),
+  );
 
   /// GET /api/v1/consents.
   Future<AiConsents> consents() async => _consentsOf(await _client.call((api) => api.getLegalApi().listConsents()));

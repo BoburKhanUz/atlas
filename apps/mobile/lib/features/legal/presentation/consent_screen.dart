@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/legal/ai_consent_boxes.dart';
-import '../../../core/legal/ai_consents.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/consent_gate.dart';
 import '../../../core/legal/providers.dart';
@@ -114,24 +110,10 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePaus
   final _consent = GlobalKey<FormFieldState<bool>>();
   final _underAgeKey = GlobalKey();
   final _birthDateKey = GlobalKey();
-  final _aiConsents = AiConsentBoxes.keys();
   DateTime? _birthDate;
 
   /// "Qabul qilaman" was tapped without a birth date: the field asks for it.
   bool _birthDateAsked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // New texts end the AI consents given to the old ones: what is offered
-    // here follows the server's word now, not what was read before.
-    // After this build: the screen below may still be listening to it.
-    unawaited(
-      Future.microtask(() {
-        if (mounted) ref.invalidate(aiConsentsProvider);
-      }),
-    );
-  }
 
   Future<void> _accept({bool ageConfirmed = false}) async {
     if (ref.read(consentControllerProvider).busy) return;
@@ -140,13 +122,13 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePaus
     setState(() => _birthDateAsked = incomplete);
     final valid = _form.currentState?.validate() ?? false;
     if (!valid || incomplete) {
-      // The first of what is missing: the date stands above the boxes.
+      // The first of what is missing: the date stands above the box.
       await _show(incomplete ? _birthDateKey : _consent);
       return;
     }
     final outcome = await ref
         .read(consentControllerProvider.notifier)
-        .accept(birthDate: birthDate, ageConfirmed: ageConfirmed, consents: AiConsentBoxes.ticked(_aiConsents));
+        .accept(birthDate: birthDate, ageConfirmed: ageConfirmed);
     if (!mounted || birthDate == null) return;
     switch (outcome) {
       case ConsentOutcome.done:
@@ -175,12 +157,9 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePaus
     final missing = widget.birthDateMissing;
     // Under 18 was confirmed on this phone within a day: no other date is taken.
     final paused = missing && (ref.watch(agePauseProvider).value ?? false);
-    // A consent still in force is not asked for again; not known: both are.
-    final purposes = ref.watch(aiConsentsProvider).consents?.missing ?? ConsentPurpose.values;
-    // The texts changed again after the boxes were ticked: the new ones are accepted again.
+    // The texts changed again after the box was ticked: the new ones are accepted again.
     ref.listen(consentControllerProvider.select((s) => s.consentResets), (_, _) {
       _consent.currentState?.didChange(false);
-      AiConsentBoxes.untick(_aiConsents);
     });
     // Loaded with the screen, so the links open at once and accepting has the version.
     ref.watch(legalDocumentsProvider);
@@ -228,13 +207,6 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePaus
                   enabled: !busy && !paused,
                 ),
               ),
-              if (purposes.isNotEmpty)
-                AiConsentBoxes(
-                  keyPrefix: 'consent',
-                  fields: _aiConsents,
-                  purposes: purposes,
-                  enabled: !busy && !paused,
-                ),
             ],
           ),
         ),

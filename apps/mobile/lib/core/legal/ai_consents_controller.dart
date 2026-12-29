@@ -37,6 +37,12 @@ class AiConsentsController extends Notifier<AiConsentsState> {
   /// no longer the latest word is dropped.
   int _version = 0;
 
+  /// The read under way, null when none is.
+  Future<void>? _reading;
+
+  /// The consents are being asked for: a second tap meanwhile asks nothing.
+  bool asking = false;
+
   @override
   AiConsentsState build() {
     final user = ref.watch(authStateProvider.select((s) => s.user?.id));
@@ -49,7 +55,32 @@ class AiConsentsController extends Notifier<AiConsentsState> {
     return const AiConsentsState();
   }
 
-  Future<void> refresh() async {
+  /// Ends when the consents are known, or could not be read: whether to ask
+  /// is known after it. A first read that failed before is tried again. Not
+  /// waited for longer than [readPatience] (a slow network).
+  Future<void> firstRead() async {
+    if (state.consents == null) await _firstAnswer().timeout(readPatience, onTimeout: () {});
+  }
+
+  Future<void> _firstAnswer() async {
+    await (_reading ?? refresh());
+    // A newer read took this one's place: its answer is the one that counts.
+    while (ref.mounted && state.consents == null && _reading != null) {
+      await _reading;
+    }
+  }
+
+  static const readPatience = Duration(seconds: 3);
+
+  Future<void> refresh() {
+    late final Future<void> read;
+    read = _read().whenComplete(() {
+      if (identical(_reading, read)) _reading = null;
+    });
+    return _reading = read;
+  }
+
+  Future<void> _read() async {
     if (!ref.mounted || state.changing) return;
     final version = ++_version;
     try {

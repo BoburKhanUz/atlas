@@ -84,10 +84,6 @@ class LegalApp {
     await tap(find.byKey(const Key('birthDate.done')));
   }
 
-  /// Ticks one of the optional AI consents ('aiProcessing', 'crossBorder').
-  Future<void> tickAi(String name) =>
-      tap(find.descendant(of: find.byKey(Key('register.$name')), matching: find.byType(Checkbox)));
-
   /// Ticks (or unticks) the consent box itself; its sentence holds the links.
   Future<void> tickConsent() =>
       tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
@@ -97,18 +93,15 @@ class LegalApp {
 
 void main() {
   group('registration consent', () {
-    testWidgets('one required box, two optional ones; the request carries the version, the date and the age', (
-      tester,
-    ) async {
+    testWidgets('one box; the request carries the version, the date and the age, and no AI consent', (tester) async {
       final app = LegalApp(tester);
       app.h.backend.script(P.legal, [JsonReply(200, legalJson(version: 'v-test'))]);
       app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
-      expect(find.byType(Checkbox), findsNWidgets(3));
-      for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
-        expect(box.value, isFalse, reason: 'nothing is agreed to in advance');
-      }
+      final box = find.byType(Checkbox);
+      expect(box, findsOneWidget, reason: 'the AI consents are asked for before the first AI function');
+      expect(tester.widget<Checkbox>(box).value, isFalse, reason: 'nothing is agreed to in advance');
 
       await app.tap(find.byKey(const Key('register.submit')));
       expect(find.text(_consentRequired), findsOneWidget);
@@ -117,7 +110,6 @@ void main() {
       await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.h.backend.calls(P.register), 1);
-      // The two AI consents were left alone: the account is made without them.
       expect(app.registerBody(0), {
         'email': 'new@test.local',
         'password': 'long-enough-pw1',
@@ -125,28 +117,10 @@ void main() {
         'acceptedLegalVersion': 'v-test',
         'birthDate': '1998-03-15',
         'ageConfirmed': true,
-        'aiProcessingConsent': false,
-        'crossBorderConsent': false,
         'language': 'uz',
       });
       expect(app.h.session.state, isA<Authenticated>());
       expect(app.location, AtlasRoutes.home);
-    });
-
-    testWidgets('each AI consent is its own: only the one ticked is sent as given', (tester) async {
-      for (final ticked in ['aiProcessing', 'crossBorder']) {
-        final app = LegalApp(tester);
-        app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-        await app.start(AtlasRoutes.register);
-        await app.fillRegister();
-        await app.tickConsent();
-        await app.tickAi(ticked);
-        await app.tap(find.byKey(const Key('register.submit')));
-        final body = app.registerBody(0);
-        expect(body['aiProcessingConsent'], ticked == 'aiProcessing');
-        expect(body['crossBorderConsent'], ticked == 'crossBorder');
-        await tester.pumpWidget(const SizedBox());
-      }
     });
 
     testWidgets('the documents open from the form; back keeps what was typed and the loaded documents', (tester) async {
@@ -204,7 +178,6 @@ void main() {
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
       await app.tickConsent();
-      await app.tickAi('aiProcessing');
       await app.tap(find.byKey(const Key('register.submit')));
 
       expect(find.text(_outdated), findsOneWidget);
@@ -218,7 +191,6 @@ void main() {
       await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.registerBody(1), containsPair('acceptedLegalVersion', 'v2'));
-      expect(app.registerBody(1), containsPair('aiProcessingConsent', false), reason: 'given to the old texts only');
       expect(app.h.session.state, isA<Authenticated>());
     });
 

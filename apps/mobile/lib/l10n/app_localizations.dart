@@ -6177,12 +6177,6 @@ abstract class AppLocalizations {
   /// **'Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.'**
   String get aiConsentCrossBorder;
 
-  /// No description provided for @aiConsentOptional.
-  ///
-  /// In uz, this message translates to:
-  /// **'Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.'**
-  String get aiConsentOptional;
-
   /// No description provided for @aiConsentSheetTitle.
   ///
   /// In uz, this message translates to:

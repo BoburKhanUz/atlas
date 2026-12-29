@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:atlas_mobile/core/legal/ai_consents.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
@@ -21,8 +20,7 @@ class _BrokenAccept extends LegalRepository {
   _BrokenAccept(super.client);
 
   @override
-  Future<void> accept({required String version, DateTime? birthDate, Set<ConsentPurpose> consents = const {}}) async =>
-      throw StateError('a bug');
+  Future<void> accept({required String version, DateTime? birthDate}) async => throw StateError('a bug');
 }
 
 const _legalChanged = 'Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.';
@@ -81,8 +79,6 @@ void main() {
     expect(jsonDecode(a.h.backend.to(P.legalConsent).single.bodyText), {
       'acceptedLegalVersion': '2026-10-17-draft',
       'ageConfirmed': true,
-      'aiProcessingConsent': false,
-      'crossBorderConsent': false,
     });
     expect(a.gate, ConsentStatus.notRequired);
     expect(a.state.busy, isFalse);
@@ -237,7 +233,7 @@ void main() {
   group('an account without a birth date', () {
     final clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4));
 
-    test('the date and the AI consents ticked go with the acceptance; the consents are read again', () async {
+    test('the date goes with the acceptance; the AI consents are read again', () async {
       final a = _Consent(extra: [clock]);
       await a.open();
       a.c.listen(aiConsentsProvider, (_, _) {});
@@ -246,14 +242,12 @@ void main() {
       a.h.backend.script(P.legalConsent, [
         JsonReply(200, {'ok': true}),
       ]);
-      final outcome = await a.ctl.accept(birthDate: DateTime(2008, 12, 3), consents: {ConsentPurpose.crossBorder});
+      final outcome = await a.ctl.accept(birthDate: DateTime(2008, 12, 3));
       expect(outcome, ConsentOutcome.done);
       expect(jsonDecode(a.h.backend.to(P.legalConsent).single.bodyText), {
         'acceptedLegalVersion': '2026-10-17-draft',
         'birthDate': '2008-12-03',
         'ageConfirmed': true,
-        'aiProcessingConsent': false,
-        'crossBorderConsent': true,
       });
       await pumpEventQueue();
       expect(a.h.backend.calls(P.consents), reads + 1);

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/legal/ai_consents.dart';
 import '../../../core/legal/legal_version.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/logging/app_log.dart';
@@ -42,19 +41,15 @@ enum ConsentOutcome {
 
 /// Accepts the current privacy policy and terms of use
 /// (POST /api/v1/legal/consent) with the version of the texts behind the
-/// screen's links, the birth date of an account that has none and the
-/// optional AI consents, then lets the user into the app.
+/// screen's links and the birth date of an account that has none, then lets
+/// the user into the app.
 class ConsentController extends Notifier<ConsentState> {
   @override
   ConsentState build() => const ConsentState();
 
   /// Ignored while an attempt runs (double tap). A failure of any kind
   /// becomes [ConsentState.error].
-  Future<ConsentOutcome> accept({
-    DateTime? birthDate,
-    bool ageConfirmed = false,
-    Set<ConsentPurpose> consents = const {},
-  }) async {
+  Future<ConsentOutcome> accept({DateTime? birthDate, bool ageConfirmed = false}) async {
     if (state.busy) return ConsentOutcome.done;
     state = ConsentState(busy: true, consentResets: state.consentResets);
     if (birthDate != null) {
@@ -69,9 +64,10 @@ class ConsentController extends Notifier<ConsentState> {
     // was, even if the screen closed meanwhile.
     final legalRepository = ref.read(legalRepositoryProvider);
     try {
-      await legalRepository.accept(version: await currentLegalVersion(ref), birthDate: birthDate, consents: consents);
+      await legalRepository.accept(version: await currentLegalVersion(ref), birthDate: birthDate);
       if (!ref.mounted) return ConsentOutcome.done;
-      // The consents given with it are read again by the screens that need them.
+      // New texts end the AI consents given to the old ones: the screens that
+      // need them read them again and ask before the next AI function.
       ref.invalidate(aiConsentsProvider);
       ref.read(consentGateProvider).markAccepted();
       if (ref.mounted) state = ConsentState(consentResets: state.consentResets);

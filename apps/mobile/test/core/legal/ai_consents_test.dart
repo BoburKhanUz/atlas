@@ -53,6 +53,20 @@ void main() {
     expect(s.knownMissing, isFalse);
   });
 
+  test('the first answer is waited for, also when a newer read took the first one\u2019s place', () async {
+    final h = SessionHarness(stored: livePair(1));
+    h.backend.script(P.consents, [JsonReply(200, consentsJson()), JsonReply(200, consentsJson(abroad: false))]);
+    final c = ProviderContainer(overrides: appOverrides(h));
+    addTearDown(c.dispose);
+    await h.session.restore();
+    c.listen(aiConsentsProvider, (_, _) {});
+    final n = c.read(aiConsentsProvider.notifier);
+    final first = n.firstRead();
+    unawaited(n.refresh());
+    await first;
+    expect(c.read(aiConsentsProvider).consents, isNotNull);
+  });
+
   test('a purpose the server leaves out counts as not given', () async {
     final (_, c) = await open([
       JsonReply(200, {'consents': <Object>[]}),

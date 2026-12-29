@@ -3304,10 +3304,6 @@ class AppLocalizationsUz extends AppLocalizations {
       'Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.';
 
   @override
-  String get aiConsentOptional =>
-      'Bu ikki rozilik ixtiyoriy. Ularsiz ham hisob ochiladi, lekin kiyim qo‘shish va stilist ishlamaydi. Istalgan payt Profil → Roziliklar bo‘limida o‘zgartirasiz.';
-
-  @override
   String get aiConsentSheetTitle => 'Sun’iy intellekt uchun rozilik';
 
   @override

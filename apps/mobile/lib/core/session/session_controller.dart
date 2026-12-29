@@ -256,7 +256,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// the legal documents the user agreed to (GET /api/v1/legal), with the
   /// same box saying they are 18 or older (`ageConfirmed`, always true: the
   /// form cannot be sent without it); [birthDate] the calendar date;
-  /// [aiProcessingConsent] and [crossBorderConsent] the optional AI consents; [emailCode] the six digits e-mailed to [email]
+  /// [emailCode] the six digits e-mailed to [email]
   /// while the owner's e-mail code is on (B9; the server ignores it while
   /// off).
   Future<void> register({
@@ -265,8 +265,6 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     String? name,
     required String acceptedLegalVersion,
     required DateTime birthDate,
-    bool aiProcessingConsent = false,
-    bool crossBorderConsent = false,
     String? emailCode,
   }) => _signIn(
     () => _auth.register(
@@ -279,8 +277,6 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..deviceName = deviceName
           ..acceptedLegalVersion = acceptedLegalVersion
           ..ageConfirmed = true
-          ..aiProcessingConsent = aiProcessingConsent
-          ..crossBorderConsent = crossBorderConsent
           ..birthDate = Date(birthDate.year, birthDate.month, birthDate.day)
           ..emailCode = emailCode
           ..language = _languageWire,

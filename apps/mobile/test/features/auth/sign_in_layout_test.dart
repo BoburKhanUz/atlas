@@ -154,7 +154,7 @@ void main() {
   });
 
   testWidgets('registration (design/m8-register-short.jpg): the logo row and the rack, labelled fields with no card '
-      'and no name, one required consent box and two optional ones, "Davom etish", back to sign-in', (tester) async {
+      'and no name, one consent box, "Davom etish", back to sign-in', (tester) async {
     await pumpSignedOut(tester);
     await openRegister(tester);
     final screen = find.byType(RegisterScreen);
@@ -205,7 +205,7 @@ void main() {
     expect(find.byKey(const Key('password.rule.length')), findsOneWidget);
     final consentBox = find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox));
     expect(consentBox, findsOneWidget);
-    expect(find.byType(Checkbox), findsNWidgets(3), reason: 'the two AI consents are asked for on their own');
+    expect(find.byType(Checkbox), findsOneWidget, reason: 'the AI consents are asked for before the first AI function');
     // The box beside the sentence's first line, not halfway down it.
     final sentence = find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(RichText));
     expect(tester.getCenter(consentBox).dy, lessThan(tester.getTopLeft(sentence.first).dy + 30));

@@ -114,12 +114,7 @@ void main() {
     await tickConsent(tester);
     await tap(tester, find.byKey(const Key('consent.accept')));
     final sent = h.backend.to(P.legalConsent).single;
-    expect(jsonDecode(sent.bodyText), {
-      'acceptedLegalVersion': '2026-10-17-draft',
-      'ageConfirmed': true,
-      'aiProcessingConsent': false,
-      'crossBorderConsent': false,
-    });
+    expect(jsonDecode(sent.bodyText), {'acceptedLegalVersion': '2026-10-17-draft', 'ageConfirmed': true});
     expect(sent.header('Authorization'), isNotNull);
     expect(path(c), AtlasRoutes.home);
     expect(c.read(consentGateProvider).status, ConsentStatus.notRequired);
@@ -264,7 +259,7 @@ void main() {
     expect(h.backend.calls(P.legalConsent), 0);
   });
 
-  testWidgets('new texts ended the AI consents too: they are offered again, whatever the app read before', (
+  testWidgets('new texts ended the AI consents too: accepted, the next AI function asks for them again', (
     tester,
   ) async {
     final (h, c) = await pumpSignedIn(tester, consentRequired: false, consents: consentsJson());
@@ -279,8 +274,19 @@ void main() {
     h.backend.script(P.conversations, [JsonReply(403, errorBody('CONSENT_REQUIRED'))]);
     await tap(tester, find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Stilist')));
     expect(path(c), AtlasRoutes.consent);
-    expect(find.byKey(const Key('consent.aiProcessing')), findsOneWidget);
-    expect(find.byKey(const Key('consent.crossBorder')), findsOneWidget);
+    expect(find.byType(Checkbox), findsOneWidget);
+
+    h.backend.script(P.legalConsent, [
+      JsonReply(200, {'ok': true}),
+    ]);
+    await tickConsent(tester);
+    await tap(tester, find.byKey(const Key('consent.accept')));
+    expect(path(c), isNot(AtlasRoutes.consent));
+    unawaited(c.read(routerProvider).push(AtlasRoutes.wardrobeAdd));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tap(tester, find.byKey(const Key('add.gallery')));
+    expect(find.byKey(const Key('aiConsent.sheet')), findsOneWidget);
   });
 
   testWidgets('refused for a birth date the app did not know was missing: the date is asked for', (tester) async {
@@ -305,44 +311,39 @@ void main() {
     expect(find.byKey(const Key('consent.birthDate')), findsOneWidget);
   });
 
-  testWidgets('no birth date in the account: it is asked for and sent with the acceptance and the consents', (
-    tester,
-  ) async {
-    final (h, c) = await pumpSignedIn(
-      tester,
-      consentRequired: true,
-      ageStatus: 'missing',
-      consents: consentsJson(ai: false, abroad: false),
-    );
-    expect(path(c), AtlasRoutes.consent);
-    expect(find.text('Yana bir qadam'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNWidgets(3));
+  testWidgets(
+    'no birth date in the account: it is asked for and sent with the acceptance; no AI consent is asked for here',
+    (tester) async {
+      final (h, c) = await pumpSignedIn(
+        tester,
+        consentRequired: true,
+        ageStatus: 'missing',
+        consents: consentsJson(ai: false, abroad: false),
+      );
+      expect(path(c), AtlasRoutes.consent);
+      expect(find.text('Yana bir qadam'), findsOneWidget);
+      expect(find.byType(Checkbox), findsOneWidget);
 
-    await tickConsent(tester);
-    await tap(tester, find.byKey(const Key('consent.accept')));
-    expect(find.text('Tug‘ilgan sanangizni kiriting.'), findsOneWidget);
-    expect(h.backend.calls(P.legalConsent), 0);
+      await tickConsent(tester);
+      await tap(tester, find.byKey(const Key('consent.accept')));
+      expect(find.text('Tug‘ilgan sanangizni kiriting.'), findsOneWidget);
+      expect(h.backend.calls(P.legalConsent), 0);
 
-    await tap(tester, find.byKey(const Key('consent.birthDate')));
-    await turnTo15March1998(tester);
-    await tap(tester, find.byKey(const Key('birthDate.done')));
-    await tap(
-      tester,
-      find.descendant(of: find.byKey(const Key('consent.aiProcessing')), matching: find.byType(Checkbox)),
-    );
-    h.backend.script(P.legalConsent, [
-      JsonReply(200, {'ok': true}),
-    ]);
-    await tap(tester, find.byKey(const Key('consent.accept')));
-    expect(jsonDecode(h.backend.to(P.legalConsent).single.bodyText), {
-      'acceptedLegalVersion': '2026-10-17-draft',
-      'birthDate': '1998-03-15',
-      'ageConfirmed': true,
-      'aiProcessingConsent': true,
-      'crossBorderConsent': false,
-    });
-    expect(path(c), AtlasRoutes.home);
-  });
+      await tap(tester, find.byKey(const Key('consent.birthDate')));
+      await turnTo15March1998(tester);
+      await tap(tester, find.byKey(const Key('birthDate.done')));
+      h.backend.script(P.legalConsent, [
+        JsonReply(200, {'ok': true}),
+      ]);
+      await tap(tester, find.byKey(const Key('consent.accept')));
+      expect(jsonDecode(h.backend.to(P.legalConsent).single.bodyText), {
+        'acceptedLegalVersion': '2026-10-17-draft',
+        'birthDate': '1998-03-15',
+        'ageConfirmed': true,
+      });
+      expect(path(c), AtlasRoutes.home);
+    },
+  );
 
   testWidgets('under 18 on the consent step: nothing sent; signing out and deleting still work', (tester) async {
     final (h, _) = await pumpSignedIn(tester, consentRequired: true, ageStatus: 'missing');
@@ -393,7 +394,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      // The longest form: the birth date and all three boxes.
+      // The longest form: the birth date and the box.
       await pumpSignedIn(
         tester,
         consentRequired: true,
@@ -415,8 +416,6 @@ void main() {
       for (final key in [
         'consent.birthDate',
         'consent.accepted',
-        'consent.aiProcessing',
-        'consent.crossBorder',
         'consent.accept',
         'consent.signOut',
         'consent.delete',

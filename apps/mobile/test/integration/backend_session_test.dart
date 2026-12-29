@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart' show MeResponse;
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/legal/ai_consents.dart';
 import 'package:atlas_mobile/core/legal/legal_document_kind.dart';
 import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
@@ -98,18 +99,22 @@ class Device {
 
   /// Registers with consent to the backend's current legal documents, read
   /// through the app's own repository (as the register screen does), and
-  /// with both optional AI consents unless [aiConsents] is false.
+  /// then gives both AI consents (as the sheet before the first AI function
+  /// does) unless [aiConsents] is false.
   Future<void> register({required String email, required String password, String? name, bool aiConsents = true}) async {
-    final legal = await LegalRepository(client).get();
+    final repository = LegalRepository(client);
+    final legal = await repository.get();
     await session.register(
       email: email,
       password: password,
       name: name,
       acceptedLegalVersion: legal.version,
       birthDate: DateTime(1998, 3, 15),
-      aiProcessingConsent: aiConsents,
-      crossBorderConsent: aiConsents,
     );
+    if (!aiConsents) return;
+    for (final purpose in ConsentPurpose.values) {
+      await repository.changeConsent(purpose, acceptedLegalVersion: legal.version);
+    }
   }
 
   Future<Object> me() async {

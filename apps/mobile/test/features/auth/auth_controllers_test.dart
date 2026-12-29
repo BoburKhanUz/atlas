@@ -416,8 +416,6 @@ void main() {
         'deviceName': 'Test device',
         'acceptedLegalVersion': '2026-10-17-draft',
         'ageConfirmed': true,
-        'aiProcessingConsent': false,
-        'crossBorderConsent': false,
         'birthDate': '2000-05-06',
         'emailCode': '123456',
         // The app's language, kept with the new account (M3).
