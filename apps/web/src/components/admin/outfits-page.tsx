@@ -120,7 +120,7 @@ function Series({ o, periodName }: { o: AdminOutfitStatistics; periodName: strin
 export function OutfitsPage() {
   const t = useTranslations('admin')
   const period = usePeriod()
-  const { result, retry } = useAdminData<AdminOutfitStatistics>(`/outfits?period=${period}`)
+  const { result, retry } = useAdminData<AdminOutfitStatistics>(`/outfits?period=${period}`, { remember: true })
   return (
     <AdminPage title={t('outfits.title')} subtitle={tashkentDay(new Date())} withPeriod>
       {result.state === 'loading' && (

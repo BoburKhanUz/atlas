@@ -217,7 +217,7 @@ function ActivityCard({ d, periodName }: { d: AdminDashboard; periodName: string
 
 function HealthCard() {
   const t = useTranslations('admin.dashboard')
-  const { result, retry } = useAdminData<AdminSystemStatus>('/status')
+  const { result, retry } = useAdminData<AdminSystemStatus>('/status', { remember: true })
   return (
     <Card title={t('health')} icon={ServerCog}>
       {result.state === 'loading' && <Skeleton className="h-40" />}
@@ -256,7 +256,7 @@ const ACTOR_ICON: Record<AuditEntry['actor']['kind'], LucideIcon> = { admin: Use
 
 function RecentCard() {
   const t = useTranslations('admin.dashboard')
-  const { result, retry } = useAdminData<AdminAuditList>('/audit')
+  const { result, retry } = useAdminData<AdminAuditList>('/audit', { remember: true })
   const now = new Date()
   return (
     <Card title={t('recent')} icon={FileText}>
@@ -305,7 +305,7 @@ function RecentCard() {
 export function DashboardPage() {
   const t = useTranslations('admin')
   const period = usePeriod()
-  const { result, retry } = useAdminData<AdminDashboard>(`/dashboard?period=${period}`)
+  const { result, retry } = useAdminData<AdminDashboard>(`/dashboard?period=${period}`, { remember: true })
   const periodName = t(`shell.period.${period}`)
   return (
     <AdminPage title={t('dashboard.title')} subtitle={tashkentDay(new Date())} withPeriod>
