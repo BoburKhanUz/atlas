@@ -34,7 +34,7 @@ enum ContactCodeStep { enterContact, enterCode, done }
 /// What [ContactCodeFlow.request] did, so the first step knows whether to
 /// open the code step.
 enum CodeRequestOutcome {
-  /// The server sent the code.
+  /// The server sent the code, or the one it sent before can still be typed.
   sent,
 
   /// The code may or may not have left (`SMS_UNAVAILABLE`, or no answer in
@@ -178,6 +178,10 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   /// How long until a new code may be asked for; zero when it may be now.
   Duration resendWait() => timeLeft(state.resendAt, _now());
 
+  /// The last code asked for may still be typed: neither used up nor refused
+  /// by the server.
+  bool get _hasCode => state.step == ContactCodeStep.enterCode && !state.codeEnded;
+
   /// Sends a code to the number or the address [typed] on the first step.
   Future<CodeRequestOutcome> request(String typed) async {
     if (state.busy) return CodeRequestOutcome.refused;
@@ -189,10 +193,7 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
     // The same contact while its code still counts down (back from the code
     // step without changing it): that code is valid and a new ask would only
     // be refused, so the code step opens again.
-    if (contact == state.contact &&
-        state.step == ContactCodeStep.enterCode &&
-        !state.codeEnded &&
-        resendWait() > Duration.zero) {
+    if (contact == state.contact && _hasCode && resendWait() > Duration.zero) {
       state = state._with(note: state.note);
       return CodeRequestOutcome.sent;
     }
@@ -201,7 +202,7 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
     if (contact != state.contact) {
       state = ContactCodeState(contact: contact, codeResets: state.codeResets, busy: true);
     } else {
-      state = state._with(busy: true, step: ContactCodeStep.enterContact);
+      state = state._with(busy: true, step: _hasCode ? null : ContactCodeStep.enterContact);
     }
     return _send(contact);
   }
@@ -213,10 +214,10 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   @protected
   Future<CodeRequestOutcome> requestShared() async {
     if (state.busy) return CodeRequestOutcome.refused;
-    if (state.step == ContactCodeStep.enterCode && !state.codeEnded && resendWait() > Duration.zero) {
+    if (_hasCode && resendWait() > Duration.zero) {
       return CodeRequestOutcome.sent;
     }
-    state = state._with(busy: true, step: ContactCodeStep.enterContact, contact: state.contact ?? '');
+    state = state._with(busy: true, step: _hasCode ? null : ContactCodeStep.enterContact, contact: state.contact ?? '');
     return _send(state.contact!);
   }
 
@@ -258,6 +259,9 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
         return CodeRequestOutcome.mayArrive;
       }
       _fail(f);
+      // No new code for a while, which may be long: the one sent before is
+      // still valid, so the way to its step stays open.
+      if (_hasCode && _codeOf(f) == ApiErrorCode.rateLimited) return CodeRequestOutcome.sent;
       return CodeRequestOutcome.refused;
     }
   }

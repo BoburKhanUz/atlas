@@ -418,6 +418,25 @@ void main() {
         });
       });
 
+      test('asked again after the countdown and refused (429): the code sent before can still be typed', () async {
+        await flow().request(x.typed);
+        flow().changeContact();
+        now = now.add(const Duration(seconds: 61));
+        _ScriptedFlow.send = (_) async =>
+            throw _http(ApiErrorCode.rateLimited, status: 429, retryAfter: const Duration(seconds: 42));
+        expect(await flow().request(x.typed), isNot(CodeRequestOutcome.refused));
+        expect(state().step, ContactCodeStep.enterCode);
+        expect(state().contact, x.sent);
+        expect(state().error, 'Juda ko‘p urinish. 42 soniyadan so‘ng qayta urinib ko‘ring.');
+        expect(flow().resendWait(), const Duration(seconds: 42));
+        // An ended code cannot: the refusal stays on the first step.
+        _ScriptedFlow.check = (_, _) async => throw _http(x.channel.expiredCode);
+        await flow().verify('123456');
+        now = now.add(const Duration(seconds: 43));
+        expect(await flow().request(x.typed), CodeRequestOutcome.refused);
+        expect(state().step, ContactCodeStep.enterContact);
+      });
+
       group('a contact only the server knows', () {
         test('asked for without one; the answer names it; not asked again while it counts down', () async {
           _ScriptedFlow.send = (_) async => ContactCodeSent(contact: x.sent, resendAfter: const Duration(seconds: 60));

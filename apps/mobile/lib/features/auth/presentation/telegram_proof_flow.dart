@@ -29,8 +29,7 @@ class TelegramProofFlow extends ContactCodeFlow {
 
   /// "SMS kod olish": the code step comes next, unless it was refused.
   Future<void> ask() async {
-    await requestShared();
-    _keep();
+    if (await requestShared() != CodeRequestOutcome.refused) _keep();
   }
 
   @override
