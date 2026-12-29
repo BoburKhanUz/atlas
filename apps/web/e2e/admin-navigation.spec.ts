@@ -153,6 +153,44 @@ test.describe('moving between the admin pages', () => {
     await expect(users(page).getByRole('link', { name: user.email })).toBeVisible()
   })
 
+  test('an ended session takes the last answer off the page, before the sign-in page has come', async ({ page }) => {
+    const user = await registerViaApi(page.request, uniqueUser('nav-ended'))
+    await signedInSuperAdmin(page, 'nav-ended')
+    await openFromMenu(page, 'Foydalanuvchilar')
+    await expect(users(page).getByRole('link', { name: user.email })).toBeVisible()
+    await openFromMenu(page, 'Audit jurnali')
+    await expect(title(page, 'Audit jurnali')).toBeVisible() // its own table then, not the one before
+    await expect(page.getByRole('main').getByRole('table')).toBeVisible()
+
+    await page.context().clearCookies()
+    const signIn = await hold(page, (url) => url.pathname === '/admin/login')
+    const refusal = await hold(page, api('/users'))
+    await openFromMenu(page, 'Foydalanuvchilar')
+    await expect(users(page).getByRole('link', { name: user.email })).toBeVisible() // until the server has refused
+    refusal.release()
+    await expect.poll(() => signIn.count()).toBeGreaterThan(0)
+    await expect(users(page)).toHaveCount(0)
+    await expect(page.getByText(user.email)).toHaveCount(0)
+    signIn.release()
+    await expect(page.getByText('Seans tugadi')).toBeVisible()
+  })
+
+  test('the list of subscriptions, whose every reading is recorded, is never shown from memory', async ({ page }) => {
+    await signedInSuperAdmin(page, 'nav-subs')
+    const list = page.getByRole('table', { name: 'Obunalar' }).or(page.getByText('Obunalar topilmadi', { exact: true }))
+    await openFromMenu(page, 'Obuna va to‘lovlar')
+    await expect(list).toBeVisible()
+    await openFromMenu(page, 'Analitika')
+    await expect(title(page, 'Analitika')).toBeVisible()
+    const slow = await hold(page, api('/subscriptions'))
+    await openFromMenu(page, 'Obuna va to‘lovlar')
+    await expect.poll(() => slow.count()).toBe(1)
+    await expect(page.getByRole('heading', { level: 2, name: 'Obunalar' })).toBeVisible()
+    await expect(list).toHaveCount(0)
+    slow.release()
+    await expect(list).toBeVisible()
+  })
+
   test('after a change nothing older is shown; the settings and a user’s card are never shown from memory', async ({ page }) => {
     const user = await registerViaApi(page.request, uniqueUser('nav-change'))
     await signedInSuperAdmin(page, 'nav-change')

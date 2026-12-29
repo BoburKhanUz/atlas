@@ -46,7 +46,11 @@ export function useAdminData<T>(path: string, { remember = false }: { remember?:
     ask<T>(path).then(
       (data) => alive && setLoaded({ key, path, result: { state: 'ready', data } }),
       (err) => {
-        if (!alive || err?.status === 401) return
+        if (!alive) return
+        if (err?.status === 401) {
+          setLoaded((prev) => (prev?.key === null ? null : prev)) // the last visit's answer goes with the session
+          return
+        }
         const status = typeof err?.status === 'number' ? err.status : 0
         setLoaded({ key, path, result: { state: 'error', message: errorText(err), status } })
       },
