@@ -57,7 +57,9 @@ having an account:
    `PUT /api/v1/consents/{kind}` gives or withdraws one. Both also work while the account
    is held at the consent step, except that nothing can be given there.
 2. Registration and `POST /legal/consent` take `aiProcessingConsent` and
-   `crossBorderConsent`: optional, false by default, never a reason to refuse. An account
+   `crossBorderConsent`: optional, false by default, never a reason to refuse. The app
+   sends neither: it asks for both before the first AI function (owner decision,
+   2026-12-29, after seeing the registration screen with three boxes). An account
    gives at most 30 consents in an hour, there and with `PUT`; over it a `POST` that gives
    one is refused whole (429), and one that gives none still passes.
 3. A consent is given to the legal texts' current version and lapses with it, by the rule
@@ -93,7 +95,7 @@ having an account:
 | A1.3 | Consent records and their routes | service and HTTP integration tests |
 | A1.4 | Enforcement in the gate and in the workers | HTTP and worker integration tests that count provider calls |
 | A1.5 | Block reason, demo account, web panel, browser and API suites, docs | web tests, both suites |
-| A1.6 | The app: birth date, both consents at registration and on the consent step, Profile → "Roziliklar", asking before an AI function | notifier, screen and golden tests; the five device journeys |
+| A1.6 | The app: birth date, Profile → "Roziliklar", asking for both consents before the first AI function | notifier, screen and golden tests; the five device journeys |
 
 ## Test seams
 
@@ -116,5 +118,7 @@ app part: 0 blocking, the confirmed findings are fixed with tests.
   against a local server. The two "lost answer" stylist tests time out the same way
   without this change; they are left as they are and need their own fix.
 - Not verified: real phones, live AI, staging, production.
-- Open: the owner's approval of the app's screens; the lawyer's look at the consent
-  sentences.
+- The owner approved the registration screen and the consent step with one box on
+  2026-12-29 ("Hop"), from pictures; both AI consents moved to the sheet before the first AI
+  function.
+- Open: the lawyer's look at the consent sentences.

@@ -3518,10 +3518,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Я согласен(-на), чтобы эти данные передавались за пределы Узбекистана, на серверы за рубежом.';
 
   @override
-  String get aiConsentOptional =>
-      'Эти два согласия необязательны. Без них аккаунт тоже создаётся, но добавление одежды и стилист не работают. Изменить их можно в любой момент: Профиль → Согласия.';
-
-  @override
   String get aiConsentSheetTitle => 'Согласие для ИИ';
 
   @override

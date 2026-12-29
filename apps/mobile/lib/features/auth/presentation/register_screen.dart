@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/legal/ai_consent_boxes.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
@@ -25,9 +24,8 @@ import 'sign_in_options.dart';
 
 /// Registration (the owner's mockup `design/m8-register-short.jpg`): the
 /// logo row and the clothes rack, the e-mail, the password with its rules
-/// and the birth date each under its name, the consent box, the two optional
-/// AI consents (A1, owner decision 2026-12-28),
-/// "Davom etish"; with the SMS sign-in on, "yoki" and the phone option
+/// and the birth date each under its name, the consent box, "Davom etish" (the
+/// AI consents are asked for before the first AI function, A1); with the SMS sign-in on, "yoki" and the phone option
 /// (the phone sign-in also creates new accounts). With the owner's e-mail
 /// code on (B9), "Davom etish" e-mails a code and the code screen opens
 /// above this one, which keeps everything typed.
@@ -44,7 +42,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with RechecksAg
   final _password = TextEditingController();
   final _consent = GlobalKey<FormFieldState<bool>>();
   final _underAgeKey = GlobalKey();
-  final _aiConsents = AiConsentBoxes.keys();
   DateTime? _birthDate;
 
   /// "Davom etish" was tapped without a birth date: the field asks for it.
@@ -74,7 +71,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with RechecksAg
           password: _password.text,
           birthDate: birthDate,
           ageConfirmed: ageConfirmed,
-          consents: AiConsentBoxes.ticked(_aiConsents),
           onGoingAhead: TextInput.finishAutofillContext,
         );
     if (!mounted) return;
@@ -110,7 +106,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with RechecksAg
     // The documents changed after the box was ticked: they are accepted again.
     ref.listen(registerControllerProvider.select((s) => s.consentResets), (_, _) {
       _consent.currentState?.didChange(false);
-      AiConsentBoxes.untick(_aiConsents);
     });
     // Loaded with the screen, so the links open at once and submit has the version.
     ref.watch(legalDocumentsProvider);
@@ -199,7 +194,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with RechecksAg
             enabled: !busy,
           ),
         ),
-        AiConsentBoxes(keyPrefix: 'register', fields: _aiConsents, enabled: !busy),
         const SizedBox(height: AtlasSpacing.md),
         LooklyPillButton(
           key: const Key('register.submit'),

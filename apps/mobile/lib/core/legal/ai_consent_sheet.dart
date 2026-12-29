@@ -16,10 +16,24 @@ import 'providers.dart';
 
 /// Before something that sends the user's data to the AI service: whether to
 /// go ahead. When a consent is known to be missing, it is asked for here;
-/// when the consents are not known (offline, not read yet) the request goes
-/// out and the server decides.
+/// when the consents are not known (offline, a slow read) the request goes out
+/// and the server decides. False for a second tap while the first one's answer
+/// is awaited: one tap, one sheet.
 Future<bool> ensureAiConsents(BuildContext context, WidgetRef ref) async {
-  if (!ref.read(aiConsentsProvider).knownMissing) return true;
+  final consents = ref.read(aiConsentsProvider.notifier);
+  if (consents.asking) return false;
+  consents.asking = true;
+  try {
+    await consents.firstRead();
+    if (!context.mounted) return false;
+    if (!ref.read(aiConsentsProvider).knownMissing) return true;
+    return await _ask(context);
+  } finally {
+    consents.asking = false;
+  }
+}
+
+Future<bool> _ask(BuildContext context) async {
   final given = await showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,

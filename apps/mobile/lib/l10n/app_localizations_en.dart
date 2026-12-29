@@ -3409,10 +3409,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiConsentCrossBorder => 'I agree that this data is transferred outside Uzbekistan, to servers abroad.';
 
   @override
-  String get aiConsentOptional =>
-      'These two are optional. Without them you still get an account, but adding clothes and the stylist won’t work. You can change them at any time in Profile → Consents.';
-
-  @override
   String get aiConsentSheetTitle => 'Consent for AI';
 
   @override

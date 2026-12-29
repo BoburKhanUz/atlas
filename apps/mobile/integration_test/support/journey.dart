@@ -308,7 +308,7 @@ class JourneyApp {
   /// From the first launch to Home: Uzbek chosen on the language screen
   /// (the journeys find widgets by their Uzbek texts, whatever the device's
   /// language), the intro skipped, a new adult's account registered
-  /// with the consent and both AI consents, onboarding skipped. Returns its sign-in.
+  /// with the consent, onboarding skipped. Returns its sign-in.
   Future<Credentials> registerNewUser() async {
     final who = Credentials.fresh();
     await tapKey('language.uz');
@@ -318,9 +318,7 @@ class JourneyApp {
     await type('register.email', who.email);
     await type('register.password', who.password);
     await pickBirthYear();
-    for (final box in ['register.consent', 'register.aiProcessing', 'register.crossBorder']) {
-      await tap(find.descendant(of: find.byKey(Key(box)), matching: find.byType(Checkbox)));
-    }
+    await tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
     await waitForQuickSignIn();
     await tapKey('register.submit');
     await tapKey('onboarding.skipAll');
@@ -350,6 +348,7 @@ class JourneyApp {
     // An empty wardrobe offers its add button inside the empty card.
     await tapKey(before == 0 ? 'wardrobe.emptyAdd' : 'wardrobe.add');
     await tapKey('add.gallery');
+    if (before == 0) await giveAiConsents();
     await tapKey('add.upload');
     // The app goes back to the wardrobe as soon as the server took the
     // photo and shows it there at once as analysing; the worker analyses it
@@ -361,6 +360,14 @@ class JourneyApp {
       if (DateTime.now().isAfter(end)) fail('${garment.name}: no new wardrobe item within 60 s\n${screenText()}');
       await tester.pump(const Duration(milliseconds: 200));
     }
+  }
+
+  /// The sheet before a new account's first AI function: both boxes, "Roziman".
+  Future<void> giveAiConsents() async {
+    for (final box in ['aiConsent.aiProcessing', 'aiConsent.crossBorder']) {
+      await tap(find.descendant(of: find.byKey(Key(box)), matching: find.byType(Checkbox)));
+    }
+    await tapKey('aiConsent.agree');
   }
 
   /// The wardrobe's item tiles (analysed photos; not the uploads still waiting).

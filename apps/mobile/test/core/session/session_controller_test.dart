@@ -159,8 +159,6 @@ void main() {
         'deviceName': 'Test device',
         'acceptedLegalVersion': '2026-10-17',
         'ageConfirmed': true,
-        'aiProcessingConsent': false,
-        'crossBorderConsent': false,
         // A calendar date, zero-padded: the contract's format "date".
         'birthDate': '1998-03-05',
         // The app's language, kept with the new account (M3).
@@ -200,8 +198,7 @@ void main() {
       expect(body.containsKey('name'), isFalse);
       expect(body['birthDate'], '1998-03-15');
       expect(body['ageConfirmed'], isTrue);
-      expect(body['aiProcessingConsent'], isFalse);
-      expect(body['crossBorderConsent'], isFalse);
+      expect(body.keys, isNot(anyOf(contains('aiProcessingConsent'), contains('crossBorderConsent'))));
     });
   });
 
