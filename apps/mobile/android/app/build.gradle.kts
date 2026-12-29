@@ -6,10 +6,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Read only from the command line's -P properties: gradle.properties, ~/.gradle
+// and ORG_GRADLE_PROJECT_* environment variables can NOT let the debug key sign a
+// release build, so it cannot be switched on by accident or left on in a shared
+// config (the signing guard below).
+val allowDebugSigning = gradle.startParameter.projectProperties["allowDebugSigning"] == "true"
+
 android {
     namespace = "uz.lookly.app"
-    // 37, above Flutter's 36: flutter_local_notifications 23 (the morning
-    // reminder, ADR 0014) is built against it. targetSdk stays Flutter's.
+    // 37, above targetSdk: flutter_local_notifications 23 (the morning reminder,
+    // ADR 0014) is built against it.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -28,10 +34,12 @@ android {
 
     defaultConfig {
         applicationId = "uz.lookly.app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Written out, not Flutter's defaults: a Flutter upgrade must not change
+        // which phones can install the app, or the behaviour Android gives it.
+        // Google Play takes new apps and updates only with targetSdk 36 or higher
+        // (since 2026-08-31; docs/release/android-release.md).
+        minSdk = 24
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -41,12 +49,14 @@ android {
     }
 
     // Store signing: android/key.properties (never committed, git-ignored)
-    // with storeFile, storePassword, keyAlias and keyPassword. A release
-    // build WITHOUT it fails — see the signing guard below. The only escape
-    // hatch is an explicit command-line `-PallowDebugSigning=true` (with
+    // with storeFile, storePassword, keyAlias and keyPassword; on GitHub
+    // tool/release/build_aab.sh writes it for the one build and removes it. A
+    // release build WITHOUT it fails — see the signing guard below. The only
+    // escape hatch is an explicit command-line `-PallowDebugSigning=true` (with
     // `flutter build`: `-PallowDebugSigning=true` / `--android-project-arg`),
-    // which signs with the debug key for local testing only. Such builds must
-    // never be distributed.
+    // which signs an APK with the debug key for the team's own test phones. Such
+    // builds must never be distributed; an App Bundle, which is only for Google
+    // Play, can not be made that way.
     val keystoreProperties = Properties().apply {
         val file = rootProject.file("key.properties")
         if (file.exists()) file.inputStream().use { load(it) }
@@ -65,27 +75,33 @@ android {
     }
 
     buildTypes {
+        debug {
+            // An app of its own on the phone ("Lookly (debug)", src/debug), next to
+            // the store's: neither replaces the other or reads its data.
+            applicationIdSuffix = ".debug"
+        }
         release {
-            // Debug key only reaches here with -PallowDebugSigning=true; the
-            // guard below fails every other release build without a key.
-            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            // Without a key there is no signing at all, never the debug key by
+            // default; the guard below fails such a build before it starts.
+            signingConfig = when {
+                hasReleaseKey -> signingConfigs.getByName("release")
+                allowDebugSigning -> signingConfigs.getByName("debug")
+                else -> null
+            }
             isMinifyEnabled = true
             isShrinkResources = true
         }
     }
 }
 
-// Release signing guard (fails closed). Read only from the command line's
-// -P properties: gradle.properties, ~/.gradle and ORG_GRADLE_PROJECT_*
-// environment variables can NOT enable the debug-key fallback, so it cannot
-// be switched on by accident or left on in a shared config.
-val allowDebugSigning = gradle.startParameter.projectProperties["allowDebugSigning"] == "true"
+// Release signing guard (fails closed).
+val releaseBundleTasks = setOf("bundleRelease", "packageReleaseBundle", "signReleaseBundle")
 
 gradle.taskGraph.whenReady {
-    val releaseTaskRequested = allTasks.any { task ->
-        task.project == project &&
-            task.name.endsWith("Release") &&
-            listOf("assemble", "bundle", "package", "sign").any { task.name.startsWith(it) }
+    val names = allTasks.filter { it.project == project }.map { it.name }
+    val releaseBundleRequested = names.any { it in releaseBundleTasks }
+    val releaseTaskRequested = releaseBundleRequested || names.any { name ->
+        name.endsWith("Release") && listOf("assemble", "bundle", "package", "sign").any { name.startsWith(it) }
     }
     if (!releaseTaskRequested) return@whenReady
 
@@ -98,7 +114,13 @@ gradle.taskGraph.whenReady {
             throw GradleException(
                 "Release signing is not configured: android/key.properties is missing. " +
                     "Create it (see apps/mobile/config/README.md, 'Android release signing'). " +
-                    "For a LOCAL, NON-DISTRIBUTABLE test build only, pass -PallowDebugSigning=true on the command line."
+                    "For a LOCAL, NON-DISTRIBUTABLE test APK only, pass -PallowDebugSigning=true on the command line."
+            )
+        }
+        if (releaseBundleRequested) {
+            throw GradleException(
+                "An App Bundle is only for Google Play and needs the release key: " +
+                    "-PallowDebugSigning=true is for test APKs (flutter build apk)."
             )
         }
         // quiet: shown even with -q, which `flutter build` uses.

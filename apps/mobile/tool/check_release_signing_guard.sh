@@ -33,6 +33,9 @@ expect() {
 missing='Release signing is not configured'
 expect fail "$missing" 'assembleRelease without key.properties' :app:assembleRelease
 expect fail "$missing" 'bundleRelease without key.properties' :app:bundleRelease
+expect fail "$missing" 'signReleaseBundle, asked for by itself, without key.properties' :app:signReleaseBundle
+expect fail 'An App Bundle is only for Google Play' 'the debug key never signs an App Bundle' \
+  :app:bundleRelease -PallowDebugSigning=true
 expect fail "$missing" '-PallowDebugSigning=yes is not "true"' :app:assembleRelease -PallowDebugSigning=yes
 ORG_GRADLE_PROJECT_allowDebugSigning=true \
   expect fail "$missing" 'ORG_GRADLE_PROJECT_ env var cannot opt in' :app:assembleRelease

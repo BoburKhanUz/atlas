@@ -60,8 +60,11 @@ audit (report-only) runs first; then this checklist.
 
 ## Android (Google Play)
 
+Build, key and checks: `docs/release/android-release.md`.
+
 - [ ] `minSdk`, `targetSdk` (at least the current Google Play requirement — check it at release time), `compileSdk` pinned.
-- [ ] Signed with the upload key kept outside the repository; release build fails closed without it.
+- [ ] Built by the workflow "Release Android" from `main`, signed with the upload key of the
+      environment `android-release`; its check (`verify_aab.py`) passed; `mapping.txt` kept.
 - [ ] R8 on; platform channel classes kept; the release build tested on a device.
 - [ ] Data safety form matches what the binary and SDKs collect (photos, account, crash data).
 - [ ] Internal testing track first, then closed testing, then production.

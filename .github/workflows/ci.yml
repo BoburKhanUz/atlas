@@ -599,6 +599,56 @@ jobs:
       - name: Generated API client matches docs/api/openapi.json
         run: tool/openapi/generate_api.sh --check
 
+  android-release:
+    # What the workflow "Release Android" does, with a signing key made for this
+    # run alone and thrown away with it (tool/release/build_aab_test.sh): what is
+    # refused without a right key, then one real release bundle (R8 on), signed
+    # and checked, and bundles that are wrong. No secret is used and nothing is
+    # kept: this bundle talks to api.example.com and can not be published.
+    name: android-release (signed App Bundle with a throwaway key, its checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Scripts are clean (shellcheck)
+        run: shellcheck tool/release/*.sh tool/check_release_signing_guard.sh
+      - name: A release needs green CI on main (its tests)
+        run: tool/release/ci_passed_test.sh
+      - name: Without the right key nothing is built
+        run: tool/release/build_aab_test.sh refusals
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        id: flutter
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - name: Gradle's cache (only read)
+        # What the mobile job kept; that job says why only it saves.
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('apps/mobile/android/**/*.gradle*', 'apps/mobile/android/**/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-apk-
+            setup-java-Linux-x64-gradle-
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+      - name: A signed bundle, its checks, and wrong bundles refused
+        run: tool/release/build_aab_test.sh
+
   ios:
     # The iPhone app's native code (apps/mobile/ios, e.g. background removal,
     # ADR 0015): built for the simulator, its XCTest run there. No signing and

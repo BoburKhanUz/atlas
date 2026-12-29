@@ -55,6 +55,7 @@ api (Go: generate, vet, staticcheck, test, integration, vulncheck)
 repo-rules (workflow lint, zizmor, skills)
 monitor (shellcheck, tests)
 mobile (format, analyze, test, debug APK, API client drift)
+android-release (signed App Bundle with a throwaway key, its checks)
 ios (simulator build, native tests)
 journeys-android (emulator, five journeys against Go)
 journeys-ios (simulator, five journeys against Go)'

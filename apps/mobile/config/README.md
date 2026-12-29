@@ -11,14 +11,15 @@ Values are passed with `--dart-define-from-file` (or `--dart-define`). They are 
 |---|---|---|
 | `development.json` | yes | Local backend. The Android emulator reaches the development machine as `10.0.2.2`; on a device use `adb reverse tcp:3000 tcp:3000` with `http://localhost:3000`; the iOS simulator uses `http://localhost:3000` |
 | `staging.example.json`, `production.example.json` | yes | Shape of the pipeline-provided files (placeholder hosts) |
-| `staging.json`, `production.json` | **no** (git-ignored) | Created by the release pipeline |
+| `staging.json`, `production.json` | **no** (git-ignored) | Local files for builds by hand; the workflow "Staging APK" writes its own `staging.json` |
 
 ```bash
 flutter run --dart-define-from-file=config/development.json
 flutter run --dart-define-from-file=config/staging.json
 flutter build apk --release --dart-define-from-file=config/production.json            # needs android/key.properties
-flutter build appbundle --release --dart-define=ATLAS_ENV=production --dart-define=ATLAS_API_BASE_URL=https://api.example.com
 ```
+
+The App Bundle for Google Play is built by `tool/release/build_aab.sh` alone, which also checks the key and the finished file ([`docs/release/android-release.md`](../../../docs/release/android-release.md)).
 
 ## Release builds fail closed
 
@@ -43,7 +44,9 @@ keyPassword=…
 
 Without it, **every release build fails** (`assembleRelease`, `bundleRelease`, `flutter build apk|appbundle --release`). An incomplete file or a missing keystore fails too.
 
-The only exception is a **local, non-distributable** test build signed with the debug key, which needs an explicit command-line flag:
+On GitHub the key comes from the secrets of the environment `android-release`, and `tool/release/build_aab.sh` writes this file for the one build and removes it.
+
+The only exception is a **local, non-distributable** test APK signed with the debug key, which needs an explicit command-line flag (an App Bundle can not be made this way):
 
 ```bash
 flutter build apk --release -PallowDebugSigning=true --dart-define-from-file=config/staging.json
