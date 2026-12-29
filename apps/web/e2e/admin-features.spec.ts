@@ -134,7 +134,7 @@ test.describe('admin settings: the feature switches', () => {
 
     await sms.click()
     dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
-    await expect(dialog).toContainText('Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi.')
+    await expect(dialog).toContainText('SMS kod bilan kirib bo‘lmaydi. E-maili ulanganlar kiraveradi; Telegram orqali kirish yoqilgan bo‘lsa, Telegrami ulanganlar ham. Qolganlar tizimdan chiqqach qayta kira olmaydi.')
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect.poll(() => sent.at(-1)?.smsSignIn).toBe(false)
     await expect(sms).not.toBeChecked()

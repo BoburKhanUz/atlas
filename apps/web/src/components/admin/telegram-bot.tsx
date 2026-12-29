@@ -25,10 +25,14 @@ const LINK_LIFE_MS = 10 * 60_000
 
 type Told = { tone: 'done' | 'refused'; text: string } | null
 
-export function TelegramBot({ editable }: { editable: boolean }) {
+/** `sms`: whether signing in by SMS works now, which decides who the sign-in through the bot can let in. */
+export function TelegramBot({ editable, sms }: { editable: boolean; sms: boolean }) {
   const { result, retry, update } = useAdminData<AdminTelegram>('/telegram')
   const t = useTranslations('admin')
   const show = useCallback((next: AdminTelegram) => update(() => next), [update])
+  // What Telegram just said of the bot also decides whether the app is offered the sign-in. It changes the state shown
+  // when it comes and never again: a state that comes later is newer than it.
+  const asked = useCallback((working: boolean) => update((s) => ({ ...s, signIn: { ...s.signIn, working } })), [update])
   if (result.state === 'error') return <LoadError message={result.message} onRetry={retry} />
   if (result.state === 'loading')
     return (
@@ -37,10 +41,12 @@ export function TelegramBot({ editable }: { editable: boolean }) {
         <Skeleton className="h-72 rounded-[20px]" />
       </div>
     )
-  return <Ready state={result.data} editable={editable} onState={show} />
+  return <Ready state={result.data} editable={editable} sms={sms} onState={show} onAsked={asked} />
 }
 
-function Ready({ state, editable, onState }: { state: AdminTelegram; editable: boolean; onState: (next: AdminTelegram) => void }) {
+type ReadyProps = { state: AdminTelegram; editable: boolean; sms: boolean; onState: (next: AdminTelegram) => void; onAsked: (working: boolean) => void }
+
+function Ready({ state, editable, sms, onState, onAsked }: ReadyProps) {
   const t = useTranslations('admin.settings.bot')
   const [dialog, setDialog] = useState<'connect' | 'disconnect' | null>(null)
   const [told, setTold] = useState<Told>(null)
@@ -49,13 +55,6 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
     setTold(null)
     setDialog(which)
   }
-  // What Telegram just said of the bot also decides whether the app is offered the sign-in.
-  const asked = useCallback(
-    (working: boolean) => {
-      if (working !== state.signIn.working) onState({ ...state, signIn: { ...state.signIn, working } })
-    },
-    [state, onState],
-  )
   return (
     <div className="flex flex-col gap-4">
       <Notice notice={told} />
@@ -64,7 +63,7 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
           <div className="-mt-2">
             <Pill tone={bot ? 'success' : 'muted'}>{bot ? t('connected') : t('notConnected')}</Pill>
           </div>
-          {bot ? <BotFacts key={bot.connectedAt} bot={bot} onAsked={asked} /> : <p className="text-[15px] text-muted-foreground">{t('intro')}</p>}
+          {bot ? <BotFacts key={bot.connectedAt} bot={bot} onAsked={onAsked} /> : <p className="text-[15px] text-muted-foreground">{t('intro')}</p>}
           {!available && <Note>{t('unavailable')}</Note>}
           {editable ? (
             <div className="flex flex-wrap gap-2">
@@ -81,7 +80,7 @@ function Ready({ state, editable, onState }: { state: AdminTelegram; editable: b
             <Note>{t('readOnly')}</Note>
           )}
         </Card>
-        <SignInCard state={state} editable={editable} onState={onState} />
+        <SignInCard state={state} sms={sms} editable={editable} onState={onState} />
         {bot && editable && <TestCard key={bot.connectedAt} bot={bot} onState={onState} />}
       </div>
       {editable && (
@@ -165,9 +164,10 @@ function Delivery({ lastUpdateAt, onAsked }: { lastUpdateAt: string | null; onAs
 
 /**
  * Signing in to the app through the bot: a switch saved as soon as it is turned, and the iPhones' own. Turning the main
- * one off asks first, naming who can no longer sign in. Nothing is turned on while no bot is connected.
+ * one off asks first, naming who can no longer sign in. Nothing is turned on while no bot is connected. While SMS does
+ * not work it says who can come in all the same. Exported for its test.
  */
-function SignInCard({ state, editable, onState }: { state: AdminTelegram; editable: boolean; onState: (next: AdminTelegram) => void }) {
+export function SignInCard({ state, sms, editable, onState }: { state: AdminTelegram; sms: boolean; editable: boolean; onState: (next: AdminTelegram) => void }) {
   const t = useTranslations('admin.settings')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -195,6 +195,7 @@ function SignInCard({ state, editable, onState }: { state: AdminTelegram; editab
     <Card title={t('bot.signInTitle')} icon={KeyRound}>
       <p className="text-[15px] text-muted-foreground">{t('bot.signInIntro')}</p>
       {trouble && <Note>{t(`bot.${trouble}`)}</Note>}
+      {!sms && <Note>{t('bot.signInNoSms')}</Note>}
       {editable ? (
         <div className="flex flex-col divide-y divide-border/70">
           {SIGN_IN_SWITCHES.map((key) => (

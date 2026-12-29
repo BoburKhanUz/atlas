@@ -292,6 +292,10 @@ it was looked for, and a known one is not refused for it.
   setting. Turning on without a connected bot is 409; turning off always works. Replacing
   or disconnecting the bot leaves the settings; without a bot they have no effect.
   `GET /api/admin/v1/telegram` shows them in `signIn`, with `working` and `linkedAccounts`.
+  While SMS sign-in does not work (its switch off, or no provider), the card says who can still
+  come in: new people and those whose Telegram is linked; somebody whose number has an account
+  and whose Telegram is not linked needs an e-mail address. The question asked before the SMS
+  switch is turned off says the same of linked accounts. The panel is in Uzbek only.
 - Turned off while an attempt runs: every route answers `FEATURE_DISABLED` and the bot says that
   the sign-in does not work now, within the 15 seconds the policy is read in. Nobody is signed in,
   and no try is counted.
