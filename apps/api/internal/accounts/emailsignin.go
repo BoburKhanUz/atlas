@@ -39,9 +39,9 @@ var (
 // Messages of the e-mail sign-in operations.
 var (
 	// MsgEmailAlreadyYours: the address to link is the account's own.
-	MsgEmailAlreadyYours = i18n.T("Bu email hisobingizga allaqachon bog‘langan.",
+	MsgEmailAlreadyYours = i18n.T("Bu email hisobingizga allaqachon ulangan.",
 		"This email is already linked to your account.", "Этот email уже привязан к вашему аккаунту.")
-	msgEmailOfAnother = i18n.T("Bu email boshqa hisobga bog‘langan.",
+	msgEmailOfAnother = i18n.T("Bu email boshqa hisobga ulangan.",
 		"This email is linked to another account.", "Этот email привязан к другому аккаунту.")
 )
 

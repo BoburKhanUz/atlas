@@ -80,7 +80,7 @@ var (
 		"The code is incorrect. You can try %d more time.", "The code is incorrect. You can try %d more times.",
 		"Неверный код. Осталась %d попытка.", "Неверный код. Осталось %d попытки.", "Неверный код. Осталось %d попыток.")
 	// MsgPhoneAlreadyYours: the number to link is the account's own.
-	MsgPhoneAlreadyYours = i18n.T("Bu raqam hisobingizga allaqachon bog‘langan.",
+	MsgPhoneAlreadyYours = i18n.T("Bu raqam hisobingizga allaqachon ulangan.",
 		"This number is already linked to your account.", "Этот номер уже привязан к вашему аккаунту.")
 )
 

@@ -52,9 +52,9 @@ var (
 	signInCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.",
 		"The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email.",
 		"Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто проигнорируйте это письмо.")
-	linkCodeSubject = i18n.T("Lookly: emailni bog‘lash kodi", "Lookly: code to link your email", "Lookly: код для привязки email")
-	linkCodeLine    = i18n.T("Bu emailni Lookly hisobiga bog‘lash uchun kod: %s", "Your code to link this email to a Lookly account: %s", "Код для привязки этого email к аккаунту Lookly: %s")
-	linkCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email bog‘lanmaydi.",
+	linkCodeSubject = i18n.T("Lookly: emailni ulash kodi", "Lookly: code to link your email", "Lookly: код для привязки email")
+	linkCodeLine    = i18n.T("Bu emailni Lookly hisobiga ulash uchun kod: %s", "Your code to link this email to a Lookly account: %s", "Код для привязки этого email к аккаунту Lookly: %s")
+	linkCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Uni hech kimga bermang. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: email ulanmaydi.",
 		"The code is valid for 10 minutes. Do not share it with anyone. If you did not ask for it, please ignore this email: your address will not be linked.",
 		"Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, проигнорируйте это письмо: ваш email не будет привязан.")
 )
