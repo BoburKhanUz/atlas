@@ -121,8 +121,9 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	switch {
 	case errors.As(err, &u) && !u.again:
 		// The provider answered, but broke the contract: asked again on every
-		// attempt, it would bill each answer. The message ends failed now,
-		// with its unit back; the user may try again.
+		// attempt, it would bill each answer. Or the user's consent ended.
+		// The message ends failed now, with its unit back; the user may try
+		// again.
 		return s.fail(ctx, m, ReasonAIUnavailable, u.reason)
 	case err != nil:
 		return s.retry(ctx, m, last, err)

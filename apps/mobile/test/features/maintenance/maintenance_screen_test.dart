@@ -38,6 +38,13 @@ final _off = JsonReply(200, {
   'maintenance': {'active': false, 'message': null, 'startsAt': null, 'endsAt': null},
 });
 
+/// The mode over, on a server whose colour profile is on.
+final _offColorProfileOn = JsonReply(200, {
+  'minimumVersion': null,
+  'maintenance': {'active': false, 'message': null, 'startsAt': null, 'endsAt': null},
+  'features': {'stylist': true, 'colorProfile': true},
+});
+
 /// What Home reads for the signed-in user and reads again when the mode ends.
 const _reloaded = [P.wardrobe, P.weather, P.profile, P.colorProfile];
 
@@ -127,7 +134,12 @@ void main() {
   testWidgets('a mode that starts after Home loaded: everything is read again after it, today\'s outfit is kept', (
     tester,
   ) async {
-    final (h, c) = await pumpHome(tester, city: 'tashkent', before: (h) => h.backend.script(_support, [_contacts]));
+    final (h, c) = await pumpHome(
+      tester,
+      city: 'tashkent',
+      before: (h) => h.backend.script(_support, [_contacts]),
+      colorProfile: true,
+    );
     expect(path(c), AtlasRoutes.home);
     // The profile and the colour profile, as when their screens were opened.
     c.read(profileProvider);
@@ -136,7 +148,7 @@ void main() {
     final before = {for (final p in _reloaded) p: h.backend.calls(p)};
     expect(before.values, everyElement(1), reason: '$before');
     expect(h.backend.calls(homeGenerate), 1);
-    h.backend.script(_version, [_on(), _off]);
+    h.backend.script(_version, [_on(), _offColorProfileOn]);
     h.maintenanceRefusals.report(); // e.g. a later request met the mode
     await settle(tester);
     expect(path(c), AtlasRoutes.maintenance);
@@ -216,12 +228,11 @@ void main() {
     final h = SessionHarness();
     h.backend.script(_version, [_on()]);
     h.backend.script(_support, [_contacts]);
-    h.backend.script(P.login, [_maintenance()]);
+    h.backend.script(P.emailCode, [_maintenance()]);
     final (_, c) = await pumpSignedOut(tester, h);
-    expect(path(c), AtlasRoutes.login);
-    await tester.enterText(find.byKey(const Key('login.email')), 'ali@test.local');
-    await tester.enterText(find.byKey(const Key('login.password')), 'right-pw-1');
-    final submit = find.byKey(const Key('login.submit'));
+    expect(path(c), AtlasRoutes.emailSignIn);
+    await tester.enterText(find.byKey(const Key('email.address')), 'ali@test.local');
+    final submit = find.byKey(const Key('email.submit'));
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await settle(tester);

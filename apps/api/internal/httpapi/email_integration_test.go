@@ -735,7 +735,7 @@ func TestAnAccountWithoutAPasswordCannotChangeIt(t *testing.T) {
 	a, box := phoneAPI(t, apiOptions{})
 	got := a.phoneSignIn(box, testPhone)
 	bearer := got.text("accessToken")
-	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "guardianConsent": true}}), http.StatusOK, "")
+	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "ageConfirmed": true, "birthDate": "2000-05-17"}}), http.StatusOK, "")
 	refusedOnly(t, a.do(call{path: passwordPath, mobile: true, bearer: bearer, body: map[string]any{"currentPassword": "biror-parol-1", "newPassword": nextPassword}}), "currentPassword", msgNoPassword)
 	// The consent gate comes first for an account that has not accepted.
 	fresh := a.phoneSignIn(box, "+998935550022")
@@ -775,14 +775,14 @@ func TestTheOwnerTurnsTheEmailCodeOnAndTheSwitchIsAudited(t *testing.T) {
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusServiceUnavailable, apierr.FeatureDisabled)
 	body["emailVerification"] = true
 	a.is(a.putSettings(token, "features", body), http.StatusOK, "")
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":true,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
 		t.Errorf("the app: %s", v.raw)
 	}
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusOK, "")
 	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": false, "emailVerification": "on"}), "emailVerification", "Yoqilgan yoki o‘chirilgan bo‘lsin")
 
 	sameAudits(t, a.settingAudits(), [][3]any{
-		{"features.colorProfile", nil, "true"},
+		{"features.colorProfile", nil, "false"}, // this server has no flag for it
 		{"features.outfitAi", nil, "true"},
 		{"features.smsSignIn", nil, "false"},
 		{"features.stylist", nil, "true"},

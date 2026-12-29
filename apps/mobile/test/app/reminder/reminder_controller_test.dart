@@ -451,7 +451,7 @@ void main() {
     r.h.backend.script(P.logout, [
       JsonReply(200, {'ok': true}),
     ]);
-    r.h.backend.script(P.login, [JsonReply(200, pairJson(2))]);
+    r.h.backend.script(P.emailVerify, [JsonReply(200, pairJson(2))]);
     await r.start();
     expect(r.scheduled[1], [DateTime(2026, 12, 11, 8), 'Bugungi obrazingiz: Ofis']);
 
@@ -460,7 +460,7 @@ void main() {
     r.h.reminders.cancelFailures = 1;
     r.calendarReply = TransportFailure(DioExceptionType.connectionError);
     await r.h.session.logout();
-    await r.h.session.login(email: 'a@test.local', password: 'password123');
+    await r.h.session.signInWithEmail(email: 'a@test.local', code: '123456');
     await r.settle();
     expect(r.h.session.state, isA<Authenticated>());
     expect(r.scheduled, hasLength(14));
@@ -526,14 +526,14 @@ void main() {
     r.h.backend.script(P.logout, [
       JsonReply(200, {'ok': true}),
     ]);
-    r.h.backend.script(P.login, [JsonReply(200, pairJson(2))]);
+    r.h.backend.script(P.emailVerify, [JsonReply(200, pairJson(2))]);
     await r.start();
     // The calendar read hangs; meanwhile the user signs out and in again,
     // and this time the permission cannot be read (the new run changes
     // nothing on the phone by itself).
     await r.h.session.logout();
     r.h.reminders.permissionError = StateError('platform');
-    await r.h.session.login(email: 'a@test.local', password: 'password123');
+    await r.h.session.signInWithEmail(email: 'a@test.local', code: '123456');
     await r.settle();
     expect(r.h.session.state, isA<Authenticated>());
     gate.open();

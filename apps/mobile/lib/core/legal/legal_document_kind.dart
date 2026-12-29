@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart' show InlineSpan, TextSpan;
 import '../l10n/l10n.dart';
 
 /// The two legal documents of `GET /api/v1/legal`. Shared: the router, the
-/// legal pages, registration, Profile and About link to them.
+/// legal pages, the sign-in, the consent step, Profile and About link to them.
 enum LegalDocumentKind {
   privacy,
   terms;

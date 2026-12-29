@@ -128,6 +128,7 @@ before listening. Values that hold credentials are never printed.
 | `LOOKLY_APPLE_ROOT_CA_SHA256` | none | the SHA-256 fingerprint of the Apple root file as Apple publishes it (64 hexadecimal digits, colons and spaces allowed). Required in production when the App Store is configured; whenever set, a file with another fingerprint stops the server at start |
 | `LOOKLY_APPLE_ROOT_CA_FILE`, `LOOKLY_APPLE_ENVIRONMENT`, `LOOKLY_APPLE_APP_ID` | none | the App Store (B11): the path of Apple Root CA - G3 (DER or PEM, downloaded from apple.com/certificateauthority; the server logs its SHA-256 to compare with Apple's), `Production` (refused on staging; it also takes a Sandbox transaction, from a test account alone: ADR 0023) or `Sandbox` (refused in production), and the app's Apple id (digits; required for `Production`). Unset, App Store purchases answer `PAYMENT_UNAVAILABLE` and the notifications are refused |
 | `AI_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | as the Next.js server had them | the AI providers, models, timeouts, prices, the rollout switches, percentage and allowlist: the variables the Next.js server read, by its rules (`internal/config/ai.go`; the variables are listed in `docs/ai/provider-architecture.md` and `docs/ai/rollout.md`; golden vectors `testdata/golden/ai-config.json`). Where the Next.js server checked `NODE_ENV=production`, Go checks `LOOKLY_ENV` `production` or `staging`: no provider may be left unset, a mock needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`, and (an owner decision of 2026-11-27, past the Next.js rules; the vectors it changes are restated in `internal/config/ai_owner_test.go`) Gemini is refused in every role and in `AI_APPROVED_PROVIDERS`, whose default there is `openai`. Keys are never printed or logged. Every role is served by the provider it names (the garment analysis since B6.4, the outfit ranking since B6.5, the stylist since B6.6) |
+| `LOOKLY_COLOR_PROFILE_ENABLED` | `0` | `1` lets the admin switch the colour profile on (`docs/ai/color-profile.md`). Any other value than `0` or `1`, and `1` in `production` or `staging`, stops the server |
 | `LOOKLY_GEOIP_DB` | none | absolute path of a GeoIP country (or city) database in MaxMind's MMDB format, read by `GET /api/v1/app/language` (B10, ADR 0017). Unset: the endpoint answers `null` for both values. Set but not readable, or a database of another type: `lookly serve` does not start |
 | `WEATHER_PROVIDER` | `open-meteo` | who is asked for the weather: `open-meteo` (the Open-Meteo forecast service) or `mock` (the same demo weather everywhere, labelled as such). `mock` is refused in production and staging; any other value stops the server |
 | `STORAGE_DRIVER` | `local` | `local` or `r2`; never guessed: an `R2_*` setting without it stops the server |
@@ -195,9 +196,14 @@ table with the contract's `security` fields for every route served.
    reset or an account deletion takes effect at once (the Next.js API kept accepting the
    token until it expired, up to 15 minutes). A rotated session's token stays good until
    it expires, so requests in flight during a refresh are not refused.
-3. **Consent.** Unless the route is exempt, none of the user's consents being at least
-   the minimum version answers `CONSENT_REQUIRED` (`internal/legal`; the versions and
-   their ordering equal the TypeScript ones, by test).
+3. **Consent and age** (ADR 0024). Unless the route is exempt, an account none of whose
+   acceptances is at least the minimum version, or that has no birth date or one of
+   someone under 18, answers `CONSENT_REQUIRED` (`legal.Service.Standing`; the versions
+   and their ordering equal the TypeScript ones, by test). A route that sends something
+   to the AI service (`routeRule.ai`: an item, its retry, a purchase check, its retry,
+   a stylist message, its retry) then needs both AI consents in force, else
+   `AI_CONSENT_REQUIRED`, before the body is read. Both answers come from one read. The
+   AI client asks again before every request (Consents for each purpose, below).
 4. **Request body.** For routes with a body rule (`internal/httpapi/bodies.go`) the raw
    body is judged as the Next.js API's schema judged it, and the generated decoder then
    reads its canonical form: only the known members, normalised. The same members are
@@ -231,13 +237,15 @@ and the rate limiter.
 
 - **Registration** checks the limit, then creates the user, the profile, the preferences
   and the consent record in one transaction, then starts a session. The request carries
-  the consent box `guardianConsent: true` (since 2026-12-03: the terms, the privacy
-  policy and, for a minor, a parent's or guardian's consent) or, from app versions
-  released before it, `ageConfirmed: true`; the consent row records each as sent
-  (`guardianConsent` column, migration 00003). An optional `birthDate` (YYYY-MM-DD, a
-  real date from 1900-01-01 to today in Tashkent, of someone at least 13 that day in
-  Tashkent: `OldEnough`, the age going up on the month and day of birth; owner decision
-  2026-12-03) is stored on the user's row; a younger one is refused on `birthDate`. Two registrations of
+  the consent box `ageConfirmed: true` (the terms, the privacy policy and being 18 or
+  older) or, from the apps released between 2026-12-03 and 2026-12-28,
+  `guardianConsent: true`; the consent row records each as sent
+  (`guardianConsent` column, migration 00003). `birthDate` is required (YYYY-MM-DD, a
+  real date from 1900-01-01 to today in Tashkent, of someone at least 18 that day in
+  Tashkent: `legal.OldEnough`, the age going up on the month and day of birth; owner
+  decision 2026-12-28) and stored on the user's row; without one, or with a younger one,
+  the registration is refused on `birthDate`. The optional `aiProcessingConsent` and
+  `crossBorderConsent` are recorded in the same transaction when true. Two registrations of
   one email at once give one `201` and `CONFLICT` for the rest, never a partial account
   (tested with four at once). Ids and times are written by Go: ids in the shape of
   Prisma's cuid (`platform.NewID`), times from the database clock in UTC.
@@ -268,8 +276,8 @@ and the rate limiter.
 
 Behaviour and decisions: `docs/plan/B3.md`. Request bodies are judged as the Next.js
 schemas judged them (`testdata/golden/account-validation.json`), except where the owner
-changed a rule since (the new-password rule, the consent box, the birth date: B9, brought
-forward on 2026-12-03); `internal/httpapi/bodies_owner_test.go` restates, by name, each
+changed a rule since (the new-password rule, B9, brought forward on 2026-12-03; the
+consent box and the birth date, A1); `internal/httpapi/bodies_owner_test.go` restates, by name, each
 recorded answer those rules change, and adds vectors for the new rules.
 
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
@@ -282,13 +290,48 @@ recorded answer those rules change, and adds vectors for the new rules.
   (`apps/web/src/instrumentation.ts`); steps in `docs/release/legal-update.md`.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
   row per user and version; the user's row is locked while the check and the insert run.
-  The same box as at registration: `guardianConsent: true` or `ageConfirmed: true`,
-  otherwise `VALIDATION_ERROR` on `guardianConsent`.
+  The same box as at registration, otherwise `VALIDATION_ERROR` on `ageConfirmed` (on
+  `guardianConsent` when that one was sent and is not true). An account without a birth
+  date (a phone sign-in, one made before A1) gives it here, an adult's, in the same
+  transaction; another date than the stored one is refused, and an account whose stored
+  date is a minor's stays held whatever is sent. The AI consents can come with it;
+  each counts against the hourly limit on giving (below). Over it the whole request is
+  refused with 429 and nothing is recorded, not even the acceptance: half a consent step
+  would look finished. A request without the consents is never limited, so the texts can
+  always be accepted.
   The consent check of the gate reads the 20 newest consents of a user.
+  `GET /auth/me` says why an account is held in `ageStatus` (`ok`, `missing`,
+  `under_age`), never the date.
+- **Consents for each purpose** (`internal/legal/purposes.go`, ADR 0024): `ai_processing`
+  and `cross_border`, each given and withdrawn on its own.
+  - `UserConsent` holds one row per consent given: kind, version of the texts, when and
+    through which channel (web, android, ios, mobile when the app names no platform,
+    server for the demo account; the app's version when named) it was given and
+    withdrawn. At most one row per user and kind is open (a partial unique index). One
+    given to a newer version closes the old row with `replacedAt`, which is not a
+    withdrawal. Rows go only with the account. The channel is what the request says of
+    itself: evidence, never the ground of a decision.
+  - `GET /consents` and `PUT /consents/{kind}` are served although the account is held
+    at the consent step, so a withdrawal waits for nothing; giving there answers
+    `CONSENT_REQUIRED`. One account gives at most 30 in an hour, here and at the consent
+    step together; a withdrawal is never counted or refused. A change locks the user's
+    row, and is dated when it is written, not when its transaction began, so a withdrawal
+    that waited is never dated before the consent it ends.
+  - `Standing.AIAllowed` is the one answer for the gate and the workers: both in force
+    (given to texts that still count), the account there, not blocked and an adult's, read
+    in one statement. The AI client asks it before **every request to the provider**, its
+    own retry and the correction of an invalid answer included: each request carries an
+    `ai.Permit` (`ai.Consented.Permit`), and one without a permit is not sent. No: nothing
+    more is sent, the work ends at once and its unit goes back with the reason
+    `consent_missing`, also when an earlier request of it was already answered. An error:
+    nothing is sent and the job tries again (`consent_error`).
+    `POST /outfits/generate` asks too, and answers with the engine's outfits alone.
+  - Another kind: the constraint `UserConsent_kind_check` in a migration, `legal.Kinds`
+    and the contract's `ConsentKind`; a test compares the three.
 - **Profile** (`internal/profile`): the read returns the stored rows and the preferences
   with their lists as lists, and the user's `birthDate` (YYYY-MM-DD or `null`) beside
-  `createdAt`; the change takes `birthDate` (a date by the registration's rule, or `null`
-  to clear it) and answers with it. The birth date is read by one query
+  `createdAt`; the change takes `birthDate` (a date by the registration's rule; it is
+  changed, never cleared) and answers with it. The birth date is read by one query
   (`ProfileUserByID`) for the profile only: it is never logged and never given to an AI
   provider (the AI reads `UserProfile`, never the user's row); deleting the account
   deletes it with the row; the change applies name, profile fields and preferences in
@@ -338,6 +381,39 @@ recorded answer those rules change, and adds vectors for the new rules.
     transaction sets the hash, deletes the reset links and codes and revokes every family
     but the caller's (`password_change`); if the caller's own family ended meanwhile, it is
     401 and nothing changes.
+- **E-mail sign-in and linking an address** (AU, `docs/plan/AU-one-sign-in.md`;
+  `internal/accounts/emailsignin.go`): the twin of the phone sign-in, on whenever the server
+  has mail (`features.emailSignIn`), with no owner switch:
+  - `POST /auth/email/code` looks no account up: the answer, the job and the mail (in the
+    request's language) are the same for a known, an unknown and a blocked address. The
+    code's row and its job (`sign_in_code_mail`: the row's id and the language) are one
+    transaction, as the registration code's;
+  - `POST /auth/email/verify` proves the code, finds or makes the account and makes the
+    session in one transaction (`docs/architecture/sessions.md` for its locks). A new
+    account has the confirmed address, no password and no consent: the consent step takes
+    the birth date and the consents, as after a phone sign-in;
+  - an account whose address was never confirmed may have been registered by somebody else.
+    The first confirmation, by a sign-in or in the profile, makes it the address owner's
+    alone (`secureForOwner`): every session (but the one that confirms in the profile), the
+    password, the number (it stays when another address than the registered one is
+    confirmed) and every reset link and unused code go, and the consent step starts
+    over (`legal.StartOver`: the acceptance gets `endedAt`, the AI consents are withdrawn as
+    `server`, an adult's birth date is cleared; the records stay). The rest of
+    the account stays. Requests of the other person that were let in before and finish
+    after it are refused by the locks and by what `session.Start` checks again;
+  - `POST /profile/email/code` and `/verify` link an address or replace it, or confirm the
+    account's own. The request's session must still stand when they write
+    (`session.HoldSession`). Another account's address is `CONFLICT`, only after the right code. The
+    reset links and codes of a replaced address are deleted, and a reset link whose job runs
+    later is stored only while the address it goes to is still the account's;
+  - limits of the two kinds of code together: one a minute per mailbox; per Tashkent day 10
+    per mailbox from one client address and 30 per mailbox in all (without a trusted proxy
+    only the 30); 20 an hour per client address (200 shared); wrong codes share the 30 an hour of the
+    registration and reset codes.
+- **An account without a password** (made by a code): a password sign-in fails like a wrong
+  password, after the same comparisons; the password change is refused on its field; the
+  password reset works and sets one. A password needs an e-mail (`User_password_check`), an
+  e-mail needs no password.
 - **Account deletion** (`internal/accounts/delete.go`, served although the consent is out
   of date): one session-protocol transaction that locks the user's session families,
   queues the job that removes the images, and deletes the user's row; the schema's
@@ -383,6 +459,7 @@ library only.
 | `maintenance_cleanup` | the worker, hourly and at start | removes expired rows (B1) | 3 |
 | `password_reset_mail` | a reset request | makes a link and e-mails it; carries a user id or nothing | 4 |
 | `register_code_mail` | a registration code request, in its transaction (B9) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id only; nothing for an address registered since; a code not sent is ended, and a permanent refusal of the recipient (5xx to RCPT) cancels the job | 4 |
+| `sign_in_code_mail` | a sign-in or link code request, in its transaction (AU) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id and the request's language; nothing for a row that is gone or asks for another address by now; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `password_reset_code_mail` | a reset code request (B9) | makes the code, stores its hash and e-mails it; carries a user id or nothing; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
@@ -556,8 +633,8 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
 
 - **Generate** (`POST /api/v1/outfits/generate`): at most 20 a minute for a user
   (`outfits.GeneratePerUser`, `RATE_LIMITED` past it). One read-only transaction reads the
-  wardrobe, the preferences, the stored colour profile and the feedback of the last 30
-  days; the weather is the client's snapshot, else the weather of the place (through
+  wardrobe, the preferences, the stored colour profile (only while it is allowed) and
+  the feedback of the last 30 days; the weather is the client's snapshot, else the weather of the place (through
   the cache), else none; the engine; the deterministic explanation
   (`engine.Explanation`). Nothing is stored. The answer keeps the engine's order and
   texts; `pickId` names the stylist's choice that comes later (*AI*, below), or is null. Stored lists that are not lists count as empty
@@ -727,9 +804,10 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
     at most the stylist's 50 s deadline plus 30 s each): a bounded context read
     when the job runs (at most 40 items as W1…Wn with catalog values only, never
     ids or stored free text; the engine's top 3 candidates for the event's
-    occasion and a complete weather; the preferences; the colour profile's
-    summary; the last 12 meaningful messages), the mock (labelled "Demo rejim:")
-    or the provider with the prompt of version v2. The answer is validated and
+    occasion and a complete weather; the preferences; the last 12 meaningful
+    messages, without the answers of prompts before v3 and their questions; never
+    anything of a colour profile), the mock (labelled "Demo rejim:")
+    or the provider with the prompt of version v3. The answer is validated and
     its references checked; unknown references get one correction. The answer
     is stored and the message ends `answered` in one transaction. A provider
     failure worth trying again is returned for the next attempt; a malformed or
@@ -751,7 +829,9 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   - The list shows the 50 latest changed conversations with their last message;
     a conversation shows its newest 1000 messages, oldest first, each user
     message with its `replyState`.
-- **Colour profile** (`color.Service`, `/api/v1/color-profile`): a selfie (JPEG, PNG
+- **Colour profile** (`color.Service`, `/api/v1/color-profile`), off unless
+  `LOOKLY_COLOR_PROFILE_ENABLED` and the admin's switch both say on
+  (`docs/ai/color-profile.md`): a selfie (JPEG, PNG
   or WebP, at most 8 MB, shortest side at least 256) becomes a canvas in memory
   (`imaging.Processor.Canvas`: upright, within 320 pixels, on grey), is analysed by
   `color.AnalyzeCanvas` (color-analysis-v2: deterministic, no model, no network) and
@@ -879,11 +959,26 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
 - **Feature switches** (P1.4, `PUT /api/admin/v1/settings/features`, Super Admin): four
   `AppSetting` booleans (`features.*`, on unless stored as `false`) read with the app
   policy through `apppolicy.Cache` (15 s, refreshed after a save, fail-open). The
-  stylist chat and the colour analysis refuse new requests with `FEATURE_DISABLED`
-  (503) while theirs is off; the vision analyzer and the outfit ranker take an
+  colour profile is the exception, fail-closed: it is on only while stored as `true`
+  and the server's `LOOKLY_COLOR_PROFILE_ENABLED` is 1 (`Cache.ColorProfileAllowed`);
+  without the flag it is stored and shown as off, whatever is
+  sent, and it goes off while the settings cannot be read. The stylist chat refuses new requests, and
+  the colour profile every request but DELETE, with `FEATURE_DISABLED` (503) while
+  off; the vision analyzer and the outfit ranker take an
   `ai.Allowed` (the cache's `VisionAIAllowed`, `OutfitAIAllowed`) and, when it says no,
   use their non-AI path with the reason `admin_disabled`. `GET /api/v1/app/version`
   sends `features`. `AdminSettings.features` also shows the server's own AI switches.
+- **Telegram bot** (`admin.Telegram` and `internal/telegram`, TG1, ADR 0026,
+  `docs/plan/TG-telegram-bot.md`): `/api/admin/v1/telegram` shows the bot and connects
+  (`PUT`), `/disconnect` removes it (both Super Admin with a new authenticator code),
+  `/webhook` asks Telegram how it delivers, `/test-link` and `/test-message` try the bot in
+  the admin's own chat. An admin has 30 of these an hour, and 120 of `/webhook`; the bot
+  answers a chat at most 20 times in 10 minutes. `LOOKLY_TELEGRAM_API_URL` points the client
+  at a stand-in, outside a deployed server only. The token is sealed in the one row of
+  `TelegramBot`. A failure at Telegram is `TELEGRAM_UNAVAILABLE` (503). Telegram posts
+  updates to `/api/v1/telegram/webhook`, which has no session: the secret in its header is
+  the proof. It is exempt from the app's version and maintenance gates. Each update's number
+  is kept in `TelegramUpdate` for two days, so a repeat does nothing.
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who
@@ -1107,7 +1202,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   sessions 30 days after they were revoked or
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
-  `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9) and the
+  numbers of Telegram updates after 2 days (TG1), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

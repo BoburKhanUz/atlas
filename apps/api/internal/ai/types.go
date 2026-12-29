@@ -69,6 +69,8 @@ type TextRequest struct {
 	JSONSchema *Schema
 	// Timeout is the time limit of one attempt (0: the route's own).
 	Timeout time.Duration
+	// Permit is asked before every attempt; without one nothing is sent.
+	Permit Permit
 }
 
 // TextResult is a text model's answer. With a schema, Text is JSON.
@@ -98,6 +100,8 @@ type VisionRequest struct {
 	MaxOutputTokens *int
 	Options         VisionOptions
 	Timeout         time.Duration
+	// Permit is asked before every attempt; without one nothing is sent.
+	Permit Permit
 }
 
 // VisionResult is a vision model's answer: JSON, not yet trusted.

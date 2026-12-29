@@ -132,7 +132,7 @@ sign_up() { # sign_up <n>: an account, through the API that runs now
   address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id")
   legal=$(curl -fsS --noproxy '*' "http://$address:8080/api/v1/legal" | jq -r .version)
   curl -fsS --noproxy '*' -o /dev/null -H 'X-Atlas-Client: mobile' -H 'Content-Type: application/json' "http://$address:8080/api/v1/auth/register" \
-    -d "{\"name\":\"Test\",\"email\":\"rollback-$1@example.test\",\"password\":\"rollback-Test-Passw0rd!\",\"acceptedLegalVersion\":\"$legal\",\"ageConfirmed\":true}"
+    -d "{\"name\":\"Test\",\"email\":\"rollback-$1@example.test\",\"password\":\"rollback-Test-Passw0rd!\",\"acceptedLegalVersion\":\"$legal\",\"ageConfirmed\":true,\"birthDate\":\"1990-05-17\"}"
 }
 accounts() { sql "SELECT string_agg(email, ' ' ORDER BY email) FROM \"User\""; }
 

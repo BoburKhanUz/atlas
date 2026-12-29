@@ -11,6 +11,10 @@ import 'package:dio/dio.dart';
 import 'package:atlas_api/src/api_util.dart';
 import 'package:atlas_api/src/model/color_analysis_response.dart';
 import 'package:atlas_api/src/model/color_profile_response.dart';
+import 'package:atlas_api/src/model/email_code_response.dart';
+import 'package:atlas_api/src/model/email_link_response.dart';
+import 'package:atlas_api/src/model/email_link_verify_request.dart';
+import 'package:atlas_api/src/model/email_sign_in_code_request.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/ok_response.dart';
 import 'package:atlas_api/src/model/password_change_request.dart';
@@ -30,7 +34,7 @@ class ProfileApi {
   const ProfileApi(this._dio, this._serializers);
 
   /// Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
-  /// While the owner has turned the colour profile off in the admin panel (P1.4), a new analysis is refused with 503 FEATURE_DISABLED; the saved profile stays readable and can be deleted.
+  /// The colour profile is off unless the server allows it (LOOKLY_COLOR_PROFILE_ENABLED) and the owner switched it on in the admin panel (GET /api/v1/app/version features.colorProfile). Off, a new analysis is refused with 503 FEATURE_DISABLED before the body is read.
   ///
   /// Parameters:
   /// * [file] - Selfie (JPEG, PNG, WebP), ≤ 8 MB, shortest side ≥ 256 px
@@ -426,6 +430,97 @@ class ProfileApi {
     );
   }
 
+  /// E-mail a six-digit code to an address to link it to the signed-in account
+  /// The account&#39;s own address is refused once it is confirmed (VALIDATION_ERROR on &#x60;email&#x60;); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request&#39;s language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).
+  ///
+  /// Parameters:
+  /// * [emailSignInCodeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [EmailCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<EmailCodeResponse>> requestEmailLinkCode({
+    required EmailSignInCodeRequest emailSignInCodeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/profile/email/code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(EmailSignInCodeRequest);
+      _bodyData = _serializers.serialize(emailSignInCodeRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    EmailCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(EmailCodeResponse))
+                as EmailCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<EmailCodeResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Send a code by SMS to a phone number to link it to the signed-in account
   /// The account&#39;s own number is refused (VALIDATION_ERROR on &#x60;phone&#x60;). Whether the number belongs to another account is checked only with the right code (verifyPhoneLink). At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).
   ///
@@ -597,6 +692,97 @@ class ProfileApi {
     }
 
     return Response<ProfilePatchResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+  /// The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again) unless the address is another than the registered one, reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way.
+  ///
+  /// Parameters:
+  /// * [emailLinkVerifyRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [EmailLinkResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<EmailLinkResponse>> verifyEmailLink({
+    required EmailLinkVerifyRequest emailLinkVerifyRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/profile/email/verify';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(EmailLinkVerifyRequest);
+      _bodyData = _serializers.serialize(emailLinkVerifyRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    EmailLinkResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(EmailLinkResponse))
+                as EmailLinkResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<EmailLinkResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,

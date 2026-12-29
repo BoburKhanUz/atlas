@@ -3,8 +3,9 @@
 // (docs/architecture/sessions.md "Operations"), plus expired idempotency keys,
 // weather cache rows, rate-limit windows, old active days, SMS and e-mail
 // codes a day after they expired (docs/plan/B9.md, B9-email.md), the admin panel's old records
-// (docs/plan/B8.md) and AI content reports a year after their review
-// (docs/plan/R4.md); the queries are in
+// (docs/plan/B8.md), AI content reports a year after their review
+// (docs/plan/R4.md) and the numbers of the Telegram bot's updates
+// (docs/plan/TG-telegram-bot.md); the queries are in
 // internal/store/queries.
 package maintenance
 
@@ -45,6 +46,7 @@ type Report struct {
 	OldClientErrors             int64
 	OldOutfitPicksCleared       int64
 	OldAiReports                int64
+	OldTelegramUpdates          int64
 	EndedAdminSessions          int64
 	StalePaymentOrders          int64
 }
@@ -68,6 +70,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("oldClientErrors", r.OldClientErrors),
 		slog.Int64("oldOutfitPicksCleared", r.OldOutfitPicksCleared),
 		slog.Int64("oldAiReports", r.OldAiReports),
+		slog.Int64("oldTelegramUpdates", r.OldTelegramUpdates),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
 		slog.Int64("stalePaymentOrders", r.StalePaymentOrders),
 	)
@@ -169,6 +172,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old AI content reports", func() (err error) {
 				r.OldAiReports, err = q.DeleteOldAiReports(ctx)
+				return err
+			}},
+			{"delete old Telegram updates", func() (err error) {
+				r.OldTelegramUpdates, err = q.DeleteOldTelegramUpdates(ctx)
 				return err
 			}},
 			{"delete ended admin sessions", func() (err error) {

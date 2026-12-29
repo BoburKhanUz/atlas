@@ -47,7 +47,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
   10 an hour per account, then `RATE_LIMITED` with `Retry-After`.
 - **Account without a password** (made by phone sign-in): `VALIDATION_ERROR` on `currentPassword`,
   "Bu hisobda parol o‘rnatilmagan.". The app does not offer the change to these accounts: it shows
-  the row only when the account has an e-mail, because every account with an e-mail has a password.
+  the row only when the account has an e-mail, because every account with an e-mail had a password
+  then. Since AU (`AU-one-sign-in.md`) an account can have an e-mail and no password.
 - **On success:**
   - the hash is set;
   - the account's reset links and reset codes are deleted;
@@ -73,7 +74,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
     300 shared).
   - A wrong code is `EMAIL_CODE_INVALID` with the tries left.
   - An expired, used or ended code, none, or an address without an account is `EMAIL_CODE_EXPIRED`.
-- **In the app:** "Parolni unutdingizmi?" now uses the code instead of the link.
+- **In the app (until AU, 2026-12-29, removed the app's password screens; `AU-one-sign-in.md`):**
+  "Parolni unutdingizmi?" uses the code instead of the link.
   - **Step 1:** the existing screen with the e-mail field.
   - **Step 2:** the code screen (`m8-password-reset-code.jpg`): six boxes, the resend timer, the new
     password and its repeat, and "Parolni saqlash".
@@ -95,7 +97,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
 - **Limits per client address:**
   - register code: 20 an hour;
   - reset code: 10 an hour;
-  - wrong codes: 30 an hour across registration and the reset by code;
+  - wrong codes: 30 an hour across registration, the reset by code and, since AU, the sign-in
+    and link codes (`AU-one-sign-in.md`);
   - without a trusted proxy, 200 shared an hour for each.
 - **Mail text** (Uzbek). The plain text below, with an HTML alternative of the same paragraphs
   (the mail package always sends both). The address is never put in a log.

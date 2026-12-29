@@ -48,6 +48,7 @@ const (
 	ResetTokenInvalid        Code = "RESET_TOKEN_INVALID"
 	PasswordResetUnavailable Code = "PASSWORD_RESET_UNAVAILABLE"
 	ConsentRequired          Code = "CONSENT_REQUIRED"
+	AiConsentRequired        Code = "AI_CONSENT_REQUIRED"
 	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
 	AccountBlocked           Code = "ACCOUNT_BLOCKED"
 	Maintenance              Code = "MAINTENANCE"
@@ -68,6 +69,8 @@ const (
 	PaymentUnavailable   Code = "PAYMENT_UNAVAILABLE"
 	// The buying advisor (BA2, docs/plan/BA2.md).
 	WardrobeTooSmall Code = "WARDROBE_TOO_SMALL"
+	// The Telegram bot (docs/plan/TG-telegram-bot.md).
+	TelegramUnavailable Code = "TELEGRAM_UNAVAILABLE"
 )
 
 type entry struct {
@@ -144,6 +147,10 @@ var table = map[Code]entry{
 	ConsentRequired: {http.StatusForbidden, i18n.T("Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.",
 		"The Privacy Policy and the Terms of Use have been updated. Please review and accept them to continue.",
 		"Политика конфиденциальности и Условия использования обновлены. Чтобы продолжить, ознакомьтесь с ними и примите их.")},
+	// The two AI consents (A1, ADR 0024); each is given in the app's profile.
+	AiConsentRequired: {http.StatusForbidden, i18n.T("Bu imkoniyat uchun ma’lumotlaringizni sun’iy intellekt xizmatida qayta ishlashga va chet elga uzatishga rozilik kerak.",
+		"This feature needs your consent to processing by the AI service and to the transfer of your data abroad.",
+		"Для этой функции нужно ваше согласие на обработку данных сервисом искусственного интеллекта и на их передачу за границу.")},
 	AppUpdateRequired: {http.StatusUpgradeRequired, i18n.T("Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.",
 		"A new version of the app is out. Please update the app to continue.",
 		"Вышла новая версия приложения. Чтобы продолжить, обновите приложение.")},
@@ -166,7 +173,7 @@ var table = map[Code]entry{
 		"The code is incorrect. Please try again.", "Неверный код. Попробуйте ещё раз.")},
 	PhoneCodeExpired: {http.StatusBadRequest, i18n.T("Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.",
 		"The code has expired or is invalid. Please request a new code.", "Код устарел или недействителен. Запросите новый код.")},
-	PhoneInUse: {http.StatusConflict, i18n.T("Bu telefon raqami boshqa hisobga bog‘langan.",
+	PhoneInUse: {http.StatusConflict, i18n.T("Bu telefon raqami boshqa hisobga ulangan.",
 		"This phone number is linked to another account.", "Этот номер телефона привязан к другому аккаунту.")},
 	SmsUnavailable: {http.StatusServiceUnavailable, i18n.T("SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
 		"The SMS could not be sent. Please try again shortly.", "Не удалось отправить SMS. Повторите попытку чуть позже.")},
@@ -197,15 +204,19 @@ var table = map[Code]entry{
 	// The buying advisor (BA2): the owner's text of the unhappy path.
 	WardrobeTooSmall: {http.StatusConflict, i18n.T("Avval garderobingizga kamida 3 ta kiyim qo‘shing.",
 		"First add at least 3 garments to your wardrobe.", "Сначала добавьте в гардероб хотя бы 3 вещи.")},
+	TelegramUnavailable: {http.StatusServiceUnavailable, i18n.T("Telegram hozir javob bermayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+		"Telegram is not answering right now. Please try again in a little while.",
+		"Telegram сейчас не отвечает. Попробуйте ещё раз немного позже.")},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AiConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
 	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
 	EmailCodeInvalid, EmailCodeExpired,
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 	WardrobeTooSmall,
+	TelegramUnavailable,
 }
 
 // Codes returns every code, in the contract's order.

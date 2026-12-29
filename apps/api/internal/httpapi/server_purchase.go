@@ -56,14 +56,19 @@ var (
 )
 
 // adviceLocks are the Premium-only parts of a check's result the user is
-// refused now.
+// refused now, and whether the colour profile may be read at all.
 func (s *Server) adviceLocks(ctx context.Context, userID string) (wardrobe.AdviceLocks, error) {
 	a, err := s.access(ctx, userID)
 	if err != nil {
 		return wardrobe.AdviceLocks{}, err
 	}
+	if !s.features(ctx).ColorProfileOn {
+		// Off for everybody: nothing is judged by a colour profile, and
+		// nothing is offered as Premium.
+		return wardrobe.AdviceLocks{Balance: a.Locked(appsettings.PremiumWardrobeInsights)}, nil
+	}
 	return wardrobe.AdviceLocks{
-		ColorProfile: a.Locked(appsettings.PremiumColorProfile), Balance: a.Locked(appsettings.PremiumWardrobeInsights),
+		ColorProfileUsed: true, ColorProfile: a.Locked(appsettings.PremiumColorProfile), Balance: a.Locked(appsettings.PremiumWardrobeInsights),
 	}, nil
 }
 

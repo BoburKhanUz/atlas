@@ -32,12 +32,13 @@ func (s *Server) handPayments(mux *http.ServeMux) {
 	mux.HandleFunc(appleNotifyRoute, s.appleNotification)
 }
 
-// providerAnswer writes a provider's JSON answer; nothing a provider reads
+// providerAnswer writes the JSON answer to a payment provider's, a store's
+// or Telegram's call; nothing a provider reads
 // is kept by a cache.
 func providerAnswer(w http.ResponseWriter, r *http.Request, status int, body any) {
 	w.Header().Set("Cache-Control", "no-store")
 	if err := writeJSON(w, status, body); err != nil {
-		infoFrom(r.Context()).log.Warn("payments: the answer could not be written", "error", err)
+		infoFrom(r.Context()).log.Warn("the answer to a provider's callback could not be written", "error", err)
 	}
 }
 

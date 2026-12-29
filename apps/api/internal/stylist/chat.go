@@ -123,6 +123,9 @@ type Config struct {
 	// Allowed says whether the owner left the stylist on (the admin panel's
 	// switch); nil: always. The worker reads it before preparing an answer.
 	Allowed func(ctx context.Context) bool
+	// Consented is asked by the worker right before each answer: whether the
+	// user's data may go to the AI service now.
+	Consented ai.Consented
 	// Events are told every unit given back by the worker (the monitoring's
 	// "ai.quota").
 	Events quota.Recorder
@@ -268,7 +271,25 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 		})
 	}
 
+	// Asked before every request to the provider: the user may have
+	// withdrawn a consent, or been blocked, since the message was taken or
+	// since the request before.
+	permit := s.c.Consented.Permit(userID)
+	// stopped ends a turn the permit stopped.
+	stopped := func(err error) (turn, error) {
+		if errors.Is(err, ai.ErrNotPermitted) {
+			request("disabled", ai.ConsentMissing, false)
+			return turn{}, &unanswered{reason: ai.ConsentMissing, again: false}
+		}
+		s.c.Log.WarnContext(ctx, "stylist: the user's consent could not be read", "err", err.Error())
+		request(Unavailable, ai.ConsentUnread, false)
+		return turn{}, &unanswered{reason: ai.ConsentUnread, again: true}
+	}
+
 	if mock {
+		if err := permit.Check(ctx); err != nil {
+			return stopped(err)
+		}
 		answer := Mock(built.Refs, built.FirstCandidate)
 		text, ids, err := ground(answer, built)
 		if err != nil {
@@ -305,14 +326,20 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 			return "", false, nil
 		}
 		result, err := s.c.Client.GenerateText(budget, ai.StylistChat, ai.TextRequest{
-			Messages: msgs, Temperature: &temp, MaxOutputTokens: &tokens, JSONSchema: schema,
+			Messages: msgs, Temperature: &temp, MaxOutputTokens: &tokens, JSONSchema: schema, Permit: permit,
 		})
 		return result.Text, true, err
 	}
 	failed := func(err error) (turn, error) {
+		if errors.Is(err, ai.ErrNotPermitted) {
+			return stopped(err)
+		}
 		// The turn's own time ran out (not the caller's).
 		if ctx.Err() == nil && budget.Err() != nil {
 			return unavailable("deadline", true)
+		}
+		if errors.Is(err, ai.ErrPermitUnread) {
+			return stopped(err)
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {
@@ -376,7 +403,6 @@ type loaded struct {
 	items       []WardrobeRow
 	profile     engine.Profile
 	preferences Preferences
-	colors      *ColorProfile
 	history     []HistoryRow
 }
 
@@ -435,21 +461,6 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (lo
 		Gender: gender, PreferredFit: p.PreferredFit, PreferredStyles: p.PreferredStyles, DislikedStyles: p.DislikedStyles,
 		FavoriteColors: p.FavoriteColors, DislikedColors: p.DislikedColors,
 	}
-	// The stored colour profile's summary; never made up when there is none.
-	switch colors, err := q.ColorProfileOfUser(ctx, userID); {
-	case err == nil:
-		of := func(raw, column string) []string {
-			return s.list(ctx, raw, "colorProfile", colors.ID, "column", column)
-		}
-		data.colors = &ColorProfile{
-			Season: colors.Season, Undertone: colors.Undertone, ContrastLevel: colors.ContrastLevel,
-			RecommendedColors: of(colors.RecommendedColors, "recommendedColors"), NeutralColors: of(colors.NeutralColors, "neutralColors"),
-			CautionColors: of(colors.CautionColors, "cautionColors"),
-		}
-	case !errors.Is(err, pgx.ErrNoRows):
-		return loaded{}, fmt.Errorf("colour profile: %w", err)
-	}
-
 	return data, nil
 }
 
@@ -589,7 +600,7 @@ func prepare(data loaded, r Request) (Built, Summary) {
 	}
 	built := Build(BuildInput{
 		Items: data.items, Candidates: candidates, Occasion: occasion, Weather: weather,
-		Preferences: &data.preferences, ColorProfile: data.colors,
+		Preferences: &data.preferences,
 	})
 	return built, Summary{WardrobeItemCount: len(built.Refs), WeatherProvided: weather != nil, EventProvided: r.Event != nil}
 }

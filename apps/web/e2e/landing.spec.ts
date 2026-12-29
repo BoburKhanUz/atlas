@@ -85,7 +85,7 @@ test.describe('landing page', () => {
     ]) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
     }
-    for (const feature of ['Raqamli garderob', 'Har kunga obraz', 'AI stilist', 'Rang profilingiz']) {
+    for (const feature of ['Raqamli garderob', 'Har kunga obraz', 'AI stilist']) {
       await expect(page.getByRole('heading', { level: 3, name: feature })).toBeVisible()
     }
     // No web version of the app (ADR 0012).

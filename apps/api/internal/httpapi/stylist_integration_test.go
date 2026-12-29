@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -37,6 +38,8 @@ type chatOptions struct {
 	// mock keeps the stylist on the mock provider.
 	mock    bool
 	rollout *config.AIRollout
+	// colorProfile: the colour profile is switched on (apiOptions).
+	colorProfile bool
 	// deadline replaces the stylist's time limit; delay holds each answer.
 	deadline, delay time.Duration
 	// before runs before the stand-in answers its n-th request (from 1).
@@ -80,7 +83,7 @@ func newChatWorld(t *testing.T, o chatOptions, answers ...func(w http.ResponseWr
 	if o.rollout != nil {
 		settings.Rollout = *o.rollout
 	}
-	w.api = newAPI(t, apiOptions{ai: &settings, aiAt: ai.Addresses{Gemini: "http://127.0.0.1:1", OpenAI: server.URL}, stylistDeadline: o.deadline})
+	w.api = newAPI(t, apiOptions{ai: &settings, aiAt: ai.Addresses{Gemini: "http://127.0.0.1:1", OpenAI: server.URL}, stylistDeadline: o.deadline, colorProfile: o.colorProfile})
 	w.m = w.mobileRegister(nil)
 	w.user = w.userID(w.m.email)
 	for _, row := range closet() {
@@ -1027,7 +1030,7 @@ func TestTheListShowsTheLatestFifty(t *testing.T) {
 // The context is the wardrobe (the oldest first), the engine's candidates
 // for the event's occasion and the complete weather with the profile and
 // the preferences (no colour profile, no feedback: as the Next.js route
-// asked the engine), the preferences and the colour profile's summary.
+// asked the engine), and the preferences; the colour profile stored is in none of it.
 // picked are the items of each candidate.
 func picked(candidates []engine.Candidate) [][]string {
 	out := make([][]string, len(candidates))
@@ -1041,7 +1044,7 @@ func picked(candidates []engine.Candidate) [][]string {
 
 func TestTheContextIsMadeOfTheUsersOwnData(t *testing.T) {
 	t.Parallel()
-	w := newChatWorld(t, chatOptions{}, grounded())
+	w := newChatWorld(t, chatOptions{colorProfile: true}, grounded())
 	w.exec(`UPDATE "UserPreferences" SET "preferredStyles" = '["classic"]', "dislikedStyles" = '["casual"]',
 		"favoriteColors" = '["blue","beige"]', "dislikedColors" = '["white"]' WHERE "userId" = $1`, w.user)
 	w.exec(`UPDATE "WardrobeItem" SET "fit" = 'slim' WHERE "id" = 'c-jeans'`)
@@ -1096,13 +1099,46 @@ func TestTheContextIsMadeOfTheUsersOwnData(t *testing.T) {
 			PreferredStyles: []string{"classic"}, DislikedStyles: []string{"casual"}, FavoriteColors: []string{"blue", "beige"}, DislikedColors: []string{"white"},
 			PreferredFit: ptr("slim"),
 		},
-		ColorProfile: &stylist.ColorProfile{
-			Season: ptr("winter"), Undertone: ptr("cool"), ContrastLevel: ptr("high"),
-			RecommendedColors: []string{"navy", "blue", "black"}, NeutralColors: []string{"gray", "white"}, CautionColors: []string{"beige", "brown"},
-		},
 	})
 	if got := w.askedMessages(1)[1].Content; got != stylist.ContextPreamble+"\n"+want.Data {
 		t.Errorf("context\n got %s\nwant %s", got, want.Data)
+	}
+}
+
+// Answers given before prompt v3 may speak of the user's colouring: they stay
+// for the user to read, and are not sent to the provider again, nor are the
+// questions they answered.
+func TestTheEarlierPromptsAnswersStayWithTheUserAndAreNotSent(t *testing.T) {
+	t.Parallel()
+	w := newChatWorld(t, chatOptions{}, grounded())
+	w.exec(`INSERT INTO "AiConversation" ("id", "userId", "updatedAt") VALUES ('conv-old', $1, now())`, w.user)
+	for i, m := range [][3]string{
+		{"user", "Menga qaysi ranglar yarashadi?", `{}`},
+		{"assistant", "Siz qish tipisiz, teringiz sovuq tusda.", `{"provider":"openai","promptVersion":"v2"}`},
+		{"user", "Bugun-chi?", `{}`},
+		{"assistant", "Oq ko‘ylak kiying.", `{"provider":"openai","promptVersion":"` + stylist.PromptVersion + `"}`},
+	} {
+		w.exec(`INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "replyState", "createdAt")
+			VALUES ($1, 'conv-old', $2, $3, $4, CASE WHEN $2 = 'user' THEN 'answered' END, (now() AT TIME ZONE 'UTC') - interval '1 hour' + $5 * interval '1 minute')`, fmt.Sprintf("old-%d", i), m[0], m[1], m[2], i)
+	}
+	w.chat(map[string]any{"message": "Ertaga nima kiyay?", "conversationId": "conv-old"})
+	asked, err := json.Marshal(w.askedMessages(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, sent := range map[string]bool{
+		"Siz qish tipisiz": false, "Menga qaysi ranglar yarashadi?": false, "Bugun-chi?": true, "Oq ko‘ylak kiying.": true, "Ertaga nima kiyay?": true,
+	} {
+		if bytes.Contains(asked, []byte(text)) != sent {
+			t.Errorf("%q sent: %t, want %t", text, !sent, sent)
+		}
+	}
+	read := w.do(call{method: http.MethodGet, path: "/api/v1/stylist/conversations/conv-old", contract: "/api/v1/stylist/conversations/{id}", mobile: true, bearer: w.m.accessToken})
+	w.is(read, http.StatusOK, "")
+	for _, text := range []string{"Siz qish tipisiz", "Menga qaysi ranglar yarashadi?", "Oq ko‘ylak kiying."} {
+		if !strings.Contains(string(read.raw), text) {
+			t.Errorf("the user no longer reads %q", text)
+		}
 	}
 }
 

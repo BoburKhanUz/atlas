@@ -39,12 +39,20 @@ Serializers _$serializers =
           ..add(ColorProfileResponseOneOf1ColorProfile.serializer)
           ..add(ColorProfileResponseOneOf1StatusEnum.serializer)
           ..add(ColorProfileResponseOneOfStatusEnum.serializer)
+          ..add(Consent.serializer)
+          ..add(ConsentChangeRequest.serializer)
+          ..add(ConsentKind.serializer)
+          ..add(ConsentsResponse.serializer)
           ..add(ConversationListResponse.serializer)
           ..add(ConversationListResponseConversationsInner.serializer)
           ..add(ConversationResponse.serializer)
           ..add(ConversationResponseConversation.serializer)
           ..add(CorrectionLogEntry.serializer)
           ..add(EmailCodeResponse.serializer)
+          ..add(EmailLinkResponse.serializer)
+          ..add(EmailLinkVerifyRequest.serializer)
+          ..add(EmailSignInCodeRequest.serializer)
+          ..add(EmailVerifyRequest.serializer)
           ..add(EntitlementSource.serializer)
           ..add(ErrorResponse.serializer)
           ..add(ErrorResponseCodeEnum.serializer)
@@ -62,6 +70,7 @@ Serializers _$serializers =
           ..add(LegalSection.serializer)
           ..add(LoginRequest.serializer)
           ..add(MeResponse.serializer)
+          ..add(MeResponseAgeStatusEnum.serializer)
           ..add(MeUser.serializer)
           ..add(MediaQuery.serializer)
           ..add(MobileAuthResponse.serializer)
@@ -242,6 +251,7 @@ Serializers _$serializers =
             const FullType(BuiltList, const [const FullType(ClientErrorReport)]),
             () => ListBuilder<ClientErrorReport>(),
           )
+          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(Consent)]), () => ListBuilder<Consent>())
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ConversationListResponseConversationsInner)]),
             () => ListBuilder<ConversationListResponseConversationsInner>(),

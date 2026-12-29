@@ -94,7 +94,7 @@ function Results({ path, onPage }: { path: string; onPage: (page: number) => voi
   const t = useTranslations('admin.users')
   const tErr = useTranslations('admin.errors')
   const tl = useTranslations('admin.list')
-  const { result, retry } = useAdminData<AdminUserList>(path)
+  const { result, retry } = useAdminData<AdminUserList>(path, { remember: true })
   if (result.state === 'loading') {
     return (
       <div aria-busy="true" className={cn(CARD, 'flex flex-col gap-3 p-5')}>

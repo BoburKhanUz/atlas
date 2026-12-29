@@ -950,6 +950,8 @@ func TestOnlyTheUploadsHaveALargerBudget(t *testing.T) {
 			wantBody, wantTimeout = httpapi.UploadBodyLimit, httpapi.UploadTimeout
 		case "POST /api/v1/subscription/restore":
 			wantBody = httpapi.RestoreBodyLimit
+		case "POST /api/v1/telegram/webhook":
+			wantBody = httpapi.TelegramBodyLimit
 		}
 		if body != wantBody || timeout != wantTimeout {
 			t.Errorf("%s: %d bytes in %s", pattern, body, timeout)

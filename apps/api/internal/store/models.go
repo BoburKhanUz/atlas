@@ -202,6 +202,7 @@ type LegalConsent struct {
 	AgeConfirmed    bool
 	AcceptedAt      time.Time
 	GuardianConsent bool
+	EndedAt         *time.Time
 }
 
 type Outfit struct {
@@ -436,6 +437,28 @@ type SystemMarker struct {
 	Value time.Time
 }
 
+type TelegramBot struct {
+	ID                int16
+	BotId             int64
+	Username          string
+	Name              string
+	Token             string
+	WebhookSecretHash []byte
+	WebhookSecret     string
+	ConnectedAt       time.Time
+	LastUpdateAt      *time.Time
+	TestCodeHash      []byte
+	TestCodeExpiresAt *time.Time
+	TestChatId        *int64
+	TestChatName      *string
+}
+
+type TelegramUpdate struct {
+	BotId      int64
+	UpdateId   int64
+	ReceivedAt time.Time
+}
+
 type User struct {
 	ID              string
 	Email           *string
@@ -456,6 +479,20 @@ type UserActiveDay struct {
 	UserId  string
 	Day     pgtype.Date
 	FirstAt time.Time
+}
+
+type UserConsent struct {
+	ID                  string
+	UserId              string
+	Kind                string
+	Version             string
+	GrantedAt           time.Time
+	GrantedVia          string
+	GrantedAppVersion   *string
+	WithdrawnAt         *time.Time
+	WithdrawnVia        *string
+	WithdrawnAppVersion *string
+	ReplacedAt          *time.Time
 }
 
 type UserPreferences struct {

@@ -7,13 +7,11 @@ import 'package:atlas_api/atlas_api.dart'
         AtlasApi,
         AuthApi,
         AuthResponse,
-        Date,
+        EmailVerifyRequest,
         Language,
-        LoginRequest,
         MobileLogoutRequest,
         MobileRefreshRequest,
-        PhoneVerifyRequest,
-        RegisterRequest;
+        PhoneVerifyRequest;
 import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -33,7 +31,7 @@ import 'recovery.dart';
 import 'session_tokens.dart';
 import 'token_store.dart';
 
-/// The Dio used for login, register, refresh and logout: contract headers,
+/// The Dio used for sign-in, refresh and logout: contract headers,
 /// logging and reachability, but no Bearer, no automatic retries and no
 /// session interceptor (recovery runs its own bounded episode, and a refresh
 /// must never trigger another refresh).
@@ -64,7 +62,7 @@ Dio buildSessionDio({
 }
 
 /// Owns the session: the one [AuthState], the active token pair, secure
-/// storage, login / register / logout, startup restoration and the
+/// storage, sign-in / logout, startup restoration and the
 /// single-flight refresh coordinator (client-recovery-vectors.json).
 ///
 /// Tokens never leave this class except as the Bearer value
@@ -112,7 +110,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   final AtlasEnvironmentConfig _config;
 
   /// The app's language (`uz`, `en` or `ru`): sent with every request and
-  /// kept with a new account (registration, a phone's first sign-in).
+  /// kept with a new account (a number's or an address's first sign-in).
   final String Function() _language;
   Language get _languageWire => Language.valueOf(_language());
   final RefusalSignal? _updateRefusals;
@@ -125,7 +123,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   final Random _random;
   late final AuthApi _auth;
 
-  /// Optional `deviceName` for login/register (shown in the session list).
+  /// Optional `deviceName` for the sign-in (shown in the session list).
   final String? deviceName;
 
   /// The splash screen waits at most this long for a startup refresh.
@@ -235,65 +233,35 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     if (_state is AuthRestoring && tokens != null) _setState(Authenticated(tokens.user));
   }
 
-  // ─── Login / register ─────────────────────────────────────────────────────
-
-  /// POST /api/v1/auth/login (mobile mode). Throws [ApiFailure]. The state
-  /// becomes [Authenticated] only after the pair is saved securely.
-  Future<void> login({required String email, required String password}) => _signIn(
-    () => _auth.login(
-      xAtlasClient: 'mobile',
-      loginRequest: LoginRequest(
-        (b) => b
-          ..email = email
-          ..password = password
-          ..deviceName = deviceName,
-      ),
-    ),
-  );
-
-  /// POST /api/v1/auth/register (mobile mode): 201 with a mobile session,
-  /// handled exactly like login. [acceptedLegalVersion] is the `version` of
-  /// the legal documents the user agreed to (GET /api/v1/legal), with a
-  /// parent's or guardian's consent for a user under 18 (`guardianConsent`,
-  /// always true: the form cannot be sent without it); [birthDate] the
-  /// optional calendar date; [emailCode] the six digits e-mailed to [email]
-  /// while the owner's e-mail code is on (B9; the server ignores it while
-  /// off).
-  Future<void> register({
-    required String email,
-    required String password,
-    String? name,
-    required String acceptedLegalVersion,
-    DateTime? birthDate,
-    String? emailCode,
-  }) => _signIn(
-    () => _auth.register(
-      xAtlasClient: 'mobile',
-      registerRequest: RegisterRequest(
-        (b) => b
-          ..email = email
-          ..password = password
-          ..name = name
-          ..deviceName = deviceName
-          ..acceptedLegalVersion = acceptedLegalVersion
-          ..guardianConsent = true
-          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
-          ..emailCode = emailCode
-          ..language = _languageWire,
-      ),
-    ),
-  );
+  // ─── Sign-in ──────────────────────────────────────────────────────────────
 
   /// POST /api/v1/auth/phone/verify (mobile mode, M8): the SMS [code] sent
   /// to [phone] (`+998` and nine digits). 200 signs in the number's account,
   /// 201 a new account made for it (which then has to accept the legal texts,
-  /// like any account without consent); both are handled like login.
+  /// like any account without consent); both are handled the same way. Throws
+  /// [ApiFailure]. The state becomes [Authenticated] only after the pair is
+  /// saved securely.
   Future<void> signInWithPhone({required String phone, required String code}) => _signIn(
     () => _auth.verifyPhoneCode(
       xAtlasClient: 'mobile',
       phoneVerifyRequest: PhoneVerifyRequest(
         (b) => b
           ..phone = phone
+          ..code = code
+          ..deviceName = deviceName
+          ..language = _languageWire,
+      ),
+    ),
+  );
+
+  /// POST /api/v1/auth/email/verify (mobile mode, AU): the [code] e-mailed to
+  /// [email], as [signInWithPhone] for an address.
+  Future<void> signInWithEmail({required String email, required String code}) => _signIn(
+    () => _auth.verifyEmailCode(
+      xAtlasClient: 'mobile',
+      emailVerifyRequest: EmailVerifyRequest(
+        (b) => b
+          ..email = email
           ..code = code
           ..deviceName = deviceName
           ..language = _languageWire,
@@ -375,29 +343,6 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// this.
   Future<void> endAfterAccountDeletion() =>
       _endLocally(const Unauthenticated(SignedOutReason.accountDeleted), SignedOutReason.accountDeleted);
-
-  /// The password of [email]'s account was reset with an e-mailed code
-  /// (POST /api/v1/auth/password/reset-code answered 200): the server
-  /// revoked every session of that account. When it is the signed-in
-  /// account, the session ends here too, without calling the server; signed
-  /// out already, the reason is noted. Either way the sign-in screen then
-  /// says the password changed ([SignedOutReason.passwordReset]). Another
-  /// account's reset leaves this session alone. [ownAccount]: the reset was
-  /// started from this session's profile for its own address, so it ends
-  /// without comparing the addresses.
-  Future<void> passwordWasReset({required String email, bool ownAccount = false}) async {
-    const reason = SignedOutReason.passwordReset;
-    final tokens = _tokens;
-    if (tokens != null) {
-      if (!ownAccount && tokens.user.email?.trim().toLowerCase() != email.trim().toLowerCase()) return;
-      await _endLocally(const Unauthenticated(reason), reason);
-      return;
-    }
-    if (_state is Unauthenticated || _state is SessionExpired) {
-      _endReason = reason;
-      _setState(const Unauthenticated(reason));
-    }
-  }
 
   /// A request of the session sent in [sentEpoch] was answered 403
   /// ACCOUNT_BLOCKED: an admin blocked the account and the server already
@@ -584,7 +529,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   ApiFailure? failureFor(EpisodeResult result) => switch (result) {
     EpisodeRecovered() => null,
     EpisodeLoginRequired(:final reason) => SessionEndedFailure(reason),
-    EpisodeBusy(:final failure) || EpisodeOffline(:final failure) => failure,
+    // The refresh failed, not the request itself.
+    EpisodeBusy(:final failure) || EpisodeOffline(:final failure) => failure.unsent,
     EpisodeStorageFailure() => const SecureStorageFailure('write'),
   };
 
@@ -625,7 +571,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     }
     if (cause is Error) Error.throwWithStackTrace(cause, e.stackTrace);
     final failure = ApiErrorMapper.fromDio(e, deviceHasNetwork: await _network.hasNetwork());
-    // Sign-in and registration from an app the server no longer serves, or
+    // A sign-in from an app the server no longer serves, or
     // during the maintenance mode: the update or maintenance screen, as for
     // any other request (refresh and sign-out are never refused so).
     switch (failure) {
@@ -656,7 +602,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }
 }
 
-/// A sign-in or registration was not started because one is running or a
+/// A sign-in was not started because one is running or a
 /// user is already signed in (a second tap). Nothing was sent; the screen
 /// shows the running one.
 final class SignInRefused implements Exception {

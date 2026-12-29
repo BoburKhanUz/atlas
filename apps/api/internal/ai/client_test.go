@@ -62,7 +62,7 @@ const (
 	openAISays = `{"choices":[{"message":{"content":"{\"subject\":\"single_garment\"}"}}],"usage":{"prompt_tokens":900,"completion_tokens":40,"total_tokens":940}}`
 )
 
-var question = ai.TextRequest{Messages: []ai.Message{{Role: "user", Content: "Bugun nima kiyay? maxfiy-savol"}}}
+var question = ai.TextRequest{Messages: []ai.Message{{Role: "user", Content: "Bugun nima kiyay? maxfiy-savol"}}, Permit: ai.NoUserData}
 
 func settings(stylistTimeout time.Duration) config.AI {
 	price := &config.AIPrice{InputUSDPerMTok: 0.3, OutputUSDPerMTok: 2.5}
@@ -210,7 +210,7 @@ func TestAnAttemptHasItsRoutesTimeLimit(t *testing.T) {
 	visionCfg := settings(time.Second)
 	visionCfg.Vision.Timeout = 100 * time.Millisecond
 	v, _ := client(t, visionCfg, silent.URL, silent.URL)
-	picture := ai.VisionRequest{Image: []byte{1, 2, 3}, MimeType: "image/jpeg", MaxSide: 1024, Instruction: "I"}
+	picture := ai.VisionRequest{Image: []byte{1, 2, 3}, MimeType: "image/jpeg", MaxSide: 1024, Instruction: "I", Permit: ai.NoUserData}
 	if _, err := v.AnalyzeImage(context.Background(), ai.ClothingAnalysis, picture); !errors.As(err, &failure) || failure.Kind != ai.Timeout {
 		t.Fatalf("got %v", err)
 	}
@@ -252,7 +252,7 @@ func TestEachRoleAsksItsOwnProviderAndTheMockAsksNobody(t *testing.T) {
 	if err != nil || got.Text != ai.MockText || got.Metadata.Provider != "mock" {
 		t.Fatalf("the mock route: %+v, %v", got, err)
 	}
-	picture := ai.VisionRequest{Image: []byte{1, 2, 3}, MimeType: "image/jpeg", MaxSide: 1024, Instruction: "I"}
+	picture := ai.VisionRequest{Image: []byte{1, 2, 3}, MimeType: "image/jpeg", MaxSide: 1024, Instruction: "I", Permit: ai.NoUserData}
 	seen, err := c.AnalyzeImage(context.Background(), ai.ClothingAnalysis, picture)
 	if err != nil || string(seen.Output) != `{"subject":"single_garment"}` || seen.Metadata.Provider != "openai" {
 		t.Fatalf("the picture: %+v, %v", seen, err)
@@ -402,12 +402,82 @@ func TestAPictureAttemptShowsItsRequestToTheGate(t *testing.T) {
 	c, _ := client(t, settings(time.Second), "http://127.0.0.1:1", openai.URL)
 	g := &gate{admit: func(int) bool { return true }}
 	tokens := 300
-	request := ai.VisionRequest{Image: []byte("jpeg"), MimeType: "image/jpeg", MaxSide: 512, Instruction: "what", MaxOutputTokens: &tokens}
+	request := ai.VisionRequest{Image: []byte("jpeg"), MimeType: "image/jpeg", MaxSide: 512, Instruction: "what", MaxOutputTokens: &tokens, Permit: ai.NoUserData}
 	if _, err := c.WithGate(g).AnalyzeImage(context.Background(), ai.ClothingAnalysis, request); err != nil {
 		t.Fatal(err)
 	}
 	if len(g.asked) != 1 || g.asked[0].Vision == nil || g.asked[0].Vision.MaxSide != 512 || *g.asked[0].Vision.MaxOutputTokens != 300 || g.asked[0].Text != nil ||
 		g.asked[0].Provider != "openai" || g.asked[0].Model != "gpt-vision-test" || !slices.Equal(g.told, []string{"ok"}) {
 		t.Errorf("asked %+v told %v", g.asked, g.told)
+	}
+}
+
+// The permit is asked before every attempt, and nothing is sent without a
+// yes: not the first request, and not the client's own retry when the
+// answer changed after the first one failed.
+func TestNoAttemptIsMadeWithoutItsPermit(t *testing.T) {
+	t.Parallel()
+	broken := errors.New("the database is down")
+	yes := func(int) (bool, error) { return true, nil }
+	for _, c := range []struct {
+		name     string
+		permit   func(n int) (bool, error)
+		want     error
+		asked    int32 // requests the provider got
+		lookups  int
+		recorded []string // the outcomes of the recorded calls
+	}{
+		{"always", yes, nil, 2, 2, []string{"ok"}},
+		{"never", func(int) (bool, error) { return false, nil }, ai.ErrNotPermitted, 0, 1, nil},
+		{"withdrawn after the first failure", func(n int) (bool, error) { return n == 1, nil }, ai.ErrNotPermitted, 1, 2, []string{"unavailable"}},
+		{"not readable", func(int) (bool, error) { return true, broken }, broken, 0, 1, nil},
+		{"not readable after the first failure", func(n int) (bool, error) {
+			if n == 1 {
+				return true, nil
+			}
+			return true, broken
+		}, ai.ErrPermitUnread, 1, 2, []string{"unavailable"}},
+		{"no permit at all", nil, ai.ErrPermitUnread, 0, 0, nil},
+	} {
+		for _, kind := range []string{"text", "picture"} {
+			says := map[string]string{"text": geminiSays, "picture": openAISays}[kind]
+			provider, asked := scripted(t, status(503, `{}`), status(200, says))
+			cl, rec := client(t, settings(2*time.Second), provider.URL, provider.URL)
+			g := &gate{admit: func(int) bool { return true }}
+			lookups := 0
+			var permit ai.Permit
+			if c.permit != nil {
+				permit = func(context.Context) (bool, error) {
+					lookups++
+					return c.permit(lookups)
+				}
+			}
+			var err error
+			if kind == "text" {
+				request := question
+				request.Permit = permit
+				_, err = cl.WithGate(g).GenerateText(context.Background(), ai.StylistChat, request)
+			} else {
+				_, err = cl.WithGate(g).AnalyzeImage(context.Background(), ai.ClothingAnalysis,
+					ai.VisionRequest{Image: []byte{1, 2, 3}, MimeType: "image/jpeg", MaxSide: 1024, Instruction: "I", Permit: permit})
+			}
+			var failure *ai.Error
+			if !errors.Is(err, c.want) || (c.want != nil && errors.As(err, &failure)) {
+				t.Errorf("%s, %s: error %v, want %v", c.name, kind, err, c.want)
+			}
+			if asked.Load() != c.asked || lookups != c.lookups || len(g.asked) != int(c.asked) {
+				t.Errorf("%s, %s: %d requests after %d look-ups, %d through the gate; want %d after %d", c.name, kind, asked.Load(), lookups, len(g.asked), c.asked, c.lookups)
+			}
+			var recorded []string
+			for _, call := range rec.all() {
+				recorded = append(recorded, call.Outcome)
+				if call.Attempts != int(c.asked) || len(call.AttemptOutcomes) != int(c.asked) {
+					t.Errorf("%s, %s: recorded %+v, want %d attempts", c.name, kind, call, c.asked)
+				}
+			}
+			if !slices.Equal(recorded, c.recorded) {
+				t.Errorf("%s, %s: recorded %v, want %v", c.name, kind, recorded, c.recorded)
+			}
+		}
 	}
 }

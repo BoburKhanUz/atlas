@@ -36,6 +36,8 @@ output-options:
     - refreshSession
     - getLegalDocuments
     - acceptLegalDocuments
+    - listConsents
+    - changeConsent
     - getProfile
     - updateProfile
     - requestPasswordReset
@@ -114,6 +116,10 @@ output-options:
     - verifyPhoneCode
     - requestPhoneLinkCode
     - verifyPhoneLink
+    - requestEmailCode
+    - verifyEmailCode
+    - requestEmailLinkCode
+    - verifyEmailLink
     - requestRegisterCode
     - requestPasswordResetCode
     - resetPasswordWithCode
@@ -146,3 +152,9 @@ output-options:
     - correctPurchaseCheck
     - retryPurchaseCheck
     - addPurchaseCheckToWardrobe
+    - getAdminTelegram
+    - putAdminTelegram
+    - disconnectAdminTelegram
+    - getAdminTelegramWebhook
+    - makeAdminTelegramTestLink
+    - sendAdminTelegramTestMessage

@@ -11,11 +11,11 @@ part 'password_change_request.g.dart';
 /// PasswordChangeRequest
 ///
 /// Properties:
-/// * [currentPassword] - The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, \"Hozirgi parol noto‘g‘ri.\"; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, \"Bu hisobda parol o‘rnatilmagan.\"
+/// * [currentPassword] - The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, \"Hozirgi parol noto‘g‘ri.\"; an account without a password (made by a sign-in with an SMS or e-mail code): VALIDATION_ERROR on field `currentPassword`, \"Bu hisobda parol o‘rnatilmagan.\"
 /// * [newPassword] - A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `newPassword`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
 @BuiltValue()
 abstract class PasswordChangeRequest implements Built<PasswordChangeRequest, PasswordChangeRequestBuilder> {
-  /// The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, \"Hozirgi parol noto‘g‘ri.\"; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, \"Bu hisobda parol o‘rnatilmagan.\"
+  /// The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, \"Hozirgi parol noto‘g‘ri.\"; an account without a password (made by a sign-in with an SMS or e-mail code): VALIDATION_ERROR on field `currentPassword`, \"Bu hisobda parol o‘rnatilmagan.\"
   @BuiltValueField(wireName: r'currentPassword')
   String get currentPassword;
 

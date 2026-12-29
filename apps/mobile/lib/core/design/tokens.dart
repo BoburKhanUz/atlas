@@ -247,7 +247,7 @@ const double kAtlasMinTouchTarget = 48;
 /// as the round back button and the pill dim.
 const double kAtlasDisabledOpacity = 0.5;
 
-/// The auth screens' top row (`AuthLogoHeader`, `AuthTitleHeader`).
+/// The auth screens' top row (`AuthLogoHeader`).
 abstract final class AtlasAuthHeader {
   /// The back chevron's size.
   static const double chevron = 30;

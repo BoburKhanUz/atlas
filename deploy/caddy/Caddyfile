@@ -10,6 +10,13 @@
 # browsers ignore it over plain http locally. The other security headers are
 # the apps' own (apps/api/internal/httpapi, apps/web/next.config.ts).
 {
+	# Caddy writes the headers of a request it could not pass on into its log.
+	# Telegram's carry the webhook's secret (ADR 0026).
+	log default {
+		format filter {
+			request>headers>X-Telegram-Bot-Api-Secret-Token delete
+		}
+	}
 	servers {
 		# Whose X-Forwarded-For is believed. Locally nobody's (Caddy is the
 		# entrance). On a server, deploy/compose.server.yml sets private_ranges:

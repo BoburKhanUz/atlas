@@ -66,12 +66,12 @@ Future<void> _show(WidgetTester tester, String k) async {
   await tester.pump();
 }
 
-/// Picks 9 December 2013 on the wheels (from the picker's 1 January 2006):
-/// 13 tomorrow by [_clock].
-Future<void> _pickUnder13(ProfileApp app, WidgetTester tester) async {
+/// Picks 9 December 2008 on the wheels (from the picker's 1 January 2006):
+/// 18 tomorrow by [_clock].
+Future<void> _pickUnder18(ProfileApp app, WidgetTester tester) async {
   await _show(tester, 'profileEdit.birthDate');
   await app.tap(_key('profileEdit.birthDate'));
-  await turn(tester, 'year', 7); // 2013
+  await turn(tester, 'year', 2); // 2008
   await turn(tester, 'month', 11); // dekabr
   await turn(tester, 'day', 8); // 9
   await app.tap(_key('birthDate.done'));
@@ -301,10 +301,8 @@ void main() {
       find.descendant(of: _key('profileEdit.birthDateCard'), matching: find.text('Tug‘ilgan sana')),
       findsOneWidget,
     );
-    expect(_key('profileEdit.birthDate.clear'), findsNothing, reason: 'nothing to clear yet');
 
     await app.tap(_key('profileEdit.birthDate'));
-    expect(find.text('2006-yil 1-yanvar'), findsOneWidget, reason: 'nothing chosen: twenty years back');
     await turn(tester, 'year', -8); // 1998
     await turn(tester, 'month', 2); // mart
     await turn(tester, 'day', 14); // 15
@@ -320,41 +318,45 @@ void main() {
     ]);
   });
 
-  testWidgets('a saved birth date is shown and can be cleared: then null is sent', (tester) async {
+  testWidgets('a saved birth date is shown; it can be changed, not cleared', (tester) async {
     final app = await _open(tester, profile: _profile(birthDate: '1995-07-04'));
     expect(find.text('1995-yil 4-iyul'), findsOneWidget);
-    await app.tap(_key('profileEdit.birthDate.clear'));
-    expect(find.text('1995-yil 4-iyul'), findsNothing);
+    expect(_key('profileEdit.birthDate.clear'), findsNothing);
+    await app.tap(_key('profileEdit.birthDate'));
+    // The saved date is an answer already: "Tayyor" works at once.
+    expect(tester.widget<Text>(_key('birthDate.value')).data, '1995-yil 4-iyul');
+    await turn(tester, 'day', 1);
+    await app.tap(_key('birthDate.done'));
     await app.tap(_key('profileEdit.save'));
     expect(patches(app), [
-      {'birthDate': null},
+      {'birthDate': '1995-07-05'},
     ]);
   });
 
-  testWidgets('a date of someone under 13: said under the field, "Saqlash" waits, nothing sent', (tester) async {
+  testWidgets('a date of someone under 18: said under the field, "Saqlash" waits, nothing sent', (tester) async {
     final app = await _open(tester);
-    await _pickUnder13(app, tester);
-    expect(find.text('2013-yil 9-dekabr'), findsOneWidget); // 13 tomorrow
+    await _pickUnder18(app, tester);
+    expect(find.text('2008-yil 9-dekabr'), findsOneWidget); // 18 tomorrow
     expect(find.text(tooYoungMessage), findsOneWidget);
     expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).onPressed, isNull);
 
     await app.tap(_key('profileEdit.birthDate'));
-    await turn(tester, 'day', -1); // 8 December 2013: 13 today
+    await turn(tester, 'day', -1); // 8 December 2008: 18 today
     await app.tap(_key('birthDate.done'));
     expect(find.text(tooYoungMessage), findsNothing);
     await app.tap(_key('profileEdit.save'));
     expect(patches(app), [
-      {'birthDate': '2013-12-08'},
+      {'birthDate': '2008-12-08'},
     ]);
   });
 
-  testWidgets('the date the server holds is not judged by the phone: no under-13 message, other changes save', (
+  testWidgets('the date the server holds is not judged by the phone: no under-18 message, other changes save', (
     tester,
   ) async {
-    // 2013-12-09 was accepted on the server's day; this phone's clock reads
-    // 8 December 2026, so the date would look under 13 if judged again.
-    final app = await _open(tester, profile: _profile(birthDate: '2013-12-09'));
-    expect(find.text('2013-yil 9-dekabr'), findsOneWidget);
+    // 2008-12-09 was accepted on the server's day; this phone's clock reads
+    // 8 December 2026, so the date would look under 18 if judged again.
+    final app = await _open(tester, profile: _profile(birthDate: '2008-12-09'));
+    expect(find.text('2008-yil 9-dekabr'), findsOneWidget);
     expect(find.text(tooYoungMessage), findsNothing);
     await tester.enterText(_key('profileEdit.name'), 'Dilnoza K');
     await app.tap(_key('profileEdit.save'));
@@ -379,6 +381,7 @@ void main() {
           )
         : JsonReply(200, _profile());
     await app.tap(_key('profileEdit.birthDate'));
+    await turn(tester, 'year', -1);
     await app.tap(_key('birthDate.done'));
     await app.tap(_key('profileEdit.save'));
     expect(
@@ -387,7 +390,7 @@ void main() {
     );
     expect(find.text('Tug‘ilgan sana noto‘g‘ri.'), findsOneWidget, reason: 'said once, under the field');
     expect(tester.widget<Text>(_key('profileEdit.failure')).data, 'Saqlab bo‘lmadi. O‘zgarishlaringiz saqlanib qoldi.');
-    expect(find.text('2006-yil 1-yanvar'), findsOneWidget);
+    expect(find.text('2005-yil 1-yanvar'), findsOneWidget);
   });
 
   testWidgets('screen readers: each pill is one button that says whether it is chosen', (tester) async {
@@ -444,12 +447,12 @@ void main() {
     (390.0, 844.0, 47.0, 34.0, 1.6, false),
     (320.0, 568.0, 20.0, 0.0, 1.0, false),
     (320.0, 568.0, 20.0, 0.0, 1.6, false),
-    // A long date, the clear button and the under-13 message together.
+    // A long date and the under-18 message together.
     (320.0, 568.0, 20.0, 0.0, 1.0, true),
     (320.0, 568.0, 20.0, 0.0, 1.6, true),
   ]) {
     testWidgets(
-      '$w×$h at text $scale${dated ? ', an under-13 date picked' : ''}: nothing cut, the pills inside their cards, "Saqlash" pinned',
+      '$w×$h at text $scale${dated ? ', an under-18 date picked' : ''}: nothing cut, the pills inside their cards, "Saqlash" pinned',
       (tester) async {
         tester.view.physicalSize = Size(w * 3, h * 3);
         tester.view.devicePixelRatio = 3;
@@ -461,14 +464,14 @@ void main() {
         final app = await _open(tester);
         expect(tester.takeException(), isNull);
         if (dated) {
-          await _pickUnder13(app, tester);
+          await _pickUnder18(app, tester);
           await tester.scrollUntilVisible(find.text(tooYoungMessage), 100, scrollable: _list());
           final card = tester.getRect(_key('profileEdit.birthDateCard'));
-          for (final inside in [find.text(tooYoungMessage), _key('profileEdit.birthDate.clear')]) {
+          for (final inside in [find.text(tooYoungMessage), _key('profileEdit.birthDate')]) {
             final r = tester.getRect(inside);
             expect(r.left >= card.left && r.right <= card.right && r.bottom <= card.bottom, isTrue, reason: '$inside');
           }
-          expect(tester.getRect(_key('profileEdit.birthDate.clear')).height, greaterThanOrEqualTo(48 - 0.01));
+          expect(tester.getRect(_key('profileEdit.birthDate')).height, greaterThanOrEqualTo(48 - 0.01));
           tester.state<ScrollableState>(_list()).position.jumpTo(0);
           await tester.pump();
         }

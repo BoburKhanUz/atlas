@@ -18,10 +18,10 @@ Where data leaves our server:
 
 | Recipient | What it gets | Contract today |
 |---|---|---|
-| OpenAI (paid API) | Garment photos (re-encoded, no EXIF/GPS, no file name); stylist messages; catalog attributes of clothes; style and colour preferences; colour-profile summary; rounded weather values; occasion | API terms; DPA **REQUIRES LEGAL REVIEW** (`docs/ai/privacy.md`) |
+| OpenAI (paid API) | Garment photos (re-encoded, no EXIF/GPS, no file name); stylist messages; catalog attributes of clothes; style and colour preferences; rounded weather values; occasion | API terms; DPA **REQUIRES LEGAL REVIEW** (`docs/ai/privacy.md`) |
 | Open-Meteo | Rounded coordinates of a ~1 km cell only (no user, no account) | Public weather API; no contract in the repository |
 | sms.onlinegroup.uz | Phone number and the SMS code text | **egasi tekshirsin** (contract) |
-| E-mail sending service (SMTP) | E-mail address and a one-time reset link | Not named yet (`[pochta xizmati nomi va joylashuvi]` in the policy) |
+| E-mail sending service (SMTP) | E-mail address and a one-time code (sign-in, linking the address, registration, password reset) or reset link | Not named yet (`[pochta xizmati nomi va joylashuvi]` in the policy) |
 | Google (ML Kit, via Play services) | No photos; possibly anonymous diagnostics about the API calls (ML Kit terms) | Google's SDK terms |
 
 As far as Claude remembers Google's definitions (not verified this session): a transfer to
@@ -50,16 +50,16 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | **Location → Approximate location** | Yes | Open-Meteo gets the rounded cell: shared, or not, per the decision above | App functionality (weather) | Optional (permission, or the user picks a city) | `ACCESS_COARSE_LOCATION` only, read once per request, no background; rounded to 2 decimals (~1.1 km) on the phone; not stored against the account. A weather cache keeps the cell's weather for 30 minutes without a user id, so "processed ephemerally" is safer answered **No** — **egasi tekshirsin** |
 | Location → Precise location | No | — | — | — | No `ACCESS_FINE_LOCATION` in the manifest |
 | **Personal info → Name** | Yes | No | Account management, App functionality | Optional | Optional name in the profile; never sent to AI |
-| **Personal info → Email address** | Yes | Mail service (reset link): service provider | Account management, Developer communications (reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
+| **Personal info → Email address** | Yes | Mail service (codes and the reset link): service provider | Account management, Developer communications (code and reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
 | **Personal info → Phone number** | Yes, when SMS sign-in is on | SMS gateway: service provider | Account management, Fraud prevention/security (SMS code) | Optional (e-mail sign-in exists) | Stored as `+998…`, logged masked; never sent to AI. Phone sign-in shows only once the owner turns SMS on (R3) |
 | **Personal info → User IDs** | Yes | No | Account management | Required | Our account id; never sent to AI providers. **egasi tekshirsin** whether Play counts a server-made account id here (Claude's reading: yes) |
-| **Personal info → Other info** | Yes | Style/colour preferences and the colour-profile summary go to OpenAI: per the decision above | App functionality, Personalization | Optional | Birth date (optional; never sent to AI, used for the 13+ check); clothing direction (gender) and fit; liked/disliked styles and colours; colour-profile result. **egasi tekshirsin** whether the birth date belongs here |
+| **Personal info → Other info** | Yes | Style/colour preferences go to OpenAI: per the decision above | App functionality, Personalization | Optional | Birth date (required; never sent to AI, used for the 18+ check); clothing direction (gender) and fit; liked/disliked styles and colours. The colour profile is switched off, and is never sent to AI. **egasi tekshirsin** whether the birth date belongs here |
 | Personal info → Address, race/ethnicity, political/religious beliefs, sexual orientation | No | — | — | — | Not asked |
 | Financial info | No | — | — | — | No purchases at launch |
 | Health and fitness | No | — | — | — | The colour profile is styling, not health (terms) |
 | **Messages → Other in-app messages** | Yes | OpenAI: per the decision above | App functionality | Optional (the stylist is one feature) | Stylist conversations stored until the account is deleted; the text goes to the AI unchanged. Not user-to-user |
 | Messages → Emails, SMS/MMS | No | — | — | — | The app does not read the user's e-mail or SMS |
-| **Photos and videos → Photos** | Yes | Garment photos go to OpenAI: per the decision above | App functionality | Optional (needed only to add clothes) | Garment photos stored with resized copies, EXIF/GPS removed before analysis. The **selfie** for the colour profile is analysed on our server and not stored or sent anywhere. Background removal runs on the phone |
+| **Photos and videos → Photos** | Yes | Garment photos go to OpenAI: per the decision above | App functionality | Optional (needed only to add clothes) | Garment photos stored with resized copies, EXIF/GPS removed before analysis. No **selfie** is taken: the colour profile is switched off (`docs/plan/CP-color-profile.md`); fill this form in again before it is switched on. Background removal runs on the phone |
 | Photos and videos → Videos | No | — | — | — | |
 | Audio, Files and docs, Contacts | No | — | — | — | No such permissions or features |
 | Calendar → Calendar events | No | — | — | — | The outfit calendar is the app's own data, not the phone's calendar. **egasi tekshirsin** |
@@ -87,7 +87,7 @@ policy does not mention it yet (marked **REQUIRES LEGAL REVIEW** there).
 | Is all user data encrypted in transit? | **Yes** | HTTPS only; cleartext refused in release (`network_security_config.xml`, CI check); policy "Xavfsizlik". The SMS gateway and mail service legs are outside the app — **egasi tekshirsin** they use TLS |
 | Do you provide a way for users to request that their data is deleted? | **Yes** | In the app: Profil → Hisobni o‘chirish (type "O‘CHIRISH"); deletes the account and all data at once. Without the app: `https://lookly.uz/delete-account`, request by e-mail to `support@lookly.uz`, done within 7 days |
 | Account deletion URL | `https://lookly.uz/delete-account` | `apps/web/src/app/(legal)/delete-account/page.tsx` |
-| Committed to Play Families policy | No | The app is not for children under 13 |
+| Committed to Play Families policy | No | The app is for adults (18 and older) |
 | Independent security review | No | F1's audit is internal (`security-audit.md`) |
 
 Points about deletion — **egasi tekshirsin**:

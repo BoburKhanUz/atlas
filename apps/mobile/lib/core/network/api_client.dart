@@ -80,11 +80,13 @@ class AtlasApiClient {
     RefusalSignal? updateRefusals,
     RefusalSignal? maintenanceRefusals,
     RefusalSignal? premiumRefusals,
+    RefusalSignal? aiConsentRefusals,
   }) : _network = network, // ignore: prefer_initializing_formals
        _consentRefusals = consentRefusals, // ignore: prefer_initializing_formals
        _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
        _maintenanceRefusals = maintenanceRefusals, // ignore: prefer_initializing_formals
        _premiumRefusals = premiumRefusals, // ignore: prefer_initializing_formals
+       _aiConsentRefusals = aiConsentRefusals, // ignore: prefer_initializing_formals
        // `interceptors: const []` — never add the generated auth interceptors:
        // its ApiKeyAuthInterceptor would send the token as an `atlas_at`
        // cookie (cookieAuth), which the mobile client must never do.
@@ -97,6 +99,7 @@ class AtlasApiClient {
   final RefusalSignal? _updateRefusals;
   final RefusalSignal? _maintenanceRefusals;
   final RefusalSignal? _premiumRefusals;
+  final RefusalSignal? _aiConsentRefusals;
 
   /// Runs one generated operation, e.g.
   /// `client.call((api) => api.getWardrobeApi().listWardrobeItems(limit: 20))`.
@@ -109,7 +112,11 @@ class AtlasApiClient {
     }
     final data = response.data;
     if (data == null) {
-      throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'empty body');
+      throw UnexpectedResponseFailure(
+        statusCode: response.statusCode,
+        reason: 'empty body',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(response.statusCode),
+      );
     }
     return data;
   }
@@ -124,7 +131,11 @@ class AtlasApiClient {
       throw await _failureFor(e, stack);
     }
     if (response.data == null) {
-      throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'empty body');
+      throw UnexpectedResponseFailure(
+        statusCode: response.statusCode,
+        reason: 'empty body',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(response.statusCode),
+      );
     }
     return response;
   }
@@ -147,6 +158,7 @@ class AtlasApiClient {
       return UnexpectedResponseFailure(
         statusCode: e.response?.statusCode,
         reason: 'response does not match the contract',
+        mayHaveArrived: ApiErrorMapper.carriedOutOrPassedOn(e.response?.statusCode),
       );
     }
     if (cause is Error) Error.throwWithStackTrace(cause, stack);
@@ -161,6 +173,8 @@ class AtlasApiClient {
         _maintenanceRefusals?.report();
       case ApiHttpFailure(kind: ApiErrorKind.premiumRequired):
         _premiumRefusals?.report();
+      case ApiHttpFailure(code: ApiErrorCode.aiConsentRequired):
+        _aiConsentRefusals?.report();
       default:
     }
     return failure;

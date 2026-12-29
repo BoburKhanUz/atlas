@@ -34,9 +34,9 @@ import 'profile_labels.dart';
 /// The server's current colour profile (the owner's mockup
 /// `design/m5-color-profile.png`): the season, the five attributes, the
 /// palettes and "Qayta aniqlash"; delete at the top. Before any analysis:
-/// the illustration and "Selfi orqali aniqlash". While the owner has the
-/// colour analysis switched off (P1.4), the notice says so and a new
-/// analysis cannot be started; the profile can still be read and deleted.
+/// the illustration and "Selfi orqali aniqlash". While the colour profile is
+/// switched off (P1.4) the page says so and shows nothing of an earlier
+/// profile, which can still be deleted.
 class ColorProfileScreen extends ConsumerWidget {
   const ColorProfileScreen({super.key});
 
@@ -51,21 +51,25 @@ class ColorProfileScreen extends ConsumerWidget {
       if (prev?.deleting == true && !next.deleting && failure == null) {
         final l = context.l10n;
         messenger.showSnackBar(
-          SnackBar(content: Text(next.lock == null ? l.colorProfileDeleted : l.colorProfileDeletedLocked)),
+          SnackBar(content: Text(next.lock == null && on ? l.colorProfileDeleted : l.colorProfileDeletedLocked)),
         );
-      } else if ((next.current != null || next.lock != null) && failure != null && failure != prev?.failure) {
+      } else if ((next.current != null || next.lock != null || !on) && failure != null && failure != prev?.failure) {
         // A failed delete or refresh keeps the profile on screen and says so.
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
       }
     });
     void analyse() => context.push(AtlasRoutes.profileColorAnalyze);
-    final disabled = LooklyNotice(
-      key: const Key('color.disabled'),
-      message: UserMessages.featureDisabled,
-      liveRegion: true,
-    );
 
     final Widget body = switch (s.current) {
+      _ when !on => Semantics(
+        key: const Key('color.disabled'),
+        liveRegion: true,
+        child: EmptyStateView(
+          glyph: LucideGlyph.palette,
+          title: UserMessages.featureDisabled,
+          message: context.l10n.colorProfileOffHint,
+        ),
+      ),
       // Premium-only for this user (B11): no retry; pulled down, it is read
       // again (Premium bought meanwhile). The trash above still deletes it.
       null when s.lock != null => RefreshIndicator(
@@ -77,7 +81,7 @@ class ColorProfileScreen extends ConsumerWidget {
             ? OfflineStateView(onRetry: c.refresh)
             : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
       null => const LoadingView(items: 2),
-      NotAnalysed() => _NotAnalysed(onAnalyse: on ? analyse : null, notice: on ? null : disabled),
+      NotAnalysed() => _NotAnalysed(onAnalyse: analyse),
       final Analysed a => FadedEdges(
         child: RefreshIndicator(
           onRefresh: c.refresh,
@@ -96,14 +100,13 @@ class ColorProfileScreen extends ConsumerWidget {
                 footer: ColorProfileReport(profile: a.profile, keyPrefix: 'color'),
               ),
               const SizedBox(height: AtlasSpacing.md),
-              if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
                 key: const Key('color.reanalyze'),
                 label: context.l10n.colorProfileRedo,
                 glyph: LucideGlyph.camera,
                 filled: false,
                 expand: true,
-                onPressed: s.deleting || !on ? null : analyse,
+                onPressed: s.deleting ? null : analyse,
               ),
             ],
           ),
@@ -126,8 +129,9 @@ class ColorProfileScreen extends ConsumerWidget {
                   backKey: const Key('color.back'),
                   onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                   actions: [
-                    // A locked profile may be one analysed before (B11).
-                    if (s.current is Analysed || s.lock != null)
+                    // A locked profile may be one analysed before (B11), and
+                    // so may one switched off.
+                    if (s.current is Analysed || s.lock != null || !on)
                       RoundIconButton(
                         key: const Key('color.delete'),
                         glyph: LucideGlyph.trash,
@@ -165,13 +169,9 @@ Future<void> _confirmDelete(BuildContext context, ColorProfileController c) asyn
 
 /// No analysis yet: the illustration, what it is for, and the way to start.
 class _NotAnalysed extends StatelessWidget {
-  const _NotAnalysed({required this.onAnalyse, this.notice});
+  const _NotAnalysed({required this.onAnalyse});
 
-  /// Null: disabled (the colour analysis is switched off).
-  final VoidCallback? onAnalyse;
-
-  /// Shown above the button: why it is disabled.
-  final Widget? notice;
+  final VoidCallback onAnalyse;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +232,6 @@ class _NotAnalysed extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (notice case final n?) ...[n, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
                 key: const Key('color.analyze'),
                 label: context.l10n.colorProfileAnalyseSelfie,

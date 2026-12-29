@@ -309,6 +309,60 @@ func TestALoaderThatPanicsIsAFailedReadNotAStuckCache(t *testing.T) {
 	}
 }
 
+// The colour profile needs both the server's flag and the admin panel's
+// switch, and is off while the policy could not be read (owner decision of
+// 2026-12-28).
+func TestTheColourProfileNeedsTheServersFlagAndTheSwitch(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	stored := func(v string) appsettings.Policy {
+		return appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureColorProfile: v})
+	}
+	for _, c := range []struct {
+		name  string
+		flag  bool
+		value string
+		want  bool
+	}{
+		{"both", true, "true", true},
+		{"the switch alone", false, "true", false},
+		{"the flag alone", true, "false", false},
+		{"a value that is not valid", true, "yes", false},
+		{"neither", false, "false", false},
+	} {
+		cache := apppolicy.New(apppolicy.Config{Loader: &loader{policy: stored(c.value)}, Log: slog.New(slog.DiscardHandler), ColorProfile: c.flag})
+		if got := cache.ColorProfileAllowed(ctx); got != c.want {
+			t.Errorf("%s: allowed %v, want %v", c.name, got, c.want)
+		}
+		// Every reader of the snapshot sees the same.
+		if got := cache.Current(ctx).Policy.Features.ColorProfileOn; got != c.want {
+			t.Errorf("%s: in the snapshot %v, want %v", c.name, got, c.want)
+		}
+	}
+	unread := apppolicy.New(apppolicy.Config{Loader: &loader{err: errors.New("no database")}, Log: slog.New(slog.DiscardHandler), ColorProfile: true})
+	if unread.ColorProfileAllowed(ctx) {
+		t.Error("allowed while no policy could be read")
+	}
+	// Nor on an earlier read once the policy cannot be read any more: a
+	// switch turned off meanwhile would not be known. It is back with the
+	// next good read.
+	l := &loader{policy: stored("true")}
+	failing := apppolicy.New(apppolicy.Config{Loader: l, Log: slog.New(slog.DiscardHandler), ColorProfile: true})
+	if !failing.ColorProfileAllowed(ctx) {
+		t.Fatal("not allowed after a good read")
+	}
+	l.set(appsettings.Policy{}, errors.New("database down"))
+	failing.Refresh(ctx)
+	if failing.ColorProfileAllowed(ctx) {
+		t.Error("allowed while the policy cannot be read")
+	}
+	l.set(stored("true"), nil)
+	failing.Refresh(ctx)
+	if !failing.ColorProfileAllowed(ctx) {
+		t.Error("not allowed again after a good read")
+	}
+}
+
 func TestARefreshForACancelledSaveStillReads(t *testing.T) {
 	t.Parallel()
 	l := &loader{policy: policyWithLatest("1.0.0")}

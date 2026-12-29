@@ -33,7 +33,10 @@ type answering struct {
 }
 
 func (v *answering) VisionProvider() (string, string) { return config.AIOpenAI, "gpt-test" }
-func (v *answering) AnalyzeImage(context.Context, ai.Feature, ai.VisionRequest) (ai.VisionResult, error) {
+func (v *answering) AnalyzeImage(ctx context.Context, _ ai.Feature, r ai.VisionRequest) (ai.VisionResult, error) {
+	if err := r.Permit.Check(ctx); err != nil {
+		return ai.VisionResult{}, err
+	}
 	v.asked++
 	if len(v.answers) == 0 {
 		return ai.VisionResult{}, errors.New("not asked for")
@@ -79,17 +82,21 @@ type parts struct {
 	quotas   *counting
 	monitor  *seen
 	allowed  bool
-	analyzer *vision.Analyzer
+	// consented is what the consent check answers.
+	consented func(user string) (bool, error)
+	analyzer  *vision.Analyzer
 }
 
 func newParts(t *testing.T, rollout config.AIRollout, answers ...func() (ai.VisionResult, error)) *parts {
 	t.Helper()
 	p := &parts{provider: &answering{answers: answers}, quotas: &counting{limit: 50}, monitor: &seen{}, allowed: true}
+	p.consented = func(string) (bool, error) { return true, nil }
 	p.analyzer = vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: p.provider, Quotas: p.quotas, Pictures: imaging.NewProcessor(1), Monitor: p.monitor,
 		Settings: config.AIVision{Provider: config.AIOpenAI, Model: "gpt-test", MaxSide: 1024},
 		Rollout:  rollout, Allowed: func(context.Context) bool { return p.allowed },
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Consented: func(_ context.Context, user string) (bool, error) { return p.consented(user) },
+		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	return p
 }
@@ -396,5 +403,38 @@ func TestAReleasedAdmissionGivesItsUnitBack(t *testing.T) {
 	p.analyzer.Release(context.Background(), vision.Admission{Mock: true}, "upload_failed")
 	if p.quotas.refunds != 1 {
 		t.Errorf("the mock's admission: %d refunds", p.quotas.refunds)
+	}
+}
+
+// A user who withdrew a consent (or was blocked) after the upload: nothing
+// is sent, the unit goes back and the job does not try again. When the
+// consent cannot be read nothing is sent either, and the job tries again.
+func TestAStoredPictureIsNotSentWithoutTheUsersConsent(t *testing.T) {
+	t.Parallel()
+	p := newParts(t, everyone, output(t, jeansAnswer()))
+	p.consented = func(user string) (bool, error) { return user != "u1", nil }
+	_, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t)})
+	if f := failureOf(t, err); f.Kind != vision.AIUnavailable || f.Billable || !f.Final || f.Refund != ai.ConsentMissing {
+		t.Errorf("without the consent: %+v", f)
+	}
+	if len(p.monitor.requests) != 1 || p.monitor.requests[0].Outcome != "disabled" || p.monitor.requests[0].Reason != ai.ConsentMissing || p.monitor.requests[0].Billable {
+		t.Errorf("requests %+v", p.monitor.requests)
+	}
+
+	down := errors.New("the database is down")
+	p.consented = func(string) (bool, error) { return true, down }
+	_, err = p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t)})
+	var failure *vision.Failure
+	if !errors.Is(err, down) || errors.As(err, &failure) {
+		t.Errorf("the consent not read: %v, want an error worth trying again", err)
+	}
+	if p.provider.asked != 0 {
+		t.Fatalf("the provider was asked %d times", p.provider.asked)
+	}
+
+	// Another user's work is not touched.
+	p.consented = func(user string) (bool, error) { return user != "u1", nil }
+	if _, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u2", Master: sharp(t)}); err != nil || p.provider.asked != 1 {
+		t.Errorf("a consenting user: %v, asked %d", err, p.provider.asked)
 	}
 }

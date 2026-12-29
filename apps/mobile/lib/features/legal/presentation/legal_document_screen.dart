@@ -21,7 +21,7 @@ import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 
 /// One legal document (privacy policy or terms of use), readable signed in
-/// or out: the register screen and the profile link here. The owner's mockup
+/// or out: the sign-in and the profile link here. The owner's mockup
 /// `design/m5-legal-document.png`: the date pill, the draft notice, one card
 /// per numbered section, the version at the end.
 class LegalDocumentScreen extends ConsumerWidget {

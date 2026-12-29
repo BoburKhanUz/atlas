@@ -589,9 +589,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signedOutAccountDeleted => 'Your account has been deleted.';
 
   @override
-  String get signedOutPasswordReset => 'Your password has been updated. Sign in with the new password.';
-
-  @override
   String get errorForbidden => 'You’re not allowed to do this.';
 
   @override
@@ -731,6 +728,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get colorProfileTitle => 'Colour profile';
+
+  @override
+  String get colorProfileOffHint =>
+      'A colour profile found earlier is not used. You can delete it with the button above.';
 
   @override
   String get colorProfileDeleteLabel => 'Delete colour profile';
@@ -1301,7 +1302,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileLinkPhone => 'Link a phone number';
 
   @override
-  String get profileChangePassword => 'Change password';
+  String get profileLinkEmail => 'Link an email';
+
+  @override
+  String get profileConfirmEmail => 'Confirm the email';
+
+  @override
+  String get emailConfirmTakesPhone =>
+      'For safety, confirming the email takes the phone number off the account. You can link it again afterwards.';
+
+  @override
+  String get signInMethodsTitle => 'Sign-in methods';
+
+  @override
+  String get signInMethodsIntro => 'You sign in to Lookly with the linked number or email.';
+
+  @override
+  String get signInMethodNone => 'Not linked';
+
+  @override
+  String get signInMethodUnconfirmed => 'Not confirmed';
+
+  @override
+  String get signInMethodLink => 'Link';
+
+  @override
+  String get signInMethodChange => 'Change';
 
   @override
   String get profileAbout => 'About and help';
@@ -1315,11 +1341,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String profileWithLookly(String since) {
     return 'With Lookly since $since';
-  }
-
-  @override
-  String profilePhoneLabel(String number) {
-    return 'Phone number: $number';
   }
 
   @override
@@ -1351,6 +1372,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get profileCompletionHint =>
       'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile help us pick outfits that suit you.';
+
+  @override
+  String get profileCompletionHintNoColor =>
+      'Add your name, date of birth, style and colours. Your style and colours help us pick outfits that suit you.';
 
   @override
   String get themeTitle => 'Theme';
@@ -2399,16 +2424,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEditTitle => 'Edit profile';
 
   @override
-  String get birthTooYoung => 'You must be at least 13 to use Lookly.';
-
-  @override
-  String get birthLabelOptional => 'Date of birth (optional)';
+  String get birthTooYoung => 'You must be at least 18 to use Lookly.';
 
   @override
   String get birthHidden => 'Not shown to others.';
-
-  @override
-  String get birthClear => 'Clear the date';
 
   @override
   String get birthLabel => 'Date of birth';
@@ -2417,7 +2436,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get birthPick => 'Choose your date of birth';
 
   @override
-  String get birthHelper => 'Optional. Not shown to others.';
+  String get birthHelper => 'Not shown to others.';
 
   @override
   String get birthNotChosen => 'Not chosen';
@@ -2652,25 +2671,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get introNext => 'Next';
 
   @override
-  String get registerTitle => 'Create an account';
-
-  @override
-  String get registerSubtitle => 'Ready in a minute — your first outfit is waiting.';
-
-  @override
   String get authEmail => 'Email';
-
-  @override
-  String get authPassword => 'Password';
-
-  @override
-  String get registerConsentRequired => 'To sign up, agree to the Terms of Use and the Privacy Policy.';
-
-  @override
-  String get authWithPhone => 'With a phone number';
-
-  @override
-  String get registerHaveAccount => 'Have an account?';
 
   @override
   String get authSignIn => 'Sign in';
@@ -2735,37 +2736,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewCorrect => 'Correct';
 
   @override
-  String get passwordCurrentRequired => 'Enter your current password';
-
-  @override
-  String get passwordChanged => 'Password changed';
-
-  @override
-  String get passwordCurrent => 'Current password';
-
-  @override
-  String get passwordNew => 'New password';
-
-  @override
-  String get passwordRepeat => 'Repeat the new password';
-
-  @override
-  String get authForgot => 'Forgot your password?';
-
-  @override
-  String get loginTitle => 'Welcome';
-
-  @override
-  String get loginSubtitle => 'Sign in — your wardrobe and outfits are waiting.';
-
-  @override
   String get loginWithPhone => 'Sign in with a phone number';
 
   @override
-  String get loginNoAccount => 'No account?';
-
-  @override
-  String get loginSignUp => 'Sign up';
+  String get signInTitle => 'Sign in to Lookly';
 
   @override
   String get errorTitle => 'Something went wrong';
@@ -2809,29 +2783,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The Privacy Policy and Terms of Use have changed. To keep using the app, read and accept them.';
 
   @override
-  String get consentRequired => 'To continue, agree to the Terms of Use and the Privacy Policy.';
+  String get consentRequired =>
+      'To continue, confirm that you are 18 or older and agree to the Terms of Use and the Privacy Policy.';
 
   @override
   String get consentAccept => 'I accept';
 
   @override
   String get consentDecline => 'I don’t agree — delete the account';
-
-  @override
-  String get forgotTitle => 'Reset password';
-
-  @override
-  String get forgotBodyKnown => 'We’ll send a 6-digit code to your account’s address; use it to set a new password.';
-
-  @override
-  String get forgotBody =>
-      'Enter your email: we’ll send a 6-digit code to it, and you’ll use it to set a new password.';
-
-  @override
-  String get forgotSend => 'Send the code';
-
-  @override
-  String get forgotBackToSignIn => 'Back to sign in';
 
   @override
   String get legalPrivacy => 'Privacy Policy';
@@ -2852,7 +2811,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String legalConsent(String terms, String privacy) {
-    return 'I agree to the $terms and the $privacy. If I’m under 18, my parent or guardian agrees.';
+    return 'I agree to the $terms and the $privacy. I am 18 or older.';
   }
 
   @override
@@ -2909,22 +2868,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get resetSave => 'Save the password';
-
-  @override
-  String get registerCodeTitle => 'Confirm your email';
-
-  @override
   String get phoneLinkConfirm => 'Confirm';
 
   @override
-  String get registerChangeEmail => 'Change the email';
-
-  @override
-  String get passwordHide => 'Hide the password';
-
-  @override
-  String get passwordShow => 'Show the password';
+  String get codeChangeEmail => 'Change the email';
 
   @override
   String get tabHome => 'Home';
@@ -2933,7 +2880,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneLinked => 'Phone number linked.';
 
   @override
+  String get emailConfirmed => 'Email confirmed.';
+
+  @override
   String get phoneSmsCode => 'We’ll send an SMS code to your number.';
+
+  @override
+  String get emailCodeLine => 'We’ll send a 6-digit code to your email.';
+
+  @override
+  String get emailExample => 'you@example.com';
 
   @override
   String get authOr => 'or';
@@ -2948,21 +2904,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authEmailInvalid => 'The email doesn’t look right';
 
   @override
-  String get authPasswordRequired => 'Enter your password';
-
-  @override
-  String get authPasswordTooLong => 'The password is too long';
-
-  @override
   String get weatherStripHint => 'Change the city or location';
-
-  @override
-  String resetCodeSent(String email) {
-    return 'We sent a code to $email. Enter the code and a new password.';
-  }
-
-  @override
-  String get registerCodeSentTo => 'We sent the code to this address:';
 
   @override
   String get notFoundTitle => 'Page not found';
@@ -3037,24 +2979,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get passwordRules => 'The password must be at least 8 characters and include a letter and a digit.';
-
-  @override
-  String get passwordMismatch => 'The passwords don’t match.';
-
-  @override
-  String get passwordRuleLength => 'At least 8 characters';
-
-  @override
-  String get passwordRuleMix => 'A letter and a digit';
-
-  @override
-  String get passwordRuleMet => 'done';
-
-  @override
-  String get passwordRuleNotMet => 'not yet';
-
-  @override
   String get codeTitle => 'Enter the SMS code';
 
   @override
@@ -3065,6 +2989,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String codeSent(String phone) {
     return 'We sent a 6-digit code to $phone.';
+  }
+
+  @override
+  String get emailCodeTitle => 'Enter the code from the email';
+
+  @override
+  String emailCodeRequested(String email) {
+    return 'A code was requested for $email.';
+  }
+
+  @override
+  String emailCodeSent(String email) {
+    return 'We sent a 6-digit code to $email.';
   }
 
   @override
@@ -3081,7 +3018,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'There was a problem sending the SMS. If the code arrives, enter it; if not, request a new one in a moment.';
 
   @override
+  String get codeMayArrive =>
+      'No answer came back. If the code arrives, enter it; if not, request a new one in a moment.';
+
+  @override
   String get phoneSwitchedOff => 'Signing in with a phone number isn’t available right now.';
+
+  @override
+  String get emailSwitchedOff => 'Signing in with email isn’t available right now.';
+
+  @override
+  String get signInConnecting => 'Connecting…';
+
+  @override
+  String get signInNotConnected => 'Couldn’t connect';
+
+  @override
+  String get signInClosedTitle => 'Sign-in is closed for now';
+
+  @override
+  String get signInClosedBody => 'Codes can’t be sent for the moment. Please try again a little later.';
 
   @override
   String get supportTelegram => 'Write on Telegram';
@@ -3108,17 +3064,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeResend => 'Send the code again';
 
   @override
-  String get authWrongCredentials => 'Wrong email or password.';
-
-  @override
-  String get authEmailTaken => 'This email is already registered. Use the sign-in page.';
-
-  @override
   String get codeEmailLabel => 'Email code';
-
-  @override
-  String get resetCodeExpired =>
-      'The code has expired or was already used. Check the email address and request a new code.';
 
   @override
   String get signedOutMaybeDeleted => 'Your account may have been deleted. If you can’t sign in, it has been.';
@@ -3150,6 +3096,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneLinkOff => 'Linking a phone number isn’t available right now.';
+
+  @override
+  String get emailLinkOff => 'Linking an email isn’t available right now.';
 
   @override
   String get illustrationWeddingQuestion => 'What to wear to a wedding?';
@@ -3377,4 +3326,92 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get purchasePaymentsPaused =>
       'The store took your purchase. Premium turns on by itself once the store tells us; you don’t need to do anything.';
+
+  @override
+  String get birthRequired => 'Enter your date of birth.';
+
+  @override
+  String get birthConfirmTitle => 'Is the date correct?';
+
+  @override
+  String birthConfirmMessage(String date) {
+    return 'Your date of birth: $date.';
+  }
+
+  @override
+  String get birthConfirmYes => 'Yes, correct';
+
+  @override
+  String get consentAgeTitle => 'One more step';
+
+  @override
+  String get consentAgeSubtitle => 'To continue, enter your date of birth and accept the documents.';
+
+  @override
+  String get consentUnderAgeTitle => 'Lookly is for adults';
+
+  @override
+  String get consentUnderAgeSubtitle =>
+      'By the date of birth in your account, you can’t use the app now. You can sign out or delete the account.';
+
+  @override
+  String get aiConsentProcessing =>
+      'I agree that my clothing photos, my wardrobe and style details and my messages to the stylist are processed by an AI service.';
+
+  @override
+  String get aiConsentCrossBorder => 'I agree that this data is transferred outside Uzbekistan, to servers abroad.';
+
+  @override
+  String get aiConsentSheetTitle => 'Consent for AI';
+
+  @override
+  String get aiConsentSheetBody => 'Adding clothes and the stylist work with AI. They need your consent.';
+
+  @override
+  String get aiConsentAgree => 'I agree';
+
+  @override
+  String get aiConsentNotNow => 'Not now';
+
+  @override
+  String get aiConsentTickAll => 'Tick this to continue.';
+
+  @override
+  String get errorAiConsentRequired => 'This needs your consent for AI. You can give it in Profile → Consents.';
+
+  @override
+  String get consentsTitle => 'Consents';
+
+  @override
+  String get consentsIntro =>
+      'You give each one separately and can withdraw it at any time. If either one is missing, adding clothes and the stylist don’t work.';
+
+  @override
+  String get consentsProcessingName => 'Processing by AI';
+
+  @override
+  String get consentsCrossBorderName => 'Transfer abroad';
+
+  @override
+  String consentsGiven(String date) {
+    return 'Given on $date';
+  }
+
+  @override
+  String consentsWithdrawn(String date) {
+    return 'Withdrawn on $date';
+  }
+
+  @override
+  String get consentsNotGiven => 'Not given';
+
+  @override
+  String get consentsWithdrawTitle => 'Withdraw this consent?';
+
+  @override
+  String get consentsWithdrawMessage =>
+      'Adding clothes and the stylist will stop working, and outfits will be chosen without AI. Your wardrobe and saved outfits stay.';
+
+  @override
+  String get consentsWithdraw => 'Withdraw';
 }

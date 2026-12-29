@@ -145,7 +145,7 @@ const shuffled = <T,>(xs: T[]) => xs.map((x, i) => [x, (i * 7919) % 101] as cons
 
 /** The engine's outfits for a case, as Go makes them (a dry run: no model). */
 async function engineOutfits(go: GoPipeline, c: RealisticOutfitCase, wardrobe: WardrobeItemSummary[]): Promise<OutfitSetup> {
-  const r = await go.run('outfit', { wardrobe, occasion: c.occasion ?? '', weather: c.weather ?? null, profile: c.profile ?? null, colorProfile: null, topN: 3 }, { dryRun: true })
+  const r = await go.run('outfit', { wardrobe, occasion: c.occasion ?? '', weather: c.weather ?? null, profile: c.profile ?? null, topN: 3 }, { dryRun: true })
   return r.setup as OutfitSetup
 }
 

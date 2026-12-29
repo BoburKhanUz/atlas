@@ -105,7 +105,7 @@ func startServerAt(t *testing.T, pool *pgxpool.Pool, extra map[string]string) (c
 }
 
 func registrationOf(email string) string {
-	body, _ := json.Marshal(map[string]any{"email": email, "password": "parol-1234", "acceptedLegalVersion": legal.Version, "ageConfirmed": true})
+	body, _ := json.Marshal(map[string]any{"email": email, "password": "parol-1234", "acceptedLegalVersion": legal.Version, "ageConfirmed": true, "birthDate": "1990-05-17"})
 	return string(body)
 }
 
@@ -231,6 +231,56 @@ func TestAPasswordResetThroughTheQueueAndTheWorker(t *testing.T) {
 	}
 	if !strings.Contains(worker.stdout.String(), "password reset link sent") {
 		t.Errorf("the worker's log does not say that a link was sent:\n%s", worker.stdout.String())
+	}
+}
+
+// A sign-in with an e-mailed code through everything that is wired in
+// production: the server queues the job, the worker makes the code and
+// writes the message (to the outbox), and the code makes the account.
+func TestAnEmailSignInThroughTheQueueAndTheWorker(t *testing.T) {
+	t.Parallel()
+	pool := schemaDB(t)
+	migrateRiver(t, pool)
+	outbox := filepath.Join(t.TempDir(), "outbox")
+	mail := map[string]string{"MAIL_TRANSPORT": "outbox", "MAIL_OUTBOX_DIR": outbox, "PUBLIC_BASE_URL": "http://127.0.0.1:3100"}
+	call, stdout := startServer(t, pool, mail)
+	worker := startWorker(t, pool, mail)
+
+	if status, body := call(http.MethodPost, "/api/v1/auth/email/code", `{"email":"code@test.local"}`); status != http.StatusOK || body["email"] != "code@test.local" {
+		t.Fatalf("the code's request: %d %v", status, body)
+	}
+	waitFor(t, "the code's job to finish", func() bool {
+		return count(t, pool, `SELECT count(*) FROM river.river_job WHERE kind = 'sign_in_code_mail' AND state = 'completed'`) == 1
+	})
+	files, err := os.ReadDir(outbox)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("%d messages in the outbox (%v), want one", len(files), err)
+	}
+	raw, err := os.ReadFile(filepath.Join(outbox, files[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message struct{ To, Text, Subject string }
+	if err := json.Unmarshal(raw, &message); err != nil {
+		t.Fatal(err)
+	}
+	code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(message.Text)
+	if message.To != "code@test.local" || message.Subject != "Lookly: kirish kodi" || code == "" {
+		t.Fatalf("message %+v", message)
+	}
+	if status, body := call(http.MethodPost, "/api/v1/auth/email/verify", `{"email":"code@test.local","code":"`+code+`"}`); status != http.StatusCreated {
+		t.Fatalf("verify: %d %v", status, body)
+	}
+	if status, me := call(http.MethodGet, "/api/v1/auth/me", ""); status != http.StatusOK || me["consentRequired"] != true {
+		t.Errorf("me: %d %v", status, me)
+	}
+	for _, log := range []string{stdout.String(), worker.stdout.String()} {
+		if strings.Contains(log, "test.local") || strings.Contains(log, `"`+code) || strings.Contains(log, " "+code) {
+			t.Error("a log holds the address or the code")
+		}
+	}
+	if n := count(t, pool, `SELECT count(*) FROM river.river_job WHERE row_to_json(river_job)::text ILIKE '%test.local%' OR args::text LIKE '%`+code+`%'`); n != 0 {
+		t.Errorf("%d jobs hold the address or the code", n)
 	}
 }
 

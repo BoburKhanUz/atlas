@@ -148,7 +148,8 @@ def sign_up(base):
     status, legal = request("GET", base + "/api/v1/legal", {})
     expect(status, 200, "the legal version", legal)
     account = {"name": "Memory", "email": f"memory-{uuid.uuid4().hex[:12]}@example.test", "password": "memory-Check-Passw0rd!",
-               "acceptedLegalVersion": legal["version"], "ageConfirmed": True}
+               "acceptedLegalVersion": legal["version"], "ageConfirmed": True, "birthDate": "1990-05-17",
+               "aiProcessingConsent": True, "crossBorderConsent": True}
     status, answer = request("POST", base + "/api/v1/auth/register", {"Content-Type": "application/json"}, json.dumps(account).encode())
     expect(status, 201, "sign-up", answer)
     return answer["accessToken"]

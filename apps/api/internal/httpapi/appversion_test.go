@@ -108,8 +108,8 @@ func TestTheVersionCheckNamesTheMinimum(t *testing.T) {
 	}{
 		// A request that names no platform (today's app): the server
 		// setting, and no platform values (docs/plan/P0-app-policy.md).
-		{nil, `{"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
-		{minimum(t, "1.2.0"), `{"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.2.0","releaseNotes":null,"storeUrl":null}`},
+		{nil, `{"features":{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":false,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
+		{minimum(t, "1.2.0"), `{"features":{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":false,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.2.0","releaseNotes":null,"storeUrl":null}`},
 	} {
 		s := httpapi.NewServer(httpapi.Services{MinAppVersion: c.min})
 		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{MinAppVersion: c.min})
@@ -157,6 +157,7 @@ func TestTheContractDocumentsTheVersionRefusalWhereTheGateChecks(t *testing.T) {
 		"POST /api/v1/billing/checkout", "POST /api/v1/client-errors",
 		"POST /api/v1/payments/apple/notifications", "POST /api/v1/payments/click/complete", "POST /api/v1/payments/click/prepare",
 		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme",
+		"POST /api/v1/telegram/webhook",
 	}
 	if !slices.Equal(app, want) {
 		t.Errorf("the app's exempt routes %v, want %v", app, want)

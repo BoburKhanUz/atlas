@@ -21,6 +21,25 @@ sealed class ApiFailure implements Exception {
   /// How long the server asked us to wait, if it did.
   Duration? get retryAfter => null;
 
+  /// The answer was lost after the request may have gone out (the connection
+  /// broke, nothing came in time, a gateway gave up waiting), so the server
+  /// may have carried it out. False when it never left the phone, or when the
+  /// API itself said what happened.
+  bool get mayHaveArrived => false;
+
+  /// This failure for a request that was never sent because another one
+  /// failed first (the token refresh): nothing of its own can have arrived.
+  ApiFailure get unsent => switch (this) {
+    NoNetworkFailure() => const NoNetworkFailure(),
+    ApiUnreachableFailure() => const ApiUnreachableFailure(),
+    TimeoutFailure(:final phase) => TimeoutFailure(phase),
+    UnexpectedResponseFailure(:final statusCode, :final reason) => UnexpectedResponseFailure(
+      statusCode: statusCode,
+      reason: reason,
+    ),
+    _ => this,
+  };
+
   /// An admin blocked the account: the 403 ACCOUNT_BLOCKED answer itself, or
   /// the session it ended. The account exists; the user cannot use it.
   bool get isAccountBlocked => switch (this) {
@@ -45,7 +64,9 @@ sealed class ApiFailure implements Exception {
 
 /// The device has no network connection at all.
 final class NoNetworkFailure extends ApiFailure {
-  const NoNetworkFailure();
+  const NoNetworkFailure({this.mayHaveArrived = false});
+  @override
+  final bool mayHaveArrived;
   @override
   String get userMessage => UserMessages.noNetwork;
   @override
@@ -57,7 +78,9 @@ final class NoNetworkFailure extends ApiFailure {
 /// The device is online but the API could not be reached (DNS, refused or
 /// reset connection, proxy/captive portal).
 final class ApiUnreachableFailure extends ApiFailure {
-  const ApiUnreachableFailure();
+  const ApiUnreachableFailure({this.mayHaveArrived = false});
+  @override
+  final bool mayHaveArrived;
   @override
   String get userMessage => UserMessages.apiUnreachable;
   @override
@@ -69,8 +92,10 @@ final class ApiUnreachableFailure extends ApiFailure {
 /// Connect, send or receive took longer than the configured timeout. The
 /// request may or may not have reached the server.
 final class TimeoutFailure extends ApiFailure {
-  const TimeoutFailure(this.phase);
+  const TimeoutFailure(this.phase, {this.mayHaveArrived = false});
   final String phase;
+  @override
+  final bool mayHaveArrived;
   @override
   String get userMessage => UserMessages.timeout;
   @override
@@ -162,9 +187,11 @@ final class ApiHttpFailure extends ApiFailure {
 /// The API answered with something that is not the documented contract
 /// (e.g. HTML from a proxy, or a body that does not parse).
 final class UnexpectedResponseFailure extends ApiFailure {
-  const UnexpectedResponseFailure({this.statusCode, required this.reason});
+  const UnexpectedResponseFailure({this.statusCode, required this.reason, this.mayHaveArrived = false});
   final int? statusCode;
   final String reason;
+  @override
+  final bool mayHaveArrived;
   @override
   String get userMessage => UserMessages.unexpected;
   @override

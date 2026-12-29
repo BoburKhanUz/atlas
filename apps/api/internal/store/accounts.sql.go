@@ -11,7 +11,7 @@ import (
 )
 
 const consentRecorded = `-- name: ConsentRecorded :one
-SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = $1 AND "version" = $2)
+SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = $1 AND "version" = $2 AND "endedAt" IS NULL)
 `
 
 type ConsentRecordedParams struct {
@@ -19,43 +19,12 @@ type ConsentRecordedParams struct {
 	Version string
 }
 
+// Whether an acceptance of the version counts: an ended one is given again.
 func (q *Queries) ConsentRecorded(ctx context.Context, arg ConsentRecordedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, consentRecorded, arg.UserID, arg.Version)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
-}
-
-const consentVersions = `-- name: ConsentVersions :many
-SELECT "version" FROM "LegalConsent" WHERE "userId" = $1
- ORDER BY "acceptedAt" DESC, "id" DESC LIMIT $2
-`
-
-type ConsentVersionsParams struct {
-	UserID string
-	Limit  int32
-}
-
-// The versions of the legal texts the user accepted, the newest consents
-// first, at most "limit" of them.
-func (q *Queries) ConsentVersions(ctx context.Context, arg ConsentVersionsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, consentVersions, arg.UserID, arg.Limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var version string
-		if err := rows.Scan(&version); err != nil {
-			return nil, err
-		}
-		items = append(items, version)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const createLegalConsent = `-- name: CreateLegalConsent :exec
@@ -71,9 +40,10 @@ type CreateLegalConsentParams struct {
 	GuardianConsent bool
 }
 
-// ageConfirmed: the user confirmed being 18 or older (the installed apps'
-// box); guardianConsent: the box since 2026-12-03, which covers a minor's
-// parent or guardian. At least one of them is true (the request's rule).
+// ageConfirmed: the user accepted the texts as someone of 18 or older;
+// guardianConsent: the box of the apps released from 2026-12-03 to
+// 2026-12-28, which also covered a guardian's agreement. At least one of
+// them is true (the request's rule).
 func (q *Queries) CreateLegalConsent(ctx context.Context, arg CreateLegalConsentParams) error {
 	_, err := q.db.Exec(ctx, createLegalConsent,
 		arg.ID,
@@ -85,28 +55,37 @@ func (q *Queries) CreateLegalConsent(ctx context.Context, arg CreateLegalConsent
 	return err
 }
 
-const createResetToken = `-- name: CreateResetToken :exec
+const createResetToken = `-- name: CreateResetToken :execrows
 INSERT INTO "PasswordResetToken" ("id", "userId", "tokenHash", "createdAt", "expiresAt")
-VALUES ($1, $2, $3, atlas_now(),
-        atlas_now() + make_interval(secs => $4::double precision))
+SELECT $1::text, u."id", $2::text, atlas_now(),
+       atlas_now() + make_interval(secs => $3::double precision)
+  FROM "User" u WHERE u."id" = $4 AND u."email" = $5::text FOR KEY SHARE OF u
 `
 
 type CreateResetTokenParams struct {
 	ID         string
-	UserID     string
 	TokenHash  string
 	TtlSeconds float64
+	UserID     string
+	Email      string
 }
 
-// A link that works from now (the database clock) for ttl_seconds.
-func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenParams) error {
-	_, err := q.db.Exec(ctx, createResetToken,
+// A link that works from now (the database clock) for ttl_seconds, made
+// only while the address it is mailed to is still the account's: replacing
+// the address (AU) ends the links made before it. KEY SHARE waits for a
+// replacement in flight and then sees its address.
+func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createResetToken,
 		arg.ID,
-		arg.UserID,
 		arg.TokenHash,
 		arg.TtlSeconds,
+		arg.UserID,
+		arg.Email,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createUser = `-- name: CreateUser :exec

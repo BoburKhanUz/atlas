@@ -35,6 +35,7 @@ Future<(SessionHarness, ProviderContainer)> pumpHome(
   DateTime Function()? clock,
   List<Override> overrides = const [],
   bool reminderCard = false,
+  bool colorProfile = false,
 }) async {
   final h = SessionHarness(stored: pair(1));
   if (deviceLocation) h.locator.current = LocationAccess.granted;
@@ -48,7 +49,7 @@ Future<(SessionHarness, ProviderContainer)> pumpHome(
   before?.call(h);
   final c = ProviderContainer(
     overrides: [
-      ...appOverrides(h, reminderCard: reminderCard),
+      ...appOverrides(h, reminderCard: reminderCard, colorProfile: colorProfile),
       if (clock != null) homeClockProvider.overrideWithValue(clock),
       ...overrides,
     ],

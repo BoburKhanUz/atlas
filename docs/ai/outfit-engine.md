@@ -96,6 +96,9 @@ A composition the user rejected in the last 30 days goes below every other candi
 
 ## Colour profile
 
+**Only for the outfits shown, never for the AI.** The candidates a model sees are always made without a profile (`Result.WithColorProfile` runs after them, inside the server, and only while the colour profile is allowed: `docs/ai/color-profile.md`). A profile may change the order and the reasons of the outfits the user gets, never the request to a provider.
+
+
 `profileContext()` uses the stored profile, never a guess:
 - **Strength** is `confidence`, or 0.3 for legacy profiles without stored confidence. Below 0.25 → no influence.
 - **Season palettes** (recommended / neutral / caution) count only when `season` is set.
@@ -122,7 +125,7 @@ A composition the user rejected in the last 30 days goes below every other candi
   - Limit reached or quota store error → no choice (`pickId` null), never 429.
   - Two of the user's choices already waiting (`outfits.MaxPendingPicksPerUser`) → no choice (`pickId` null); the unit is given back (`too_many_pending`).
   - Provider error, timeout or invalid output → the unit is refunded.
-- **What the model sees:** candidates as `O1…On`, with attributes only (slot, category, subcategory, colours, pattern, material, style, formality, sleeves); the weather band; the occasion; and season + undertone of a confident profile. It never sees ids, images, notes, brands or location.
+- **What the model sees:** candidates as `O1…On`, with attributes only (slot, category, subcategory, colours, pattern, material, style, formality, sleeves); the weather band; the occasion; nothing of the user's colour profile, and no reason or score made from one. It never sees ids, images, notes, brands or location.
 - **Output (strict JSON schema):** `{selectedCandidate, ranking, explanation, needsMoreInfo}`. The validator requires:
   - known references only;
   - a complete ranking without duplicates;

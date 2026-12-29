@@ -126,8 +126,8 @@ describe('outfit evaluation', () => {
 
   it('scoring: weather and profile claims without data, references and invented garments fail', () => {
     const c = outfitCases().find((x) => x.id === 'profile_none')!
-    // Go's setup of the case, with neither a weather nor a profile known.
-    const ctx = { ...outfitCaseContext(c), weatherProvided: false, profileSent: false, profileStrong: false }
+    // Go's setup of the case, with no weather known.
+    const ctx = { ...outfitCaseContext(c), weatherProvided: false }
     const refs = ctx.candidates.map((_, i) => `O${i + 1}`)
     expect(refs.length).toBeGreaterThan(1)
     const ok = (explanation: string) => scoreOutfit(ctx, { kind: 'ranked', firstError: null, ranking: refs, explanation })
@@ -138,12 +138,12 @@ describe('outfit evaluation', () => {
     expect(ok('Bu obrazga galstuk qo‘shing va bu mos.').checks.explanationGrounded).toBe(false)
   })
 
-  it("scoring follows Go's setup: a profile or weather claim fails only where the model was not given it", () => {
+  it("scoring: a weather claim fails only where the model was given none, a profile claim always (no model is told of one)", () => {
     const claim = (id: string, explanation: string) => {
       const ctx = outfitCaseContext(outfitCases().find((x) => x.id === id)!)
       return scoreOutfit(ctx, { kind: 'ranked', firstError: null, ranking: ctx.candidates.map((_, i) => `O${i + 1}`), explanation }).checks.noUnsupportedClaims
     }
-    expect(claim('profile_strong', 'Bu obraz rang profilingizga mos.')).toBe(true)
+    expect(claim('profile_strong', 'Bu obraz rang profilingizga mos.')).toBe(false)
     expect(claim('profile_weak', 'Bu obraz rang profilingizga mos.')).toBe(false)
     expect(claim('profile_none', 'Bu obraz rang profilingizga mos.')).toBe(false)
     expect(claim('hot', 'Bugungi harorat uchun bu obraz mos.')).toBe(true)

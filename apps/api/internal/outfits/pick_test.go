@@ -25,7 +25,10 @@ type model struct {
 
 func (m *model) TextProviderOf(ai.Feature) (string, string) { return config.AIOpenAI, "gpt-test" }
 
-func (m *model) GenerateText(ctx context.Context, _ ai.Feature, _ ai.TextRequest) (ai.TextResult, error) {
+func (m *model) GenerateText(ctx context.Context, _ ai.Feature, r ai.TextRequest) (ai.TextResult, error) {
+	if err := r.Permit.Check(ctx); err != nil {
+		return ai.TextResult{}, err
+	}
 	m.mu.Lock()
 	m.asked++
 	m.mu.Unlock()
@@ -61,9 +64,9 @@ func picker(m *model, seen *records, q Quotas, allowed ai.Allowed) *Picker {
 		Client: m, Quotas: q, Monitor: seen,
 		Route:   config.AIRoute{Provider: config.AIOpenAI, Model: "gpt-test", Timeout: 15 * time.Second},
 		Rollout: config.AIRollout{Outfit: true, Percent: 100},
-		Allowed: allowed,
-		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Budget:  25 * time.Second, Attempt: 15 * time.Second,
+		Allowed: allowed, Consented: func(context.Context, string) (bool, error) { return true, nil },
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Budget: 25 * time.Second, Attempt: 15 * time.Second,
 	})
 }
 
@@ -87,7 +90,7 @@ func TestTheAttemptsTimeBoundsTheCorrection(t *testing.T) {
 	m, seen := &model{delay: 700 * time.Millisecond, text: "not a ranking"}, &records{}
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
-	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test")
+	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test", ai.NoUserData)
 	if reason, again := failedFor(t, err); reason != "deadline" || !again || m.asked != 1 {
 		t.Fatalf("reason %q, again %v, asked %d", reason, again, m.asked)
 	}
@@ -103,7 +106,7 @@ func TestTheAttemptsTimeDuringACallIsTheReason(t *testing.T) {
 	m, seen := &model{delay: 5 * time.Second}, &records{}
 	ctx, cancel := context.WithTimeout(context.Background(), 1200*time.Millisecond)
 	defer cancel()
-	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test")
+	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test", ai.NoUserData)
 	if reason, again := failedFor(t, err); reason != "deadline" || !again {
 		t.Fatalf("reason %q, again %v", reason, again)
 	}
@@ -115,7 +118,7 @@ func TestACancelledAttemptIsNotADeadline(t *testing.T) {
 	m, seen := &model{delay: 5 * time.Second}, &records{}
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(300*time.Millisecond, cancel)
-	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test")
+	_, err := picker(m, seen, &charges{}, nil).choose(ctx, oneOutfit, config.AIOpenAI, "gpt-test", ai.NoUserData)
 	if reason, _ := failedFor(t, err); reason != "provider_cancelled" {
 		t.Fatalf("reason %q", reason)
 	}
@@ -131,14 +134,14 @@ func TestOnlyAFreeFailureIsWorthAnotherAttempt(t *testing.T) {
 		again bool
 	}{{ai.MalformedResponse, false}, {ai.ContentFiltered, false}, {ai.Timeout, true}, {ai.Unavailable, true}} {
 		m, seen := &model{err: &ai.Error{Kind: tc.kind, Provider: config.AIOpenAI}}, &records{}
-		_, err := picker(m, seen, &charges{}, nil).choose(context.Background(), oneOutfit, config.AIOpenAI, "gpt-test")
+		_, err := picker(m, seen, &charges{}, nil).choose(context.Background(), oneOutfit, config.AIOpenAI, "gpt-test", ai.NoUserData)
 		if reason, again := failedFor(t, err); reason != "provider_"+string(tc.kind) || again != tc.again {
 			t.Errorf("%s: reason %q, again %v", tc.kind, reason, again)
 		}
 	}
 	// Invalid twice: the provider answered twice.
 	m := &model{text: "not a ranking"}
-	_, err := picker(m, &records{}, &charges{}, nil).choose(context.Background(), oneOutfit, config.AIOpenAI, "gpt-test")
+	_, err := picker(m, &records{}, &charges{}, nil).choose(context.Background(), oneOutfit, config.AIOpenAI, "gpt-test", ai.NoUserData)
 	if reason, again := failedFor(t, err); reason != "invalid_after_correction_not_json" || again || m.asked != 2 {
 		t.Fatalf("reason %q, again %v, asked %d", reason, again, m.asked)
 	}
@@ -159,6 +162,59 @@ func TestTheOwnersSwitchAsksForNoChoice(t *testing.T) {
 		}
 		if charge != nil || q.charged != 0 || len(seen.list) != 1 || seen.list[0].Outcome != "disabled" || seen.list[0].Reason != ai.AdminDisabled {
 			t.Errorf("off: charge %v, charged %d, records %+v", charge, q.charged, seen.list)
+		}
+	}
+}
+
+// Without the user's AI consents, or without an answer about them, no unit
+// is taken and no choice is asked for: the outfits stay the engine's.
+func TestAUserWithoutTheAIConsentsIsAskedForNoChoice(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		consented       ai.Consented
+		outcome, reason string
+	}{
+		"none given":          {func(_ context.Context, user string) (bool, error) { return user != "u1", nil }, "disabled", ai.ConsentMissing},
+		"the look-up fails":   {func(context.Context, string) (bool, error) { return true, errors.New("the database is down") }, "fallback", "consent_error"},
+		"no check configured": {nil, "fallback", "consent_error"},
+	} {
+		q, seen := &charges{}, &records{}
+		p := picker(&model{}, seen, q, nil)
+		p.c.Consented = c.consented
+		charge := p.admit(context.Background(), "u1")
+		if charge != nil || q.charged != 0 || len(seen.list) != 1 || seen.list[0].Outcome != c.outcome || seen.list[0].Reason != c.reason {
+			t.Errorf("%s: charge %v, charged %d, records %+v", name, charge, q.charged, seen.list)
+		}
+	}
+}
+
+// The correction of an invalid answer is a request of its own: a consent
+// that ended meanwhile stops it, for good; one that cannot be read stops it
+// until the next attempt.
+func TestTheCorrectionNeedsThePermitToo(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		permitted       bool
+		err             error
+		reason, outcome string
+		again           bool
+	}{
+		"withdrawn": {false, nil, ai.ConsentMissing, "disabled", false},
+		"unread":    {true, errors.New("the database is down"), ai.ConsentUnread, "fallback", true},
+	} {
+		m, seen, lookups := &model{text: "not a ranking"}, &records{}, 0
+		permit := func(context.Context) (bool, error) {
+			if lookups++; lookups == 1 {
+				return true, nil
+			}
+			return c.permitted, c.err
+		}
+		_, err := picker(m, seen, &charges{}, nil).choose(context.Background(), oneOutfit, config.AIOpenAI, "gpt-test", permit)
+		if reason, again := failedFor(t, err); reason != c.reason || again != c.again || m.asked != 1 {
+			t.Errorf("%s: reason %q, again %v, asked %d", name, reason, again, m.asked)
+		}
+		if len(seen.list) != 1 || seen.list[0].Outcome != c.outcome || seen.list[0].Reason != c.reason || seen.list[0].Billable {
+			t.Errorf("%s: records %+v", name, seen.list)
 		}
 	}
 }

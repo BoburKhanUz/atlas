@@ -43,7 +43,8 @@ Every item is a yes/no question with the place to check.
 - **Untrusted input everywhere it enters:** request bodies, headers, file bytes, AI output,
   stored text from users. Validate type, size and allowed values at the edge.
 - **Secrets never leave the server's environment:** not in the repo, logs, error messages,
-  crash reports, client bundles or chat. Compare secrets in constant time.
+  crash reports, client bundles or chat. Compare secrets in constant time. One exception: the
+  Telegram bot's token, typed in the panel and sealed in the database (ADR 0026).
 - **Least data:** AI providers receive catalog ids and the user's own message, never ids,
   emails or other users' data; selfies are not stored.
 

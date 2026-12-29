@@ -35,9 +35,10 @@ SELECT COALESCE((SELECT p.language FROM "UserPreferences" p WHERE p."userId" = u
 FROM "User" u WHERE u.id = sqlc.arg(user_id);
 
 -- name: CreateLegalConsent :exec
--- ageConfirmed: the user confirmed being 18 or older (the installed apps'
--- box); guardianConsent: the box since 2026-12-03, which covers a minor's
--- parent or guardian. At least one of them is true (the request's rule).
+-- ageConfirmed: the user accepted the texts as someone of 18 or older;
+-- guardianConsent: the box of the apps released from 2026-12-03 to
+-- 2026-12-28, which also covered a guardian's agreement. At least one of
+-- them is true (the request's rule).
 INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "guardianConsent", "acceptedAt")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirmed), sqlc.arg(guardian_consent), atlas_now());
 
@@ -48,14 +49,9 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirm
 UPDATE "User" SET "passwordHash" = sqlc.arg(new_hash)::text, "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id) AND "passwordHash" = sqlc.arg(old_hash)::text;
 
--- name: ConsentVersions :many
--- The versions of the legal texts the user accepted, the newest consents
--- first, at most "limit" of them.
-SELECT "version" FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id)
- ORDER BY "acceptedAt" DESC, "id" DESC LIMIT sqlc.arg('limit');
-
 -- name: ConsentRecorded :one
-SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id) AND "version" = sqlc.arg(version));
+-- Whether an acceptance of the version counts: an ended one is given again.
+SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id) AND "version" = sqlc.arg(version) AND "endedAt" IS NULL);
 
 -- name: LockUser :one
 -- The user's row, locked until the transaction ends: what changes an
@@ -74,11 +70,15 @@ SELECT "userId" FROM "PasswordResetToken" WHERE "tokenHash" = $1;
 -- name: LockResetToken :one
 SELECT "expiresAt" FROM "PasswordResetToken" WHERE "tokenHash" = $1 FOR UPDATE;
 
--- name: CreateResetToken :exec
--- A link that works from now (the database clock) for ttl_seconds.
+-- name: CreateResetToken :execrows
+-- A link that works from now (the database clock) for ttl_seconds, made
+-- only while the address it is mailed to is still the account's: replacing
+-- the address (AU) ends the links made before it. KEY SHARE waits for a
+-- replacement in flight and then sees its address.
 INSERT INTO "PasswordResetToken" ("id", "userId", "tokenHash", "createdAt", "expiresAt")
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(token_hash), atlas_now(),
-        atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision));
+SELECT sqlc.arg(id)::text, u."id", sqlc.arg(token_hash)::text, atlas_now(),
+       atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision)
+  FROM "User" u WHERE u."id" = sqlc.arg(user_id) AND u."email" = sqlc.arg(email)::text FOR KEY SHARE OF u;
 
 -- name: DeleteEarlierResetTokens :exec
 -- The user's links made before the given one (by time, then id), once that

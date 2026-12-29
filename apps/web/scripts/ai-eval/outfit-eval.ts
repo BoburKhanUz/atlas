@@ -30,9 +30,9 @@ export class ScriptedOutfit implements LLMProvider {
   }
 }
 
-/** The scoring context of a setup Go made: a strong profile is one the engine uses at 0.6 or more. */
+/** The scoring context of a setup Go made. */
 export function outfitScoringContext(setup: OutfitSetup): OutfitCaseContext {
-  return { candidates: setup.candidates, weatherProvided: setup.weatherProvided, profileSent: setup.profileSent, profileStrong: (setup.profileStrength ?? 0) >= 0.6 }
+  return { candidates: setup.candidates, weatherProvided: setup.weatherProvided }
 }
 
 /** The scoring context of case `c`, from Go's setup (case-setups.json): live runs and offline replays share it. */
@@ -62,9 +62,9 @@ export function outfitMarkdown(s: OutfitSummary, records: OutfitRecord[]): strin
     '',
     `Cases ${s.cases} · passed ${s.passed} · failed ${s.failed}`,
     '',
-    '| schema (1st) | valid (final) | fallback | grounding | explanation grounding | top-1 agreement | mean tau | weather | colour profile | Uzbek (auto) | p50 ms | p95 ms | in tok p50/p95 | out tok p50/p95 |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-    `| ${pct(s.schemaValidity)} | ${pct(s.finalValidity)} | ${pct(s.fallbackRate)} | ${pct(s.groundingRate)} | ${pct(s.explanationGroundingRate)} | ${pct(s.topAgreementRate)} | ${s.meanTau ?? '—'} | ${pct(s.weatherSuitability)} | ${pct(s.colorProfileUsage)} | ${pct(s.uzbekRate)} | ${s.latencyP50 ?? '—'} | ${s.latencyP95 ?? '—'} | ${s.inputTokensP50 ?? '—'}/${s.inputTokensP95 ?? '—'} | ${s.outputTokensP50 ?? '—'}/${s.outputTokensP95 ?? '—'} |`,
+    '| schema (1st) | valid (final) | fallback | grounding | explanation grounding | top-1 agreement | mean tau | weather | Uzbek (auto) | p50 ms | p95 ms | in tok p50/p95 | out tok p50/p95 |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    `| ${pct(s.schemaValidity)} | ${pct(s.finalValidity)} | ${pct(s.fallbackRate)} | ${pct(s.groundingRate)} | ${pct(s.explanationGroundingRate)} | ${pct(s.topAgreementRate)} | ${s.meanTau ?? '—'} | ${pct(s.weatherSuitability)} | ${pct(s.uzbekRate)} | ${s.latencyP50 ?? '—'} | ${s.latencyP95 ?? '—'} | ${s.inputTokensP50 ?? '—'}/${s.inputTokensP95 ?? '—'} | ${s.outputTokensP50 ?? '—'}/${s.outputTokensP95 ?? '—'} |`,
     '',
     '| case | candidates | pass | outcome | tau | failed checks |',
     '|---|---|---|---|---|---|',

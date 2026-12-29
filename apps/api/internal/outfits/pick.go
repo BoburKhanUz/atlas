@@ -99,7 +99,11 @@ type PickerConfig struct {
 	// (P1.4), read when a choice is asked for and again before the stylist
 	// is asked.
 	Allowed ai.Allowed
-	Queue   PickQueue
+	// Consented says whether the user's data may go to the AI service: read
+	// when a choice is asked for (without it none is, and the outfits stay
+	// the engine's) and again right before the stylist is asked.
+	Consented ai.Consented
+	Queue     PickQueue
 	// Events is told of the units given back by the worker.
 	Events quota.Recorder
 	Log    *slog.Logger
@@ -143,9 +147,10 @@ const (
 )
 
 // pickAsk is what the stylist is asked, kept with the pending choice: the
-// ranking's context of the candidates, and their tempIds in the order of its
-// references.
+// ranking's context of the candidates, their tempIds in the order of its
+// references, and the ranking's version the context was written for.
 type pickAsk struct {
+	Version string   `json:"version"`
 	Context string   `json:"context"`
 	TempIDs []string `json:"tempIds"`
 }
@@ -160,8 +165,8 @@ type Pick struct {
 
 // admit says whether the stylist may be asked for a choice for the user,
 // and takes the day's unit for it: nil when it may not (the owner's switch,
-// the rollout, the development mock, the day's limit, a quota that cannot be
-// counted). Generation never fails because of it.
+// the rollout, the development mock, the user's consent, the day's limit, a
+// consent or a quota that cannot be read). Generation never fails because of it.
 func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 	provider, model := p.c.Client.TextProviderOf(ai.OutfitExplanation)
 	request := func(outcome, reason string) {
@@ -177,6 +182,16 @@ func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 	}
 	if provider == config.AIMock {
 		request("fallback", "mock_provider")
+		return nil
+	}
+	allowed, err := p.c.Consented.Ask(ctx, userID)
+	if err != nil {
+		p.c.Log.ErrorContext(ctx, "outfit consent check failed", "err", err.Error())
+		request("fallback", ai.ConsentUnread)
+		return nil
+	}
+	if !allowed {
+		request("disabled", ai.ConsentMissing)
 		return nil
 	}
 	charge, err := p.c.Quotas.Charge(ctx, userID, ai.OutfitExplanation, provider)
@@ -209,12 +224,12 @@ var errTooManyPicks = errors.New("outfits: too many choices waiting")
 // pickID is nil when no choice will come; recorded says the record was
 // written, or may have been (a commit whose outcome is not known): the
 // caller writes the plain record otherwise.
-func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candidates []engine.Candidate, engineOccasion string, wx *engine.WeatherContext, profile *engine.ColorProfile) (pickID *string, recorded bool) {
+func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candidates []engine.Candidate, engineOccasion string, wx *engine.WeatherContext) (pickID *string, recorded bool) {
 	charge := p.admit(ctx, userID)
 	if charge == nil {
 		return nil, false
 	}
-	ask := pickAsk{Context: engine.RankingContext(candidates, engineOccasion, wx, profile), TempIDs: make([]string, len(candidates))}
+	ask := pickAsk{Version: engine.RankingVersion, Context: engine.RankingContext(candidates, engineOccasion, wx), TempIDs: make([]string, len(candidates))}
 	for i, c := range candidates {
 		ask.TempIDs[i] = c.TempID
 	}
@@ -331,13 +346,20 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 		p.c.Log.ErrorContext(ctx, "outfits: what the stylist is asked is not readable; the choice ends none", "pick", pickID)
 		return p.none(ctx, row, PickReasonAIUnavailable, "ask_unreadable")
 	}
+	if ask.Version != engine.RankingVersion {
+		// Asked before an update of the server. Its context may hold what is
+		// no longer sent (before v3, the user's colour profile): it is never
+		// sent, and the user keeps the engine's outfits.
+		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "outdated_ask"})
+		return p.none(ctx, row, PickReasonAIUnavailable, "outdated_ask")
+	}
 	if provider == config.AIMock {
 		// The development mock makes no choice: the API asks for none with
 		// it; the worker's configuration differs from the API's.
 		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "mock_provider"})
 		return p.none(ctx, row, PickReasonAIUnavailable, "mock_provider")
 	}
-	choice, err := p.choose(ctx, ask, provider, model)
+	choice, err := p.choose(ctx, ask, provider, model, p.c.Consented.Permit(row.UserId))
 	var u *unchosen
 	switch {
 	case errors.As(err, &u) && !u.again:
@@ -427,8 +449,10 @@ func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, refund stri
 
 // choose asks the model which candidate it chooses, with one correction of
 // an invalid answer, all within the budget (and the attempt's own time).
-// A failure is *unchosen.
-func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string) (chosen, error) {
+// The permit is asked before every request: the user may have withdrawn a
+// consent, or been blocked, since the choice was asked for or since the
+// request before. A failure is *unchosen.
+func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string, permit ai.Permit) (chosen, error) {
 	started := p.c.Now()
 	corrected := false
 	request := func(outcome, reason string, billable bool) {
@@ -468,15 +492,23 @@ func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string
 			return "", false, nil
 		}
 		result, err := p.c.Client.GenerateText(budget, ai.OutfitExplanation, ai.TextRequest{
-			Messages: msgs, Temperature: &temperature, MaxOutputTokens: &tokens, JSONSchema: schema, Timeout: min(attempt, remaining),
+			Messages: msgs, Temperature: &temperature, MaxOutputTokens: &tokens, JSONSchema: schema, Timeout: min(attempt, remaining), Permit: permit,
 		})
 		return result.Text, true, err
 	}
 	failure := func(err error) (chosen, error) {
+		if errors.Is(err, ai.ErrNotPermitted) {
+			request("disabled", ai.ConsentMissing, false)
+			return chosen{}, &unchosen{reason: ai.ConsentMissing, again: false}
+		}
 		// The budget or the attempt's time ran out during the call: that is
 		// the reason, whatever the interrupted call reports.
 		if errors.Is(budget.Err(), context.DeadlineExceeded) {
 			return fail("deadline", true)
+		}
+		if errors.Is(err, ai.ErrPermitUnread) {
+			p.c.Log.WarnContext(ctx, "outfits: the user's consent could not be read", "err", err.Error())
+			return fail(ai.ConsentUnread, true)
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {

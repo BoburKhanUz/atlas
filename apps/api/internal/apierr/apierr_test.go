@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"lookly/internal/apierr"
@@ -71,7 +72,8 @@ func TestEachCodeHasTheStatusTheContractDocuments(t *testing.T) {
 		for _, rawOp := range item {
 			var op struct {
 				Responses map[string]struct {
-					Codes []string `json:"x-error-codes"`
+					Description string
+					Codes       []string `json:"x-error-codes"`
 				} `json:"responses"`
 			}
 			if json.Unmarshal(rawOp, &op) != nil {
@@ -81,6 +83,11 @@ func TestEachCodeHasTheStatusTheContractDocuments(t *testing.T) {
 				n, err := strconv.Atoi(status)
 				if err != nil {
 					t.Fatalf("status %q", status)
+				}
+				// The description names the same codes, for whoever reads it.
+				named, _, _ := strings.Cut(strings.TrimPrefix(r.Description, "Error. code: "), " (")
+				if len(r.Codes) > 0 && named != strings.Join(r.Codes, " | ") {
+					t.Errorf("a %s response lists %v and describes %q", status, r.Codes, r.Description)
 				}
 				for _, code := range r.Codes {
 					if seen[code] == nil {

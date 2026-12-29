@@ -185,7 +185,7 @@ func endsNear(t *testing.T, what string, got any, want time.Time) {
 // website shows nothing to buy.
 func TestWhilePaymentsAreOffNothingChanges(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(nil)
 	user := a.userID(m.email)
 
@@ -251,7 +251,7 @@ func TestWhilePaymentsAreOffNothingChanges(t *testing.T) {
 func TestSwitchingPaymentsOffKeepsPaidPremiumToItsEnd(t *testing.T) {
 	t.Parallel()
 	google := storestest.NewGoogle(t)
-	a := newAPI(t, apiOptions{google: google})
+	a := newAPI(t, apiOptions{colorProfile: true, google: google})
 	token := a.premiumAdmin()
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 10, 10, 2), "premium": tierLimits(50, 30, 20, 12), "freeWardrobeItems": 100}), http.StatusOK, "")
 	a.paymentsOn(token)
@@ -650,7 +650,7 @@ func TestTheStoreTokenIsKeptAndATrialIsNeverForgotten(t *testing.T) {
 // PREMIUM_REQUIRED and open with Premium; the switches are the admin's.
 func TestPremiumOnlyFeaturesAreLockedForFreeUsers(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	token := a.premiumAdmin()
 	a.paymentsOn(token)
 	m := a.mobileRegister(nil)
@@ -825,7 +825,7 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 func TestTheDaysLimitsFollowTheTier(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	token := a.premiumAdmin()
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 2), "premium": tierLimits(50, 30, 50, 4), "freeWardrobeItems": 100}), http.StatusOK, "")
 	a.features(token, false, true, true, false)

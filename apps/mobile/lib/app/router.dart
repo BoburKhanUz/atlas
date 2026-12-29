@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_policy/app_policy.dart';
 import '../core/app_policy/feature_recheck.dart';
+import '../core/app_policy/sign_in_ways_recheck.dart';
+import '../core/contact_code/contact_channel.dart';
 import '../core/language/app_language_controller.dart';
 import '../core/language/providers.dart';
 import '../core/legal/consent_gate.dart';
@@ -15,13 +17,9 @@ import '../core/session/auth_state.dart';
 import '../core/session/providers.dart';
 import '../core/session/session_controller.dart';
 import '../features/about/presentation/about_screen.dart';
-import '../features/auth/presentation/forgot_password_screen.dart';
-import '../features/auth/presentation/login_screen.dart';
-import '../features/auth/presentation/password_reset_code_screen.dart';
-import '../features/auth/presentation/phone_code_screen.dart';
-import '../features/auth/presentation/phone_sign_in_screen.dart';
-import '../features/auth/presentation/register_code_screen.dart';
-import '../features/auth/presentation/register_screen.dart';
+import '../features/auth/presentation/sign_in_closed_screen.dart';
+import '../features/auth/presentation/sign_in_code_screen.dart';
+import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
 import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
@@ -29,6 +27,7 @@ import '../features/intro/providers.dart';
 import '../features/language/presentation/language_screen.dart';
 import '../features/language/presentation/language_settings_screen.dart';
 import '../features/legal/presentation/consent_screen.dart';
+import '../features/legal/presentation/consents_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/maintenance/maintenance_gate.dart';
 import '../features/maintenance/presentation/maintenance_screen.dart';
@@ -41,13 +40,12 @@ import '../features/outfits/presentation/outfits_screen.dart';
 import '../features/premium/presentation/paywall_screen.dart';
 import '../features/premium/presentation/premium_profile_entry.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
+import '../features/profile/presentation/contact_link_screens.dart';
 import '../features/profile/presentation/delete_account_screen.dart';
-import '../features/profile/presentation/password_change_screen.dart';
-import '../features/profile/presentation/phone_link_screens.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
-import '../features/profile/providers.dart';
+import '../features/profile/presentation/sign_in_methods_screen.dart';
 import '../features/stylist/presentation/chat_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
 import '../features/stylist/providers.dart' show newChatKey;
@@ -74,23 +72,20 @@ import 'sign_in_entry_gate.dart';
 /// only a session that ended leads to sign-in).
 ///
 /// A signed-out user who is not on a sign-in page or a document goes to
-/// [signedOutHome]: the e-mail sign-in, or the phone screen while SMS sign-in
-/// is on (R3).
+/// [signedOutHome]: the sign-in screen that comes first (R3).
 String? authRedirect(
   AuthState state,
   ConsentStatus consent,
   OnboardingStatus onboarding,
   String location, {
-  String signedOutHome = AtlasRoutes.login,
+  String signedOutHome = AtlasRoutes.phoneSignIn,
 }) {
   final onAuthPage = const {
-    AtlasRoutes.login,
-    AtlasRoutes.register,
-    AtlasRoutes.registerCode,
-    AtlasRoutes.forgotPassword,
-    AtlasRoutes.forgotPasswordCode,
     AtlasRoutes.phoneSignIn,
     AtlasRoutes.phoneSignInCode,
+    AtlasRoutes.emailSignIn,
+    AtlasRoutes.emailSignInCode,
+    AtlasRoutes.signInClosed,
   }.contains(location);
   final onLegalPage = location == AtlasRoutes.privacy || location == AtlasRoutes.terms;
   String? stay(String target) => location == target ? null : target;
@@ -127,8 +122,8 @@ String? authRedirect(
 /// splash while that is read); otherwise [authRedirect], with
 /// the first sign-in screen [signIn] names (the splash while it is pending,
 /// for a signed-out user who is not on a sign-in page or a document). The
-/// update and maintenance screens, the language screen and the slides, when
-/// not due, are left as the splash is.
+/// update and maintenance screens, the language screen, the slides and the
+/// closed sign-in, when not due, are left as the splash is.
 String? appRedirect(
   bool updateRequired,
   IntroStatus intro,
@@ -137,7 +132,7 @@ String? appRedirect(
   OnboardingStatus onboarding,
   String location, {
   bool maintenance = false,
-  SignInEntry signIn = SignInEntry.email,
+  SignInEntry signIn = SignInEntry.phone,
   LanguageStatus language = LanguageStatus.chosen,
 }) {
   String? stay(String target) => location == target ? null : target;
@@ -165,7 +160,8 @@ String? appRedirect(
       location == AtlasRoutes.update ||
           location == AtlasRoutes.maintenance ||
           location == AtlasRoutes.intro ||
-          location == AtlasRoutes.language
+          location == AtlasRoutes.language ||
+          (location == AtlasRoutes.signInClosed && signIn != SignInEntry.none)
       ? AtlasRoutes.splash
       : location;
   final String home;
@@ -174,15 +170,13 @@ String? appRedirect(
       final signedOut = state is Unauthenticated || state is SessionExpired;
       // Not yet known which sign-in screen comes first: wait on the splash.
       if (signedOut && authRedirect(state, consent, onboarding, from) != null) return stay(AtlasRoutes.splash);
-      home = AtlasRoutes.login;
-    case SignInEntry.email:
-      home = AtlasRoutes.login;
+      home = AtlasRoutes.phoneSignIn;
     case SignInEntry.phone:
-      // After a password reset the new password is what the user signs in
-      // with: the e-mail sign-in, which says the password changed.
-      home = state == const Unauthenticated(SignedOutReason.passwordReset)
-          ? AtlasRoutes.login
-          : AtlasRoutes.phoneSignIn;
+      home = AtlasRoutes.phoneSignIn;
+    case SignInEntry.email:
+      home = AtlasRoutes.emailSignIn;
+    case SignInEntry.none:
+      home = AtlasRoutes.signInClosed;
   }
   final target = authRedirect(state, consent, onboarding, from, signedOutHome: home);
   return from == location ? target : target ?? from;
@@ -231,28 +225,25 @@ GoRouter buildRouter({
   ),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
-    GoRoute(path: AtlasRoutes.login, builder: (_, _) => const LoginScreen()),
-    // The phone sign-in stands on its own: while SMS sign-in is on it is the
-    // first screen (R3), so back there leaves the app. The code screen is
-    // above it, so back (and "Raqamni o‘zgartirish") pops to the number.
-    GoRoute(
-      path: AtlasRoutes.phoneSignIn,
-      builder: (_, _) => const PhoneSignInScreen(),
-      routes: [GoRoute(path: 'code', builder: (_, _) => const PhoneCodeScreen())],
-    ),
-    // The code steps above their forms (B9): back, "Emailni o‘zgartirish"
-    // and the reset's back chevron pop to the form, where everything is
-    // still typed.
-    GoRoute(
-      path: AtlasRoutes.register,
-      builder: (_, _) => const RegisterScreen(),
-      routes: [GoRoute(path: 'code', builder: (_, _) => const RegisterCodeScreen())],
-    ),
-    GoRoute(
-      path: AtlasRoutes.forgotPassword,
-      builder: (_, _) => const ForgotPasswordScreen(),
-      routes: [GoRoute(path: 'code', builder: (_, _) => const PasswordResetCodeScreen())],
-    ),
+    // The two ways to sign in stand on their own: the first of them has
+    // nothing behind it, so back there leaves the app (R3). The code screen
+    // is above its first step, so back ("Raqamni o‘zgartirish", "Emailni
+    // o‘zgartirish") pops to it, where everything is still typed.
+    for (final (path, channel) in const [
+      (AtlasRoutes.phoneSignIn, ContactChannel.phone),
+      (AtlasRoutes.emailSignIn, ContactChannel.email),
+    ])
+      GoRoute(
+        path: path,
+        builder: (_, _) => SignInWaysRecheck(child: SignInScreen(channel: channel)),
+        routes: [
+          GoRoute(
+            path: 'code',
+            builder: (_, _) => SignInCodeScreen(channel: channel),
+          ),
+        ],
+      ),
+    GoRoute(path: AtlasRoutes.signInClosed, builder: (_, _) => const SignInClosedScreen()),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
     GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),
@@ -272,30 +263,29 @@ GoRouter buildRouter({
     ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profileConsents, builder: (_, _) => const ConsentsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
     // The Premium offer (B11): opened from a Premium-only refusal or the
     // profile, a modal page over the tab it came from.
     atlasFullScreenRoute(path: AtlasRoutes.premium, modal: true, builder: (_, _) => const PaywallScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profilePassword, builder: (_, _) => const PasswordChangeScreen()),
-    // "Parolni unutdingizmi?" on the password change: the reset by code with
-    // the account's address (B9).
     atlasFullScreenRoute(
-      path: AtlasRoutes.profilePasswordReset,
-      // The address is the profile's, the one that shows the row.
-      builder: (_, _) => Consumer(
-        builder: (_, ref, _) => ForgotPasswordScreen(
-          codeRoute: AtlasRoutes.profilePasswordResetCode,
-          signedIn: true,
-          accountEmail: ref.read(profileProvider).profile?.email,
-        ),
+      path: AtlasRoutes.profileSignInMethods,
+      builder: (_, _) => const SignInWaysRecheck(child: SignInMethodsScreen()),
+    ),
+    for (final (link, code, channel) in const [
+      (AtlasRoutes.profilePhone, AtlasRoutes.profilePhoneCode, ContactChannel.phone),
+      (AtlasRoutes.profileEmail, AtlasRoutes.profileEmailCode, ContactChannel.email),
+    ]) ...[
+      atlasFullScreenRoute(
+        path: link,
+        builder: (_, state) =>
+            ContactLinkScreen(channel: channel, confirming: state.uri.queryParameters['confirm'] == 'true'),
       ),
-    ),
-    atlasFullScreenRoute(
-      path: AtlasRoutes.profilePasswordResetCode,
-      builder: (_, _) => const PasswordResetCodeScreen(signedIn: true),
-    ),
-    atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
+      atlasFullScreenRoute(
+        path: code,
+        builder: (_, _) => ContactLinkCodeScreen(channel: channel),
+      ),
+    ],
     for (final kind in LegalDocumentKind.values)
       atlasFullScreenRoute(
         path: AtlasRoutes.legal(kind),

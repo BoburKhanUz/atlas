@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -68,11 +69,12 @@ func MaintenanceExemptRoutes() []string {
 }
 
 // ServedRoutes are the patterns the generated router registers, and the
-// routes served by hand (the media route, the payment callbacks).
+// routes served by hand (the media route, the payment callbacks,
+// the Telegram bot's webhook).
 func ServedRoutes() []string {
 	m := &recordingMux{}
 	contract.HandlerWithOptions(contract.NewStrictHandler(nil, nil), contract.StdHTTPServerOptions{BaseRouter: m})
-	return append(append(m.patterns, mediaRoute), paymentRoutes...)
+	return append(append(m.patterns, mediaRoute, telegramWebhookRoute), paymentRoutes...)
 }
 
 type recordingMux struct{ patterns []string }
@@ -138,4 +140,21 @@ func RegisterBodyAt(now time.Time) BodyRule {
 // ProfilePatchBodyAt is ProfilePatchBody judged at the moment now.
 func ProfilePatchBodyAt(now time.Time) BodyRule {
 	return func(raw []byte) ([]byte, *apierr.Error) { return judgeProfilePatch(raw, now) }
+}
+
+// LegalConsentBodyAt is LegalConsentBody judged at the moment now.
+func LegalConsentBodyAt(now time.Time) BodyRule {
+	return func(raw []byte) ([]byte, *apierr.Error) { return legalConsentBody(raw, now) }
+}
+
+// AIRoutes are the routes the gate refuses without the AI consents, sorted.
+func AIRoutes() []string {
+	var out []string
+	for pattern, rule := range routes {
+		if rule.ai {
+			out = append(out, pattern)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

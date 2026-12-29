@@ -8,6 +8,10 @@ The user-facing privacy policy and terms (`apps/web/src/lib/legal/documents.ts`,
 
 Outside AI: the SMTP provider (`MAIL_TRANSPORT=smtp`) receives the account e-mail address and a one-time reset link, nothing else. Crash reports go only to our own server (`POST /api/v1/client-errors`, scrubbed, no user id): a log line, and a stored copy without the stack for the admin panel's error statistics, deleted after 90 days; a crash that ends the Android app is sent at the next start: a Java/Kotlin crash waits in the app's private storage (scrubbed, no backup), native crashes and ANRs come from the system's exit history ([`monitoring.md`](monitoring.md)).
 
+## Before anything is sent
+
+Since A1 (ADR 0024) nothing of a user's goes to a provider without two consents in force, each given and withdrawn on its own: `ai_processing` (the AI service processes it) and `cross_border` (it leaves Uzbekistan). The gate asks before the request's body is read, and the AI client asks again before every request to the provider, the automatic retry and the correction of an invalid answer included; it also refuses a blocked account and one that is not an adult's. The selfie analysis for the colour profile asks for no consent of its own yet: its new architecture is decided separately. The selfie itself goes to no provider.
+
 ## What each provider receives
 
 Nothing below includes a database id, user id, email, name, conversation id, image URL, storage key, file name or API key of another service. The key of the selected provider is sent only as a header (`x-goog-api-key` or `Authorization`), never in a URL.
@@ -26,28 +30,28 @@ Tests: `tests/regression/wardrobe-vision.test.ts` checks that the request has no
 
 | Sent | Not sent |
 |---|---|
-| The fixed system prompt (`stylist.ts`, `v2`). | Database ids (items are `W1…Wn`), user id, conversation id. |
+| The fixed system prompt (`internal/stylist/prompt.go`, `v3`). | Database ids (items are `W1…Wn`), user id, conversation id. |
 | Wardrobe: at most 40 items, **catalog ids only** (category, subcategory, colours, pattern, material, style, season, fit, gender, formality). A value outside the catalog becomes `null`. | Images, image URLs, storage keys. (Wardrobe items have no name, notes or brand columns; the only free text a row can hold is in the attribute columns, and those are filtered to catalog ids.) |
 | Up to 3 engine outfit candidates (W references, score, contrast). | |
 | Weather: temperature, feels-like, precipitation probability, wind, humidity and UV, rounded; the condition from a fixed list. | Coordinates or any location. |
-| Occasion id (if it is a known one); preferences (catalog ids only); colour-profile summary (season, undertone, contrast, palettes). | The selfie or any raw colour analysis. |
-| History: the last 12 answered messages of this conversation, ≤ 2000 characters each. | Other conversations, or other users' data. |
+| Occasion id (if it is a known one); preferences (catalog ids only). | The colour profile in any form, and whether there is one: skin tone, undertone, season, contrast, palettes. The selfie. |
+| History: the last 12 answered messages of this conversation, ≤ 2000 characters each. | Other conversations, or other users' data. Answers made with a prompt before `v3`, and their questions: they may speak of the user's colouring. |
 | **The user's own message (≤ 2000 characters) and typed occasion (≤ 60), as untrusted JSON.** | |
 
-**REQUIRES LEGAL REVIEW:** users can type anything, including personal information about themselves or others, and that text goes to the provider unchanged. The app cannot filter it reliably. The user-facing privacy notice must say that stylist messages are processed by a third-party AI provider.
+**REQUIRES LEGAL REVIEW:** users can type anything, including personal information about themselves or others, and that text goes to the provider unchanged. The app cannot filter it reliably; this includes what a user writes about their own skin, hair or eyes. The user-facing privacy notice must say that stylist messages are processed by a third-party AI provider.
 
 ### Outfit AI (`AI_LLM_PROVIDER`, `outfit_explanation`)
 
 | Sent | Not sent |
 |---|---|
-| The fixed system prompt (`outfit-intelligence.ts`, `v2`). | Database ids (candidates are `O1…On`), user id. |
+| The fixed system prompt (`internal/engine/ranking.go`, `v3`). | Database ids (candidates are `O1…On`), user id. |
 | Only the top-K engine candidates (≤ 5): score, reason codes, and per item: slot, category, subcategory, colours (≤ 5), pattern, material, style, formality, sleeves. **Catalog ids only** (Phase 4.5); anything else becomes `null` or is dropped. | Images, image URLs, fit/gender, other wardrobe items, anything outside the catalog. |
 | Occasion id; weather derived values (band, rounded feels-like, rain, snow and wind categories). | Coordinates, the raw weather text. |
-| Colour profile: season and undertone, and only when confidence ≥ 0.3. | Palettes, contrast, the selfie. |
+| | The colour profile in any form, and any score, order or reason made from it. |
 
 ### Colour profile
 
-The colour profile is computed in-process (`color-analysis-v2`). The selfie is **never sent to any AI provider** and is not stored (see [`color-profile.md`](color-profile.md)).
+Neither the selfie nor anything derived from it is sent to an AI provider: the requests are byte for byte the same for a user with and without a profile (`TestTheModelIsAskedTheSameWithAndWithoutAColourProfile`). The whole feature is off unless the server allows it (see [`color-profile.md`](color-profile.md)); while off, no profile is made, read, shown or used, and a saved one can only be deleted.
 
 ### Weather (not an AI provider)
 

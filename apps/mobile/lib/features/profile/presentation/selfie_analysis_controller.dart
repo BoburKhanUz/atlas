@@ -98,7 +98,7 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
     state = const SelfieAnalysisState(phase: SelfiePhase.picking);
     final PickedPhoto? photo;
     try {
-      photo = await ref.read(photoPickerProvider).pick(source, preferFront: source == PhotoSource.camera);
+      photo = await ref.read(photoPickerProvider).pick(source, selfie: true);
     } on PhotoAccessDenied catch (e) {
       if (!ref.mounted) return;
       state = SelfieAnalysisState(phase: SelfiePhase.consent, denied: e.source);

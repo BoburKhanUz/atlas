@@ -49,11 +49,7 @@ abstract final class UserMessages {
     SignedOutReason.storageUnavailable => _l.signedOutStorage,
     SignedOutReason.accountDeleted => _l.signedOutAccountDeleted,
     SignedOutReason.blocked => accountBlocked,
-    SignedOutReason.passwordReset => passwordReset,
   };
-
-  /// After the password was reset with an e-mailed code (B9).
-  static String get passwordReset => _l.signedOutPasswordReset;
 
   static String forHttp(ApiHttpFailure f) {
     final specific = switch (f.code) {
@@ -105,6 +101,9 @@ abstract final class UserMessages {
       ApiErrorCode.paymentUnavailable => _l.errorPaymentUnavailable,
       // The server's own text names the minimum (BA2's purchase check).
       ApiErrorCode.wardrobeTooSmall => null,
+      // The admin panel's: the app has no call that answers it.
+      ApiErrorCode.telegramUnavailable => null,
+      ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

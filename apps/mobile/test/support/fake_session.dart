@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/feature_switches.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/language/app_language_controller.dart';
@@ -47,7 +49,7 @@ final t0 = DateTime.utc(2026, 10, 5, 10);
 
 Map<String, Object?> sessionUserJson() => {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null};
 
-/// A mobile auth body (login / register / refresh) for pair [n].
+/// A mobile auth body (a sign-in or refresh) for pair [n].
 Map<String, Object?> pairJson(
   int n, {
   DateTime? issuedAt,
@@ -277,8 +279,6 @@ Map<String, Object?> acceptedUploadJson(String id, {String state = 'analysing', 
 
 /// Paths of the contract.
 abstract final class P {
-  static const login = '/api/v1/auth/login';
-  static const register = '/api/v1/auth/register';
   static const refresh = '/api/v1/auth/refresh';
   static const logout = '/api/v1/auth/logout';
   static const me = '/api/v1/auth/me';
@@ -303,13 +303,12 @@ abstract final class P {
   static const account = '/api/v1/account';
   static const legal = '/api/v1/legal';
   static const legalConsent = '/api/v1/legal/consent';
-  static const registerCode = '/api/v1/auth/register/code';
-
-  /// The e-mailed reset link: the website's and older apps' (B9 keeps it).
-  static const forgotPasswordLink = '/api/v1/auth/password/forgot';
-  static const passwordCode = '/api/v1/auth/password/code';
-  static const passwordResetCode = '/api/v1/auth/password/reset-code';
-  static const profilePassword = '/api/v1/profile/password';
+  static const consents = '/api/v1/consents';
+  static String consent(String kind) => '/api/v1/consents/$kind';
+  static const emailCode = '/api/v1/auth/email/code';
+  static const emailVerify = '/api/v1/auth/email/verify';
+  static const emailLinkCode = '/api/v1/profile/email/code';
+  static const emailLinkVerify = '/api/v1/profile/email/verify';
   static const phoneCode = '/api/v1/auth/phone/code';
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
@@ -370,16 +369,31 @@ JsonReply profilePatchReply(SentRequest r) {
   });
 }
 
-/// An `EmailCodeResponse` (B9): a code on its way to [email].
+/// An `EmailCodeResponse`: a code on its way to [email].
 Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, int expiresInSeconds = 600}) => {
   'email': email,
   'expiresInSeconds': expiresInSeconds,
   'resendAfterSeconds': resendAfterSeconds,
 };
 
-Map<String, Object?> meJson({bool consentRequired = false}) => {
+/// GET /api/v1/consents: each AI consent given on 1 December 2026, or never.
+Map<String, Object?> consentsJson({bool ai = true, bool abroad = true, String? withdrawnAt}) => {
+  'consents': [
+    for (final (kind, granted) in [('ai_processing', ai), ('cross_border', abroad)])
+      {
+        'kind': kind,
+        'granted': granted,
+        'version': granted || withdrawnAt != null ? '2026-10-17-draft' : null,
+        'grantedAt': granted || withdrawnAt != null ? '2026-12-01T07:00:00.000Z' : null,
+        'withdrawnAt': granted ? null : withdrawnAt,
+      },
+  ],
+};
+
+Map<String, Object?> meJson({bool consentRequired = false, String? ageStatus = 'ok'}) => {
   'user': {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null, 'createdAt': '2026-10-01T00:00:00.000Z'},
   'consentRequired': consentRequired,
+  'ageStatus': ?ageStatus,
 };
 
 /// The real session stack (controller + interceptors + generated client)
@@ -408,8 +422,10 @@ class SessionHarness {
     backend.script(P.colorProfile, [
       JsonReply(200, {'status': 'not_analyzed', 'colorProfile': null, 'message': 'Selfie yuklang.'}),
     ]);
-    // The register screen and the legal pages read the documents.
+    // The consent screen and the legal pages read the documents.
     backend.script(P.legal, [JsonReply(200, legalJson())]);
+    // Both AI consents given: the AI functions go straight ahead.
+    backend.script(P.consents, [JsonReply(200, consentsJson())]);
     // The signed-in app reads the user's Premium (B11): the payments switch
     // is off by default, as at release.
     backend.script(P.subscription, [JsonReply(200, subscriptionJson())]);
@@ -448,6 +464,7 @@ class SessionHarness {
       updateRefusals: updateRefusals,
       maintenanceRefusals: maintenanceRefusals,
       premiumRefusals: premiumRefusals,
+      aiConsentRefusals: aiConsentRefusals,
     );
   }
 
@@ -468,6 +485,7 @@ class SessionHarness {
   final updateRefusals = RefusalSignal();
   final maintenanceRefusals = RefusalSignal();
   final premiumRefusals = RefusalSignal();
+  final aiConsentRefusals = RefusalSignal();
   final FakeNetwork network;
   final Duration startupWait;
   late final TokenStore store;
@@ -512,13 +530,21 @@ class SessionHarness {
       .toList();
 }
 
+/// The colour profile switched on from the start: it ships off
+/// ([AppFeatures.defaults]) and only the server's answer switches it on.
+class ColorProfileOnSwitches extends FeatureSwitches {
+  @override
+  AppFeatures build() => const AppFeatures(colorProfile: true);
+}
+
 /// Provider overrides that run the whole app on [h]: its session, secure
 /// storage, Dio and API client (all against [FakeBackend]). With
 /// [onboarded], user u1 already has the "onboarding completed" marker. The
 /// consent check answers [consentRequired] at once (no request); null asks
 /// the backend (GET /api/v1/auth/me) like the app does.
-/// The update check does nothing unless [realUpdateCheck]: then it asks the
-/// backend (GET /api/v1/app/version) like the app does. The intro slides
+/// The update check only turns e-mail sign-in on (SMS off), so a signed-out
+/// app opens on the e-mail screen, unless [realUpdateCheck]: then it asks
+/// the backend (GET /api/v1/app/version) like the app does. The intro slides
 /// count as seen unless [showIntro]. The app's language is [language], chosen
 /// on this install and already in u1's profile; null leaves it unchosen (the
 /// language screen comes first), with [deviceLocale] as the phone's.
@@ -529,6 +555,7 @@ List<Override> appOverrides(
   bool realUpdateCheck = false,
   bool showIntro = false,
   bool reminderCard = false,
+  bool colorProfile = false,
   Future<void> Function(Duration)? uploadSleep,
   AppLanguage? language = AppLanguage.uz,
   Locale deviceLocale = const Locale('en', 'US'),
@@ -548,6 +575,7 @@ List<Override> appOverrides(
   }
 
   return [
+    if (colorProfile) featureSwitchesProvider.overrideWith(ColorProfileOnSwitches.new),
     // The intro slides count as seen, in a store of their own: h.kv holds
     // only what the app under test writes.
     if (!showIntro)
@@ -558,7 +586,16 @@ List<Override> appOverrides(
       }),
     if (!realUpdateCheck)
       appUpdateGateProvider.overrideWith((ref) {
-        final gate = AppUpdateGate(check: () async => const AppPolicy(), refusals: h.updateRefusals.stream);
+        final gate = AppUpdateGate(
+          check: () async {
+            // As the real answer: never while the providers are being built.
+            await Future<void>.value();
+            final answer = AppFeatures(colorProfile: colorProfile, emailSignIn: true);
+            if (ref.mounted) ref.read(featureSwitchesProvider.notifier).apply(answer);
+            return const AppPolicy();
+          },
+          refusals: h.updateRefusals.stream,
+        );
         ref.onDispose(gate.dispose);
         return gate;
       }),
@@ -566,7 +603,7 @@ List<Override> appOverrides(
       consentGateProvider.overrideWith((ref) {
         final gate = ConsentGate(
           session: h.session,
-          consentRequired: () async => consentRequired,
+          standing: () async => AccountStanding(consentRequired: consentRequired),
           refusals: h.consentRefusals.stream,
         );
         ref.onDispose(gate.dispose);
@@ -589,6 +626,7 @@ List<Override> appOverrides(
     updateRefusalsProvider.overrideWithValue(h.updateRefusals),
     maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
     premiumRefusalsProvider.overrideWithValue(h.premiumRefusals),
+    aiConsentRefusalsProvider.overrideWithValue(h.aiConsentRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
     // The waits for a running duplicate upload (IDEMPOTENCY_IN_PROGRESS) end at once.

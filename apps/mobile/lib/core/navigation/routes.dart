@@ -6,22 +6,17 @@ import '../legal/legal_document_kind.dart';
 abstract final class AtlasRoutes {
   static const splash = '/splash';
   static const onboarding = '/onboarding';
-  static const login = '/login';
-  static const register = '/register';
 
-  /// Registration's code step while the owner's e-mail code is on (B9),
-  /// above the form.
-  static const registerCode = '/register/code';
-
-  /// The password reset by an e-mailed code (B9): the address, then the
-  /// code and the new password above it.
-  static const forgotPassword = '/forgot-password';
-  static const forgotPasswordCode = '/forgot-password/code';
-
-  /// Sign-in with a phone number and an SMS code (M8): the number, then the
-  /// code above it. The first screen while SMS sign-in is on (R3).
+  /// Signing in with a code (docs/plan/AU-one-sign-in.md): the phone number
+  /// (M8; the first screen while SMS sign-in is on, R3) or the e-mail
+  /// address, then the code above it.
   static const phoneSignIn = '/phone';
   static const phoneSignInCode = '/phone/code';
+  static const emailSignIn = '/email';
+  static const emailSignInCode = '/email/code';
+
+  /// No way to sign in is known, or the server has none for now.
+  static const signInClosed = '/sign-in/closed';
   static const home = '/home';
   static const wardrobe = '/wardrobe';
   static const outfits = '/outfits';
@@ -41,20 +36,26 @@ abstract final class AtlasRoutes {
   static const profileAbout = '/profile/about';
   static const profileStats = '/profile/stats';
 
+  /// The consents to AI processing and the transfer abroad (A1).
+  static const profileConsents = '/profile/consents';
+
   /// The Premium offer (B11): what Premium gives, the store's prices, the
   /// trial and the restore. Reached only while the owner's payments switch
   /// is on.
   static const premium = '/premium';
 
-  /// Changing the password (the present one asked), and from there the
-  /// reset by code for a user who forgot it (B9).
-  static const profilePassword = '/profile/password';
-  static const profilePasswordReset = '/profile/password/reset';
-  static const profilePasswordResetCode = '/profile/password/reset/code';
+  /// "Kirish usullari" (AU): the account's phone number and e-mail address.
+  static const profileSignInMethods = '/profile/sign-in';
 
-  /// Linking a phone number to the account (M8): the number, then the code.
+  /// Linking or changing the phone number (M8) or the e-mail address, then
+  /// the code.
   static const profilePhone = '/profile/phone';
   static const profilePhoneCode = '/profile/phone/code';
+  static const profileEmail = '/profile/email';
+  static const profileEmailCode = '/profile/email/code';
+
+  /// [profileEmail] with the account's own address, never confirmed, filled in.
+  static const profileEmailConfirm = '$profileEmail?confirm=true';
   static String stylistChat(String id) => '/stylist/chat/$id';
 
   /// The changed legal texts to accept before anything else (ConsentGate).
@@ -76,7 +77,7 @@ abstract final class AtlasRoutes {
   /// The app's language in the profile (M3).
   static const profileLanguage = '/profile/language';
 
-  /// The legal documents: readable signed out too (the register screen links them).
+  /// The legal documents: readable signed out too (the sign-in links them).
   static const privacy = '/legal/privacy';
   static const terms = '/legal/terms';
   static String legal(LegalDocumentKind kind) => switch (kind) {

@@ -77,7 +77,7 @@ Future<void> _openEditor(App app, {bool alone = false}) async {
 }
 
 /// The editor (the owner's mockup `design/m5-edit-item.png`) with the app's
-/// real font, on a common phone and a small one, at text 1.0 and the cap of
+/// real font, on a common phone and a small one, at text 1.0 and
 /// 1.6: every section and every choice whole, each choice a 48 pt target,
 /// "Saqlash" always on screen above the home indicator.
 void main() {

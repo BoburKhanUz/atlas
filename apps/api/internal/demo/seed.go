@@ -65,6 +65,9 @@ type Outcome struct {
 	// SessionsEnded is how many of the account's sessions ended because its
 	// password changed.
 	SessionsEnded int
+	// ConsentsLeft: the account existed and this tool had not made it, so its
+	// consents and its birth date were left to its user.
+	ConsentsLeft bool
 }
 
 // SeederConfig is what a Seeder works with: the server's database, image
@@ -92,10 +95,11 @@ func NewSeeder(c SeederConfig) *Seeder {
 
 // Seed brings the demo account to the manifest.
 //
-// The account: made as registration makes one (profile, preferences, the
-// current legal version accepted with 18+ confirmed) when the e-mail has
-// none; an existing one keeps its id and gets the manifest's name, the
-// password and the preferences, with any missing row made. A changed
+// The account: made as registration makes one (profile, preferences, an
+// adult's birth date, the current legal version accepted with 18+ confirmed,
+// both AI consents given) when the e-mail has none; an existing one keeps
+// its id and birth date and gets the manifest's name, the password, the
+// preferences and the consents, with any missing row made. A changed
 // password ends the account's sessions, as a password reset does; the same
 // password keeps its hash and the sessions.
 //
@@ -154,6 +158,13 @@ func (s *Seeder) Seed(ctx context.Context, a Account, m Manifest, photos *Photos
 	return out, nil
 }
 
+// The demo account's birth date (nobody's: any adult's would do) and AI
+// consents: a reviewer who signs in must see every function at once.
+var (
+	birthDate = time.Date(1995, time.January, 1, 0, 0, 0, 0, time.UTC)
+	consents  = legal.Given{AIProcessing: true, CrossBorder: true, Channel: legal.Channel{Via: legal.ViaServer}}
+)
+
 // preferences are the manifest's preferences as the rows store them.
 func preferences(userID string, m Manifest) store.UpsertUserPreferencesParams {
 	return store.UpsertUserPreferencesParams{
@@ -168,7 +179,7 @@ func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manif
 	defer cancel()
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CreateUser(ctx, store.CreateUserParams{ID: userID, Email: email, Name: &m.Name, PasswordHash: hash}); err != nil {
+		if err := q.CreateUser(ctx, store.CreateUserParams{ID: userID, Email: email, Name: &m.Name, PasswordHash: hash, BirthDate: &birthDate}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
 		}
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: userID}); err != nil {
@@ -182,7 +193,7 @@ func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manif
 		}); err != nil {
 			return fmt.Errorf("record the consent: %w", err)
 		}
-		return nil
+		return consents.RecordIn(ctx, q, userID, legal.Version)
 	})
 	if err != nil {
 		return fmt.Errorf("create the demo account: %w", err)
@@ -248,17 +259,18 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 		if err := q.UpsertUserPreferences(ctx, preferences(id, m)); err != nil {
 			return fmt.Errorf("the preferences: %w", err)
 		}
-		recorded, err := q.ConsentRecorded(ctx, store.ConsentRecordedParams{UserID: id, Version: legal.Version})
+		// The consents and the birth date of an account this tool did not
+		// make are its user's to give, never the server's.
+		ours, err := q.MadeByDemoSeed(ctx, store.MadeByDemoSeedParams{UserID: id, AnalysisProvider: AnalysisProvider, Via: string(legal.ViaServer)})
 		if err != nil {
-			return fmt.Errorf("read the consent: %w", err)
+			return fmt.Errorf("read who made the account: %w", err)
 		}
-		if !recorded {
-			if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
-				ID: platform.NewID(), UserID: id, Version: legal.Version, AgeConfirmed: true,
-			}); err != nil {
-				return fmt.Errorf("record the consent: %w", err)
+		if ours {
+			if err := consent(ctx, q, id); err != nil {
+				return err
 			}
 		}
+		out.ConsentsLeft = !ours
 
 		if n > 0 {
 			images, err := q.ImageKeysOfUsers(ctx, []string{id})
@@ -289,6 +301,30 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 		return nil, fmt.Errorf("update the demo account: %w", err)
 	}
 	return keys, nil
+}
+
+// consent gives the demo account what a user gives at the consent step: the
+// acceptance of the current texts, the consents and, when it has none, a
+// birth date.
+func consent(ctx context.Context, q *store.Queries, id string) error {
+	recorded, err := q.ConsentRecorded(ctx, store.ConsentRecordedParams{UserID: id, Version: legal.Version})
+	if err != nil {
+		return fmt.Errorf("read the consent: %w", err)
+	}
+	if !recorded {
+		if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
+			ID: platform.NewID(), UserID: id, Version: legal.Version, AgeConfirmed: true,
+		}); err != nil {
+			return fmt.Errorf("record the consent: %w", err)
+		}
+	}
+	if err := consents.RecordIn(ctx, q, id, legal.Version); err != nil {
+		return err
+	}
+	if err := q.FillUserBirthDate(ctx, store.FillUserBirthDateParams{ID: id, BirthDate: &birthDate}); err != nil {
+		return fmt.Errorf("set the birth date: %w", err)
+	}
+	return nil
 }
 
 // item makes one item as an upload does: the photo through the pipeline,
@@ -353,8 +389,8 @@ func jsonText(list []string) string {
 
 func ptr[T any](v T) *T { return &v }
 
-// text is a nullable column read as found by its e-mail: such an account
-// always has its e-mail and password (the schema's check, B9).
+// text is a nullable column, "" for none: an account found by its e-mail may
+// have no password (one made by an e-mailed code, AU).
 func text(v *string) string {
 	if v == nil {
 		return ""

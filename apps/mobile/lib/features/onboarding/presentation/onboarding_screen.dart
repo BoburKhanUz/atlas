@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
@@ -289,7 +290,9 @@ class _StepBody extends ConsumerWidget {
             key: const Key('onboarding.section.color.dislike'),
             glyph: LucideGlyph.thumbsDown,
             title: context.l10n.profileDislikes,
-            note: context.l10n.onboardingColorsNote,
+            note: ref.watch(featureSwitchesProvider.select((f) => f.colorProfile))
+                ? context.l10n.onboardingColorsNote
+                : null,
             child: OptionChips<ColorOption>(
               keyPrefix: 'color.dislike',
               options: ColorOption.values,

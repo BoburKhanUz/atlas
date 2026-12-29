@@ -71,8 +71,8 @@ All events carry `environment` (`production`, `development`, `test` or `unknown`
 | Field | Type | Meaning |
 |---|---|---|
 | `feature`, `provider`, `model` | code | as above (the model is the configured one) |
-| `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` (the server's switch), `admin_disabled` (the admin panel's switch, P1.4; clothing analysis and outfit explanations) or `rollout_not_selected`; no call, no charge; info level, not a failure), `internal_error` |
-| `reason` | code | why: `provider_<errorCode>`, `malformed_output`, `ungrounded_after_correction`, `invalid_output`, `invalid_after_correction_<reason>`, `deadline`, `quota_exceeded`, `quota_error`, `too_many_pending` (outfit: two of the user's choices already waiting; outcome `fallback`, the unit given back), `mock_provider`, `content_filtered`, `unprocessable_image`, a vision subject (`multiple_garments`, …), `internal_error` |
+| `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` (the server's switch), `admin_disabled` (the admin panel's switch, P1.4; clothing analysis and outfit explanations), `rollout_not_selected` or `consent_missing` (A1: a consent is not in force, or the account is blocked or not an adult's; when it ended between two requests of the work, the first one has its own `ai.call`); no charge; info level, not a failure), `internal_error` |
+| `reason` | code | why: `provider_<errorCode>`, `malformed_output`, `ungrounded_after_correction`, `invalid_output`, `invalid_after_correction_<reason>`, `deadline`, `quota_exceeded`, `quota_error`, `consent_error` (the consents could not be read, so nothing was sent; a job tries again), `too_many_pending` (outfit: two of the user's choices already waiting; outcome `fallback`, the unit given back), `mock_provider`, `content_filtered`, `unprocessable_image`, a vision subject (`multiple_garments`, …), `internal_error` |
 | `corrected` | boolean | the single correction ran (stylist: ungrounded references; outfit: any invalid answer) |
 | `billable` | boolean | the request consumed **and kept** a quota unit |
 | `latencyMs` | number | total feature time (preparation, quota, provider, validation, correction) |
@@ -82,7 +82,7 @@ All events carry `environment` (`production`, `development`, `test` or `unknown`
 | Field | Values |
 |---|---|
 | `action` | `charged`, `rejected` (limit reached), `refunded`, `store_error` (the quota store failed: `consume_failed` / `refund_failed`) |
-| `reason` | for refunds: the failure reason (`provider_timeout`, `invalid_output`, `storage_failed`, …) |
+| `reason` | for refunds: the failure reason (`provider_timeout`, `invalid_output`, `storage_failed`, `consent_missing`, `consent_error`, …) |
 
 ## Privacy guarantees
 

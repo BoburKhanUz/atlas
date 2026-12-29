@@ -58,6 +58,12 @@ The e-mail code at registration (B9, `docs/plan/B9-email.md`) needs mail
 switch, which is off until turned on. In development the codes arrive in the mail
 outbox like any other message.
 
+The Telegram bot (`docs/plan/TG-telegram-bot.md`, ADR 0026) is connected in the admin
+panel and needs a `PUBLIC_BASE_URL` that Telegram can reach (https). Tests and
+development never call Telegram: `LOOKLY_TELEGRAM_API_URL` points the server at a
+stand-in (`apps/web/e2e/telegram-fake.mjs` is one) and is refused in staging and
+production.
+
 AI content reports (R4, `docs/plan/R4.md`: a user reports an AI text or the colour
 profile, admins review it in "Shikoyatlar") need no configuration and call no AI. They
 live in `AiReport`, which `migrate` creates. A user may make 10 new reports an hour and
@@ -74,6 +80,10 @@ needs a GeoIP database file (`LOOKLY_GEOIP_DB`, ADR 0017); without one it answer
 null. To try it locally, point it at MaxMind's test database:
 `export LOOKLY_GEOIP_DB=$PWD/internal/geoip/testdata/GeoIP2-Country-Test.mmdb TRUST_PROXY=1`,
 then `curl -s -H 'X-Forwarded-For: 81.2.69.142' localhost:8080/api/v1/app/language`.
+
+The colour profile is off by default; to work on it locally, start the server with
+`LOOKLY_COLOR_PROFILE_ENABLED=1` and switch it on in the admin panel
+(`docs/ai/color-profile.md`). A production or staging server refuses the variable.
 
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.
@@ -99,7 +109,9 @@ ADMIN_PASSWORD=... go run ./cmd/lookly admin reset --email <e-mail>
   (`docs/ai/monitoring.md`).
 - `demo-seed`: the store reviewers' demo account from a manifest and its photos, no AI
   call (`deploy/demo/README.md`, including how to run it in the API container). Dry run
-  without `--apply`; `--reset` replaces an existing demo wardrobe. It needs the server's
+  without `--apply`; `--reset` replaces an existing demo wardrobe. The account gets a
+  birth date and the consents, except one that existed and this command had not made:
+  those stay its user's to give, and the command says so. It needs the server's
   configuration (database, storage) and refuses an invalid one; the password comes from
   `DEMO_PASSWORD` and is never printed. Exit 0 ok, 1 a failure, 2 usage or configuration.
 - `admin` (B8, `docs/plan/B8.md` stories 1 and 1a): the admin panel's way in from the

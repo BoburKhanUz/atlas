@@ -238,6 +238,8 @@ restart is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8)
 - **`SESSION_ENC_KEY`**: the staged rotation of
   [`docs/architecture/sessions.md`](../architecture/sessions.md), "Keys"; after each edit of
   `deploy/server.env`, `sudo deploy/compose.sh up -d api worker`.
+- **The Telegram bot's token** is not in `deploy/server.env`: BotFather's `/revoke`, then
+  Tizim sozlamalari → Telegram bot → "Tokenni almashtirish" (ADR 0026).
 - **`JWT_SECRET`, `MEDIA_SIGNING_SECRET`**: a new value (`openssl rand -base64 48`, each
   different) in `deploy/server.env`, then `sudo deploy/compose.sh up -d api worker`.
   Tokens and image links signed with the old value stop working at the restart (there is

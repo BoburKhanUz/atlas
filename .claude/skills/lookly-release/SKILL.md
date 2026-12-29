@@ -31,8 +31,8 @@ audit (report-only) runs first; then this checklist.
    `staging`. It takes the images CI built and tested on that commit (nothing is built on a
    server), makes a pre-deploy backup, migrates, switches and waits for health (ADR 0022).
 2. Run `deploy/check-stack.py --remote` against staging (one paid analysis when its AI is
-   on: owner approval) and the AI smoke (`docs/ai/staging.md`); open the app on a phone
-   against staging.
+   on: owner approval) and the AI smoke (`docs/ai/staging.md`; a dedicated smoke account needs a
+   birth date and both AI consents, ADR 0024); open the app on a phone against staging.
 3. Before the first production deployment: GitHub's `production` environment exists and is
    protected, and the backup bucket has its lock rule (`docs/deploy/production.md`,
    `docs/deploy/backups.md`).
@@ -87,11 +87,14 @@ Build, key and checks: `docs/release/android-release.md`.
 - [ ] Privacy policy and terms published at a live URL and linked in the app and listing.
 - [ ] AI-generated content labelled in the app.
 - [ ] Reviewer notes and a demo account with a filled wardrobe (`lookly demo-seed`, docs/plan/B7.md, B7.8).
+      A demo account made before the 18+ release has no birth date and no AI consents: every
+      screen stops at the consent step. Run the seed again with `--apply --reset` (without
+      `--reset` it changes nothing), and sign in once: Home opens without the consent step.
 - [ ] If the build sells Premium: the reviewers' account is on the admin panel's list of
       test accounts and payments are on at least for the listed ones; checked again before
       each review, or their test purchase gives nothing (ADR 0023).
 - [ ] Screenshots and descriptions in Uzbek match the current app.
-- [ ] Age rating questionnaire and target audience consistent with the legal texts: Lookly is for 13 and older, users of 13 to 17 with a parent's or guardian's consent (owner decision 2026-12-03); Google Play's target age groups start at 13 (no group under 13, so the Families policy does not apply).
+- [ ] Age rating questionnaire and target audience consistent with the legal texts: Lookly is for 18 and older (owner decision 2026-12-28, ADR 0024), so Google Play's target age group is 18 and over only. The server already holds everyone to it; the legal texts still say 13 with a guardian's consent until the lawyer's approved text is in (`docs/release/legal-update.md`), and nothing is submitted before they agree.
 
 ## Turning payments on (B11)
 

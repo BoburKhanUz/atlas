@@ -12,6 +12,8 @@ class _$ProfileUser extends ProfileUser {
   @override
   final String? email;
   @override
+  final bool? emailVerified;
+  @override
   final String id;
   @override
   final String? name;
@@ -32,6 +34,7 @@ class _$ProfileUser extends ProfileUser {
   _$ProfileUser._({
     required this.createdAt,
     this.email,
+    this.emailVerified,
     required this.id,
     this.name,
     this.preferences,
@@ -52,6 +55,7 @@ class _$ProfileUser extends ProfileUser {
     return other is ProfileUser &&
         createdAt == other.createdAt &&
         email == other.email &&
+        emailVerified == other.emailVerified &&
         id == other.id &&
         name == other.name &&
         preferences == other.preferences &&
@@ -66,6 +70,7 @@ class _$ProfileUser extends ProfileUser {
     var _$hash = 0;
     _$hash = $jc(_$hash, createdAt.hashCode);
     _$hash = $jc(_$hash, email.hashCode);
+    _$hash = $jc(_$hash, emailVerified.hashCode);
     _$hash = $jc(_$hash, id.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, preferences.hashCode);
@@ -82,6 +87,7 @@ class _$ProfileUser extends ProfileUser {
     return (newBuiltValueToStringHelper(r'ProfileUser')
           ..add('createdAt', createdAt)
           ..add('email', email)
+          ..add('emailVerified', emailVerified)
           ..add('id', id)
           ..add('name', name)
           ..add('preferences', preferences)
@@ -103,6 +109,10 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
   String? _email;
   String? get email => _$this._email;
   set email(String? email) => _$this._email = email;
+
+  bool? _emailVerified;
+  bool? get emailVerified => _$this._emailVerified;
+  set emailVerified(bool? emailVerified) => _$this._emailVerified = emailVerified;
 
   String? _id;
   String? get id => _$this._id;
@@ -141,6 +151,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
     if ($v != null) {
       _createdAt = $v.createdAt;
       _email = $v.email;
+      _emailVerified = $v.emailVerified;
       _id = $v.id;
       _name = $v.name;
       _preferences = $v.preferences?.toBuilder();
@@ -174,6 +185,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
           _$ProfileUser._(
             createdAt: BuiltValueNullFieldError.checkNotNull(createdAt, r'ProfileUser', 'createdAt'),
             email: email,
+            emailVerified: emailVerified,
             id: BuiltValueNullFieldError.checkNotNull(id, r'ProfileUser', 'id'),
             name: name,
             preferences: _preferences?.build(),

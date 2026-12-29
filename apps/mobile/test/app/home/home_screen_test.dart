@@ -101,7 +101,7 @@ void main() {
     }
     // All six chips are on screen at once (a grid, no sideways scroll): of one
     // width, inside their card, each label whole — at the normal size and
-    // at the 1.6 text cap.
+    // at large text (1.6).
     for (final scale in [1.0, 1.6]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await tester.pump();

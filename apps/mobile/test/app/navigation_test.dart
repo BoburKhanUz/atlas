@@ -149,7 +149,7 @@ void main() {
       await tester.runAsync(h.tryMe);
       await tester.pumpAndSettle();
       expect(h.session.state, const SessionExpired(SignedOutReason.revoked));
-      expect(location(router), AtlasRoutes.login);
+      expect(location(router), AtlasRoutes.emailSignIn);
     });
   });
 

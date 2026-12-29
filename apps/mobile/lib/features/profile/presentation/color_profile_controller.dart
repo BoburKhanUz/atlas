@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_policy/app_policy.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/subscription/providers.dart';
@@ -37,26 +39,50 @@ class ColorProfileViewState {
   final ApiFailure? lock;
 }
 
+/// While the colour profile is switched off ([AppFeature.colorProfile])
+/// nothing of it is read or kept: the state is ready with nothing current.
+/// Deleting an earlier profile works all the same.
 class ColorProfileController extends Notifier<ColorProfileViewState> {
   /// The analyses (by `analyzedAt`) reported from this run of the app: a
   /// read the server answered before a report was stored still shows the
   /// mark.
   final _reported = <DateTime>{};
 
+  /// The user whose delete is being sent; the page keeps saying so when
+  /// [build] runs again meanwhile (switched off or on).
+  String? _deletingFor;
+
+  /// Goes up whenever what is being read no longer counts (a new [build],
+  /// a delete): a read that began before it must not show its answer.
+  int _generation = 0;
+
   @override
   ColorProfileViewState build() {
-    ref.watch(authStateProvider.select((s) => s.user?.id));
+    _generation++;
+    final user = ref.watch(authStateProvider.select((s) => s.user?.id));
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     // A profile refused as Premium-only is read again once Premium is on (B11).
     refreshWhenPremiumGained(ref, () => unawaited(refresh()));
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
+    if (_deletingFor != null && _deletingFor == user) return _sending;
+    _deletingFor = null;
+    if (!on) return _off;
     Future.microtask(_load);
     return const ColorProfileViewState();
   }
 
+  static const _off = ColorProfileViewState(status: ColorProfileStatus.ready);
+  static const _sending = ColorProfileViewState(status: ColorProfileStatus.refreshing, deleting: true);
+
+  bool get _on => ref.read(featureSwitchesProvider).colorProfile;
+
   Future<void> refresh() async {
     if (state.status == ColorProfileStatus.loading || state.status == ColorProfileStatus.refreshing) return;
-    // A switched-off colour analysis is asked about again on a refresh.
-    unawaited(ref.read(featureSwitchesProvider.notifier).recheck());
+    if (!_on) {
+      // Asked about again on a refresh; switched on, [build] reads it.
+      unawaited(ref.read(featureSwitchesProvider.notifier).recheck(AppFeature.colorProfile));
+      return;
+    }
     state = ColorProfileViewState(
       status: state.current == null && state.lock == null ? ColorProfileStatus.loading : ColorProfileStatus.refreshing,
       current: state.current,
@@ -67,7 +93,9 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
 
   /// The server refused a colour analysis as Premium-only: the page says so
   /// instead of offering the analysis again.
-  void locked(ApiFailure lock) => state = ColorProfileViewState(status: ColorProfileStatus.ready, lock: lock);
+  void locked(ApiFailure lock) {
+    if (_on) state = ColorProfileViewState(status: ColorProfileStatus.ready, lock: lock);
+  }
 
   /// Deletes the colour profile on the server; on success the screen shows
   /// "not analysed" (or still the lock: a Premium-only profile can be
@@ -76,27 +104,44 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
     if (state.status != ColorProfileStatus.ready) return;
     final before = state.current;
     final lock = state.lock;
+    final user = ref.read(authStateProvider).user?.id;
+    final wasOn = _on;
+    _deletingFor = user;
+    _generation++;
     state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before, deleting: true, lock: lock);
     try {
       await ref.read(colorProfileRepositoryProvider).delete();
-      if (!ref.mounted) return;
+      if (!ref.mounted || _deletingFor != user) return; // another account now
+      _deletingFor = null;
       state = ColorProfileViewState(
         status: ColorProfileStatus.ready,
-        current: lock == null ? const NotAnalysed() : null,
+        current: lock == null && _on ? const NotAnalysed() : null,
         lock: lock,
       );
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted) return;
+      if (!ref.mounted || _deletingFor != user) return;
+      _deletingFor = null;
       AppLog.info('colour profile not deleted: ${f.describe()}');
+      if (!wasOn && _on) {
+        // Switched on meanwhile: nothing was read yet; the retry reads it.
+        state = ColorProfileViewState(status: ColorProfileStatus.failed, failure: f);
+        return;
+      }
       // Marked again: a report may have been sent while it ran.
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(before), failure: f, lock: lock);
+      state = ColorProfileViewState(
+        status: ColorProfileStatus.ready,
+        current: _on ? _marked(before) : null,
+        failure: f,
+        lock: _on ? lock : null,
+      );
     }
   }
 
   /// The server's current state (after an analysis or a check).
-  void replace(ColorProfileState current) =>
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(current));
+  void replace(ColorProfileState current) {
+    if (_on) state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(current));
+  }
 
   /// The user reported the result analysed at [analyzedAt] ("Shikoyat
   /// yuborildi"): the mark shows while that result is the current one.
@@ -124,14 +169,21 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   };
 
   Future<void> _load() async {
+    if (!ref.mounted || !_on || _deletingFor != null) return; // changed before the read began
+    final generation = _generation;
     try {
       final c = await ref.read(colorProfileRepositoryProvider).current();
-      if (!ref.mounted) return;
+      if (!ref.mounted || !_on || generation != _generation) return;
       state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(c));
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted) return;
+      if (!ref.mounted || !_on || generation != _generation) return;
       AppLog.info('colour profile not loaded: ${f.describe()}');
+      if (f case ApiHttpFailure(code: ApiErrorCode.featureDisabled)) {
+        // Switched off since the app last asked: [build] runs again.
+        ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.colorProfile);
+        return;
+      }
       if (f.needsPremium) {
         // Premium-only for this user (B11): the profile is not shown.
         state = ColorProfileViewState(status: ColorProfileStatus.ready, lock: f);

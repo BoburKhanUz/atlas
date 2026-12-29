@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
@@ -13,7 +17,9 @@ import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
+import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
 import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
+import 'package:atlas_mobile/features/profile/presentation/color_profile_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_controller.dart';
@@ -53,12 +59,21 @@ class ScalingCompressor implements ImageCompressor {
   }
 }
 
+/// Deletes once [answer] is in, whatever happens to the session meanwhile.
+class _DeletesWhen extends ColorProfileRepository {
+  _DeletesWhen(this.answer, super._client);
+  final Future<void> answer;
+
+  @override
+  Future<void> delete() => answer;
+}
+
 class Profile {
-  Profile({ImageCompressor? compressor, FakePicker? picker, List<Override> extra = const []})
+  Profile({ImageCompressor? compressor, FakePicker? picker, bool colorProfile = true, List<Override> extra = const []})
     : picker = picker ?? FakePicker(result: photo('selfie.jpg')) {
     c = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, colorProfile: colorProfile),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(compressor ?? StubCompressor())),
         ...extra,
@@ -225,7 +240,7 @@ void main() {
       // 8 December 2026, 22:00 in Tashkent (17:00 UTC).
       final clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 17));
 
-      test('read as a calendar date; set, changed and cleared each send only "birthDate"', () async {
+      test('read as a calendar date; a changed one sends only "birthDate"', () async {
         final p = Profile(extra: [clock])..profileReply = JsonReply(200, profileJson(birthDate: '1998-03-15'));
         await p.start();
         final e = await p.editor();
@@ -234,11 +249,8 @@ void main() {
 
         e.edit((d) => d.withBirthDate(DateTime(2000, 1, 2)));
         await e.save();
-        e.edit((d) => d.withBirthDate(null));
-        await e.save();
         expect(p.patchRequests.map((r) => jsonDecode(r.bodyText)), [
           {'birthDate': '2000-01-02'},
-          {'birthDate': null},
         ]);
       });
 
@@ -259,28 +271,28 @@ void main() {
         expect(q.edit.status, ProfileEditStatus.saved);
       });
 
-      test('under 13 today in Tashkent → nothing sent; 13 today → sent', () async {
+      test('under 18 today in Tashkent → nothing sent; 18 today → sent', () async {
         final p = Profile(extra: [clock]);
         await p.start();
         final e = await p.editor();
-        // 13 tomorrow (9 December): refused here, as the server would.
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        // 18 tomorrow (9 December): refused here, as the server would.
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 9)));
         expect(e.tooYoung(p.edit.draft!), isTrue);
         await e.save();
         expect(p.patchRequests, isEmpty);
         expect(p.edit.status, ProfileEditStatus.editing);
 
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 8)));
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 8)));
         expect(e.tooYoung(p.edit.draft!), isFalse);
         await e.save();
-        expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2013-12-08'});
+        expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2008-12-08'});
       });
 
-      test('a stored date that reads under 13 (device clock behind) does not block other changes', () async {
-        // The server accepted 2013-12-08 (13 on 8 December 2026); the phone's
-        // clock says 1 June 2026, so the stored date looks under 13 here.
+      test('a stored date that reads under 18 (device clock behind) does not block other changes', () async {
+        // The server accepted 2008-12-08 (18 on 8 December 2026); the phone's
+        // clock says 1 June 2026, so the stored date looks under 18 here.
         final behind = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 6, 1, 7));
-        final p = Profile(extra: [behind])..profileReply = JsonReply(200, profileJson(birthDate: '2013-12-08'));
+        final p = Profile(extra: [behind])..profileReply = JsonReply(200, profileJson(birthDate: '2008-12-08'));
         await p.start();
         final e = await p.editor();
         expect(e.tooYoung(p.edit.draft!), isFalse, reason: 'unchanged: the server already accepted it');
@@ -288,12 +300,12 @@ void main() {
         await e.save();
         expect(jsonDecode(p.patchRequests.single.bodyText), {'name': 'Dilnoza'});
 
-        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        e.edit((d) => d.withBirthDate(DateTime(2008, 12, 9)));
         expect(e.tooYoung(p.edit.draft!), isTrue, reason: 'a changed date is checked');
       });
 
       test("the server's refusal on birthDate is the field's message; other refusals are not", () async {
-        const message = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+        const message = 'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.';
         final p = Profile(extra: [clock])
           ..patchReplies = [
             JsonReply(
@@ -368,13 +380,13 @@ void main() {
       expect(p.picker.calls, isEmpty);
       await s.pick(PhotoSource.camera);
       expect(p.picker.calls, [PhotoSource.camera]);
-      expect(p.picker.front, [true]);
+      expect(p.picker.selfies, [true]);
     });
 
     test('success: ONE multipart POST of a JPEG; the result (with confidence) is shown and becomes current', () async {
       final (p, s) = await start();
       await s.pick(PhotoSource.gallery);
-      expect(p.picker.front, [false]);
+      expect(p.picker.selfies, [true]);
       expect(of(p).phase, SelfiePhase.done);
       expect(of(p).result!.profile.confidence, 0.82);
       final post = p.h.backend.to(P.analyze).single;
@@ -816,6 +828,190 @@ void main() {
       final deletes = p.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE');
       expect(deletes, hasLength(1));
       expect(p.c.read(colorProfileProvider).current, isA<NotAnalysed>());
+    });
+
+    test(
+      'switched off (as it ships): nothing of it is read, only the delete is sent; switched on it is read',
+      () async {
+        final p = Profile(colorProfile: false);
+        p.h.backend.handlers[P.colorProfile] = (r) =>
+            r.method == 'GET' ? JsonReply(200, analysedJson()) : JsonReply(200, {'ok': true});
+        await p.start();
+        p.c.listen(colorProfileProvider, (_, _) {});
+        final colour = p.c.read(colorProfileProvider.notifier);
+        ColorProfileViewState now() => p.c.read(colorProfileProvider);
+        await pumpEventQueue();
+        await colour.refresh();
+        expect(now().status, ColorProfileStatus.ready);
+        expect(now().current, isNull);
+        expect(p.h.backend.calls(P.colorProfile), 0);
+
+        await colour.delete();
+        expect(p.h.backend.to(P.colorProfile).map((r) => r.method), ['DELETE']);
+        expect(now().status, ColorProfileStatus.ready);
+        expect(now().current, isNull);
+        expect(now().failure, isNull);
+
+        p.c.read(featureSwitchesProvider.notifier).apply(const AppFeatures(colorProfile: true));
+        for (var i = 0; i < 20 && now().current is! Analysed; i++) {
+          await pumpEventQueue();
+        }
+        expect(now().current, isA<Analysed>());
+
+        p.c.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
+        expect(now().current, isNull, reason: 'nothing of it is kept');
+        expect(now().status, ColorProfileStatus.ready);
+      },
+    );
+
+    group('while the delete runs', () {
+      const on = AppFeatures(colorProfile: true);
+
+      /// The colour profile open, its delete sent and waiting for [answer].
+      Future<(Profile, Future<void>)> deleting(
+        Future<JsonReply> Function() answer, {
+        required bool colorProfile,
+        List<Override> extra = const [],
+      }) async {
+        final p = Profile(colorProfile: colorProfile, extra: extra);
+        p.h.backend.handlers[P.colorProfile] = (r) async =>
+            r.method == 'GET' ? JsonReply(200, analysedJson()) : await answer();
+        await p.start();
+        p.c.listen(colorProfileProvider, (_, _) {});
+        for (var i = 0; i < 20 && p.c.read(colorProfileProvider).status != ColorProfileStatus.ready; i++) {
+          await pumpEventQueue();
+        }
+        final done = p.c.read(colorProfileProvider.notifier).delete();
+        await pumpEventQueue();
+        expect(p.c.read(colorProfileProvider).deleting, isTrue);
+        return (p, done);
+      }
+
+      test(
+        'switched on: still being deleted; then "not analysed", or on a failure an error whose retry reads it',
+        () async {
+          for (final fails in [false, true]) {
+            final gate = Completer<JsonReply>();
+            final (p, done) = await deleting(() => gate.future, colorProfile: false);
+            p.c.read(featureSwitchesProvider.notifier).apply(on);
+            await pumpEventQueue();
+            expect(p.c.read(colorProfileProvider).deleting, isTrue, reason: 'the server has not answered');
+            gate.complete(fails ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, {'ok': true}));
+            await done;
+            final s = p.c.read(colorProfileProvider);
+            expect(s.deleting, isFalse);
+            expect(p.h.backend.to(P.colorProfile).map((r) => r.method), ['DELETE']);
+            if (!fails) {
+              expect(s.status, ColorProfileStatus.ready);
+              expect(s.current, isA<NotAnalysed>());
+              continue;
+            }
+            expect(s.status, ColorProfileStatus.failed);
+            expect(s.failure, isNotNull);
+            await p.c.read(colorProfileProvider.notifier).refresh();
+            expect(p.c.read(colorProfileProvider).current, isA<Analysed>());
+          }
+        },
+      );
+
+      test('another account signs in: the outcome of the first one\'s delete is not shown to it', () async {
+        for (final fails in [false, true]) {
+          // The answer arrives although the sign-out cancels requests.
+          final gate = Completer<void>();
+          final (p, done) = await deleting(
+            () async => JsonReply(200, {'ok': true}),
+            colorProfile: true,
+            extra: [
+              colorProfileRepositoryProvider.overrideWith(
+                (ref) => _DeletesWhen(gate.future, ref.watch(atlasApiClientProvider)),
+              ),
+            ],
+          );
+          p.h.backend.script(P.logout, [
+            JsonReply(200, {'ok': true}),
+          ]);
+          p.h.backend.script(P.emailVerify, [
+            JsonReply(200, {
+              ...pairJson(2),
+              'user': {...sessionUserJson(), 'id': 'u2'},
+            }),
+          ]);
+          await p.h.session.logout();
+          await p.h.session.signInWithEmail(email: 'b@test.local', code: '123456');
+          for (var i = 0; i < 20 && p.c.read(colorProfileProvider).current is! Analysed; i++) {
+            await pumpEventQueue();
+          }
+          fails ? gate.completeError(StateError('late')) : gate.complete();
+          await done;
+          await pumpEventQueue();
+          final s = p.c.read(colorProfileProvider);
+          expect(s.current, isA<Analysed>(), reason: 'its own profile');
+          expect(s.failure, isNull);
+          expect(s.deleting, isFalse);
+        }
+      });
+    });
+
+    test('a read that began before the delete does not bring the profile back', () async {
+      final p = Profile();
+      final slow = Completer<JsonReply>();
+      var reads = 0;
+      p.h.backend.handlers[P.colorProfile] = (r) async => switch (r.method) {
+        'GET' => ++reads == 1 ? await slow.future : JsonReply(200, analysedJson()),
+        _ => JsonReply(200, {'ok': true}),
+      };
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      ColorProfileViewState now() => p.c.read(colorProfileProvider);
+      final switches = p.c.read(featureSwitchesProvider.notifier);
+      for (var i = 0; i < 20 && reads == 0; i++) {
+        await pumpEventQueue();
+      }
+      switches.apply(AppFeatures.defaults);
+      await pumpEventQueue();
+      expect(now().status, ColorProfileStatus.ready);
+      await p.c.read(colorProfileProvider.notifier).delete();
+      switches.apply(const AppFeatures(colorProfile: true));
+      for (var i = 0; i < 20 && reads < 2; i++) {
+        await pumpEventQueue();
+      }
+      p.h.backend.handlers[P.colorProfile] = (_) => JsonReply(200, notAnalysedJson());
+      await pumpEventQueue();
+      await p.c.read(colorProfileProvider.notifier).refresh();
+      expect(now().current, isA<NotAnalysed>());
+      slow.complete(JsonReply(200, analysedJson()));
+      await pumpEventQueue();
+      expect(now().current, isA<NotAnalysed>());
+    });
+
+    test('a read refused FEATURE_DISABLED switches the section off: no error, nothing asked again', () async {
+      final p = Profile();
+      p.h.backend.script(P.colorProfile, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      for (var i = 0; i < 20 && p.c.read(featureSwitchesProvider).colorProfile; i++) {
+        await pumpEventQueue();
+      }
+      expect(p.c.read(featureSwitchesProvider).colorProfile, isFalse);
+      expect(p.c.read(colorProfileProvider).status, ColorProfileStatus.ready);
+      expect(p.c.read(colorProfileProvider).failure, isNull);
+      await p.c.read(colorProfileProvider.notifier).refresh();
+      expect(p.h.backend.calls(P.colorProfile), 1);
+    });
+
+    test('an answer that arrives after the section went off is dropped', () async {
+      final p = Profile();
+      p.h.backend.handlers[P.colorProfile] = (_) {
+        p.c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.colorProfile);
+        return JsonReply(200, analysedJson());
+      };
+      await p.start();
+      p.c.listen(colorProfileProvider, (_, _) {});
+      for (var i = 0; i < 20; i++) {
+        await pumpEventQueue();
+      }
+      expect(p.h.backend.calls(P.colorProfile), 1);
+      expect(p.c.read(colorProfileProvider).current, isNull);
     });
 
     test('a failed delete keeps the profile shown, with the error', () async {

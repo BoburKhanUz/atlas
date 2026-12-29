@@ -5,7 +5,8 @@
 -- name: ProfileUserByID :one
 -- The account as the profile shows it, with the birth date (which no other
 -- query reads: it is never logged and never given to an AI provider).
-SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1;
+SELECT "id", "email", "phone", "name", "createdAt", "birthDate",
+       ("emailVerifiedAt" IS NOT NULL)::boolean AS "emailVerified" FROM "User" WHERE "id" = $1;
 
 -- name: UserProfileByUser :one
 SELECT * FROM "UserProfile" WHERE "userId" = $1;
@@ -17,8 +18,12 @@ SELECT * FROM "UserPreferences" WHERE "userId" = $1;
 UPDATE "User" SET "name" = sqlc.arg(name), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
 
 -- name: SetUserBirthDate :exec
--- NULL clears it.
-UPDATE "User" SET "birthDate" = sqlc.narg(birth_date), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
+-- An account's birth date is changed, never cleared (A1).
+UPDATE "User" SET "birthDate" = sqlc.arg(birth_date), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
+
+-- name: FillUserBirthDate :exec
+-- Gives an account without a birth date this one.
+UPDATE "User" SET "birthDate" = sqlc.arg(birth_date), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id) AND "birthDate" IS NULL;
 
 -- name: UpsertUserProfile :exec
 -- Changes the fields whose set_* flag is true (to the value, or to NULL) and

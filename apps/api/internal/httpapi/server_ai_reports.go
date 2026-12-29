@@ -26,6 +26,12 @@ func (s *Server) ReportAiContent(ctx context.Context, request contract.ReportAiC
 		return nil, errors.New("ai report: the gate's body rule left no body")
 	}
 	body := request.Body
+	if body.Kind == contract.AiReportKind(aireports.ColorProfile) {
+		// A report copies the profile: none is made while the feature is off.
+		if err := s.colorProfileOn(ctx); err != nil {
+			return nil, err
+		}
+	}
 	in := aireports.Request{Kind: string(body.Kind), ID: body.Id, Reason: string(body.Reason)}
 	if at, err := body.AnalyzedAt.Get(); err == nil {
 		in.AnalyzedAt = &at

@@ -25,7 +25,6 @@ const notUserText = <String, Set<String>>{
   'lib/core/network/api_client.dart': {'mobile'},
   'lib/core/session/session_controller.dart': {'mobile'},
   'lib/core/logging/crash_reporter.dart': {'mobile', 'Bearer [REDACTED]'},
-  'lib/core/profile/profile_repository.dart': {'http', 'bearer', 'bearerAuth'},
   // An occasion's id to its picture's file name.
   'lib/app/home/presentation/home_screen.dart': {'work', 'meeting', 'wedding', 'travel', 'casual', 'other'},
   // A wire value the generated parser needs and the app never shows.
@@ -60,7 +59,6 @@ const notUserText = <String, Set<String>>{
     'Dec',
   },
   // Reasons written to the app's log only.
-  'lib/features/auth/presentation/email_code_state.dart': {'e-mail code not sent', 'e-mail code not accepted'},
   'lib/features/outfits/presentation/generate_controller.dart': {
     'not read further: the app left the screen',
     'still pending after a minute; not read further',

@@ -31,12 +31,14 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 1. **O‘rnatish va belgi** (A01, A47). Ilovani o‘rnating va oching.
    Kutiladi: belgi binafsha fonda och rangli "L" va nomi "Lookly". Ochilishda
    ekran milt etmasdan logotip chiqadi, keyin kirish sahifasi ochiladi.
-2. **Ro‘yxatdan o‘tish** (A35). Yangi hisob oching. Ikkala belgini (maxfiylik siyosati;
-   foydalanish shartlari va 18+) qo‘ymasdan tugmani bosib ko‘ring.
-   Kutiladi: ikkala belgisiz hisob ochilmaydi. Hujjat havolasini ochib orqaga
+2. **Kirish va yangi hisob** (A35). Yangi raqam yoki email yozing → kelgan kodni kiriting →
+   "Yana bir qadam" chiqadi. Tug‘ilgan sanani tanlamasdan va yagona belgini (shartlar,
+   maxfiylik siyosati va 18+) qo‘ymasdan tugmani bosib ko‘ring.
+   Kutiladi: ikkalasisiz davom etib bo‘lmaydi. Hujjat havolasini ochib orqaga
    qaytsangiz, yozganlaringiz o‘chmaydi.
 3. **Kamera** (A04, A05). Garderob → Qo‘shish → Kamera.
-   Kutiladi: kamera ruxsati aynan shu paytda so‘raladi. Rasm olinadi, yuklanadi va
+   Kutiladi: birinchi marta avval sun’iy intellekt uchun ikki rozilik so‘raladi, ikkala
+   belgini qo‘yib "Roziman"ni bosing. Kamera ruxsati shundan keyin so‘raladi. Rasm olinadi, yuklanadi va
    garderobda chiqadi. Boshqa safar ruxsatni rad eting: tushunarli xabar chiqadi,
    galereyadan qo‘shish baribir ishlaydi.
 4. **Galereya** (A06, A07). Qo‘shish → Galereya → rasm tanlang.
@@ -80,9 +82,9 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 14. **Garderob statistikasi** (A53). Profil → "Garderob statistikasi".
     Kutiladi: kiyimlar soni, ranglar va 0–100 lik balans bahosi maslahatlar bilan
     chiqadi. Raqamlar garderobingizga mos.
-15. **Rang profili** (A34). Profil → rang profili → selfi.
-    Kutiladi: kamera ruxsatidan oldin rozilik oynasi chiqadi. Old kamera ochiladi,
-    natija chiqadi.
+15. **Rang profili o‘chiq** (A34). Profil → rang profili.
+    Kutiladi: “Bu bo‘lim vaqtincha ishlamayapti.” yozuvi chiqadi, selfi so‘ralmaydi.
+    Yuqoridagi savatcha avvalgi rang profilini o‘chiradi.
 16. **Katta shrift** (A30). Telefon sozlamalarida shrift o‘lchamini eng kattasiga
     qo‘ying va asosiy sahifalarni ko‘rib chiqing.
     Kutiladi: hamma joy o‘qiladi, tugmalar kesilib qolmaydi, chatga yozish mumkin.
@@ -108,15 +110,18 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
     Oynani hech narsa tanlamay yopsangiz, xato chiqmaydi.
 22. **Hisobni o‘chirish** (A33). Eng oxirida: Profil → hisobni o‘chirish → tasdiqlash
     so‘zini yozing.
-    Kutiladi: "Hisobingiz o‘chirildi." chiqadi. Eski hisob bilan kira olmaysiz.
+    Kutiladi: "Hisobingiz o‘chirildi." chiqadi. O‘sha raqam yoki email bilan kirsangiz,
+    yangi, bo‘sh hisob ochiladi.
 
 ## B. Men bilan birga (server yoki admin panel kerak)
 
 Bularni boshlashdan oldin menga yozing: serverda nima o‘zgartirilishini birga
 kelishamiz.
 
-23. **Parolni tiklash** (A37, A38). Pochta yuborish sozlangan bo‘lsa: "Parolni
-    unutdingizmi?" → xatdagi havola → yangi parol.
+23. **Kirish usullari** (A37–A39). Pochta yuborish sozlangan bo‘lsa: Profil → "Kirish
+    usullari" → emailni ulang yoki o‘zgartiring → xatdagi kod.
+    Kutiladi: email shu sahifada ko‘rinadi; chiqib, shu emailga kelgan kod bilan
+    o‘sha hisobga kirasiz.
 24. **Majburiy yangilash** (A48). Admin panel → Tizim sozlamalari → Mobil ilova:
     minimal versiyani ko‘taring → ilovada "Yangi versiya chiqdi" chiqadi. Keyin
     minimal versiyani qaytaring.

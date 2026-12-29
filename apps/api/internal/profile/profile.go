@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/platform"
+	"lookly/internal/session"
 	"lookly/internal/store"
 )
 
@@ -24,10 +25,12 @@ type User struct {
 	ID string
 	// Email is nil for an account made by phone sign-in; Phone is nil when
 	// no number is linked (B9).
-	Email     *string
-	Phone     *string
-	Name      *string
-	CreatedAt time.Time
+	Email *string
+	// EmailVerified: the address is confirmed (AU); false without one.
+	EmailVerified bool
+	Phone         *string
+	Name          *string
+	CreatedAt     time.Time
 	// BirthDate is the optional birth date at midnight UTC. Personal data:
 	// shown to its user, never logged, never given to an AI provider.
 	BirthDate *time.Time
@@ -115,12 +118,11 @@ type PreferencesChange struct {
 }
 
 // Change is what a request changes: nil leaves the name or a whole section
-// as it is, and a BirthDate that is not Set leaves the birth date (a nil
-// Value clears it). The values are valid already (the HTTP edge's body
-// rule).
+// as it is, and so does a nil BirthDate the birth date, which is never
+// cleared (A1). The values are valid already (the HTTP edge's body rule).
 type Change struct {
 	Name        *string
-	BirthDate   Field[time.Time]
+	BirthDate   *time.Time
 	Profile     *ProfileChange
 	Preferences *PreferencesChange
 }
@@ -136,13 +138,13 @@ func (s *Service) Get(ctx context.Context, userID string) (View, error) {
 	return load(ctx, store.New(s.pool), userID)
 }
 
-// Update applies a change in one transaction, all of it or none, and
-// returns the profile after it. A section that is present moves its row's
+// Update applies a change in one transaction, all of it or none and only
+// while the request's session stands (held), and returns the profile after it. A section that is present moves its row's
 // updatedAt and creates the row when the user has none. ErrNoUser when the
 // account is gone.
-func (s *Service) Update(ctx context.Context, userID string, c Change) (View, error) {
+func (s *Service) Update(ctx context.Context, held session.Held, userID string, c Change) (View, error) {
 	var view View
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err := held(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		// The account's changes go one at a time, and not while it is
 		// being deleted.
@@ -160,8 +162,8 @@ func (s *Service) Update(ctx context.Context, userID string, c Change) (View, er
 				}
 			}
 		}
-		if c.BirthDate.Set {
-			if err := q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: c.BirthDate.Value}); err != nil {
+		if c.BirthDate != nil {
+			if err := q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: c.BirthDate}); err != nil {
 				return fmt.Errorf("set the birth date: %w", err)
 			}
 		}
@@ -193,7 +195,7 @@ func load(ctx context.Context, q *store.Queries, userID string) (View, error) {
 	} else if err != nil {
 		return View{}, fmt.Errorf("load the user: %w", err)
 	}
-	view := View{User: User{ID: user.ID, Email: user.Email, Phone: user.Phone, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}, Language: "uz"}
+	view := View{User: User{ID: user.ID, Email: user.Email, EmailVerified: user.EmailVerified, Phone: user.Phone, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}, Language: "uz"}
 	switch r, err := q.UserProfileByUser(ctx, userID); {
 	case err == nil:
 		view.Profile = &Profile{

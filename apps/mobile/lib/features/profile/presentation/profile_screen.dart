@@ -13,6 +13,7 @@ import '../../../core/language/providers.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -61,7 +62,13 @@ class ProfileScreen extends ConsumerWidget {
     final s = ref.watch(profileProvider);
     final auth = ref.watch(authStateProvider);
     final p = s.profile;
-    final smsOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
+    final colorOn = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
+    final details = [
+      p?.name?.trim().isNotEmpty ?? false,
+      p?.birthDate != null,
+      p?.preferredStyles.isNotEmpty ?? false,
+      p?.favoriteColors.isNotEmpty ?? false,
+    ];
     final language = ref.watch(appLanguageProvider).nameIn(context.l10n);
     void edit() => context.push(AtlasRoutes.profileEdit);
     Widget boxed(Widget child) => SliverPadding(
@@ -134,18 +141,13 @@ class ProfileScreen extends ConsumerWidget {
                 ?reminder,
                 // The app's look (M4): the phone's, light or dark.
                 const ThemeSetting(),
-                // Shown once the colour profile is known, so a complete profile never
-                // flashes "4 / 5" while it loads.
-                if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
-                  _Completion(
-                    steps: [
-                      p.name != null && p.name!.trim().isNotEmpty,
-                      p.birthDate != null,
-                      p.preferredStyles.isNotEmpty,
-                      p.favoriteColors.isNotEmpty,
-                      colour is Analysed,
-                    ],
-                  ),
+                // The colour profile counts only while it is switched on. It is then
+                // shown once known, so a complete profile never flashes "4 / 5"
+                // while it loads.
+                if (!colorOn)
+                  _Completion(hint: context.l10n.profileCompletionHintNoColor, steps: details)
+                else if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
+                  _Completion(hint: context.l10n.profileCompletionHint, steps: [...details, colour is Analysed]),
                 const _ColorProfileCard(),
                 const SizedBox(height: AtlasCards.gap),
                 _Preferences(
@@ -183,41 +185,17 @@ class ProfileScreen extends ConsumerWidget {
                   onPressed: edit,
                 ),
                 const SizedBox(height: AtlasSpacing.md),
-                // The number of an e-mail account (a phone-only account has
-                // it on the card above); without one, linking it while the
-                // owner's SMS switch is on.
-                if (p.phone case final phone? when p.email != null) ...[
-                  _LinkedPhoneCard(phone),
-                  const SizedBox(height: AtlasCards.gap),
-                ],
-                // The account's sign-in: linking a number, and changing the
-                // password of an account with an e-mail (every such account
-                // has one; a phone-only account has none to change, B9).
-                if ((p.phone == null && smsOn) || p.email != null) ...[
-                  LooklyCard(
-                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                    child: Column(
-                      children: [
-                        if (p.phone == null && smsOn)
-                          LooklySettingsRow(
-                            key: const Key('profile.linkPhone'),
-                            glyph: LucideGlyph.smartphone,
-                            label: context.l10n.profileLinkPhone,
-                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
-                          ),
-                        if (p.email != null)
-                          LooklySettingsRow(
-                            key: const Key('profile.password'),
-                            glyph: LucideGlyph.lock,
-                            label: context.l10n.profileChangePassword,
-                            divider: p.phone == null && smsOn,
-                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePassword),
-                          ),
-                      ],
-                    ),
+                // The account's phone number and e-mail address (AU).
+                LooklyCard(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  child: LooklySettingsRow(
+                    key: const Key('profile.signInMethods'),
+                    glyph: LucideGlyph.lock,
+                    label: context.l10n.signInMethodsTitle,
+                    onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileSignInMethods),
                   ),
-                  const SizedBox(height: AtlasCards.gap),
-                ],
+                ),
+                const SizedBox(height: AtlasCards.gap),
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: LooklySettingsRow(
@@ -248,6 +226,13 @@ class ProfileScreen extends ConsumerWidget {
                           divider: true,
                           onTap: () => context.push(AtlasRoutes.legal(kind)),
                         ),
+                      LooklySettingsRow(
+                        key: const Key('profile.consents'),
+                        glyph: LucideGlyph.shieldCheck,
+                        label: context.l10n.consentsTitle,
+                        divider: true,
+                        onTap: () => context.push(AtlasRoutes.profileConsents),
+                      ),
                     ],
                   ),
                 ),
@@ -382,48 +367,6 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// The phone number linked to an e-mail account, grouped
-/// (`+998 90 123 45 67`).
-class _LinkedPhoneCard extends StatelessWidget {
-  const _LinkedPhoneCard(this.phone);
-  final String phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final number = formatUzPhone(phone);
-    return LooklyCard(
-      key: const Key('profile.linkedPhone'),
-      child: Semantics(
-        container: true,
-        label: context.l10n.profilePhoneLabel(number),
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            LucideIcon(LucideGlyph.smartphone, color: context.palette.accent),
-            const SizedBox(width: AtlasSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.profilePhone,
-                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                  ),
-                  Text(
-                    number,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// What the user has in Lookly: clothes, saved outfits, conversations
 /// ([ProfileCount]: "50+" for a full server list, a dash while unknown).
 class _Stats extends StatelessWidget {
@@ -517,8 +460,9 @@ class _Stats extends StatelessWidget {
 /// How much of the profile is filled in, and why it matters (gone once
 /// everything is filled in).
 class _Completion extends StatelessWidget {
-  const _Completion({required this.steps});
+  const _Completion({required this.steps, required this.hint});
   final List<bool> steps;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -569,10 +513,7 @@ class _Completion extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AtlasSpacing.xs),
-            Text(
-              context.l10n.profileCompletionHint,
-              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-            ),
+            Text(hint, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
           ],
         ),
       ),
@@ -744,7 +685,9 @@ class _ColorProfileCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(colorProfileProvider);
     final text = Theme.of(context).textTheme;
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
     final subtitle = switch (s.current) {
+      _ when !on => UserMessages.featureDisabled,
       Analysed(:final profile) => context.l10n.profileSeasonTone(
         ProfileLabels.season(profile.season),
         ProfileLabels.undertone(profile.undertone),

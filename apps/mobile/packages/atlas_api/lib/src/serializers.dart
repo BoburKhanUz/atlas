@@ -41,12 +41,20 @@ import 'package:atlas_api/src/model/color_profile_response.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of1.dart';
 import 'package:atlas_api/src/model/color_profile_response_one_of1_color_profile.dart';
+import 'package:atlas_api/src/model/consent.dart';
+import 'package:atlas_api/src/model/consent_change_request.dart';
+import 'package:atlas_api/src/model/consent_kind.dart';
+import 'package:atlas_api/src/model/consents_response.dart';
 import 'package:atlas_api/src/model/conversation_list_response.dart';
 import 'package:atlas_api/src/model/conversation_list_response_conversations_inner.dart';
 import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
 import 'package:atlas_api/src/model/email_code_response.dart';
+import 'package:atlas_api/src/model/email_link_response.dart';
+import 'package:atlas_api/src/model/email_link_verify_request.dart';
+import 'package:atlas_api/src/model/email_sign_in_code_request.dart';
+import 'package:atlas_api/src/model/email_verify_request.dart';
 import 'package:atlas_api/src/model/entitlement_source.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
@@ -207,12 +215,20 @@ part 'serializers.g.dart';
   ColorProfileResponseOneOf,
   ColorProfileResponseOneOf1,
   ColorProfileResponseOneOf1ColorProfile,
+  Consent,
+  ConsentChangeRequest,
+  ConsentKind,
+  ConsentsResponse,
   ConversationListResponse,
   ConversationListResponseConversationsInner,
   ConversationResponse,
   ConversationResponseConversation,
   CorrectionLogEntry,
   EmailCodeResponse,
+  EmailLinkResponse,
+  EmailLinkVerifyRequest,
+  EmailSignInCodeRequest,
+  EmailVerifyRequest,
   EntitlementSource,
   ErrorResponse,
   ErrorResponseDetailsInner,

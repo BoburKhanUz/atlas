@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/profile"
 )
@@ -43,13 +44,41 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	box := consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent)
-	err := s.s.Legal.Accept(ctx, id.UserID, request.Body.AcceptedLegalVersion, box)
-	if errors.Is(err, legal.ErrNoUser) {
+	accepted := legal.Acceptance{
+		Version: request.Body.AcceptedLegalVersion,
+		Box:     consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent),
+		Consents: legal.Given{
+			AIProcessing: isSet(request.Body.AiProcessingConsent), CrossBorder: isSet(request.Body.CrossBorderConsent),
+			Channel: consentChannel(requestFrom(ctx)),
+		},
+	}
+	if text := request.Body.BirthDate; text != nil {
+		d, err := parseBirthDate(*text)
+		if err != nil {
+			return nil, err
+		}
+		accepted.BirthDate = &d
+	}
+	// Each consent given counts against the account's limit on giving; over
+	// it nothing of the request is recorded, the acceptance included. Without
+	// a consent the request is never counted.
+	err := s.withGrants(ctx, id.UserID, accepted.Consents.Count(), func() error {
+		return s.s.Legal.Accept(ctx, s.held(id), id.UserID, accepted)
+	})
+	onBirthDate := func(message i18n.Text) error {
+		return apierr.Validation(message, apierr.Detail{Path: "birthDate", Message: message})
+	}
+	switch {
+	case errors.Is(err, legal.ErrNoUser):
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
-	}
-	if err != nil {
+	case errors.Is(err, legal.ErrBirthDateMissing):
+		return nil, onBirthDate(msgBirthDateMissing)
+	case errors.Is(err, legal.ErrBirthDateDiffers):
+		return nil, onBirthDate(msgBirthDateDiffers)
+	case errors.Is(err, legal.ErrUnderAge):
+		return nil, onBirthDate(msgBirthDateTooYoung)
+	case err != nil:
 		return nil, err
 	}
 	return contract.AcceptLegalDocuments200JSONResponse{Ok: true}, nil
@@ -69,12 +98,13 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 	if err != nil {
 		return nil, err
 	}
-	body := profileBody{Profile: profileRow(view.Profile), Preferences: preferencesWithLists(view.Preferences)}
+	body := profileBody{Profile: profileRow(view.Profile, s.features(ctx).ColorProfileOn), Preferences: preferencesWithLists(view.Preferences)}
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
-	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
+	body.User.Profile, body.User.Preferences = profileRow(view.Profile, s.features(ctx).ColorProfileOn), preferencesRow(view.Preferences)
 	return profileResponse{body}, nil
 }
 
@@ -87,17 +117,19 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		return nil, apierr.New(apierr.Unauthorized)
 	}
 	change := profile.Change{Name: request.Body.Name}
-	if request.Body.BirthDate.IsSpecified() {
-		change.BirthDate.Set = true
-		if text, err := request.Body.BirthDate.Get(); err == nil { // an error means null
-			d, err := parseBirthDate(text)
-			if err != nil {
-				return nil, err
-			}
-			change.BirthDate.Value = &d
+	if text := request.Body.BirthDate; text != nil {
+		d, err := parseBirthDate(*text)
+		if err != nil {
+			return nil, err
 		}
+		change.BirthDate = &d
 	}
 	if p := request.Body.Profile; p != nil {
+		if setsColouring(p.SkinTone) || setsColouring(p.SkinUndertone) || setsColouring(p.HairColor) || setsColouring(p.EyeColor) {
+			if err := s.colorProfileOn(ctx); err != nil {
+				return nil, err
+			}
+		}
 		change.Profile = &profile.ProfileChange{
 			Gender: textField(p.Gender), AgeRange: textField(p.AgeRange),
 			Height: field(p.Height, same[float64]), Weight: field(p.Weight, same[float64]),
@@ -127,7 +159,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		language := string(*l)
 		change.Preferences.Language = &language
 	}
-	view, err := s.s.Profile.Update(ctx, id.UserID, change)
+	view, err := s.s.Profile.Update(ctx, s.held(id), id.UserID, change)
 	if errors.Is(err, profile.ErrNoUser) {
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
@@ -138,10 +170,16 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 	var body profilePatchBody
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
-	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
+	body.User.Profile, body.User.Preferences = profileRow(view.Profile, s.features(ctx).ColorProfileOn), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
 }
+
+// setsColouring says whether the request gives one of the user's own
+// colourings (skin tone, undertone, hair, eyes) a value: not while the
+// colour profile is off, though they may always be cleared (null).
+func setsColouring[T any](n nullable.Nullable[T]) bool { return n.IsSpecified() && !n.IsNull() }
 
 // field reads one member of the profile section: named or not, and null or
 // a value (converted with to).
@@ -231,16 +269,21 @@ type profileRowBody struct {
 	UpdatedAt      string   `json:"updatedAt"`
 }
 
-func profileRow(p *profile.Profile) *profileRowBody {
+// colouring says whether the colour profile is on: off, the user's own
+// colourings and the saved profile's id are answered as null.
+func profileRow(p *profile.Profile, colouring bool) *profileRowBody {
 	if p == nil {
 		return nil
 	}
-	return &profileRowBody{
+	row := &profileRowBody{
 		ID: p.ID, UserID: p.UserID, Gender: p.Gender, AgeRange: p.AgeRange, Height: p.Height, Weight: p.Weight,
-		BodyShape: p.BodyShape, SkinTone: p.SkinTone, SkinUndertone: p.SkinUndertone, HairColor: p.HairColor, EyeColor: p.EyeColor,
-		ClothingSize: p.ClothingSize, PreferredFit: p.PreferredFit, TypicalBudget: p.TypicalBudget, ColorProfileID: p.ColorProfileID,
+		BodyShape: p.BodyShape, ClothingSize: p.ClothingSize, PreferredFit: p.PreferredFit, TypicalBudget: p.TypicalBudget,
 		CreatedAt: isoMillis(p.CreatedAt), UpdatedAt: isoMillis(p.UpdatedAt),
 	}
+	if colouring {
+		row.SkinTone, row.SkinUndertone, row.HairColor, row.EyeColor, row.ColorProfileID = p.SkinTone, p.SkinUndertone, p.HairColor, p.EyeColor, p.ColorProfileID
+	}
+	return row
 }
 
 // preferencesRowBody is the stored row: its lists are JSON text.
@@ -303,15 +346,16 @@ type preferencesBody struct {
 
 type profileBody struct {
 	User struct {
-		ID          string              `json:"id"`
-		Email       *string             `json:"email"`
-		Phone       *string             `json:"phone"`
-		Name        *string             `json:"name"`
-		CreatedAt   string              `json:"createdAt"`
-		BirthDate   *string             `json:"birthDate"`
-		Language    string              `json:"language"`
-		Profile     *profileRowBody     `json:"profile"`
-		Preferences *preferencesRowBody `json:"preferences"`
+		ID            string              `json:"id"`
+		Email         *string             `json:"email"`
+		EmailVerified bool                `json:"emailVerified"`
+		Phone         *string             `json:"phone"`
+		Name          *string             `json:"name"`
+		CreatedAt     string              `json:"createdAt"`
+		BirthDate     *string             `json:"birthDate"`
+		Language      string              `json:"language"`
+		Profile       *profileRowBody     `json:"profile"`
+		Preferences   *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
 	Profile     *profileRowBody  `json:"profile"`
 	Preferences *preferencesBody `json:"preferences"`
@@ -319,14 +363,15 @@ type profileBody struct {
 
 type profilePatchBody struct {
 	User struct {
-		ID          string              `json:"id"`
-		Email       *string             `json:"email"`
-		Phone       *string             `json:"phone"`
-		Name        *string             `json:"name"`
-		BirthDate   *string             `json:"birthDate"`
-		Language    string              `json:"language"`
-		Profile     *profileRowBody     `json:"profile"`
-		Preferences *preferencesRowBody `json:"preferences"`
+		ID            string              `json:"id"`
+		Email         *string             `json:"email"`
+		EmailVerified bool                `json:"emailVerified"`
+		Phone         *string             `json:"phone"`
+		Name          *string             `json:"name"`
+		BirthDate     *string             `json:"birthDate"`
+		Language      string              `json:"language"`
+		Profile       *profileRowBody     `json:"profile"`
+		Preferences   *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
 }
 
@@ -368,7 +413,7 @@ func (s *Server) DeleteAccount(ctx context.Context, _ contract.DeleteAccountRequ
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	if err := s.s.Accounts.DeleteAccount(ctx, id.UserID); err != nil {
+	if err := s.s.Accounts.DeleteAccount(ctx, id.UserID, id.SessionID); err != nil {
 		return nil, err
 	}
 	return contract.DeleteAccount200JSONResponse{Ok: true}, nil

@@ -698,6 +698,41 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."WorkerHeartbeat_pkey"`:                                 `CREATE UNIQUE INDEX "WorkerHeartbeat_pkey" ON public."WorkerHeartbeat" USING btree (id)`,
 		`rows public."WorkerHeartbeat"`:                                       `0`,
 		`table public."WorkerHeartbeat"`:                                      `r`,
+		// 00025: the Telegram bot and the updates handled.
+		`column public."TelegramBot"."botId"`:                                   `bigint not null`,
+		`column public."TelegramBot"."connectedAt"`:                             `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramBot"."lastUpdateAt"`:                            `timestamp(3) without time zone`,
+		`column public."TelegramBot"."testChatId"`:                              `bigint`,
+		`column public."TelegramBot"."testChatName"`:                            `text`,
+		`column public."TelegramBot"."testCodeExpiresAt"`:                       `timestamp(3) without time zone`,
+		`column public."TelegramBot"."testCodeHash"`:                            `bytea`,
+		`column public."TelegramBot"."webhookSecretHash"`:                       `bytea not null`,
+		`column public."TelegramBot"."webhookSecret"`:                           `text not null`,
+		`column public."TelegramBot".id`:                                        `smallint not null default 1`,
+		`column public."TelegramBot".name`:                                      `text not null`,
+		`column public."TelegramBot".token`:                                     `text not null`,
+		`column public."TelegramBot".username`:                                  `text not null`,
+		`column public."TelegramUpdate"."botId"`:                                `bigint not null`,
+		`column public."TelegramUpdate"."receivedAt"`:                           `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramUpdate"."updateId"`:                             `bigint not null`,
+		`constraint public."TelegramBot"."TelegramBot_botId_check"`:             `CHECK (("botId" > 0))`,
+		`constraint public."TelegramBot"."TelegramBot_id_check"`:                `CHECK ((id = 1))`,
+		`constraint public."TelegramBot"."TelegramBot_name_check"`:              `CHECK ((char_length(name) <= 200))`,
+		`constraint public."TelegramBot"."TelegramBot_pkey"`:                    `PRIMARY KEY (id)`,
+		`constraint public."TelegramBot"."TelegramBot_testChat_check"`:          `CHECK (((("testChatId" IS NULL) = ("testChatName" IS NULL)) AND (("testChatName" IS NULL) OR (char_length("testChatName") <= 200))))`,
+		`constraint public."TelegramBot"."TelegramBot_testCode_check"`:          `CHECK (((("testCodeHash" IS NULL) = ("testCodeExpiresAt" IS NULL)) AND (("testCodeHash" IS NULL) OR (octet_length("testCodeHash") = 32))))`,
+		`constraint public."TelegramBot"."TelegramBot_token_check"`:             `CHECK (((token ~~ 'v1.%'::text) AND (char_length(token) <= 1000)))`,
+		`constraint public."TelegramBot"."TelegramBot_username_check"`:          `CHECK ((username ~ '^[A-Za-z0-9_]{4,32}$'::text))`,
+		`constraint public."TelegramBot"."TelegramBot_webhookSecretHash_check"`: `CHECK ((octet_length("webhookSecretHash") = 32))`,
+		`constraint public."TelegramBot"."TelegramBot_webhookSecret_check"`:     `CHECK ((("webhookSecret" ~~ 'v1.%'::text) AND (char_length("webhookSecret") <= 1000)))`,
+		`constraint public."TelegramUpdate"."TelegramUpdate_pkey"`:              `PRIMARY KEY ("botId", "updateId")`,
+		`index public."TelegramBot_pkey"`:                                       `CREATE UNIQUE INDEX "TelegramBot_pkey" ON public."TelegramBot" USING btree (id)`,
+		`index public."TelegramUpdate_pkey"`:                                    `CREATE UNIQUE INDEX "TelegramUpdate_pkey" ON public."TelegramUpdate" USING btree ("botId", "updateId")`,
+		`index public."TelegramUpdate_receivedAt_idx"`:                          `CREATE INDEX "TelegramUpdate_receivedAt_idx" ON public."TelegramUpdate" USING btree ("receivedAt")`,
+		`rows public."TelegramBot"`:                                             `0`,
+		`rows public."TelegramUpdate"`:                                          `0`,
+		`table public."TelegramBot"`:                                            `r`,
+		`table public."TelegramUpdate"`:                                         `r`,
 	})
 	// 00023_subscription_environment: where a grant's money came from, and
 	// a purchase known by it too (P1-D, docs/plan/H1-P1.md).
@@ -706,6 +741,47 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."Subscription".environment`:                          `text not null default 'production'::text`,
 		`constraint public."Subscription"."Subscription_environment_check"`: `CHECK (((environment = 'production'::text) OR ((environment = 'sandbox'::text) AND (source = ANY (ARRAY['google_play'::text, 'app_store'::text])))))`,
 		`index public."Subscription_source_environment_externalId_key"`:     `CREATE UNIQUE INDEX "Subscription_source_environment_externalId_key" ON public."Subscription" USING btree (source, environment, "externalId") WHERE ("externalId" IS NOT NULL)`,
+	})
+	// 00024_adults_and_consents: a row for each consent given, and the
+	// block reason "underage" (A1, docs/plan/A1-adults-and-consents.md).
+	maps.Copy(want, map[string]string{
+		`column public."UserConsent"."grantedAppVersion"`:                `text`,
+		`column public."UserConsent"."grantedAt"`:                        `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."UserConsent"."grantedVia"`:                       `text not null`,
+		`column public."UserConsent"."replacedAt"`:                       `timestamp(3) without time zone`,
+		`column public."UserConsent"."userId"`:                           `text not null`,
+		`column public."UserConsent"."withdrawnAppVersion"`:              `text`,
+		`column public."UserConsent"."withdrawnAt"`:                      `timestamp(3) without time zone`,
+		`column public."UserConsent"."withdrawnVia"`:                     `text`,
+		`column public."UserConsent".id`:                                 `text not null`,
+		`column public."UserConsent".kind`:                               `text not null`,
+		`column public."UserConsent".version`:                            `text not null`,
+		`constraint public."User"."User_block_check"`:                    `CHECK (((("blockedAt" IS NULL) AND ("blockedReason" IS NULL) AND ("blockedNote" IS NULL) AND ("blockedBy" IS NULL)) OR (("blockedAt" IS NOT NULL) AND ("blockedReason" IS NOT NULL) AND ("blockedReason" = ANY (ARRAY['spam'::text, 'abuse'::text, 'security'::text, 'underage'::text, 'other'::text])) AND (("blockedNote" IS NULL) OR (length("blockedNote") <= 500)))))`,
+		`constraint public."UserConsent"."UserConsent_ended_once_check"`: `CHECK ((("withdrawnAt" IS NULL) OR ("replacedAt" IS NULL)))`,
+		`constraint public."UserConsent"."UserConsent_granted_check"`:    `CHECK ((("grantedVia" = ANY (ARRAY['web'::text, 'android'::text, 'ios'::text, 'mobile'::text, 'server'::text])) AND (("grantedAppVersion" IS NULL) OR (char_length("grantedAppVersion") <= 40))))`,
+		`constraint public."UserConsent"."UserConsent_kind_check"`:       `CHECK ((kind = ANY (ARRAY['ai_processing'::text, 'cross_border'::text])))`,
+		`constraint public."UserConsent"."UserConsent_pkey"`:             `PRIMARY KEY (id)`,
+		`constraint public."UserConsent"."UserConsent_userId_fkey"`:      `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."UserConsent"."UserConsent_version_check"`:    `CHECK (((char_length(version) >= 1) AND (char_length(version) <= 40)))`,
+		`constraint public."UserConsent"."UserConsent_withdrawn_check"`:  `CHECK (((("withdrawnAt" IS NULL) = ("withdrawnVia" IS NULL)) AND (("withdrawnVia" IS NULL) OR ("withdrawnVia" = ANY (ARRAY['web'::text, 'android'::text, 'ios'::text, 'mobile'::text, 'server'::text]))) AND (("withdrawnAppVersion" IS NULL) OR (("withdrawnAt" IS NOT NULL) AND (char_length("withdrawnAppVersion") <= 40)))))`,
+		`index public."UserConsent_open_key"`:                            `CREATE UNIQUE INDEX "UserConsent_open_key" ON public."UserConsent" USING btree ("userId", kind) WHERE (("withdrawnAt" IS NULL) AND ("replacedAt" IS NULL))`,
+		`index public."UserConsent_pkey"`:                                `CREATE UNIQUE INDEX "UserConsent_pkey" ON public."UserConsent" USING btree (id)`,
+		`index public."UserConsent_userId_kind_grantedAt_idx"`:           `CREATE INDEX "UserConsent_userId_kind_grantedAt_idx" ON public."UserConsent" USING btree ("userId", kind, "grantedAt")`,
+		`rows public."UserConsent"`:                                      `0`,
+		`table public."UserConsent"`:                                     `r`,
+	})
+	// 00027_ended_acceptances: since when an acceptance no longer counts.
+	maps.Copy(want, map[string]string{
+		`column public."LegalConsent"."endedAt"`: `timestamp(3) without time zone`,
+	})
+	// 00026_email_sign_in: an e-mail without a password, and the codes that
+	// sign in and that link an address (AU, docs/plan/AU-one-sign-in.md).
+	maps.Copy(want, map[string]string{
+		`constraint public."User"."User_password_check"`:          `CHECK ((("passwordHash" IS NULL) OR (email IS NOT NULL)))`,
+		`constraint public."EmailCode"."EmailCode_purpose_check"`: `CHECK ((purpose = ANY (ARRAY['register'::text, 'reset'::text, 'sign_in'::text, 'link'::text])))`,
+		`constraint public."EmailCode"."EmailCode_user_check"`:    `CHECK (((purpose = ANY (ARRAY['reset'::text, 'link'::text])) = ("userId" IS NOT NULL)))`,
+		`index public."EmailCode_link_key"`:                       `CREATE UNIQUE INDEX "EmailCode_link_key" ON public."EmailCode" USING btree ("userId") WHERE (purpose = 'link'::text)`,
+		`index public."EmailCode_purpose_email_key"`:              `CREATE UNIQUE INDEX "EmailCode_purpose_email_key" ON public."EmailCode" USING btree (purpose, email) WHERE (purpose <> 'link'::text)`,
 	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
@@ -1562,6 +1638,127 @@ func TestTheEmailCodeMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 	}
 }
 
+// 00026 lets an account have an e-mail and no password, and adds the codes
+// that sign in with an address and that link one (AU,
+// docs/plan/AU-one-sign-in.md): what was there stays; a sign-in code is one
+// per address, a link code one per account whatever its address; rolling
+// back is refused while an account the old schema cannot hold exists, and
+// otherwise removes only the codes it cannot hold.
+func TestTheEmailSignInMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 25)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u2', '+998901234567', now());
+		INSERT INTO "EmailCode" (id, purpose, email, "userId", "expiresAt") VALUES ('old-reset', 'reset', 'old@test.local', 'u1', atlas_now()), ('old-register', 'register', 'new@test.local', NULL, atlas_now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "passwordHash" = NULL WHERE id = 'u1'`); err == nil {
+		t.Fatal("before 00026 an account with an e-mail could already lose its password: this test shows nothing")
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatalf("migrate up to 26: %v", err)
+	}
+	ids := func(sql string) string {
+		t.Helper()
+		var out string
+		if err := pool.QueryRow(ctx, sql).Scan(&out); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return out
+	}
+	const codes = `SELECT coalesce(string_agg(id, ' ' ORDER BY id), '') FROM "EmailCode"`
+	if got := ids(codes); got != "old-register old-reset" {
+		t.Errorf("the codes after the migration: %q", got)
+	}
+	if got := ids(`SELECT string_agg(concat_ws(':', id, email, phone, "passwordHash"), ' ' ORDER BY id) FROM "User"`); got != "u1:old@test.local:x u2:+998901234567" {
+		t.Errorf("the accounts after the migration: %q", got)
+	}
+
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "emailVerifiedAt", "updatedAt") VALUES ('u3', 'mail-only@test.local', now(), now())`); err != nil {
+		t.Errorf("an account with an e-mail and no password: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "passwordHash" = 'x' WHERE id = 'u2'`); err == nil || !strings.Contains(err.Error(), "User_password_check") {
+		t.Errorf("a password without an e-mail: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, "updatedAt") VALUES ('u4', now())`); err == nil || !strings.Contains(err.Error(), "User_identity_check") {
+		t.Errorf("an account without an e-mail and a number: %v", err)
+	}
+
+	insert := func(id, purpose, email string, userID any) error {
+		_, err := pool.Exec(ctx, `INSERT INTO "EmailCode" (id, purpose, email, "userId", "expiresAt") VALUES ($1, $2, $3, $4, atlas_now())`, id, purpose, email, userID)
+		return err
+	}
+	for _, ok := range []struct {
+		id, purpose, email string
+		userID             any
+	}{
+		{"s1", "sign_in", "old@test.local", nil},
+		{"s2", "sign_in", "free@test.local", nil},
+		{"l1", "link", "free@test.local", "u1"},
+		{"l2", "link", "free@test.local", "u2"}, // two accounts may ask for one address
+	} {
+		if err := insert(ok.id, ok.purpose, ok.email, ok.userID); err != nil {
+			t.Errorf("%s of %s for %v: %v", ok.purpose, ok.email, ok.userID, err)
+		}
+	}
+	for _, bad := range []struct {
+		name, purpose, email string
+		userID               any
+		constraint           string
+	}{
+		{"a second sign-in code", "sign_in", "old@test.local", nil, "EmailCode_purpose_email_key"},
+		{"a second registration code", "register", "new@test.local", nil, "EmailCode_purpose_email_key"},
+		{"a second reset code", "reset", "old@test.local", "u1", "EmailCode_purpose_email_key"},
+		{"a second link code of an account", "link", "other@test.local", "u1", "EmailCode_link_key"},
+		{"a sign-in code of an account", "sign_in", "x@test.local", "u1", "EmailCode_user_check"},
+		{"a link code of nobody", "link", "x@test.local", nil, "EmailCode_user_check"},
+		{"an unknown purpose", "other", "x@test.local", nil, "EmailCode_"},
+	} {
+		if err := insert("bad", bad.purpose, bad.email, bad.userID); err == nil || !strings.Contains(err.Error(), bad.constraint) {
+			t.Errorf("%s: %v, want %s", bad.name, err, bad.constraint)
+		}
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u2'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(codes); got != "l1 old-register old-reset s1 s2" {
+		t.Errorf("the codes after u2 went: %q", got)
+	}
+
+	// The old schema cannot hold an e-mail without a password: rolling back
+	// is refused, and changes nothing.
+	if _, err := p.DownTo(ctx, 25); err == nil || !strings.Contains(err.Error(), "User_password_check") {
+		t.Fatalf("roll back over an account without a password: %v", err)
+	}
+	if got := ids(codes); got != "l1 old-register old-reset s1 s2" {
+		t.Errorf("the codes after the refused roll back: %q", got)
+	}
+	if got := ids(`SELECT string_agg(id, ' ' ORDER BY id) FROM "User"`); got != "u1 u3" {
+		t.Errorf("the accounts after the refused roll back: %q", got)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u3'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 25); err != nil {
+		t.Fatalf("roll back to 00025: %v", err)
+	}
+	if got := ids(codes); got != "old-register old-reset" {
+		t.Errorf("the codes after the roll back: %q", got)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 25))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatalf("migrate up to 26 again: %v", err)
+	}
+}
+
 // 00018 adds the AI content reports and the outfits' stylist mark (R4,
 // docs/plan/R4.md): an outfit an answer names is marked as saved from it
 // when its explanation is the answer's text, whole or cut where the save
@@ -1974,6 +2171,52 @@ func TestTheWorkerHeartbeatMigrationKeepsOneRowAndRollsBack(t *testing.T) {
 	}
 }
 
+// One bot at most, its token only sealed, and nothing half stored; rolling
+// back leaves nothing of it.
+func TestTheTelegramBotMigrationKeepsOneBotAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 24)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("migrate up to 25: %v", err)
+	}
+	const insert = `INSERT INTO "TelegramBot" (id, "botId", username, name, token, "webhookSecretHash", "webhookSecret") VALUES `
+	if _, err := pool.Exec(ctx, insert+`(1, 42, 'lookly_bot', 'Lookly', 'v1.a.b', sha256('s'), 'v1.c.d')`); err != nil {
+		t.Fatalf("the bot: %v", err)
+	}
+	for name, sql := range map[string]string{
+		"a second bot":                insert + `(2, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
+		"the same row again":          insert + `(1, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
+		"a token as Telegram gave it": `UPDATE "TelegramBot" SET token = '42:abcdef'`,
+		"a username with an @":        `UPDATE "TelegramBot" SET username = '@lookly_bot'`,
+		"a secret that is no hash":    `UPDATE "TelegramBot" SET "webhookSecretHash" = 'secret'`,
+		"a secret in clear":           `UPDATE "TelegramBot" SET "webhookSecret" = 'secret'`,
+		"a test code with no end":     `UPDATE "TelegramBot" SET "testCodeHash" = sha256('c')`,
+		"a test chat with no name":    `UPDATE "TelegramBot" SET "testChatId" = 7`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "TelegramUpdate" ("botId", "updateId") VALUES (42, 1), (43, 1), (42, 2)`); err != nil {
+		t.Errorf("the updates of two bots: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "TelegramUpdate" ("botId", "updateId") VALUES (42, 1)`); err == nil {
+		t.Error("stored one update twice")
+	}
+
+	if _, err := p.DownTo(ctx, 24); err != nil {
+		t.Fatalf("roll back to 00024: %v", err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 24)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("migrate up to 25 again: %v", err)
+	}
+}
+
 // Every grant recorded before is a production one; only a store's purchase
 // can be a test one; a test purchase and a real one may have the same id;
 // rolling back removes the test grants, which would count as real ones.
@@ -2041,5 +2284,125 @@ func TestTheSubscriptionEnvironmentMigrationKeepsTheGrantsAndRollsBack(t *testin
 	// And up again: the Up runs on the database it rolled back.
 	if _, err := p.UpTo(ctx, 23); err != nil {
 		t.Fatalf("migrate up to 23 again: %v", err)
+	}
+}
+
+// 00024 adds the consents, one row each, to a database that already holds
+// accounts: nobody has given any, whatever they accepted before; a user has
+// one open row of a kind, and a row says how it was given and how it ended;
+// the rows go with the account. A block can say "underage"; rolling back
+// keeps such an account blocked.
+func TestTheConsentMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 23)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	number := func(sql string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'u1@test.local', 'x', now()), ('u2', 'u2@test.local', 'x', now())`)
+	exec(`INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('l1', 'u1', '2026-12-13.1-draft', true)`)
+	if _, err := p.UpTo(ctx, 24); err != nil {
+		t.Fatalf("migrate up to 24: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "UserConsent"`); n != 0 {
+		t.Errorf("%d consents made up by the migration, want none", n)
+	}
+	consent := func(id, kind, columns, values string) string {
+		return `INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia"` + columns + `) VALUES ('` + id + `', 'u1', '` + kind + `', 'v1', 'android'` + values + `)`
+	}
+	exec(consent("c1", "ai_processing", `, "grantedAppVersion"`, `, '0.9.0+12'`))
+	exec(consent("c2", "cross_border", `, "withdrawnAt", "withdrawnVia", "withdrawnAppVersion"`, `, now(), 'ios', '0.9.0'`))
+	exec(consent("c3", "cross_border", `, "replacedAt"`, `, now()`))
+	exec(consent("c4", "cross_border", "", "")) // after one withdrawn and one replaced
+	for name, c := range map[string]struct{ sql, constraint string }{
+		"a second open consent of the kind":    {consent("x1", "ai_processing", "", ""), "UserConsent_open_key"},
+		"one consent for everything":           {consent("x2", "all", "", ""), "UserConsent_kind_check"},
+		"an unknown channel":                   {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x3', 'u2', 'ai_processing', 'v1', 'phone')`, "UserConsent_granted_check"},
+		"no version":                           {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x4', 'u2', 'ai_processing', '', 'web')`, "UserConsent_version_check"},
+		"a withdrawal without its channel":     {`UPDATE "UserConsent" SET "withdrawnAt" = now() WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"a withdrawal by an unknown channel":   {`UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'phone' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"the channel of no withdrawal":         {`UPDATE "UserConsent" SET "withdrawnVia" = 'web' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"the app version of no withdrawal":     {`UPDATE "UserConsent" SET "withdrawnAppVersion" = '1' WHERE id = 'c1'`, "UserConsent_withdrawn_check"},
+		"withdrawn and replaced":               {`UPDATE "UserConsent" SET "withdrawnAt" = now(), "withdrawnVia" = 'web', "replacedAt" = now() WHERE id = 'c1'`, "UserConsent_ended_once_check"},
+		"a consent of nobody":                  {`INSERT INTO "UserConsent" (id, "userId", kind, version, "grantedVia") VALUES ('x5', 'nobody', 'ai_processing', 'v1', 'web')`, "UserConsent_userId_fkey"},
+		"a block for a reason not in the list": {`UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'boredom' WHERE id = 'u2'`, "User_block_check"},
+	} {
+		if _, err := pool.Exec(ctx, c.sql); err == nil || !strings.Contains(err.Error(), c.constraint) {
+			t.Errorf("%s: err %v, want %s to refuse it", name, err, c.constraint)
+		}
+	}
+	exec(`UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'underage' WHERE id = 'u2'`)
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	if n := number(`SELECT count(*) FROM "UserConsent"`); n != 0 {
+		t.Errorf("%d consents left of the deleted account", n)
+	}
+
+	if _, err := p.DownTo(ctx, 23); err != nil {
+		t.Fatalf("roll back to 00023: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "User" WHERE id = 'u2' AND "blockedAt" IS NOT NULL AND "blockedReason" = 'other'`); n != 1 {
+		t.Error("the account blocked as underage is not blocked after the roll back")
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 23))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	// And up again: the Up runs on the database it rolled back.
+	if _, err := p.UpTo(ctx, 24); err != nil {
+		t.Fatalf("migrate up to 24 again: %v", err)
+	}
+}
+
+// 00027 lets an acceptance of the texts end while its row stays (AU). What
+// was accepted before counts on; rolling back keeps every row.
+func TestTheEndedAcceptancesMigrationKeepsTheRecords(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 26)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	number := func(sql string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'u1@test.local', 'x', now());
+		INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('c1', 'u1', 'v1', true)`)
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatalf("migrate up to 27: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "LegalConsent" WHERE "endedAt" IS NULL`); n != 1 {
+		t.Error("an acceptance of before the migration ended with it")
+	}
+	exec(`UPDATE "LegalConsent" SET "endedAt" = now(); INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('c2', 'u1', 'v1', true)`)
+	if _, err := p.DownTo(ctx, 26); err != nil {
+		t.Fatalf("roll back to 26: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "LegalConsent"`); n != 2 {
+		t.Errorf("%d acceptances after the roll back, want both records", n)
+	}
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatalf("migrate up to 27 again: %v", err)
 	}
 }

@@ -1,6 +1,7 @@
 Map<String, Object?> profileJson({
   String? name = 'Aziza',
   String? email = 'a@test.local',
+  bool? emailVerified,
   String? phone,
   String? birthDate,
   List<String> preferredStyles = const ['casual'],
@@ -12,6 +13,7 @@ Map<String, Object?> profileJson({
   'user': {
     'id': 'u1',
     'email': email,
+    'emailVerified': ?emailVerified,
     'phone': phone,
     'name': name,
     'birthDate': birthDate,

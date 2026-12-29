@@ -304,21 +304,21 @@ func TestPhoneSignInCreatesAnAccountThatAcceptsTheTermsFirst(t *testing.T) {
 	bearer := got.text("accessToken")
 	me := a.me(call{bearer: bearer})
 	a.is(me, http.StatusOK, "")
-	if me.body["consentRequired"] != true || userOf(me)["phone"] != testPhone || userOf(me)["email"] != nil {
+	if me.body["consentRequired"] != true || me.body["ageStatus"] != "missing" || userOf(me)["phone"] != testPhone || userOf(me)["email"] != nil {
 		t.Errorf("me: %s", me.raw)
 	}
 	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/profile", bearer: bearer}), http.StatusForbidden, apierr.ConsentRequired)
 	a.is(a.do(call{path: linkCodePath, bearer: bearer, body: map[string]any{"phone": "+998911111111"}}), http.StatusForbidden, apierr.ConsentRequired)
-	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "guardianConsent": true}}), http.StatusOK, "")
+	a.is(a.do(call{path: "/api/v1/legal/consent", mobile: true, bearer: bearer, body: map[string]any{"acceptedLegalVersion": currentConsent["acceptedLegalVersion"], "ageConfirmed": true, "birthDate": "2000-05-17"}}), http.StatusOK, "")
 	profile := a.do(call{method: http.MethodGet, path: "/api/v1/profile", bearer: bearer})
 	a.is(profile, http.StatusOK, "")
-	if userOf(profile)["phone"] != testPhone || userOf(profile)["email"] != nil {
+	if userOf(profile)["phone"] != testPhone || userOf(profile)["email"] != nil || userOf(profile)["birthDate"] != "2000-05-17" {
 		t.Errorf("the profile: %s", profile.raw)
 	}
-	// The optional birth date, as an e-mail registrant gives it.
-	patched := a.do(call{method: http.MethodPatch, path: "/api/v1/profile", bearer: bearer, body: map[string]any{"birthDate": "2000-05-17"}})
+	// The birth date the step took is corrected in the profile.
+	patched := a.do(call{method: http.MethodPatch, path: "/api/v1/profile", bearer: bearer, body: map[string]any{"birthDate": "2000-05-18"}})
 	a.is(patched, http.StatusOK, "")
-	if userOf(patched)["birthDate"] != "2000-05-17" || userOf(patched)["phone"] != testPhone {
+	if userOf(patched)["birthDate"] != "2000-05-18" || userOf(patched)["phone"] != testPhone {
 		t.Errorf("after the birth date: %s", patched.raw)
 	}
 
@@ -649,7 +649,7 @@ func TestLinkingANumberFromTheProfile(t *testing.T) {
 	before := box.count()
 	own := link(m.accessToken, testPhone)
 	a.is(own, http.StatusBadRequest, apierr.ValidationError)
-	if own.body["error"] != "Bu raqam hisobingizga allaqachon bog‘langan." || detailPaths(own)[0] != "phone" || box.count() != before {
+	if own.body["error"] != "Bu raqam hisobingizga allaqachon ulangan." || detailPaths(own)[0] != "phone" || box.count() != before {
 		t.Errorf("its own number: %s", own.raw)
 	}
 

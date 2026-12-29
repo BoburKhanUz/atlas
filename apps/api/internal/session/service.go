@@ -87,6 +87,11 @@ const (
 	// ReasonPasswordChange: the user changed the password while signed in
 	// (B9): the other devices' families end, the caller's stays.
 	ReasonPasswordChange = "password_change"
+	// ReasonEmailConfirmed: the owner of the account's address confirmed it
+	// for the first time with an e-mailed code, by signing in or in the
+	// profile (AU): whoever was signed in before may not have been them. A
+	// confirmation in the profile keeps the session that made it.
+	ReasonEmailConfirmed = "email_confirmed"
 )
 
 // User is the account a session belongs to. An account made by phone
@@ -176,70 +181,109 @@ type StartOptions struct {
 	// against: the family is made only while it is still the account's
 	// (ErrPasswordChanged otherwise).
 	PasswordHash *string
+	// Phone, when set, is the number whose SMS code the caller checked: the
+	// family is made only while the account still has it (ErrPhoneChanged
+	// otherwise).
+	Phone *string
 }
 
 // ErrPasswordChanged: the account's password changed (or the account went)
 // after the sign-in checked it; no session was made.
 var ErrPasswordChanged = errors.New("session: the password changed after it was checked")
 
-// Start creates a new family and its first session (sign-in, registration).
+// ErrPhoneChanged: the account's number was taken off it (or the account
+// went) after the sign-in's SMS code was checked; no session was made.
+var ErrPhoneChanged = errors.New("session: the number changed after its code was checked")
+
+// Start creates a new family and its first session (sign-in, registration)
+// in a transaction of its own.
 //
 // With StartOptions.PasswordHash it first reads the account's hash FOR
 // SHARE: a password change or reset that committed while the password was
 // being checked is seen and the sign-in refused, and one that has not yet
 // locked the account waits until this family exists, and then revokes it.
+// StartOptions.Phone does the same for the number of an SMS sign-in.
 // No family lock is held at that point, so the lock order (families, then
 // the user's row) holds.
 func (s *Service) Start(ctx context.Context, user User, o StartOptions) (Issued, error) {
-	refreshToken := auth.NewRefreshToken()
 	var issued Issued
 	err := s.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
-		q := store.New(tx)
-		if o.PasswordHash != nil {
-			stored, err := q.LockPasswordForSignIn(ctx, user.ID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrPasswordChanged // the account went
-			} else if err != nil {
-				return fmt.Errorf("lock the account's password: %w", err)
-			}
-			if stored == nil || *stored != *o.PasswordHash {
-				return ErrPasswordChanged
-			}
+		if err := stillTheirs(ctx, store.New(tx), user.ID, o); err != nil {
+			return err
 		}
-		absolute := t.Add(AbsoluteTTL)
-		familyID, sessionID := platform.NewID(), platform.NewID()
-		if err := q.CreateSessionFamily(ctx, store.CreateSessionFamilyParams{
-			ID: familyID, UserId: user.ID, ClientType: string(o.ClientType), CreatedAt: t, AbsoluteExpiresAt: absolute,
-		}); err != nil {
-			return fmt.Errorf("create session family: %w", err)
-		}
-		expiresAt := earlier(t.Add(s.cfg.RefreshTTL), absolute)
-		var deviceName *string
-		if o.ClientType == Mobile {
-			deviceName = clip(o.DeviceName, DeviceNameMax)
-		}
-		if err := q.CreateSession(ctx, store.CreateSessionParams{
-			ID: sessionID, UserID: user.ID, FamilyID: familyID, TokenHash: auth.HashToken(refreshToken),
-			At: t, ExpiresAt: expiresAt, UserAgent: clip(o.UserAgent, userAgentMax), DeviceName: deviceName,
-		}); err != nil {
-			return fmt.Errorf("create session: %w", err)
-		}
-		if err := q.RecordActiveDay(ctx, store.RecordActiveDayParams{UserID: user.ID, At: t}); err != nil {
-			return fmt.Errorf("record the active day: %w", err)
-		}
-		accessToken, accessExpiresAt := s.mintAccess(user, sessionID, t, absolute)
-		issued = Issued{
-			SessionID: sessionID, FamilyID: familyID, IssuedAt: t,
-			AccessToken: accessToken, AccessTokenExpiresAt: accessExpiresAt,
-			RefreshToken: refreshToken, RefreshTokenExpiresAt: expiresAt,
-			SessionExpiresAt: absolute,
-		}
-		return nil
+		var err error
+		issued, err = s.StartIn(ctx, tx, t, user, o)
+		return err
 	})
 	if err != nil {
 		return Issued{}, err
 	}
 	return issued, nil
+}
+
+// stillTheirs checks what the caller verified before this transaction, with
+// the account's row held FOR SHARE until it ends.
+func stillTheirs(ctx context.Context, q *store.Queries, userID string, o StartOptions) error {
+	if o.PasswordHash != nil {
+		stored, err := q.LockPasswordForSignIn(ctx, userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrPasswordChanged // the account went
+		} else if err != nil {
+			return fmt.Errorf("lock the account's password: %w", err)
+		}
+		if stored == nil || *stored != *o.PasswordHash {
+			return ErrPasswordChanged
+		}
+	}
+	if o.Phone != nil {
+		stored, err := q.SharePhoneForSignIn(ctx, userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrPhoneChanged // the account went
+		} else if err != nil {
+			return fmt.Errorf("lock the account's number: %w", err)
+		}
+		if stored == nil || *stored != *o.Phone {
+			return ErrPhoneChanged
+		}
+	}
+	return nil
+}
+
+// StartIn is Start inside the caller's InTransaction, whose request time is
+// t: for a sign-in that checks its proof and makes the session together
+// (AU). The caller holds the account's row, so what it checked stays true;
+// StartOptions.PasswordHash and Phone are not looked at.
+func (s *Service) StartIn(ctx context.Context, tx pgx.Tx, t time.Time, user User, o StartOptions) (Issued, error) {
+	q := store.New(tx)
+	refreshToken := auth.NewRefreshToken()
+	absolute := t.Add(AbsoluteTTL)
+	familyID, sessionID := platform.NewID(), platform.NewID()
+	if err := q.CreateSessionFamily(ctx, store.CreateSessionFamilyParams{
+		ID: familyID, UserId: user.ID, ClientType: string(o.ClientType), CreatedAt: t, AbsoluteExpiresAt: absolute,
+	}); err != nil {
+		return Issued{}, fmt.Errorf("create session family: %w", err)
+	}
+	expiresAt := earlier(t.Add(s.cfg.RefreshTTL), absolute)
+	var deviceName *string
+	if o.ClientType == Mobile {
+		deviceName = clip(o.DeviceName, DeviceNameMax)
+	}
+	if err := q.CreateSession(ctx, store.CreateSessionParams{
+		ID: sessionID, UserID: user.ID, FamilyID: familyID, TokenHash: auth.HashToken(refreshToken),
+		At: t, ExpiresAt: expiresAt, UserAgent: clip(o.UserAgent, userAgentMax), DeviceName: deviceName,
+	}); err != nil {
+		return Issued{}, fmt.Errorf("create session: %w", err)
+	}
+	if err := q.RecordActiveDay(ctx, store.RecordActiveDayParams{UserID: user.ID, At: t}); err != nil {
+		return Issued{}, fmt.Errorf("record the active day: %w", err)
+	}
+	accessToken, accessExpiresAt := s.mintAccess(user, sessionID, t, absolute)
+	return Issued{
+		SessionID: sessionID, FamilyID: familyID, IssuedAt: t,
+		AccessToken: accessToken, AccessTokenExpiresAt: accessExpiresAt,
+		RefreshToken: refreshToken, RefreshTokenExpiresAt: expiresAt,
+		SessionExpiresAt: absolute,
+	}, nil
 }
 
 // RefreshOptions describe the client that refreshes.
@@ -612,6 +656,55 @@ func FamilyOfSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (
 		return "", false, fmt.Errorf("find the session's family: %w", err)
 	}
 	return family, true, nil
+}
+
+// ErrSessionEnded: the session a signed-in request came with has ended (or
+// its account went) since the gate let the request in.
+var ErrSessionEnded = errors.New("session: the request's session has ended")
+
+// HoldSession locks the family of the session a signed-in request came with,
+// inside the caller's InTransaction, and returns it: ErrSessionEnded when it
+// is revoked or gone. The gate reads the session before the request's body,
+// so a request can finish long after its session ended; whatever changes how
+// the account is signed in to asks again here, before it locks the user's
+// row. A caller that also locks the user's other families does that first
+// (LockUserFamilies), to take them all in id order.
+func HoldSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (string, error) {
+	id, found, err := FamilyOfSession(ctx, tx, sessionID, userID)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", ErrSessionEnded
+	}
+	family, err := store.New(tx).LockSessionFamily(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && family.RevokedAt != nil) {
+		return "", ErrSessionEnded
+	} else if err != nil {
+		return "", fmt.Errorf("lock the session's family: %w", err)
+	}
+	return id, nil
+}
+
+// Held runs a change of a signed-in request in one transaction that holds the
+// request's session (HoldSession): the change happens only while the session
+// stands. UNAUTHORIZED when it has ended, SESSION_BUSY as InTransaction.
+type Held func(ctx context.Context, change func(tx pgx.Tx) error) error
+
+// Held is the Held of a session of the user's.
+func (s *Service) Held(sessionID, userID string) Held {
+	return func(ctx context.Context, change func(tx pgx.Tx) error) error {
+		err := s.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+			if _, err := HoldSession(ctx, tx, sessionID, userID); err != nil {
+				return err
+			}
+			return change(tx)
+		})
+		if errors.Is(err, ErrSessionEnded) {
+			return apierr.New(apierr.Unauthorized)
+		}
+		return err
+	}
 }
 
 // revokeFamily revokes a family whose lock the caller holds, stamps every

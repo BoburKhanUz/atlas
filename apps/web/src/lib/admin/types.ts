@@ -81,7 +81,7 @@ export type AuditEntry = {
   at: string
   actor: { kind: 'admin' | 'command' | 'server' | 'unknown'; id: string | null; name: string | null; email: string }
   action: AuditAction
-  target: { type: 'user' | 'admin' | 'setting'; id: string | null; label: string | null } | null
+  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot'; id: string | null; label: string | null } | null
   details: Record<string, unknown>
   ip: string | null
 }
@@ -134,7 +134,8 @@ export type AdminSettings = {
  * turned on, and working only when the server also has an SMS provider (serverSms, read only). The e-mail code at
  * registration (emailVerification, docs/plan/B9-email.md) is likewise off until turned on, and works only while the
  * server can send mail (serverMail, read only). The buying advisor (buyingAdvisor, docs/plan/BA2.md) is off until turned
- * on, and checks garments only while the vision AI is on.
+ * on, and checks garments only while the vision AI is on. The colour profile (colorProfile) is off until turned on, and
+ * works only while the server's own flag allows it (serverColorProfile, read only).
  */
 export type AdminFeatureSettings = {
   stylist: boolean
@@ -147,6 +148,7 @@ export type AdminFeatureSettings = {
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
   serverSms: boolean
   serverMail: boolean
+  serverColorProfile: boolean
 }
 
 export type Platform = 'android' | 'ios'
@@ -369,3 +371,27 @@ export type AdminUserSubscription = {
   test: boolean
   events: { kind: SubscriptionEventKind; source: SubscriptionSource; endsAt: string | null; at: string; test: boolean }[]
 }
+
+/** The Telegram bot (docs/plan/TG-telegram-bot.md); the token is in no answer. */
+export type AdminTelegramBot = {
+  username: string
+  name: string
+  connectedAt: string
+  lastUpdateAt: string | null
+  testChat: string | null
+  /** A test link waits to be opened. */
+  testLink: boolean
+}
+
+export type AdminTelegram = { available: boolean; bot: AdminTelegramBot | null }
+
+/** How Telegram sees the bot's webhook, asked from Telegram. */
+export type AdminTelegramWebhook = {
+  tokenValid: boolean
+  ours: boolean
+  pendingUpdates: number
+  lastErrorAt: string | null
+  lastErrorMessage: string | null
+}
+
+export type AdminTelegramTestLink = { url: string }

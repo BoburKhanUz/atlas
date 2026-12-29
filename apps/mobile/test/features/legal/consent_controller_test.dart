@@ -5,6 +5,7 @@ import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/features/legal/presentation/consent_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -19,7 +20,7 @@ class _BrokenAccept extends LegalRepository {
   _BrokenAccept(super.client);
 
   @override
-  Future<void> accept({required String version}) async => throw StateError('a bug');
+  Future<void> accept({required String version, DateTime? birthDate}) async => throw StateError('a bug');
 }
 
 const _legalChanged = 'Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.';
@@ -77,7 +78,7 @@ void main() {
     await running;
     expect(jsonDecode(a.h.backend.to(P.legalConsent).single.bodyText), {
       'acceptedLegalVersion': '2026-10-17-draft',
-      'guardianConsent': true,
+      'ageConfirmed': true,
     });
     expect(a.gate, ConsentStatus.notRequired);
     expect(a.state.busy, isFalse);
@@ -127,11 +128,11 @@ void main() {
       400,
       'VALIDATION_ERROR',
       details: [
-        {'path': 'guardianConsent', 'message': 'Vasiy roziligi kerak.'},
+        {'path': 'ageConfirmed', 'message': 'Yoshingizni tasdiqlang.'},
       ],
     );
     await a.ctl.accept();
-    expect(a.state.error, 'Vasiy roziligi kerak.');
+    expect(a.state.error, 'Yoshingizni tasdiqlang.');
     expect(a.state.consentResets, 0);
   });
 
@@ -227,5 +228,40 @@ void main() {
     answer.complete(JsonReply(200, {'ok': true}));
     await running; // throws if the disposed notifier's state or ref is touched
     expect(a.gate, ConsentStatus.required, reason: 'as before: a closed screen marks nothing');
+  });
+
+  group('an account without a birth date', () {
+    final clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4));
+
+    test('the date goes with the acceptance; the AI consents are read again', () async {
+      final a = _Consent(extra: [clock]);
+      await a.open();
+      a.c.listen(aiConsentsProvider, (_, _) {});
+      await pumpEventQueue();
+      final reads = a.h.backend.calls(P.consents);
+      a.h.backend.script(P.legalConsent, [
+        JsonReply(200, {'ok': true}),
+      ]);
+      final outcome = await a.ctl.accept(birthDate: DateTime(2008, 12, 3));
+      expect(outcome, ConsentOutcome.done);
+      expect(jsonDecode(a.h.backend.to(P.legalConsent).single.bodyText), {
+        'acceptedLegalVersion': '2026-10-17-draft',
+        'birthDate': '2008-12-03',
+        'ageConfirmed': true,
+      });
+      await pumpEventQueue();
+      expect(a.h.backend.calls(P.consents), reads + 1);
+    });
+
+    test('under 18: asked about first; confirmed, nothing is sent and the phone takes no other date', () async {
+      final a = _Consent(extra: [clock]);
+      await a.open();
+      expect(await a.ctl.accept(birthDate: DateTime(2008, 12, 4)), ConsentOutcome.confirmAge);
+      expect(a.state.busy, isFalse);
+      expect(await a.ctl.accept(birthDate: DateTime(2008, 12, 4), ageConfirmed: true), ConsentOutcome.tooYoung);
+      expect(await a.ctl.accept(birthDate: DateTime(1990)), ConsentOutcome.tooYoung);
+      expect(a.h.backend.calls(P.legalConsent), 0);
+      expect(a.gate, ConsentStatus.required);
+    });
   });
 }

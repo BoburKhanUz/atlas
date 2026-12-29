@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -334,6 +335,35 @@ func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 		Code  string `json:"code"`
 	}
 	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailRequired, checks: []check{minLength(1, admin.MsgEmailRequired), maxLength(254, admin.MsgEmailMismatch)}})
+	out.Code, _ = v.text("code", adminCodeRule)
+	return v.result(out)
+}
+
+// telegramBotName is a bot's username as BotFather takes it, with or
+// without the @.
+var telegramBotName = regexp.MustCompile(`^@?[A-Za-z0-9_]{5,32}$`)
+
+// AdminTelegramBody is the body of PUT /api/admin/v1/telegram: the bot's
+// name (the @ dropped), its token and the authenticator's code. Whether the
+// token is one is the service's check.
+func AdminTelegramBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Username string `json:"username"`
+		Token    string `json:"token"`
+		Code     string `json:"code"`
+	}
+	out.Username, _ = v.text("username", textRule{typeMessage: admin.MsgTelegramUsername, trim: true, checks: []check{func(s string) i18n.Text {
+		if !telegramBotName.MatchString(s) {
+			return admin.MsgTelegramUsername
+		}
+		return noIssue
+	}}})
+	out.Username = strings.TrimPrefix(out.Username, "@")
+	out.Token, _ = v.text("token", textRule{typeMessage: admin.MsgTelegramToken, trim: true, checks: []check{minLength(1, admin.MsgTelegramToken), maxLength(200, admin.MsgTelegramToken)}})
 	out.Code, _ = v.text("code", adminCodeRule)
 	return v.result(out)
 }

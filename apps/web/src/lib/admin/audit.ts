@@ -129,6 +129,7 @@ export function auditDetails(action: AuditAction, details: Record<string, unknow
     if ('reason' in rest) lines.push(`Sabab: ${shown(take('reason'))}`)
     if ('grants' in rest) lines.push(`Tugatilgan to‘lovlar: ${shown(take('grants'))}`)
   }
+  if (action === 'telegram.connected' && 'replaced' in rest) lines.push(`Oldingi bot: ${shown(take('replaced'))}`)
   if (action === 'subscriptions.listed') {
     const page = take('page')
     const source = take('source')

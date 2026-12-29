@@ -104,8 +104,8 @@ func TestWhatTheEngineIsGivenOfTheDatabase(t *testing.T) {
 	exec(`INSERT INTO "OutfitItem" ("id","outfitId","wardrobeItemId","role","createdAt") VALUES ('x-2','o-liked','w-theirs','top',now())`)
 
 	var logs bytes.Buffer
-	s := New(pool, nil, nil, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
-	got, err := s.load(ctx, store.New(pool), "u-me")
+	s := New(pool, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+	got, err := s.load(ctx, store.New(pool), "u-me", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestWhatTheEngineIsGivenOfTheDatabase(t *testing.T) {
 
 	// A user with nothing: empty, not absent, and no colour profile made up.
 	user("u-new")
-	fresh, err := s.load(ctx, store.New(pool), "u-new")
+	fresh, err := s.load(ctx, store.New(pool), "u-new", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestWhatTheEngineIsGivenOfTheDatabase(t *testing.T) {
 	logs.Reset()
 	exec(`UPDATE "UserPreferences" SET "favoriteColors" = 'x' WHERE "userId" = 'u-me'`)
 	exec(`UPDATE "ColorProfile" SET "cautionColors" = '{}' WHERE "id" = 'cp-me'`)
-	if broken, err := s.load(ctx, store.New(pool), "u-me"); err != nil || len(broken.profile.FavoriteColors) != 0 || len(broken.colors.CautionColors) != 0 {
+	if broken, err := s.load(ctx, store.New(pool), "u-me", true); err != nil || len(broken.profile.FavoriteColors) != 0 || len(broken.colors.CautionColors) != 0 {
 		t.Errorf("broken lists: %+v, %v", broken, err)
 	}
 	for _, line := range []string{`"preferences":"pr-me","column":"favoriteColors"`, `"colorProfile":"cp-me","column":"cautionColors"`, `"item":"w-odd","column":"season"`} {
@@ -195,9 +195,16 @@ func TestWhatTheEngineIsGivenOfTheDatabase(t *testing.T) {
 		t.Errorf("the log: %s", logs.String())
 	}
 
+	// Without the colour profile allowed it is not even read (its broken list
+	// is not logged).
+	logs.Reset()
+	if off, err := s.load(ctx, store.New(pool), "u-me", false); err != nil || off.colors != nil || strings.Contains(logs.String(), "colorProfile") {
+		t.Errorf("the colour profile while off: %+v, %v, %s", off.colors, err, logs.String())
+	}
+
 	// A colour profile of another user that the profile points to is not used.
 	exec(`UPDATE "ColorProfile" SET "userId" = 'u-other' WHERE "id" = 'cp-me'`)
-	if again, err := s.load(ctx, store.New(pool), "u-me"); err != nil || again.colors != nil {
+	if again, err := s.load(ctx, store.New(pool), "u-me", true); err != nil || again.colors != nil {
 		t.Errorf("another user's colour profile: %+v, %v", again.colors, err)
 	}
 }
@@ -237,8 +244,8 @@ func TestWhatIsReadIsBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s := New(pool, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
-	got, err := s.load(ctx, store.New(pool), "u-big")
+	s := New(pool, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	got, err := s.load(ctx, store.New(pool), "u-big", true)
 	if err != nil {
 		t.Fatal(err)
 	}

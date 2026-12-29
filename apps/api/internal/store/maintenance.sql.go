@@ -287,6 +287,20 @@ func (q *Queries) DeleteOldRotatedSessions(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteOldTelegramUpdates = `-- name: DeleteOldTelegramUpdates :execrows
+DELETE FROM "TelegramUpdate" WHERE "receivedAt" < atlas_now() - interval '2 days'
+`
+
+// The numbers of the updates of the Telegram bot after two days: Telegram
+// keeps an update it could not deliver for one, so none comes again later.
+func (q *Queries) DeleteOldTelegramUpdates(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldTelegramUpdates)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const lockDeadFamilies = `-- name: LockDeadFamilies :exec
 SELECT "id" FROM "SessionFamily"
  WHERE "revokedAt" < atlas_now() - interval '30 days'

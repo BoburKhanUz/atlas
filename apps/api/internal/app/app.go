@@ -62,12 +62,14 @@ import (
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
+	"lookly/internal/sealing"
 	"lookly/internal/session"
 	"lookly/internal/sms"
 	"lookly/internal/storage"
 	"lookly/internal/stores"
 	"lookly/internal/stylist"
 	"lookly/internal/subscriptions"
+	"lookly/internal/telegram"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -179,7 +181,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
 	// app; a Super Admin's save reads it again at once. The payments'
 	// settings (B11) are read from it too.
-	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log, ColorProfile: cfg.ColorProfile})
 	// Premium (B11): each user's limits and features by their tier.
 	subs := subscriptions.New(pool, appPolicy, log)
 	tiers := subscriptions.Tiers{S: subs}
@@ -206,6 +208,10 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Log:     log,
 	})
 	server := httpapi.NewServer(httpapi.Services{
+		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, log),
+		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
+			Pool: pool, Limiter: limiter, Site: cfg.PublicBaseURL, Support: SupportContact(settings), Log: log,
+		}),
 		Health:   health.New(pool, version, healthPingTimeout),
 		Accounts: users,
 		Sessions: sessions,
@@ -215,8 +221,8 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Weather:  forecasts,
 		Outfits: outfits.New(pool, forecasts, limiter, outfits.NewPicker(outfits.PickerConfig{
 			Pool: pool, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout,
-			Allowed: appPolicy.OutfitAIAllowed, Queue: queue, Log: log,
-		}), log),
+			Allowed: appPolicy.OutfitAIAllowed, Consented: consent.AIAllowed, Queue: queue, Log: log,
+		}), appPolicy.ColorProfileAllowed, log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
 			Analyzer: vision.NewAnalyzer(vision.AnalyzerConfig{
@@ -253,24 +259,58 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			ClickCheckoutURL: cfg.Payments.ClickCheckoutURL, PaymeMerchantID: cfg.Payments.PaymeMerchantID, PaymeKey: cfg.Payments.PaymeKey,
 			PaymeCheckoutURL: cfg.Payments.PaymeCheckoutURL, PublicBaseURL: cfg.PublicBaseURL,
 		}, subs, log),
+		ConsentLimiter: limiter,
 		BillingLimiter: limiter,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
 			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion), Log: log,
 		}),
-		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
-		Images:        images,
-		CookieSecure:  cfg.CookieSecure,
-		TrustProxy:    cfg.TrustProxy,
-		MinAppVersion: cfg.MinAppVersion,
-		AppPolicy:     appPolicy,
-		GeoIP:         geo,
-		ServerAI:      httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
+		Media:              media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
+		Images:             images,
+		CookieSecure:       cfg.CookieSecure,
+		TrustProxy:         cfg.TrustProxy,
+		MinAppVersion:      cfg.MinAppVersion,
+		AppPolicy:          appPolicy,
+		GeoIP:              geo,
+		ServerColorProfile: cfg.ColorProfile,
+		ServerAI:           httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
 		MinAppVersion: cfg.MinAppVersion, Policy: appPolicy,
 	}), nil
+}
+
+// newAdminTelegram manages the Telegram bot: at Telegram itself, unless a
+// test names a stand-in (never on a deployed server).
+func newAdminTelegram(cfg config.Config, service *admin.Service, limiter *ratelimit.Limiter, codes *admin.Auth, log *slog.Logger) *admin.Telegram {
+	api, real := cfg.TelegramAPI, cfg.TelegramAPI == ""
+	if real {
+		api = telegram.API
+	}
+	webhook, _ := telegram.WebhookURL(cfg.PublicBaseURL, real)
+	return admin.NewTelegram(admin.TelegramConfig{
+		Service: service, Limiter: limiter, Codes: codes, API: telegram.NewClient(api),
+		Tokens:     telegram.NewTokens(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys}),
+		WebhookURL: webhook, Log: log,
+	})
+}
+
+// SupportContact is the contact the bot names: the support's Telegram, or
+// its e-mail when there is no Telegram.
+func SupportContact(settings *appsettings.Service) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		support, err := settings.Support(ctx)
+		switch {
+		case err != nil:
+			return "", err
+		case support.Telegram != nil:
+			return "@" + *support.Telegram, nil
+		case support.Email != nil:
+			return *support.Email, nil
+		}
+		return "", nil
+	}
 }
 
 // storeTimeout bounds one call to a store's API.
@@ -550,13 +590,16 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		log.Error("worker setup: AI providers", "err", err.Error())
 		return exitFailure
 	}
-	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log, ColorProfile: cfg.ColorProfile})
+	// Asked right before each call to an AI provider: a user may withdraw a
+	// consent, or be blocked, while the work waits.
+	consent := legal.NewService(pool)
 	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: subscriptions.New(pool, policy, log)}))
 	// One processor for both kinds of analysis: they share its memory.
 	pictures := imaging.NewProcessor(jobs.AnalysisWorkers)
 	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
-		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Consented: consent.AIAllowed, Log: log,
 	})
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
@@ -567,7 +610,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 		Pool: pool, Images: images, Events: monitor, Log: log,
 		Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{
 			Client: models, Quotas: workerQuotas, Pictures: pictures, Monitor: monitor,
-			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Consented: consent.AIAllowed, Log: log,
 		})),
 	})
 	// The stylist's answers (B12 part 2): the same providers, the admin
@@ -575,13 +618,13 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	// taken by the API; the worker only gives it back.
 	answers := stylist.New(stylist.Config{
 		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Stylist,
-		Log: log, Allowed: policy.StylistAllowed, Events: monitor,
+		Log: log, Allowed: policy.StylistAllowed, Consented: consent.AIAllowed, Events: monitor,
 	})
 	// The stylist's choices among generated outfits (B12 part 2): the same
 	// providers, the admin panel's switch read before each choice. The unit
 	// a choice holds was taken by the API; the worker only gives it back.
 	picks := outfits.NewPicker(outfits.PickerConfig{
-		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Events: monitor, Log: log,
+		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Consented: consent.AIAllowed, Events: monitor, Log: log,
 	})
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:         maintenance.New(pool),

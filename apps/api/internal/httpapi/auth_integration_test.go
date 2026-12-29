@@ -59,12 +59,14 @@ import (
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
+	"lookly/internal/sealing"
 	"lookly/internal/session"
 	"lookly/internal/storage"
 	"lookly/internal/stores"
 	"lookly/internal/stores/storestest"
 	"lookly/internal/stylist"
 	"lookly/internal/subscriptions"
+	"lookly/internal/telegram"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -141,6 +143,10 @@ type apiOptions struct {
 	// env is the server's environment for the payments' settings (staging
 	// never sells to everyone): the test environment when empty.
 	env config.Env
+	// colorProfileFlag: the server's flag allows the colour profile
+	// (LOOKLY_COLOR_PROFILE_ENABLED); colorProfile: it does, and the admin
+	// panel's switch is on. Neither: off, as every server is until both are.
+	colorProfileFlag, colorProfile bool
 	// images replaces the image storage (a temporary directory).
 	images storage.Store
 	// media replaces the link signer; now, the clock the links are signed by.
@@ -163,6 +169,12 @@ type apiOptions struct {
 	// for (app.CheckAnalyzer): the test environment when empty, where the
 	// mock may analyse.
 	checkEnv config.Env
+	// telegramAt is where the Bot API answers (a stand-in; nowhere when
+	// empty); telegramKeys replaces the keys that seal the bot's token and
+	// noWebhook leaves the server without a public address.
+	telegramAt   string
+	telegramKeys *sealing.Keys
+	noWebhook    bool
 	// weather replaces the weather provider (the mock).
 	weather weather.Provider
 	// ai replaces the AI configuration (the mock everywhere, the rollout
@@ -332,6 +344,12 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
+	if o.colorProfile {
+		o.colorProfileFlag = true
+		if _, err := pool.Exec(ctx, `INSERT INTO "AppSetting" (key, value) VALUES ($1, 'true')`, appsettings.KeyFeatureColorProfile); err != nil {
+			t.Fatal(err)
+		}
+	}
 	dbtest.InstallTestClock(t, pool) // unset: the real clock, until a test sets it
 	a := &api{t: t, pool: pool, tokens: auth.NewTokens([]byte("http-test-secret-http-test-secret-http")), hasher: &quickHasher{}, log: &bytes.Buffer{}, logMu: &sync.Mutex{}}
 	log := slog.New(slog.NewJSONHandler(lockedWriter{a.logMu, a.log}, nil))
@@ -388,7 +406,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
 	// timed by a fixed clock: a save reads it again at once. Premium's
 	// tiers read the payments' settings from it (B11).
-	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log, o.settingsEnv()), Now: func() time.Time { return statusStarted }, Log: log})
+	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log, o.settingsEnv()), Now: func() time.Time { return statusStarted }, Log: log, ColorProfile: o.colorProfileFlag})
 	a.subs = subscriptions.New(pool, a.policy, log)
 	tiers := subscriptions.Tiers{S: a.subs}
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt, tiers)
@@ -443,10 +461,27 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if o.paymentKeys != nil {
 		paymentKeys = *o.paymentKeys
 	}
+	telegramKeys := sealing.Keys{Active: key}
+	if o.telegramKeys != nil {
+		telegramKeys = *o.telegramKeys
+	}
+	webhookAt := telegramWebhookAt
+	if o.noWebhook {
+		webhookAt = ""
+	}
 	server := httpapi.NewServer(httpapi.Services{
+		ServerColorProfile: o.colorProfileFlag,
+		AdminTelegram: admin.NewTelegram(admin.TelegramConfig{
+			Service: a.admins, Limiter: limiter, Codes: a.admin, API: telegram.NewClient(o.telegramAt),
+			Tokens: telegram.NewTokens(telegramKeys), WebhookURL: webhookAt, Log: log,
+		}),
+		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
+			Pool: pool, Limiter: limiter, Site: "https://lookly.example",
+			Support: app.SupportContact(appsettings.New(pool, log, o.settingsEnv())), Log: log,
+		}),
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
-		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
-		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, log),
+		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),
+		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, a.policy.ColorProfileAllowed, log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
@@ -606,8 +641,8 @@ func (a *api) do(c call) answer {
 	if c.path == "/api/health" {
 		wantCache = "no-store" // the database's state now
 	}
-	if strings.HasPrefix(c.path, "/api/v1/payments/") {
-		wantCache = "no-store" // nothing a payment provider or a store reads is kept (B11)
+	if strings.HasPrefix(c.path, "/api/v1/payments/") || c.path == telegram.WebhookPath {
+		wantCache = "no-store" // nothing a payment provider, a store (B11) or Telegram reads is kept
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while
@@ -615,7 +650,8 @@ func (a *api) do(c call) answer {
 	if got := w.Header().Get("Cache-Control"); got != wantCache {
 		a.t.Errorf("%s %s (%d): Cache-Control %q, want %q", c.method, c.path, w.Code, got, wantCache)
 	}
-	if w.Code >= 400 && (out.body["requestId"] == "" || out.body["requestId"] != w.Header().Get("X-Request-Id")) {
+	// Telegram's webhook answers in its own shape, never the error envelope.
+	if w.Code >= 400 && c.path != telegram.WebhookPath && (out.body["requestId"] == "" || out.body["requestId"] != w.Header().Get("X-Request-Id")) {
 		a.t.Errorf("%s %s: requestId %v, header %q", c.method, c.path, out.body["requestId"], w.Header().Get("X-Request-Id"))
 	}
 	return out
@@ -651,8 +687,12 @@ func (a *api) newEmail() string {
 	return fmt.Sprintf("user%d@test.local", a.seq)
 }
 
+// registration is an adult's registration with both AI consents, so that a
+// test about something else needs no consent step (the consents' own tests
+// leave them out: newConsent).
 func registration(email string) map[string]any {
-	return map[string]any{"email": email, "password": password, "acceptedLegalVersion": legal.Version, "ageConfirmed": true}
+	return map[string]any{"email": email, "password": password, "acceptedLegalVersion": legal.Version, "ageConfirmed": true,
+		"birthDate": "1990-05-17", "aiProcessingConsent": true, "crossBorderConsent": true}
 }
 
 type webSession struct {
@@ -1007,7 +1047,7 @@ func TestMeWithTheAccessCookie(t *testing.T) {
 	got := a.me(call{cookies: map[string]string{httpapi.AccessCookie: s.at}})
 	a.is(got, http.StatusOK, "")
 	user, _ := got.body["user"].(map[string]any)
-	if user["email"] != s.email || user["phone"] != nil || user["name"] != nil || got.body["consentRequired"] != false || len(user) != 5 || len(got.body) != 2 {
+	if user["email"] != s.email || user["phone"] != nil || user["name"] != nil || got.body["consentRequired"] != false || got.body["ageStatus"] != "ok" || len(user) != 5 || len(got.body) != 3 {
 		t.Fatalf("me: %s", got.raw)
 	}
 	// The creation time, in UTC, as JavaScript writes it (milliseconds, Z).

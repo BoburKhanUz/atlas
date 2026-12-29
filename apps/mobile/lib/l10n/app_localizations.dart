@@ -1245,12 +1245,6 @@ abstract class AppLocalizations {
   /// **'Hisobingiz o‘chirildi.'**
   String get signedOutAccountDeleted;
 
-  /// No description provided for @signedOutPasswordReset.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parol yangilandi. Yangi parol bilan kiring.'**
-  String get signedOutPasswordReset;
-
   /// No description provided for @errorForbidden.
   ///
   /// In uz, this message translates to:
@@ -1398,7 +1392,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorPhoneInUse.
   ///
   /// In uz, this message translates to:
-  /// **'Bu telefon raqami boshqa hisobga bog‘langan.'**
+  /// **'Bu telefon raqami boshqa hisobga ulangan.'**
   String get errorPhoneInUse;
 
   /// No description provided for @errorSmsUnavailable.
@@ -1502,6 +1496,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Rang profili'**
   String get colorProfileTitle;
+
+  /// No description provided for @colorProfileOffHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Avval aniqlangan rang profili ishlatilmaydi. Uni yuqoridagi tugma bilan o‘chirishingiz mumkin.'**
+  String get colorProfileOffHint;
 
   /// No description provided for @colorProfileDeleteLabel.
   ///
@@ -2520,14 +2520,62 @@ abstract class AppLocalizations {
   /// No description provided for @profileLinkPhone.
   ///
   /// In uz, this message translates to:
-  /// **'Telefon raqamni bog‘lash'**
+  /// **'Telefon raqamni ulash'**
   String get profileLinkPhone;
 
-  /// No description provided for @profileChangePassword.
+  /// No description provided for @profileLinkEmail.
   ///
   /// In uz, this message translates to:
-  /// **'Parolni o‘zgartirish'**
-  String get profileChangePassword;
+  /// **'Emailni ulash'**
+  String get profileLinkEmail;
+
+  /// No description provided for @profileConfirmEmail.
+  ///
+  /// In uz, this message translates to:
+  /// **'Emailni tasdiqlash'**
+  String get profileConfirmEmail;
+
+  /// Above the e-mail field in the profile, before the code is asked for: the account has a phone number, and the address typed is its own, never confirmed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.'**
+  String get emailConfirmTakesPhone;
+
+  /// No description provided for @signInMethodsTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish usullari'**
+  String get signInMethodsTitle;
+
+  /// No description provided for @signInMethodsIntro.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly’ga ulangan raqam yoki email bilan kirasiz.'**
+  String get signInMethodsIntro;
+
+  /// A sign-in method (phone number or e-mail) the account does not have.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulanmagan'**
+  String get signInMethodNone;
+
+  /// Under an e-mail address its owner has not confirmed with a code.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tasdiqlanmagan'**
+  String get signInMethodUnconfirmed;
+
+  /// No description provided for @signInMethodLink.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulash'**
+  String get signInMethodLink;
+
+  /// No description provided for @signInMethodChange.
+  ///
+  /// In uz, this message translates to:
+  /// **'O‘zgartirish'**
+  String get signInMethodChange;
 
   /// No description provided for @profileAbout.
   ///
@@ -2552,12 +2600,6 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Lookly bilan {since} beri'**
   String profileWithLookly(String since);
-
-  /// No description provided for @profilePhoneLabel.
-  ///
-  /// In uz, this message translates to:
-  /// **'Telefon raqami: {number}'**
-  String profilePhoneLabel(String number);
 
   /// No description provided for @profilePhone.
   ///
@@ -2594,6 +2636,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.'**
   String get profileCompletionHint;
+
+  /// No description provided for @profileCompletionHintNoColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.'**
+  String get profileCompletionHintNoColor;
 
   /// No description provided for @themeTitle.
   ///
@@ -4410,26 +4458,14 @@ abstract class AppLocalizations {
   /// No description provided for @birthTooYoung.
   ///
   /// In uz, this message translates to:
-  /// **'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.'**
+  /// **'Lookly’dan 18 yoshdan boshlab foydalanish mumkin.'**
   String get birthTooYoung;
-
-  /// No description provided for @birthLabelOptional.
-  ///
-  /// In uz, this message translates to:
-  /// **'Tug‘ilgan sana (ixtiyoriy)'**
-  String get birthLabelOptional;
 
   /// No description provided for @birthHidden.
   ///
   /// In uz, this message translates to:
   /// **'Boshqalarga ko‘rinmaydi.'**
   String get birthHidden;
-
-  /// No description provided for @birthClear.
-  ///
-  /// In uz, this message translates to:
-  /// **'Sanani olib tashlash'**
-  String get birthClear;
 
   /// No description provided for @birthLabel.
   ///
@@ -4446,7 +4482,7 @@ abstract class AppLocalizations {
   /// No description provided for @birthHelper.
   ///
   /// In uz, this message translates to:
-  /// **'Ixtiyoriy. Boshqalarga ko‘rinmaydi.'**
+  /// **'Boshqalarga ko‘rinmaydi.'**
   String get birthHelper;
 
   /// No description provided for @birthNotChosen.
@@ -4863,47 +4899,11 @@ abstract class AppLocalizations {
   /// **'Keyingisi'**
   String get introNext;
 
-  /// No description provided for @registerTitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hisob yaratish'**
-  String get registerTitle;
-
-  /// No description provided for @registerSubtitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.'**
-  String get registerSubtitle;
-
   /// No description provided for @authEmail.
   ///
   /// In uz, this message translates to:
   /// **'Email'**
   String get authEmail;
-
-  /// No description provided for @authPassword.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parol'**
-  String get authPassword;
-
-  /// No description provided for @registerConsentRequired.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
-  String get registerConsentRequired;
-
-  /// No description provided for @authWithPhone.
-  ///
-  /// In uz, this message translates to:
-  /// **'Telefon raqam bilan'**
-  String get authWithPhone;
-
-  /// No description provided for @registerHaveAccount.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hisobingiz bormi?'**
-  String get registerHaveAccount;
 
   /// No description provided for @authSignIn.
   ///
@@ -5013,71 +5013,17 @@ abstract class AppLocalizations {
   /// **'To‘g‘ri'**
   String get reviewCorrect;
 
-  /// No description provided for @passwordCurrentRequired.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hozirgi parolni kiriting'**
-  String get passwordCurrentRequired;
-
-  /// No description provided for @passwordChanged.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parol o‘zgartirildi'**
-  String get passwordChanged;
-
-  /// No description provided for @passwordCurrent.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hozirgi parol'**
-  String get passwordCurrent;
-
-  /// No description provided for @passwordNew.
-  ///
-  /// In uz, this message translates to:
-  /// **'Yangi parol'**
-  String get passwordNew;
-
-  /// No description provided for @passwordRepeat.
-  ///
-  /// In uz, this message translates to:
-  /// **'Yangi parolni takrorlang'**
-  String get passwordRepeat;
-
-  /// No description provided for @authForgot.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni unutdingizmi?'**
-  String get authForgot;
-
-  /// No description provided for @loginTitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Xush kelibsiz'**
-  String get loginTitle;
-
-  /// No description provided for @loginSubtitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.'**
-  String get loginSubtitle;
-
   /// No description provided for @loginWithPhone.
   ///
   /// In uz, this message translates to:
   /// **'Telefon raqam bilan kirish'**
   String get loginWithPhone;
 
-  /// No description provided for @loginNoAccount.
+  /// No description provided for @signInTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Hisobingiz yo‘qmi?'**
-  String get loginNoAccount;
-
-  /// No description provided for @loginSignUp.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ro‘yxatdan o‘ting'**
-  String get loginSignUp;
+  /// **'Lookly’ga kirish'**
+  String get signInTitle;
 
   /// No description provided for @errorTitle.
   ///
@@ -5154,7 +5100,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentRequired.
   ///
   /// In uz, this message translates to:
-  /// **'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
+  /// **'Davom etish uchun 18 yoshga to‘lganingizni tasdiqlang, Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'**
   String get consentRequired;
 
   /// No description provided for @consentAccept.
@@ -5168,36 +5114,6 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Rozi emasman — hisobni o‘chirish'**
   String get consentDecline;
-
-  /// No description provided for @forgotTitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni tiklash'**
-  String get forgotTitle;
-
-  /// No description provided for @forgotBodyKnown.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.'**
-  String get forgotBodyKnown;
-
-  /// No description provided for @forgotBody.
-  ///
-  /// In uz, this message translates to:
-  /// **'Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.'**
-  String get forgotBody;
-
-  /// No description provided for @forgotSend.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kod yuborish'**
-  String get forgotSend;
-
-  /// No description provided for @forgotBackToSignIn.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kirishga qaytish'**
-  String get forgotBackToSignIn;
 
   /// No description provided for @legalPrivacy.
   ///
@@ -5232,7 +5148,7 @@ abstract class AppLocalizations {
   /// The consent checkbox; terms and privacy are the links legalTermsLink and legalPrivacyLink.
   ///
   /// In uz, this message translates to:
-  /// **'{terms} va {privacy} roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.'**
+  /// **'{terms} va {privacy} roziman. 18 yoshga to‘lganman.'**
   String legalConsent(String terms, String privacy);
 
   /// No description provided for @phoneGetCode.
@@ -5331,41 +5247,17 @@ abstract class AppLocalizations {
   /// **'Versiya: {version}'**
   String legalVersion(String version);
 
-  /// No description provided for @resetSave.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni saqlash'**
-  String get resetSave;
-
-  /// No description provided for @registerCodeTitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Emailingizni tasdiqlang'**
-  String get registerCodeTitle;
-
   /// No description provided for @phoneLinkConfirm.
   ///
   /// In uz, this message translates to:
   /// **'Tasdiqlash'**
   String get phoneLinkConfirm;
 
-  /// No description provided for @registerChangeEmail.
+  /// No description provided for @codeChangeEmail.
   ///
   /// In uz, this message translates to:
   /// **'Emailni o‘zgartirish'**
-  String get registerChangeEmail;
-
-  /// No description provided for @passwordHide.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni yashirish'**
-  String get passwordHide;
-
-  /// No description provided for @passwordShow.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni ko‘rsatish'**
-  String get passwordShow;
+  String get codeChangeEmail;
 
   /// No description provided for @tabHome.
   ///
@@ -5376,14 +5268,32 @@ abstract class AppLocalizations {
   /// No description provided for @phoneLinked.
   ///
   /// In uz, this message translates to:
-  /// **'Telefon raqami bog‘landi.'**
+  /// **'Telefon raqami ulandi.'**
   String get phoneLinked;
+
+  /// No description provided for @emailConfirmed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Email tasdiqlandi.'**
+  String get emailConfirmed;
 
   /// No description provided for @phoneSmsCode.
   ///
   /// In uz, this message translates to:
   /// **'Raqamingizga SMS kod yuboramiz.'**
   String get phoneSmsCode;
+
+  /// No description provided for @emailCodeLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Emailingizga 6 xonali kod yuboramiz.'**
+  String get emailCodeLine;
+
+  /// The example address in the empty e-mail field.
+  ///
+  /// In uz, this message translates to:
+  /// **'siz@example.com'**
+  String get emailExample;
 
   /// No description provided for @authOr.
   ///
@@ -5409,35 +5319,11 @@ abstract class AppLocalizations {
   /// **'Email noto‘g‘ri ko‘rinishda'**
   String get authEmailInvalid;
 
-  /// No description provided for @authPasswordRequired.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parolni kiriting'**
-  String get authPasswordRequired;
-
-  /// No description provided for @authPasswordTooLong.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parol juda uzun'**
-  String get authPasswordTooLong;
-
   /// No description provided for @weatherStripHint.
   ///
   /// In uz, this message translates to:
   /// **'Shahar yoki joylashuvni o‘zgartirish'**
   String get weatherStripHint;
-
-  /// The address is shown in bold.
-  ///
-  /// In uz, this message translates to:
-  /// **'{email} manziliga kod yubordik. Kodni va yangi parolni kiriting.'**
-  String resetCodeSent(String email);
-
-  /// No description provided for @registerCodeSentTo.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kodni quyidagi manzilga yubordik:'**
-  String get registerCodeSentTo;
 
   /// No description provided for @notFoundTitle.
   ///
@@ -5553,42 +5439,6 @@ abstract class AppLocalizations {
   /// **'Juda ko‘p urinish. {wait}dan so‘ng qayta urinib ko‘ring.'**
   String tooManyTries(String wait);
 
-  /// No description provided for @passwordRules.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.'**
-  String get passwordRules;
-
-  /// No description provided for @passwordMismatch.
-  ///
-  /// In uz, this message translates to:
-  /// **'Parollar bir xil emas.'**
-  String get passwordMismatch;
-
-  /// No description provided for @passwordRuleLength.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kamida 8 ta belgi'**
-  String get passwordRuleLength;
-
-  /// No description provided for @passwordRuleMix.
-  ///
-  /// In uz, this message translates to:
-  /// **'Harf va raqam'**
-  String get passwordRuleMix;
-
-  /// No description provided for @passwordRuleMet.
-  ///
-  /// In uz, this message translates to:
-  /// **'bajarildi'**
-  String get passwordRuleMet;
-
-  /// No description provided for @passwordRuleNotMet.
-  ///
-  /// In uz, this message translates to:
-  /// **'hali bajarilmagan'**
-  String get passwordRuleNotMet;
-
   /// No description provided for @codeTitle.
   ///
   /// In uz, this message translates to:
@@ -5606,6 +5456,24 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'{phone} raqamiga 6 xonali kod yubordik.'**
   String codeSent(String phone);
+
+  /// No description provided for @emailCodeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Emaildagi kodni kiriting'**
+  String get emailCodeTitle;
+
+  /// The address is shown in bold.
+  ///
+  /// In uz, this message translates to:
+  /// **'{email} manziliga kod so‘raldi.'**
+  String emailCodeRequested(String email);
+
+  /// The address is shown in bold.
+  ///
+  /// In uz, this message translates to:
+  /// **'{email} manziliga 6 xonali kod yubordik.'**
+  String emailCodeSent(String email);
 
   /// No description provided for @codeChangeNumber.
   ///
@@ -5631,11 +5499,47 @@ abstract class AppLocalizations {
   /// **'SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.'**
   String get smsMayArrive;
 
+  /// A code was asked for by SMS or e-mail and the server's answer did not come in time.
+  ///
+  /// In uz, this message translates to:
+  /// **'Javob kelmadi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.'**
+  String get codeMayArrive;
+
   /// No description provided for @phoneSwitchedOff.
   ///
   /// In uz, this message translates to:
   /// **'Telefon raqam bilan kirish hozir ishlamayapti.'**
   String get phoneSwitchedOff;
+
+  /// No description provided for @emailSwitchedOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Email bilan kirish hozir ishlamayapti.'**
+  String get emailSwitchedOff;
+
+  /// The first screen while the app asks the server which ways to sign in it has.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulanmoqda…'**
+  String get signInConnecting;
+
+  /// No description provided for @signInNotConnected.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ulanib bo‘lmadi'**
+  String get signInNotConnected;
+
+  /// The server can send codes neither by SMS nor by e-mail.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish hozircha yopiq'**
+  String get signInClosedTitle;
+
+  /// No description provided for @signInClosedBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.'**
+  String get signInClosedBody;
 
   /// No description provided for @supportTelegram.
   ///
@@ -5685,29 +5589,11 @@ abstract class AppLocalizations {
   /// **'Kodni qayta yuborish'**
   String get codeResend;
 
-  /// No description provided for @authWrongCredentials.
-  ///
-  /// In uz, this message translates to:
-  /// **'Email yoki parol noto‘g‘ri.'**
-  String get authWrongCredentials;
-
-  /// No description provided for @authEmailTaken.
-  ///
-  /// In uz, this message translates to:
-  /// **'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.'**
-  String get authEmailTaken;
-
   /// No description provided for @codeEmailLabel.
   ///
   /// In uz, this message translates to:
   /// **'Email kod'**
   String get codeEmailLabel;
-
-  /// No description provided for @resetCodeExpired.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.'**
-  String get resetCodeExpired;
 
   /// No description provided for @signedOutMaybeDeleted.
   ///
@@ -5760,8 +5646,14 @@ abstract class AppLocalizations {
   /// No description provided for @phoneLinkOff.
   ///
   /// In uz, this message translates to:
-  /// **'Telefon raqamni bog‘lash hozir ishlamayapti.'**
+  /// **'Telefon raqamni ulash hozir ishlamayapti.'**
   String get phoneLinkOff;
+
+  /// No description provided for @emailLinkOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Emailni ulash hozir ishlamayapti.'**
+  String get emailLinkOff;
 
   /// The question bubble in the intro's stylist picture.
   ///
@@ -6128,6 +6020,162 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.'**
   String get purchasePaymentsPaused;
+
+  /// No description provided for @birthRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tug‘ilgan sanangizni kiriting.'**
+  String get birthRequired;
+
+  /// No description provided for @birthConfirmTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sana to‘g‘rimi?'**
+  String get birthConfirmTitle;
+
+  /// No description provided for @birthConfirmMessage.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tug‘ilgan sanangiz: {date}.'**
+  String birthConfirmMessage(String date);
+
+  /// No description provided for @birthConfirmYes.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ha, to‘g‘ri'**
+  String get birthConfirmYes;
+
+  /// No description provided for @consentAgeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yana bir qadam'**
+  String get consentAgeTitle;
+
+  /// No description provided for @consentAgeSubtitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Davom etish uchun tug‘ilgan sanangizni kiriting va hujjatlarni qabul qiling.'**
+  String get consentAgeSubtitle;
+
+  /// No description provided for @consentUnderAgeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly 18 yoshga to‘lganlar uchun'**
+  String get consentUnderAgeTitle;
+
+  /// No description provided for @consentUnderAgeSubtitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizdagi tug‘ilgan sanaga ko‘ra, hozir ilovadan foydalana olmaysiz. Hisobdan chiqishingiz yoki uni o‘chirishingiz mumkin.'**
+  String get consentUnderAgeSubtitle;
+
+  /// No description provided for @aiConsentProcessing.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim suratlarim, garderob va uslub ma’lumotlarim hamda stilistga yozganlarim sun’iy intellekt xizmatida qayta ishlanishiga roziman.'**
+  String get aiConsentProcessing;
+
+  /// No description provided for @aiConsentCrossBorder.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shu ma’lumotlar O‘zbekistondan tashqariga, xorijdagi serverlarga yuborilishiga roziman.'**
+  String get aiConsentCrossBorder;
+
+  /// No description provided for @aiConsentSheetTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sun’iy intellekt uchun rozilik'**
+  String get aiConsentSheetTitle;
+
+  /// No description provided for @aiConsentSheetBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim qo‘shish va stilist sun’iy intellekt yordamida ishlaydi. Buning uchun roziligingiz kerak.'**
+  String get aiConsentSheetBody;
+
+  /// No description provided for @aiConsentAgree.
+  ///
+  /// In uz, this message translates to:
+  /// **'Roziman'**
+  String get aiConsentAgree;
+
+  /// No description provided for @aiConsentNotNow.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir emas'**
+  String get aiConsentNotNow;
+
+  /// No description provided for @aiConsentTickAll.
+  ///
+  /// In uz, this message translates to:
+  /// **'Davom etish uchun belgilang.'**
+  String get aiConsentTickAll;
+
+  /// No description provided for @errorAiConsentRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Buning uchun sun’iy intellekt roziligi kerak. Uni Profil → Roziliklar bo‘limida berasiz.'**
+  String get errorAiConsentRequired;
+
+  /// No description provided for @consentsTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Roziliklar'**
+  String get consentsTitle;
+
+  /// No description provided for @consentsIntro.
+  ///
+  /// In uz, this message translates to:
+  /// **'Har birini alohida berasiz va istalgan payt qaytarib olasiz. Bittasi bo‘lmasa ham, kiyim qo‘shish va stilist ishlamaydi.'**
+  String get consentsIntro;
+
+  /// No description provided for @consentsProcessingName.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sun’iy intellektda qayta ishlash'**
+  String get consentsProcessingName;
+
+  /// No description provided for @consentsCrossBorderName.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xorijga yuborish'**
+  String get consentsCrossBorderName;
+
+  /// No description provided for @consentsGiven.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date} berilgan'**
+  String consentsGiven(String date);
+
+  /// No description provided for @consentsWithdrawn.
+  ///
+  /// In uz, this message translates to:
+  /// **'{date} qaytarib olingan'**
+  String consentsWithdrawn(String date);
+
+  /// No description provided for @consentsNotGiven.
+  ///
+  /// In uz, this message translates to:
+  /// **'Berilmagan'**
+  String get consentsNotGiven;
+
+  /// No description provided for @consentsWithdrawTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rozilikni qaytarib olasizmi?'**
+  String get consentsWithdrawTitle;
+
+  /// No description provided for @consentsWithdrawMessage.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.'**
+  String get consentsWithdrawMessage;
+
+  /// No description provided for @consentsWithdraw.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytarib olish'**
+  String get consentsWithdraw;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

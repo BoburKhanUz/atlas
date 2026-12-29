@@ -1,9 +1,12 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,7 +22,7 @@ final _sections = {
 };
 
 /// Onboarding (the owner's mockup `design/m5-onboarding.png`) with the app's
-/// real font, on a common phone and a small one, at text 1.0 and the cap of
+/// real font, on a common phone and a small one, at text 1.0 and
 /// 1.6: every step's header, title, cards and choices whole, each choice a
 /// 48 pt target inside the screen, the main button always on screen above
 /// the home indicator.
@@ -260,8 +263,20 @@ void main() {
     expect(glyphs('color.dislike'), contains(LucideGlyph.thumbsDown));
   });
 
-  testWidgets('the selfie note sits in the dislike card, after its colours', (tester) async {
+  testWidgets('no selfie is promised while the colour profile is off (as the app ships)', (tester) async {
     await pumpOnboarding(tester);
+    for (var i = 0; i < 3; i++) {
+      await tapKey(tester, 'onboarding.next');
+    }
+    expect(find.byKey(const Key('onboarding.section.color.dislike'), skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('elfi', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('the colour profile on: the selfie note sits in the dislike card, after its colours', (tester) async {
+    await pumpOnboarding(tester);
+    ProviderScope.containerOf(tester.element(find.byType(OnboardingScreen)))
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(colorProfile: true));
     for (var i = 0; i < 3; i++) {
       await tapKey(tester, 'onboarding.next');
     }

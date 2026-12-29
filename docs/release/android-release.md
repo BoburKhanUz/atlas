@@ -31,7 +31,7 @@ updates do not stop.
 | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | secret | its password (the key has the same one, as PKCS12 keystores do) |
 | `ANDROID_UPLOAD_KEY_ALIAS` | variable | `upload` (as a secret GitHub would blot the word out of every log) |
 | `ANDROID_UPLOAD_CERT_SHA256` | variable | the certificate's SHA-256 fingerprint; it is public, and the Play Console shows it under App signing |
-| `ANDROID_PRODUCTION_DOMAIN` | variable | the production server's domain, without `https://`. Set once and not typed at each run: users' passwords go to it. Never staging's (`docs/deploy/staging.md`) |
+| `ANDROID_PRODUCTION_DOMAIN` | variable | the production server's domain, without `https://`. Set once and not typed at each run: users' sign-in codes and data go to it. Never staging's (`docs/deploy/staging.md`) |
 
 All five belong to the GitHub **environment** `android-release`, never to the repository's own
 secrets: those can be read by a workflow on any branch.

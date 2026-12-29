@@ -78,7 +78,7 @@ func (s *Server) RequestPhoneLinkCode(ctx context.Context, request contract.Requ
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	sent, err := s.s.Accounts.RequestLinkCode(ctx, id.UserID, request.Body.Phone, s.client(requestFrom(ctx), nil))
+	sent, err := s.s.Accounts.RequestLinkCode(ctx, id.UserID, id.SessionID, request.Body.Phone, s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (s *Server) VerifyPhoneLink(ctx context.Context, request contract.VerifyPho
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	phone, err := s.s.Accounts.VerifyLink(ctx, id.UserID, request.Body.Phone, request.Body.Code, s.client(requestFrom(ctx), nil))
+	phone, err := s.s.Accounts.VerifyLink(ctx, id.UserID, id.SessionID, request.Body.Phone, request.Body.Code, s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}

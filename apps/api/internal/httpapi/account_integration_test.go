@@ -172,16 +172,15 @@ func TestConsentRefusals(t *testing.T) {
 
 	const outdated = "Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang."
 	const missing = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
-	const guardianRenewed = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
+	const adultRenewed = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering hamda 18 yoshga to‘lganingizni tasdiqlang."
 	for _, c := range []struct {
 		name    string
 		body    any
 		message string
 	}{
 		{"an older version", map[string]any{"acceptedLegalVersion": legal.MinConsentVersion + "x", "ageConfirmed": true}, outdated},
-		// No longer "18 or older": the consent box is asked for (B9, 2026-12-03).
-		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, guardianRenewed},
-		{"the consent box not ticked", map[string]any{"acceptedLegalVersion": legal.Version, "guardianConsent": false}, guardianRenewed},
+		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, adultRenewed},
+		{"the consent box not ticked", map[string]any{"acceptedLegalVersion": legal.Version, "guardianConsent": false}, adultRenewed},
 		{"nothing", map[string]any{}, missing},
 		{"no body", nil, missing},
 	} {
@@ -294,10 +293,10 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 		t.Fatalf("body %s", got.raw)
 	}
 	user := object(t, got.body, "user")
-	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "emailVerified", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
-	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil || user["language"] != "uz" {
+	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != "1990-05-17" || user["language"] != "uz" {
 		t.Errorf("user %v", user)
 	}
 
@@ -358,7 +357,7 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 
 func TestChangingTheProfile(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(map[string]any{"name": "Aziza"})
 	other := a.mobileRegister(map[string]any{"name": "Boshqa"})
 	id, otherID := a.userID(m.email), a.userID(other.email)
@@ -384,7 +383,7 @@ func TestChangingTheProfile(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 
 	// The answer: the user with the raw rows, and nothing else.
-	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "emailVerified", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Fatalf("body %s", got.raw)
 	}
 	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id || got.text("user", "language") != "ru" {
@@ -589,7 +588,7 @@ func TestAProfileChangeIsAllOrNothing(t *testing.T) {
 
 func TestProfileRefusals(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfile: true})
 	m := a.mobileRegister(map[string]any{"name": "Aziza"})
 	id := a.userID(m.email)
 
@@ -1617,6 +1616,9 @@ func (brokenQueue) ResetCodeMail(context.Context, string) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) SignInCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {

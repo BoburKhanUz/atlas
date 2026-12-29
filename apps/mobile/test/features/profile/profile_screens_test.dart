@@ -8,7 +8,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
-import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
@@ -27,19 +27,25 @@ import '../wardrobe/wardrobe_fixtures.dart';
 import 'profile_fixtures.dart';
 
 class ProfileApp {
-  ProfileApp(this.tester, {FakePicker? picker}) : picker = picker ?? FakePicker(result: photo('selfie.jpg'));
+  ProfileApp(this.tester, {FakePicker? picker, this.colorProfile = true})
+    : picker = picker ?? FakePicker(result: photo('selfie.jpg'));
   final WidgetTester tester;
   final FakePicker picker;
+
+  /// The colour profile's switch when the app starts (it ships off).
+  final bool colorProfile;
   final h = SessionHarness(stored: livePair(1));
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
 
   /// With [realUpdateCheck], the start check asks the backend
-  /// (GET /api/v1/app/version), whose answer sets the feature switches.
+  /// (GET /api/v1/app/version), whose answer sets the feature switches. With
+  /// [consentRequired] null the consent check asks it too (GET /api/v1/auth/me).
   Future<void> start({
     String at = AtlasRoutes.profile,
     List<Override> overrides = const [],
     bool realUpdateCheck = false,
+    bool? consentRequired = false,
   }) async {
     h.backend.handlers.putIfAbsent(
       P.profile,
@@ -59,7 +65,12 @@ class ProfileApp {
     }
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, realUpdateCheck: realUpdateCheck),
+        ...appOverrides(
+          h,
+          realUpdateCheck: realUpdateCheck,
+          consentRequired: consentRequired,
+          colorProfile: colorProfile,
+        ),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         ...overrides,
@@ -220,7 +231,7 @@ void main() {
     expect(find.byKey(const Key('selfie.done')), findsOneWidget);
     expect(find.textContaining('Ishonch: 82%'), findsOneWidget);
     expect(find.byKey(const Key('color.disclaimer')), findsOneWidget);
-    expect(app.picker.front, [true]);
+    expect(app.picker.selfies, [true]);
   });
 
   testWidgets('selfie: a picker failure shows a message, the user can try again or leave', (tester) async {
@@ -375,7 +386,7 @@ void main() {
     await app.tap(find.byKey(const Key('delete.confirm')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.text('Hisobingiz o‘chirildi.'), findsOneWidget);
     expect(app.h.backend.calls(P.account), 1);
     expect(app.h.backend.calls(P.logout), 0);

@@ -18,6 +18,9 @@ import (
 // balance is shown).
 type AdviceLocks struct {
 	ColorProfile, Balance bool
+	// ColorProfileUsed says that a saved colour profile may be read: false,
+	// as in the zero value, while the feature is off.
+	ColorProfileUsed bool
 }
 
 // Advice is a check's result against the wardrobe, with the primary image
@@ -65,7 +68,7 @@ func withAdvice(ctx context.Context, q *store.Queries, userID string, checks []*
 
 // adviceInput reads the user's analysed items, preferences, profile and
 // colour profile as the outfits read them (uploads not analysed yet are
-// not items).
+// not items). The colour profile is not read while it is off or locked.
 func adviceInput(ctx context.Context, q *store.Queries, userID string, locks AdviceLocks) (advisor.Input, error) {
 	in := advisor.Input{ColorProfileLocked: locks.ColorProfile, BalanceLocked: locks.Balance}
 	now, err := q.WardrobeNow(ctx)
@@ -117,6 +120,9 @@ func adviceInput(ctx context.Context, q *store.Queries, userID string, locks Adv
 		return advisor.Input{}, fmt.Errorf("preferences: %w", err)
 	}
 	in.Profile = &profile
+	if !locks.ColorProfileUsed || locks.ColorProfile {
+		return in, nil
+	}
 	switch cp, err := q.ColorProfileOfUser(ctx, userID); {
 	case err == nil:
 		colors := &engine.ColorProfile{

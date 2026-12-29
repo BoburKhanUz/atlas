@@ -83,6 +83,10 @@ export const AUDIT_ACTION_LABELS = {
   'ai_report.reviewed': 'Shikoyat ko‘rib chiqildi',
   'user.subscription_viewed': 'Foydalanuvchi obunasi ko‘rildi',
   'subscriptions.listed': 'Obunalar ro‘yxati ko‘rildi',
+  'telegram.connected': 'Telegram bot ulandi',
+  'telegram.disconnected': 'Telegram bot uzildi',
+  'telegram.test_link_made': 'Bot sinov chati uchun havola olindi',
+  'telegram.test_message_sent': 'Bot sinov xabari yuborildi',
   'user.premium_ended': 'Foydalanuvchi Premiumi tugatildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
@@ -99,7 +103,7 @@ export const USER_STATUS_LABELS = { active: 'Faol', blocked: 'Bloklangan' } as c
 export type UserStatus = keyof typeof USER_STATUS_LABELS
 
 /** The reasons of a block, in the dialog's order (AdminBlockRequest.reason). */
-export const BLOCK_REASON_LABELS = { spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', other: 'Boshqa' } as const
+export const BLOCK_REASON_LABELS = { spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', underage: '18 yoshga to‘lmagan', other: 'Boshqa' } as const
 export type BlockReason = keyof typeof BLOCK_REASON_LABELS
 
 /** The kind of client of a user's last session (ilova / veb). */

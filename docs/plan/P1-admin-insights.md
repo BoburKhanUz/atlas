@@ -104,8 +104,10 @@ Counts and shares only: no user, no text.
 - **Stilist suhbati.** When off, `POST /api/v1/stylist/chat` is refused with 503
   `FEATURE_DISABLED` ("Bu bo‘lim vaqtincha ishlamayapti."), before anything is claimed
   or stored. Past conversations stay readable.
-- **Rang profili.** When off, `POST /api/v1/color-profile/analyze` is refused the same
-  way. The saved profile stays readable and can still be deleted.
+- **Rang profili.** Changed 2026-12-28 (`docs/plan/CP-color-profile.md`): off unless
+  stored as on *and* allowed by the server's `LOOKLY_COLOR_PROFILE_ENABLED`; not
+  fail-open. When off, the analysis and the read are refused the same way and nothing
+  uses a saved profile; it can still be deleted.
 - **Kiyim tahlilida AI.** When off, clothing is still added and analysed without AI (the
   mock analysis, as with the server's own `AI_VISION_ENABLED` off). The monitoring
   records the reason `admin_disabled`.
@@ -114,7 +116,8 @@ Counts and shares only: no user, no text.
 - **The AI needs both switches.** The AI runs only when the server's own switch and the
   panel's switch are both on. The panel shows the server's switches, read only.
 - **What the app reads.** `GET /api/v1/app/version` gains `features: {stylist,
-  colorProfile}` (absent from older servers, which means on). The app shows a section
+  colorProfile}` (absent from older servers, which means on for the stylist and, since
+  2026-12-28, off for the colour profile). The app shows a section
   that is off in place, with the message above and its action disabled. The app's part
   is the mobile session's.
 

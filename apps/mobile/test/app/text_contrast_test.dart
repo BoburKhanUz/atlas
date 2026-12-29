@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter/rendering.dart';
@@ -32,11 +33,9 @@ import '../support/screens_app.dart';
 void main() {
   final screens = <_Screen>[
     for (final s in mainScreens) _screen(s.name, s.open, signedIn: s.signedIn),
-    _screen('register', (a) => a.go(AtlasRoutes.register), signedIn: false),
-    _screen('forgot_password', (a) => a.go(AtlasRoutes.forgotPassword), signedIn: false),
-    _screen('phone', (a) => a.go(AtlasRoutes.phoneSignIn), signedIn: false),
+    _screen('sign_in_closed', (a) => a.closeSignIn(), signedIn: false),
     _screen('phone_with_number', (a) async {
-      await a.go(AtlasRoutes.phoneSignIn);
+      await a.openSignIn(ContactChannel.phone);
       await a.tester.enterText(find.byType(EditableText).first, '901234567');
       await a.settle();
     }, signedIn: false),
@@ -60,7 +59,8 @@ void main() {
       await a.tap(find.byKey(const Key('outfits.tab.saved')));
     }, emptyOutfits: true),
     _screen('terms', (a) => a.go(AtlasRoutes.terms)),
-    _screen('password_change', (a) => a.go(AtlasRoutes.profilePassword)),
+    _screen('link_email', (a) => a.go(AtlasRoutes.profileEmail)),
+    _screen('confirm_email', (a) => a.openEmailConfirm()),
     _screen('profile_edit', (a) => a.go(AtlasRoutes.profileEdit)),
     _screen('stylist', (a) => a.go(AtlasRoutes.stylist)),
     _screen('stylist_new', (a) => a.go(AtlasRoutes.stylistNew)),
@@ -114,10 +114,9 @@ void main() {
   // of a page that fades only at its top, and pills in a row that fades only
   // at its right end.
   final probes = <(String, Opener, bool, List<String>)>[
-    ('sign_in', (a) => a.go(AtlasRoutes.login), false, ['Email', 'Parol']),
-    ('phone', (a) => a.go(AtlasRoutes.phoneSignIn), false, ['90 123 45 67']),
+    ('sign_in', (a) => a.openSignIn(ContactChannel.email), false, ['siz@example.com']),
+    ('phone', (a) => a.openSignIn(ContactChannel.phone), false, ['90 123 45 67']),
     ('stylist chat', (a) => a.go(AtlasRoutes.stylistChat('c1')), true, ['Stilistga yozing…']),
-    ('register', (a) => a.go(AtlasRoutes.register), false, ['Tug‘ilgan sanani tanlang']),
     (
       'profile',
       (a) => a.go(AtlasRoutes.profile),

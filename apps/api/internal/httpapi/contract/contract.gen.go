@@ -464,31 +464,35 @@ func (e AdminAppReleaseStatus) Valid() bool {
 
 // Defines values for AdminAuditAction.
 const (
-	Admin2faReset          AdminAuditAction = "admin.2fa_reset"
-	Admin2faSet            AdminAuditAction = "admin.2fa_set"
-	AdminAdded             AdminAuditAction = "admin.added"
-	AdminCreatedByCommand  AdminAuditAction = "admin.created_by_command"
-	AdminDisabled          AdminAuditAction = "admin.disabled"
-	AdminEnabled           AdminAuditAction = "admin.enabled"
-	AdminInviteAccepted    AdminAuditAction = "admin.invite_accepted"
-	AdminInviteResent      AdminAuditAction = "admin.invite_resent"
-	AdminPasswordChanged   AdminAuditAction = "admin.password_changed"
-	AdminResetByCommand    AdminAuditAction = "admin.reset_by_command"
-	AdminRoleChanged       AdminAuditAction = "admin.role_changed"
-	AdminSignInFailed      AdminAuditAction = "admin.sign_in_failed"
-	AdminSignedIn          AdminAuditAction = "admin.signed_in"
-	AdminSignedOut         AdminAuditAction = "admin.signed_out"
-	AiBudgetWarningSent    AdminAuditAction = "ai.budget_warning_sent"
-	AiReportOpened         AdminAuditAction = "ai_report.opened"
-	AiReportReviewed       AdminAuditAction = "ai_report.reviewed"
-	SettingChanged         AdminAuditAction = "setting.changed"
-	SubscriptionsListed    AdminAuditAction = "subscriptions.listed"
-	UserBlocked            AdminAuditAction = "user.blocked"
-	UserCardOpened         AdminAuditAction = "user.card_opened"
-	UserDeleted            AdminAuditAction = "user.deleted"
-	UserPremiumEnded       AdminAuditAction = "user.premium_ended"
-	UserSubscriptionViewed AdminAuditAction = "user.subscription_viewed"
-	UserUnblocked          AdminAuditAction = "user.unblocked"
+	Admin2faReset           AdminAuditAction = "admin.2fa_reset"
+	Admin2faSet             AdminAuditAction = "admin.2fa_set"
+	AdminAdded              AdminAuditAction = "admin.added"
+	AdminCreatedByCommand   AdminAuditAction = "admin.created_by_command"
+	AdminDisabled           AdminAuditAction = "admin.disabled"
+	AdminEnabled            AdminAuditAction = "admin.enabled"
+	AdminInviteAccepted     AdminAuditAction = "admin.invite_accepted"
+	AdminInviteResent       AdminAuditAction = "admin.invite_resent"
+	AdminPasswordChanged    AdminAuditAction = "admin.password_changed"
+	AdminResetByCommand     AdminAuditAction = "admin.reset_by_command"
+	AdminRoleChanged        AdminAuditAction = "admin.role_changed"
+	AdminSignInFailed       AdminAuditAction = "admin.sign_in_failed"
+	AdminSignedIn           AdminAuditAction = "admin.signed_in"
+	AdminSignedOut          AdminAuditAction = "admin.signed_out"
+	AiBudgetWarningSent     AdminAuditAction = "ai.budget_warning_sent"
+	AiReportOpened          AdminAuditAction = "ai_report.opened"
+	AiReportReviewed        AdminAuditAction = "ai_report.reviewed"
+	SettingChanged          AdminAuditAction = "setting.changed"
+	SubscriptionsListed     AdminAuditAction = "subscriptions.listed"
+	TelegramConnected       AdminAuditAction = "telegram.connected"
+	TelegramDisconnected    AdminAuditAction = "telegram.disconnected"
+	TelegramTestLinkMade    AdminAuditAction = "telegram.test_link_made"
+	TelegramTestMessageSent AdminAuditAction = "telegram.test_message_sent"
+	UserBlocked             AdminAuditAction = "user.blocked"
+	UserCardOpened          AdminAuditAction = "user.card_opened"
+	UserDeleted             AdminAuditAction = "user.deleted"
+	UserPremiumEnded        AdminAuditAction = "user.premium_ended"
+	UserSubscriptionViewed  AdminAuditAction = "user.subscription_viewed"
+	UserUnblocked           AdminAuditAction = "user.unblocked"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditAction enum.
@@ -531,6 +535,14 @@ func (e AdminAuditAction) Valid() bool {
 	case SettingChanged:
 		return true
 	case SubscriptionsListed:
+		return true
+	case TelegramConnected:
+		return true
+	case TelegramDisconnected:
+		return true
+	case TelegramTestLinkMade:
+		return true
+	case TelegramTestMessageSent:
 		return true
 	case UserBlocked:
 		return true
@@ -590,9 +602,10 @@ func (e AdminAuditListPageSize) Valid() bool {
 
 // Defines values for AdminAuditTargetType.
 const (
-	AdminAuditTargetTypeAdmin   AdminAuditTargetType = "admin"
-	AdminAuditTargetTypeSetting AdminAuditTargetType = "setting"
-	AdminAuditTargetTypeUser    AdminAuditTargetType = "user"
+	AdminAuditTargetTypeAdmin       AdminAuditTargetType = "admin"
+	AdminAuditTargetTypeSetting     AdminAuditTargetType = "setting"
+	AdminAuditTargetTypeTelegramBot AdminAuditTargetType = "telegram_bot"
+	AdminAuditTargetTypeUser        AdminAuditTargetType = "user"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditTargetType enum.
@@ -601,6 +614,8 @@ func (e AdminAuditTargetType) Valid() bool {
 	case AdminAuditTargetTypeAdmin:
 		return true
 	case AdminAuditTargetTypeSetting:
+		return true
+	case AdminAuditTargetTypeTelegramBot:
 		return true
 	case AdminAuditTargetTypeUser:
 		return true
@@ -615,6 +630,7 @@ const (
 	AdminBlockRequestReasonOther    AdminBlockRequestReason = "other"
 	AdminBlockRequestReasonSecurity AdminBlockRequestReason = "security"
 	AdminBlockRequestReasonSpam     AdminBlockRequestReason = "spam"
+	AdminBlockRequestReasonUnderage AdminBlockRequestReason = "underage"
 )
 
 // Valid indicates whether the value is a known member of the AdminBlockRequestReason enum.
@@ -627,6 +643,8 @@ func (e AdminBlockRequestReason) Valid() bool {
 	case AdminBlockRequestReasonSecurity:
 		return true
 	case AdminBlockRequestReasonSpam:
+		return true
+	case AdminBlockRequestReasonUnderage:
 		return true
 	default:
 		return false
@@ -1104,6 +1122,7 @@ const (
 	AdminUserBlockReasonOther    AdminUserBlockReason = "other"
 	AdminUserBlockReasonSecurity AdminUserBlockReason = "security"
 	AdminUserBlockReasonSpam     AdminUserBlockReason = "spam"
+	AdminUserBlockReasonUnderage AdminUserBlockReason = "underage"
 )
 
 // Valid indicates whether the value is a known member of the AdminUserBlockReason enum.
@@ -1116,6 +1135,8 @@ func (e AdminUserBlockReason) Valid() bool {
 	case AdminUserBlockReasonSecurity:
 		return true
 	case AdminUserBlockReasonSpam:
+		return true
+	case AdminUserBlockReasonUnderage:
 		return true
 	default:
 		return false
@@ -1542,6 +1563,24 @@ func (e ColorProfileResponse1Status) Valid() bool {
 	}
 }
 
+// Defines values for ConsentKind.
+const (
+	AiProcessing ConsentKind = "ai_processing"
+	CrossBorder  ConsentKind = "cross_border"
+)
+
+// Valid indicates whether the value is a known member of the ConsentKind enum.
+func (e ConsentKind) Valid() bool {
+	switch e {
+	case AiProcessing:
+		return true
+	case CrossBorder:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EntitlementSource.
 const (
 	EntitlementSourceAppStore   EntitlementSource = "app_store"
@@ -1569,6 +1608,7 @@ func (e EntitlementSource) Valid() bool {
 // Defines values for ErrorResponseCode.
 const (
 	ACCOUNTBLOCKED           ErrorResponseCode = "ACCOUNT_BLOCKED"
+	AICONSENTREQUIRED        ErrorResponseCode = "AI_CONSENT_REQUIRED"
 	AIQUOTAEXCEEDED          ErrorResponseCode = "AI_QUOTA_EXCEEDED"
 	AIUNAVAILABLE            ErrorResponseCode = "AI_UNAVAILABLE"
 	ANALYSISUNAVAILABLE      ErrorResponseCode = "ANALYSIS_UNAVAILABLE"
@@ -1610,6 +1650,7 @@ const (
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TELEGRAMUNAVAILABLE      ErrorResponseCode = "TELEGRAM_UNAVAILABLE"
 	TRIALALREADYUSED         ErrorResponseCode = "TRIAL_ALREADY_USED"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
 	UNSUPPORTEDIMAGEFORMAT   ErrorResponseCode = "UNSUPPORTED_IMAGE_FORMAT"
@@ -1623,6 +1664,8 @@ const (
 func (e ErrorResponseCode) Valid() bool {
 	switch e {
 	case ACCOUNTBLOCKED:
+		return true
+	case AICONSENTREQUIRED:
 		return true
 	case AIQUOTAEXCEEDED:
 		return true
@@ -1705,6 +1748,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case SMSUNAVAILABLE:
 		return true
 	case SUBSCRIPTIONACTIVE:
+		return true
+	case TELEGRAMUNAVAILABLE:
 		return true
 	case TRIALALREADYUSED:
 		return true
@@ -1809,6 +1854,27 @@ func (e LegalDocumentId) Valid() bool {
 	case Privacy:
 		return true
 	case Terms:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MeResponseAgeStatus.
+const (
+	MeResponseAgeStatusMissing  MeResponseAgeStatus = "missing"
+	MeResponseAgeStatusOk       MeResponseAgeStatus = "ok"
+	MeResponseAgeStatusUnderAge MeResponseAgeStatus = "under_age"
+)
+
+// Valid indicates whether the value is a known member of the MeResponseAgeStatus enum.
+func (e MeResponseAgeStatus) Valid() bool {
+	switch e {
+	case MeResponseAgeStatusMissing:
+		return true
+	case MeResponseAgeStatusOk:
+		return true
+	case MeResponseAgeStatusUnderAge:
 		return true
 	default:
 		return false
@@ -4068,6 +4134,21 @@ func (e GetAdminWardrobeStatisticsParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for VerifyEmailCodeParamsXAtlasClient.
+const (
+	VerifyEmailCodeParamsXAtlasClientMobile VerifyEmailCodeParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the VerifyEmailCodeParamsXAtlasClient enum.
+func (e VerifyEmailCodeParamsXAtlasClient) Valid() bool {
+	switch e {
+	case VerifyEmailCodeParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginParamsXAtlasClient.
 const (
 	LoginParamsXAtlasClientMobile LoginParamsXAtlasClient = "mobile"
@@ -4777,7 +4858,7 @@ type AdminAuditList struct {
 // AdminAuditListPageSize defines model for AdminAuditList.PageSize.
 type AdminAuditListPageSize int
 
-// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.
+// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, a setting's key, or the bot's name), so it reads after the target is gone.
 type AdminAuditTarget struct {
 	Id    nullable.Nullable[string] `json:"id"`
 	Label nullable.Nullable[string] `json:"label"`
@@ -4792,11 +4873,11 @@ type AdminBlockRequest struct {
 	// Note The admin's note; trimmed, then at most 500 characters. Empty or null for none.
 	Note nullable.Nullable[string] `json:"note,omitempty"`
 
-	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security), 18 yoshga to‘lmagan (underage: there is reason to believe that the user is under 18) or Boshqa (other).
 	Reason AdminBlockRequestReason `json:"reason"`
 }
 
-// AdminBlockRequestReason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+// AdminBlockRequestReason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security), 18 yoshga to‘lmagan (underage: there is reason to believe that the user is under 18) or Boshqa (other).
 type AdminBlockRequestReason string
 
 // AdminBlockResponse defines model for AdminBlockResponse.
@@ -5021,12 +5102,12 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
-// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except colorProfile, smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 type AdminFeatureSettings struct {
 	// BuyingAdvisor Xarid maslahati: off by default; off refuses new purchase checks (FEATURE_DISABLED) and the app hides its entry points; existing checks stay readable and deletable.
 	BuyingAdvisor bool `json:"buyingAdvisor"`
 
-	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
+	// ColorProfile Rang profili: off by default; off, no colour profile is made, read, reported or used, by the app, the outfits or the buying advisor (FEATURE_DISABLED); a saved one can still be deleted. It is on only when the server allows it too (serverColorProfile): saved as on without that, it is stored and answered as off.
 	ColorProfile bool `json:"colorProfile"`
 
 	// EmailVerification Emailni kod bilan tasdiqlash: off by default; on, registration needs the code e-mailed to the address (POST /api/v1/auth/register/code), and the app asks for it.
@@ -5037,6 +5118,9 @@ type AdminFeatureSettings struct {
 
 	// ServerAi The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
 	ServerAi AdminServerAiSwitches `json:"serverAi"`
+
+	// ServerColorProfile The server allows the colour profile (LOOKLY_COLOR_PROFILE_ENABLED); without it the colour profile stays off whatever the switch says. Read only.
+	ServerColorProfile bool `json:"serverColorProfile"`
 
 	// ServerMail The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only.
 	ServerMail bool `json:"serverMail"`
@@ -5472,7 +5556,7 @@ type AdminSettings struct {
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
 
-	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except colorProfile, smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
@@ -5673,6 +5757,75 @@ type AdminSystemStatus struct {
 
 // AdminSystemStatusAppPolicyPolicy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
 type AdminSystemStatusAppPolicyPolicy string
+
+// AdminTelegram The Telegram bot's state (docs/plan/TG-telegram-bot.md).
+type AdminTelegram struct {
+	// Available Whether a bot can be connected: the server has a public https address Telegram can call.
+	Available bool `json:"available"`
+
+	// Bot null while no bot is connected.
+	Bot nullable.Nullable[AdminTelegramBot] `json:"bot"`
+}
+
+// AdminTelegramBot The connected Telegram bot. The token is never in an answer.
+type AdminTelegramBot struct {
+	ConnectedAt time.Time `json:"connectedAt"`
+
+	// LastUpdateAt When Telegram last sent an update; null: none yet.
+	LastUpdateAt nullable.Nullable[time.Time] `json:"lastUpdateAt"`
+	Name         string                       `json:"name"`
+
+	// TestChat The name of the chat the test messages go to; null until a test link was opened in the bot.
+	TestChat nullable.Nullable[string] `json:"testChat"`
+
+	// TestLink true while a test link waits to be opened: it was made, not used, and has not expired.
+	TestLink bool `json:"testLink"`
+
+	// Username Without the @.
+	Username string `json:"username"`
+}
+
+// AdminTelegramCodeRequest A confirmation with the authenticator.
+type AdminTelegramCodeRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once.
+	Code string `json:"code"`
+}
+
+// AdminTelegramConnectRequest A bot's name and token, as BotFather gave them.
+type AdminTelegramConnectRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the bot. A code works once.
+	Code string `json:"code"`
+
+	// Token The bot's token. Stored sealed; never given back, logged or audited.
+	Token string `json:"token"`
+
+	// Username The bot's username; a leading @ is dropped.
+	Username string `json:"username"`
+}
+
+// AdminTelegramTestLink A link that makes the chat it is opened in the test chat.
+type AdminTelegramTestLink struct {
+	// Url https://t.me/<bot>?start=...; works once, for ten minutes.
+	Url string `json:"url"`
+}
+
+// AdminTelegramWebhook How Telegram sees the bot's webhook.
+type AdminTelegramWebhook struct {
+	// LastErrorAt When Telegram last failed to deliver an update; it stays after later ones arrive.
+	LastErrorAt nullable.Nullable[time.Time] `json:"lastErrorAt"`
+
+	// LastErrorMessage Telegram's own words for that failure.
+	LastErrorMessage nullable.Nullable[string] `json:"lastErrorMessage"`
+
+	// Ours false: the bot's updates go to another server (the same bot was connected there), or nowhere.
+	Ours bool `json:"ours"`
+
+	// PendingUpdates Updates waiting to be sent to the server.
+	PendingUpdates int `json:"pendingUpdates"`
+
+	// TokenValid false: the token no longer works (revoked in BotFather, or sealed with a key the server no longer has); the bot must be connected again.
+	TokenValid bool `json:"tokenValid"`
+}
 
 // AdminTierLimits defines model for AdminTierLimits.
 type AdminTierLimits struct {
@@ -5969,8 +6122,11 @@ type AppFeatures struct {
 	// BuyingAdvisor The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
 	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
 
-	// ColorProfile The colour profile takes a new analysis.
+	// ColorProfile The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 	ColorProfile bool `json:"colorProfile"`
+
+	// EmailSignIn Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
+	EmailSignIn *bool `json:"emailSignIn,omitempty"`
 
 	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 	EmailVerification *bool `json:"emailVerification,omitempty"`
@@ -6236,6 +6392,42 @@ type ColorProfileResponse1 struct {
 // ColorProfileResponse1Status defines model for ColorProfileResponse.1.Status.
 type ColorProfileResponse1Status string
 
+// Consent defines model for Consent.
+type Consent struct {
+	// Granted In force now: given, not withdrawn, and to legal texts that still count (a consent lapses with their version, as the acceptance of the texts does)
+	Granted bool `json:"granted"`
+
+	// GrantedAt When the last consent was given; null when none was ever given
+	GrantedAt nullable.Nullable[time.Time] `json:"grantedAt"`
+
+	// Kind What a consent is for (docs/plan/A1-adults-and-consents.md). ai_processing: the user's clothing photos, stylist messages and the summary that goes with them are processed by the AI service. cross_border: that data is transferred abroad. Every AI function needs both. More kinds may be added: a client leaves out one it does not know.
+	Kind ConsentKind `json:"kind"`
+
+	// Version The version of the legal texts the last consent was given to; null when none was ever given
+	Version nullable.Nullable[string] `json:"version"`
+
+	// WithdrawnAt When the last consent was withdrawn; null while it is not
+	WithdrawnAt nullable.Nullable[time.Time] `json:"withdrawnAt"`
+}
+
+// ConsentChangeRequest defines model for ConsentChangeRequest.
+type ConsentChangeRequest struct {
+	// AcceptedLegalVersion The `version` from GET /api/v1/legal the user saw. Required, and the current one, when `granted` is true; not read otherwise.
+	AcceptedLegalVersion *string `json:"acceptedLegalVersion,omitempty"`
+
+	// Granted true gives the consent, false withdraws it. Giving one already given to this version, or withdrawing one that is not given, changes nothing.
+	Granted bool `json:"granted"`
+}
+
+// ConsentKind What a consent is for (docs/plan/A1-adults-and-consents.md). ai_processing: the user's clothing photos, stylist messages and the summary that goes with them are processed by the AI service. cross_border: that data is transferred abroad. Every AI function needs both. More kinds may be added: a client leaves out one it does not know.
+type ConsentKind string
+
+// ConsentsResponse defines model for ConsentsResponse.
+type ConsentsResponse struct {
+	// Consents One entry for each kind, always in the same order: ai_processing, cross_border
+	Consents []Consent `json:"consents"`
+}
+
 // ConversationListResponse defines model for ConversationListResponse.
 type ConversationListResponse struct {
 	Conversations []struct {
@@ -6278,6 +6470,37 @@ type EmailCodeResponse struct {
 	Email              string `json:"email"`
 	ExpiresInSeconds   int    `json:"expiresInSeconds"`
 	ResendAfterSeconds int    `json:"resendAfterSeconds"`
+}
+
+// EmailLinkResponse defines model for EmailLinkResponse.
+type EmailLinkResponse struct {
+	// Email The address now linked to the account and confirmed, as the server stores it (trimmed, lower case).
+	Email string `json:"email"`
+}
+
+// EmailLinkVerifyRequest defines model for EmailLinkVerifyRequest.
+type EmailLinkVerifyRequest struct {
+	// Code The six digits from the e-mail. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code  string `json:"code"`
+	Email string `json:"email"`
+}
+
+// EmailSignInCodeRequest defines model for EmailSignInCodeRequest.
+type EmailSignInCodeRequest struct {
+	Email string `json:"email"`
+}
+
+// EmailVerifyRequest defines model for EmailVerifyRequest.
+type EmailVerifyRequest struct {
+	// Code The six digits from the e-mail. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+
+	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
+	DeviceName *string `json:"deviceName,omitempty"`
+	Email      string  `json:"email"`
+
+	// Language The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
 }
 
 // EntitlementSource What gave the Premium, as the app sees it: the free trial, a payment on the website (the app is not told how it was paid), or a store subscription.
@@ -6344,15 +6567,26 @@ type LegalConsentRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// AgeConfirmed The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
 	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
 
-	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// AiProcessingConsent Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+	AiProcessingConsent *bool `json:"aiProcessingConsent,omitempty"`
+
+	// BirthDate The birth date, YYYY-MM-DD, of an account that has none (`ageStatus` is `missing` in GET /api/v1/auth/me): required then. An account that has one keeps it: the same date is accepted (a repeated request), another is refused on field `birthDate`, and so is any request of an account whose date is of someone under 18. Judged as at registration: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate *string `json:"birthDate,omitempty"`
+
+	// CrossBorderConsent Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+	CrossBorderConsent *bool `json:"crossBorderConsent,omitempty"`
+
+	// GuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GuardianConsent *LegalConsentRequestGuardianConsent `json:"guardianConsent,omitempty"`
 }
 
-// LegalConsentRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+// LegalConsentRequestGuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type LegalConsentRequestGuardianConsent bool
 
 // LegalDocument defines model for LegalDocument.
@@ -6397,12 +6631,18 @@ type LoginRequest struct {
 
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
-	// ConsentRequired The legal texts changed: the user must accept them (POST /api/v1/legal/consent) before using the app
+	// AgeStatus What the account's birth date says (18 and older only, owner decision 2026-12-28). ok: an adult's. missing: none is stored; POST /api/v1/legal/consent takes it. under_age: of someone under 18; the account cannot be used, only signed out of or deleted. Sent by every server since 2026-12-28; absent from an older one.
+	AgeStatus *MeResponseAgeStatus `json:"ageStatus,omitempty"`
+
+	// ConsentRequired The user must pass the consent step (POST /api/v1/legal/consent) before using the app: the legal texts changed, or the account has no birth date or one of someone under 18 (`ageStatus`)
 	ConsentRequired bool `json:"consentRequired"`
 
 	// User The signed-in user (GET /api/v1/auth/me)
 	User MeUser `json:"user"`
 }
+
+// MeResponseAgeStatus What the account's birth date says (18 and older only, owner decision 2026-12-28). ok: an adult's. missing: none is stored; POST /api/v1/legal/consent takes it. under_age: of someone under 18; the account cannot be used, only signed out of or deleted. Sent by every server since 2026-12-28; absent from an older one.
+type MeResponseAgeStatus string
 
 // MeUser The signed-in user (GET /api/v1/auth/me)
 type MeUser struct {
@@ -6544,7 +6784,7 @@ type OutfitGenerateRequest struct {
 // OutfitGenerateRequestOccasion defines model for OutfitGenerateRequest.Occasion.
 type OutfitGenerateRequestOccasion string
 
-// OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored
+// OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the consents `ai_processing` and `cross_border` not both in force, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored
 type OutfitGenerateResponse struct {
 	// Message Why no outfits were generated
 	Message  *string                   `json:"message,omitempty"`
@@ -6740,7 +6980,7 @@ type OutfitSummaryItem struct {
 
 // PasswordChangeRequest defines model for PasswordChangeRequest.
 type PasswordChangeRequest struct {
-	// CurrentPassword The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, "Hozirgi parol noto‘g‘ri."; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, "Bu hisobda parol o‘rnatilmagan."
+	// CurrentPassword The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, "Hozirgi parol noto‘g‘ri."; an account without a password (made by a sign-in with an SMS or e-mail code): VALIDATION_ERROR on field `currentPassword`, "Bu hisobda parol o‘rnatilmagan."
 	CurrentPassword string `json:"currentPassword"`
 
 	// NewPassword A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `newPassword`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
@@ -6861,8 +7101,8 @@ type PremiumFeature string
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
-	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate nullable.Nullable[string] `json:"birthDate,omitempty"`
+	// BirthDate The birth date, YYYY-MM-DD. It can be changed, not cleared (null is refused): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate *string `json:"birthDate,omitempty"`
 
 	// Language The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
 	Language    *Language `json:"language,omitempty"`
@@ -6919,7 +7159,10 @@ type ProfilePatchResponse struct {
 
 		// Email null for an account made by phone sign-in (B9), which has no e-mail
 		Email nullable.Nullable[string] `json:"email"`
-		Id    string                    `json:"id"`
+
+		// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+		EmailVerified *bool  `json:"emailVerified,omitempty"`
+		Id            string `json:"id"`
 
 		// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 		Language *Language                 `json:"language,omitempty"`
@@ -6964,7 +7207,10 @@ type ProfileUser struct {
 
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
-	Id    string                    `json:"id"`
+
+	// EmailVerified Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.
+	EmailVerified *bool  `json:"emailVerified,omitempty"`
+	Id            string `json:"id"`
 
 	// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 	Language *Language                 `json:"language,omitempty"`
@@ -7068,7 +7314,7 @@ type PurchaseCheckColorFit struct {
 	// Fit How the garment's colours suit the colour profile; null without a profile or while locked.
 	Fit nullable.Nullable[PurchaseCheckColorFitFit] `json:"fit"`
 
-	// HasProfile The user has a colour profile (false: the app may offer to make one).
+	// HasProfile The user has a colour profile (false also while the colour profile is switched off; otherwise the app may offer to make one).
 	HasProfile bool                      `json:"hasProfile"`
 	Label      nullable.Nullable[string] `json:"label"`
 
@@ -7285,12 +7531,17 @@ type RegisterRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// AgeConfirmed The consent box (owner decision 2026-12-28): the user accepts the terms of use and the privacy policy and is 18 or older. When sent it must be a boolean. The request must carry `ageConfirmed: true` or, from an app released before, `guardianConsent: true`; otherwise VALIDATION_ERROR on field `ageConfirmed`.
 	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
 
-	// BirthDate Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate *string `json:"birthDate,omitempty"`
+	// AiProcessingConsent Whether the user also agrees that their data is processed by the AI service (consent `ai_processing`, docs/plan/A1-adults-and-consents.md). Optional and never a condition: false or absent gives no consent and withdraws none.
+	AiProcessingConsent *bool `json:"aiProcessingConsent,omitempty"`
+
+	// BirthDate The birth date, YYYY-MM-DD, required: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 18 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 18 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
+	BirthDate string `json:"birthDate"`
+
+	// CrossBorderConsent Whether the user also agrees that the data the AI service needs is transferred abroad (consent `cross_border`). Optional and never a condition: false or absent gives no consent and withdraws none.
+	CrossBorderConsent *bool `json:"crossBorderConsent,omitempty"`
 
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
@@ -7299,7 +7550,8 @@ type RegisterRequest struct {
 	// EmailCode The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, "Emailga yuborilgan kodni kiriting."; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
 	EmailCode *string `json:"emailCode,omitempty"`
 
-	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// GuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
 
 	// Language The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
@@ -7310,7 +7562,9 @@ type RegisterRequest struct {
 	Password string `json:"password"`
 }
 
-// RegisterRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+// RegisterRequestGuardianConsent Deprecated: the consent box of the apps released from 2026-12-03 to 2026-12-28, which also covered a guardian's agreement for someone under 18. It opens nothing for a minor any more: the birth date decides. When sent it must be true.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RegisterRequestGuardianConsent bool
 
 // RestorePurchase One purchase: productId and purchaseToken on Android, signedTransaction on iOS.
@@ -7876,6 +8130,15 @@ type GetAdminWardrobeStatisticsParams struct {
 // GetAdminWardrobeStatisticsParamsPeriod defines parameters for GetAdminWardrobeStatistics.
 type GetAdminWardrobeStatisticsParamsPeriod string
 
+// VerifyEmailCodeParams defines parameters for VerifyEmailCode.
+type VerifyEmailCodeParams struct {
+	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+	XAtlasClient *VerifyEmailCodeParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// VerifyEmailCodeParamsXAtlasClient defines parameters for VerifyEmailCode.
+type VerifyEmailCodeParamsXAtlasClient string
+
 // LoginParams defines parameters for Login.
 type LoginParams struct {
 	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
@@ -8053,6 +8316,12 @@ type PutAdminStoreSettingsJSONRequestBody = AdminStoreSettingsRequest
 // PutAdminSupportSettingsJSONRequestBody defines body for PutAdminSupportSettings for application/json ContentType.
 type PutAdminSupportSettingsJSONRequestBody = AdminSupportSettingsRequest
 
+// PutAdminTelegramJSONRequestBody defines body for PutAdminTelegram for application/json ContentType.
+type PutAdminTelegramJSONRequestBody = AdminTelegramConnectRequest
+
+// DisconnectAdminTelegramJSONRequestBody defines body for DisconnectAdminTelegram for application/json ContentType.
+type DisconnectAdminTelegramJSONRequestBody = AdminTelegramCodeRequest
+
 // BlockAdminUserJSONRequestBody defines body for BlockAdminUser for application/json ContentType.
 type BlockAdminUserJSONRequestBody = AdminBlockRequest
 
@@ -8064,6 +8333,12 @@ type EndAdminUserPremiumJSONRequestBody = AdminEndPremiumRequest
 
 // ReportAiContentJSONRequestBody defines body for ReportAiContent for application/json ContentType.
 type ReportAiContentJSONRequestBody = AiReportRequest
+
+// RequestEmailCodeJSONRequestBody defines body for RequestEmailCode for application/json ContentType.
+type RequestEmailCodeJSONRequestBody = EmailSignInCodeRequest
+
+// VerifyEmailCodeJSONRequestBody defines body for VerifyEmailCode for application/json ContentType.
+type VerifyEmailCodeJSONRequestBody = EmailVerifyRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -8110,6 +8385,9 @@ type ReportClientErrorsJSONRequestBody = ClientErrorsRequest
 // AnalyzeColorProfileMultipartRequestBody defines body for AnalyzeColorProfile for multipart/form-data ContentType.
 type AnalyzeColorProfileMultipartRequestBody AnalyzeColorProfileMultipartBody
 
+// ChangeConsentJSONRequestBody defines body for ChangeConsent for application/json ContentType.
+type ChangeConsentJSONRequestBody = ConsentChangeRequest
+
 // AcceptLegalDocumentsJSONRequestBody defines body for AcceptLegalDocuments for application/json ContentType.
 type AcceptLegalDocumentsJSONRequestBody = LegalConsentRequest
 
@@ -8127,6 +8405,12 @@ type SendOutfitFeedbackJSONRequestBody = OutfitFeedbackRequest
 
 // UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
 type UpdateProfileJSONRequestBody = ProfilePatchRequest
+
+// RequestEmailLinkCodeJSONRequestBody defines body for RequestEmailLinkCode for application/json ContentType.
+type RequestEmailLinkCodeJSONRequestBody = EmailSignInCodeRequest
+
+// VerifyEmailLinkJSONRequestBody defines body for VerifyEmailLink for application/json ContentType.
+type VerifyEmailLinkJSONRequestBody = EmailLinkVerifyRequest
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChangeRequest
@@ -8518,6 +8802,24 @@ type ServerInterface interface {
 	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
 	// (GET /api/admin/v1/subscriptions)
 	ListAdminSubscriptions(w http.ResponseWriter, r *http.Request, params ListAdminSubscriptionsParams)
+	// GetAdminTelegram The Telegram bot's state
+	// (GET /api/admin/v1/telegram)
+	GetAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// PutAdminTelegram Connect the Telegram bot
+	// (PUT /api/admin/v1/telegram)
+	PutAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// DisconnectAdminTelegram Disconnect the Telegram bot
+	// (POST /api/admin/v1/telegram/disconnect)
+	DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// MakeAdminTelegramTestLink Make a test link
+	// (POST /api/admin/v1/telegram/test-link)
+	MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request)
+	// SendAdminTelegramTestMessage Send a test message
+	// (POST /api/admin/v1/telegram/test-message)
+	SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request)
+	// GetAdminTelegramWebhook How Telegram sees the bot's webhook
+	// (GET /api/admin/v1/telegram/webhook)
+	GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -8563,6 +8865,12 @@ type ServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(w http.ResponseWriter, r *http.Request)
+	// RequestEmailCode E-mail a six-digit sign-in code to an address
+	// (POST /api/v1/auth/email/code)
+	RequestEmailCode(w http.ResponseWriter, r *http.Request)
+	// VerifyEmailCode Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
+	// (POST /api/v1/auth/email/verify)
+	VerifyEmailCode(w http.ResponseWriter, r *http.Request, params VerifyEmailCodeParams)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request, params LoginParams)
@@ -8629,10 +8937,16 @@ type ServerInterface interface {
 	// AnalyzeColorProfile Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 	// (POST /api/v1/color-profile/analyze)
 	AnalyzeColorProfile(w http.ResponseWriter, r *http.Request)
+	// ListConsents The user's consents for each purpose, and whether each is in force (served also while the consent step is due)
+	// (GET /api/v1/consents)
+	ListConsents(w http.ResponseWriter, r *http.Request)
+	// ChangeConsent Give or withdraw the consent for one purpose
+	// (PUT /api/v1/consents/{kind})
+	ChangeConsent(w http.ResponseWriter, r *http.Request, kind ConsentKind)
 	// GetLegalDocuments The current privacy policy and terms of use (versioned; registration accepts the version)
 	// (GET /api/v1/legal)
 	GetLegalDocuments(w http.ResponseWriter, r *http.Request)
-	// AcceptLegalDocuments Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
+	// AcceptLegalDocuments Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
 	// (POST /api/v1/legal/consent)
 	AcceptLegalDocuments(w http.ResponseWriter, r *http.Request)
 	// GetOpenApiDocument This OpenAPI document
@@ -8668,6 +8982,12 @@ type ServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(w http.ResponseWriter, r *http.Request)
+	// RequestEmailLinkCode E-mail a six-digit code to an address to link it to the signed-in account
+	// (POST /api/v1/profile/email/code)
+	RequestEmailLinkCode(w http.ResponseWriter, r *http.Request)
+	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+	// (POST /api/v1/profile/email/verify)
+	VerifyEmailLink(w http.ResponseWriter, r *http.Request)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -9659,6 +9979,90 @@ func (siw *ServerInterfaceWrapper) ListAdminSubscriptions(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectAdminTelegram operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectAdminTelegram(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeAdminTelegramTestLink operation middleware
+func (siw *ServerInterfaceWrapper) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeAdminTelegramTestLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendAdminTelegramTestMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendAdminTelegramTestMessage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminTelegramWebhook operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminTelegramWebhook(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -10009,6 +10413,61 @@ func (siw *ServerInterfaceWrapper) GetAppVersion(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppVersion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestEmailCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestEmailCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestEmailCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmailCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmailCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyEmailCodeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient VerifyEmailCodeParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmailCode(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10529,6 +10988,46 @@ func (siw *ServerInterfaceWrapper) AnalyzeColorProfile(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListConsents operation middleware
+func (siw *ServerInterfaceWrapper) ListConsents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConsents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeConsent operation middleware
+func (siw *ServerInterfaceWrapper) ChangeConsent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ConsentKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeConsent(w, r, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetLegalDocuments operation middleware
 func (siw *ServerInterfaceWrapper) GetLegalDocuments(w http.ResponseWriter, r *http.Request) {
 
@@ -10781,6 +11280,34 @@ func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestEmailLinkCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestEmailLinkCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestEmailLinkCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmailLink operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmailLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmailLink(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11637,6 +12164,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/outfits", wrapper.GetAdminOutfitStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/settings", wrapper.GetAdminSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/ai-budget", wrapper.PutAdminAiBudgetSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.GetAdminTelegram)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.PutAdminTelegram)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/disconnect", wrapper.DisconnectAdminTelegram)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram/webhook", wrapper.GetAdminTelegramWebhook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-link", wrapper.MakeAdminTelegramTestLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-message", wrapper.SendAdminTelegramTestMessage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/stores", wrapper.PutAdminStoreSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/support", wrapper.PutAdminSupportSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
@@ -11669,6 +12202,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/color-profile/analyze", wrapper.AnalyzeColorProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/legal", wrapper.GetLegalDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/legal/consent", wrapper.AcceptLegalDocuments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/consents", wrapper.ListConsents)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/consents/{kind}", wrapper.ChangeConsent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/openapi.json", wrapper.GetOpenApiDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/outfits", wrapper.ListOutfits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/outfits", wrapper.SaveOutfit)
@@ -11705,8 +12240,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/features", wrapper.PutAdminFeatureSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/code", wrapper.RequestPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/code", wrapper.RequestEmailCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/verify", wrapper.VerifyEmailCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/code", wrapper.RequestEmailLinkCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/verify", wrapper.VerifyEmailLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ai-reports", wrapper.ReportAiContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports", wrapper.ListAdminAiReports)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}", wrapper.GetAdminAiReport)
@@ -15546,6 +16085,646 @@ func (response ListAdminSubscriptions500JSONResponse) VisitListAdminSubscription
 	return err
 }
 
+type GetAdminTelegramRequestObject struct {
+}
+
+type GetAdminTelegramResponseObject interface {
+	VisitGetAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type GetAdminTelegram200JSONResponse AdminTelegram
+
+func (response GetAdminTelegram200JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegram401JSONResponse ErrorResponse
+
+func (response GetAdminTelegram401JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegram500JSONResponse ErrorResponse
+
+func (response GetAdminTelegram500JSONResponse) VisitGetAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramRequestObject struct {
+	Body *PutAdminTelegramJSONRequestBody
+}
+
+type PutAdminTelegramResponseObject interface {
+	VisitPutAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type PutAdminTelegram200JSONResponse AdminTelegram
+
+func (response PutAdminTelegram200JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram400JSONResponse ErrorResponse
+
+func (response PutAdminTelegram400JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram401JSONResponse ErrorResponse
+
+func (response PutAdminTelegram401JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram403JSONResponse ErrorResponse
+
+func (response PutAdminTelegram403JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram409JSONResponse ErrorResponse
+
+func (response PutAdminTelegram409JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram413JSONResponse ErrorResponse
+
+func (response PutAdminTelegram413JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminTelegram429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminTelegram429ResponseHeaders
+}
+
+func (response PutAdminTelegram429JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram500JSONResponse ErrorResponse
+
+func (response PutAdminTelegram500JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegram503JSONResponse ErrorResponse
+
+func (response PutAdminTelegram503JSONResponse) VisitPutAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegramRequestObject struct {
+	Body *DisconnectAdminTelegramJSONRequestBody
+}
+
+type DisconnectAdminTelegramResponseObject interface {
+	VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error
+}
+
+type DisconnectAdminTelegram200JSONResponse AdminTelegram
+
+func (response DisconnectAdminTelegram200JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram400JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram400JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram401JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram401JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram403JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram403JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram409JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram409JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram413JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram413JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DisconnectAdminTelegram429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DisconnectAdminTelegram429ResponseHeaders
+}
+
+func (response DisconnectAdminTelegram429JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminTelegram500JSONResponse ErrorResponse
+
+func (response DisconnectAdminTelegram500JSONResponse) VisitDisconnectAdminTelegramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLinkRequestObject struct {
+}
+
+type MakeAdminTelegramTestLinkResponseObject interface {
+	VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error
+}
+
+type MakeAdminTelegramTestLink200JSONResponse AdminTelegramTestLink
+
+func (response MakeAdminTelegramTestLink200JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink401JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink401JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink403JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink403JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink409JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink409JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type MakeAdminTelegramTestLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers MakeAdminTelegramTestLink429ResponseHeaders
+}
+
+func (response MakeAdminTelegramTestLink429JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeAdminTelegramTestLink500JSONResponse ErrorResponse
+
+func (response MakeAdminTelegramTestLink500JSONResponse) VisitMakeAdminTelegramTestLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessageRequestObject struct {
+}
+
+type SendAdminTelegramTestMessageResponseObject interface {
+	VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error
+}
+
+type SendAdminTelegramTestMessage200JSONResponse OkResponse
+
+func (response SendAdminTelegramTestMessage200JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage401JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage401JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage403JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage403JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage409JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage409JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendAdminTelegramTestMessage429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendAdminTelegramTestMessage429ResponseHeaders
+}
+
+func (response SendAdminTelegramTestMessage429JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage500JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage500JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminTelegramTestMessage503JSONResponse ErrorResponse
+
+func (response SendAdminTelegramTestMessage503JSONResponse) VisitSendAdminTelegramTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhookRequestObject struct {
+}
+
+type GetAdminTelegramWebhookResponseObject interface {
+	VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error
+}
+
+type GetAdminTelegramWebhook200JSONResponse AdminTelegramWebhook
+
+func (response GetAdminTelegramWebhook200JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook401JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook401JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook409JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook409JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetAdminTelegramWebhook429JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetAdminTelegramWebhook429ResponseHeaders
+}
+
+func (response GetAdminTelegramWebhook429JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook500JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook500JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTelegramWebhook503JSONResponse ErrorResponse
+
+func (response GetAdminTelegramWebhook503JSONResponse) VisitGetAdminTelegramWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAdminUsersRequestObject struct {
 	Params ListAdminUsersParams
 }
@@ -16925,6 +18104,321 @@ func (response GetAppVersion500JSONResponse) VisitGetAppVersionResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCodeRequestObject struct {
+	Body *RequestEmailCodeJSONRequestBody
+}
+
+type RequestEmailCodeResponseObject interface {
+	VisitRequestEmailCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestEmailCode200JSONResponse EmailCodeResponse
+
+func (response RequestEmailCode200JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode400JSONResponse ErrorResponse
+
+func (response RequestEmailCode400JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode403JSONResponse ErrorResponse
+
+func (response RequestEmailCode403JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode413JSONResponse ErrorResponse
+
+func (response RequestEmailCode413JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode426JSONResponse ErrorResponse
+
+func (response RequestEmailCode426JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailCode429ResponseHeaders
+}
+
+func (response RequestEmailCode429JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode500JSONResponse ErrorResponse
+
+func (response RequestEmailCode500JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailCode503ResponseHeaders
+}
+
+func (response RequestEmailCode503JSONResponse) VisitRequestEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCodeRequestObject struct {
+	Params VerifyEmailCodeParams
+	Body   *VerifyEmailCodeJSONRequestBody
+}
+
+type VerifyEmailCodeResponseObject interface {
+	VisitVerifyEmailCodeResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmailCode200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyEmailCode200JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyEmailCode200ResponseHeaders
+}
+
+func (response VerifyEmailCode200JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode201ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyEmailCode201JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyEmailCode201ResponseHeaders
+}
+
+func (response VerifyEmailCode201JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode400JSONResponse ErrorResponse
+
+func (response VerifyEmailCode400JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode403JSONResponse ErrorResponse
+
+func (response VerifyEmailCode403JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode413JSONResponse ErrorResponse
+
+func (response VerifyEmailCode413JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode426JSONResponse ErrorResponse
+
+func (response VerifyEmailCode426JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailCode429ResponseHeaders
+}
+
+func (response VerifyEmailCode429JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode500JSONResponse ErrorResponse
+
+func (response VerifyEmailCode500JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailCode503ResponseHeaders
+}
+
+func (response VerifyEmailCode503JSONResponse) VisitVerifyEmailCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -19785,6 +21279,276 @@ func (response AnalyzeColorProfile503JSONResponse) VisitAnalyzeColorProfileRespo
 	return err
 }
 
+type ListConsentsRequestObject struct {
+}
+
+type ListConsentsResponseObject interface {
+	VisitListConsentsResponse(w http.ResponseWriter) error
+}
+
+type ListConsents200JSONResponse ConsentsResponse
+
+func (response ListConsents200JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents401JSONResponse ErrorResponse
+
+func (response ListConsents401JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents403JSONResponse ErrorResponse
+
+func (response ListConsents403JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents426JSONResponse ErrorResponse
+
+func (response ListConsents426JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents500JSONResponse ErrorResponse
+
+func (response ListConsents500JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsents503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListConsents503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListConsents503ResponseHeaders
+}
+
+func (response ListConsents503JSONResponse) VisitListConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsentRequestObject struct {
+	Kind ConsentKind `json:"kind"`
+	Body *ChangeConsentJSONRequestBody
+}
+
+type ChangeConsentResponseObject interface {
+	VisitChangeConsentResponse(w http.ResponseWriter) error
+}
+
+type ChangeConsent200JSONResponse ConsentsResponse
+
+func (response ChangeConsent200JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent400JSONResponse ErrorResponse
+
+func (response ChangeConsent400JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent401JSONResponse ErrorResponse
+
+func (response ChangeConsent401JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent403JSONResponse ErrorResponse
+
+func (response ChangeConsent403JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent404JSONResponse ErrorResponse
+
+func (response ChangeConsent404JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent413JSONResponse ErrorResponse
+
+func (response ChangeConsent413JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent426JSONResponse ErrorResponse
+
+func (response ChangeConsent426JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangeConsent429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangeConsent429ResponseHeaders
+}
+
+func (response ChangeConsent429JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent500JSONResponse ErrorResponse
+
+func (response ChangeConsent500JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsent503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangeConsent503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangeConsent503ResponseHeaders
+}
+
+func (response ChangeConsent503JSONResponse) VisitChangeConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLegalDocumentsRequestObject struct {
 }
 
@@ -19946,6 +21710,30 @@ func (response AcceptLegalDocuments426JSONResponse) VisitAcceptLegalDocumentsRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptLegalDocuments429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AcceptLegalDocuments429JSONResponse struct {
+	Body    ErrorResponse
+	Headers AcceptLegalDocuments429ResponseHeaders
+}
+
+func (response AcceptLegalDocuments429JSONResponse) VisitAcceptLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -21334,6 +23122,328 @@ type UpdateProfile503JSONResponse struct {
 }
 
 func (response UpdateProfile503JSONResponse) VisitUpdateProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCodeRequestObject struct {
+	Body *RequestEmailLinkCodeJSONRequestBody
+}
+
+type RequestEmailLinkCodeResponseObject interface {
+	VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestEmailLinkCode200JSONResponse EmailCodeResponse
+
+func (response RequestEmailLinkCode200JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode400JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode400JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode401JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode401JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode403JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode403JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode413JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode413JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode426JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode426JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailLinkCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailLinkCode429ResponseHeaders
+}
+
+func (response RequestEmailLinkCode429JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode500JSONResponse ErrorResponse
+
+func (response RequestEmailLinkCode500JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailLinkCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestEmailLinkCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestEmailLinkCode503ResponseHeaders
+}
+
+func (response RequestEmailLinkCode503JSONResponse) VisitRequestEmailLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLinkRequestObject struct {
+	Body *VerifyEmailLinkJSONRequestBody
+}
+
+type VerifyEmailLinkResponseObject interface {
+	VisitVerifyEmailLinkResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmailLink200JSONResponse EmailLinkResponse
+
+func (response VerifyEmailLink200JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink400JSONResponse ErrorResponse
+
+func (response VerifyEmailLink400JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink401JSONResponse ErrorResponse
+
+func (response VerifyEmailLink401JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink403JSONResponse ErrorResponse
+
+func (response VerifyEmailLink403JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink409JSONResponse ErrorResponse
+
+func (response VerifyEmailLink409JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink413JSONResponse ErrorResponse
+
+func (response VerifyEmailLink413JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink426JSONResponse ErrorResponse
+
+func (response VerifyEmailLink426JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailLink429ResponseHeaders
+}
+
+func (response VerifyEmailLink429JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink500JSONResponse ErrorResponse
+
+func (response VerifyEmailLink500JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailLink503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyEmailLink503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyEmailLink503ResponseHeaders
+}
+
+func (response VerifyEmailLink503JSONResponse) VisitVerifyEmailLinkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -25790,6 +27900,24 @@ type StrictServerInterface interface {
 	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
 	// (GET /api/admin/v1/subscriptions)
 	ListAdminSubscriptions(ctx context.Context, request ListAdminSubscriptionsRequestObject) (ListAdminSubscriptionsResponseObject, error)
+	// GetAdminTelegram The Telegram bot's state
+	// (GET /api/admin/v1/telegram)
+	GetAdminTelegram(ctx context.Context, request GetAdminTelegramRequestObject) (GetAdminTelegramResponseObject, error)
+	// PutAdminTelegram Connect the Telegram bot
+	// (PUT /api/admin/v1/telegram)
+	PutAdminTelegram(ctx context.Context, request PutAdminTelegramRequestObject) (PutAdminTelegramResponseObject, error)
+	// DisconnectAdminTelegram Disconnect the Telegram bot
+	// (POST /api/admin/v1/telegram/disconnect)
+	DisconnectAdminTelegram(ctx context.Context, request DisconnectAdminTelegramRequestObject) (DisconnectAdminTelegramResponseObject, error)
+	// MakeAdminTelegramTestLink Make a test link
+	// (POST /api/admin/v1/telegram/test-link)
+	MakeAdminTelegramTestLink(ctx context.Context, request MakeAdminTelegramTestLinkRequestObject) (MakeAdminTelegramTestLinkResponseObject, error)
+	// SendAdminTelegramTestMessage Send a test message
+	// (POST /api/admin/v1/telegram/test-message)
+	SendAdminTelegramTestMessage(ctx context.Context, request SendAdminTelegramTestMessageRequestObject) (SendAdminTelegramTestMessageResponseObject, error)
+	// GetAdminTelegramWebhook How Telegram sees the bot's webhook
+	// (GET /api/admin/v1/telegram/webhook)
+	GetAdminTelegramWebhook(ctx context.Context, request GetAdminTelegramWebhookRequestObject) (GetAdminTelegramWebhookResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -25835,6 +27963,12 @@ type StrictServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
+	// RequestEmailCode E-mail a six-digit sign-in code to an address
+	// (POST /api/v1/auth/email/code)
+	RequestEmailCode(ctx context.Context, request RequestEmailCodeRequestObject) (RequestEmailCodeResponseObject, error)
+	// VerifyEmailCode Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
+	// (POST /api/v1/auth/email/verify)
+	VerifyEmailCode(ctx context.Context, request VerifyEmailCodeRequestObject) (VerifyEmailCodeResponseObject, error)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -25901,10 +28035,16 @@ type StrictServerInterface interface {
 	// AnalyzeColorProfile Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 	// (POST /api/v1/color-profile/analyze)
 	AnalyzeColorProfile(ctx context.Context, request AnalyzeColorProfileRequestObject) (AnalyzeColorProfileResponseObject, error)
+	// ListConsents The user's consents for each purpose, and whether each is in force (served also while the consent step is due)
+	// (GET /api/v1/consents)
+	ListConsents(ctx context.Context, request ListConsentsRequestObject) (ListConsentsResponseObject, error)
+	// ChangeConsent Give or withdraw the consent for one purpose
+	// (PUT /api/v1/consents/{kind})
+	ChangeConsent(ctx context.Context, request ChangeConsentRequestObject) (ChangeConsentResponseObject, error)
 	// GetLegalDocuments The current privacy policy and terms of use (versioned; registration accepts the version)
 	// (GET /api/v1/legal)
 	GetLegalDocuments(ctx context.Context, request GetLegalDocumentsRequestObject) (GetLegalDocumentsResponseObject, error)
-	// AcceptLegalDocuments Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
+	// AcceptLegalDocuments Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
 	// (POST /api/v1/legal/consent)
 	AcceptLegalDocuments(ctx context.Context, request AcceptLegalDocumentsRequestObject) (AcceptLegalDocumentsResponseObject, error)
 	// GetOpenApiDocument This OpenAPI document
@@ -25940,6 +28080,12 @@ type StrictServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(ctx context.Context, request UpdateProfileRequestObject) (UpdateProfileResponseObject, error)
+	// RequestEmailLinkCode E-mail a six-digit code to an address to link it to the signed-in account
+	// (POST /api/v1/profile/email/code)
+	RequestEmailLinkCode(ctx context.Context, request RequestEmailLinkCodeRequestObject) (RequestEmailLinkCodeResponseObject, error)
+	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+	// (POST /api/v1/profile/email/verify)
+	VerifyEmailLink(ctx context.Context, request VerifyEmailLinkRequestObject) (VerifyEmailLinkResponseObject, error)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -27165,6 +29311,164 @@ func (sh *strictHandler) ListAdminSubscriptions(w http.ResponseWriter, r *http.R
 	}
 }
 
+// GetAdminTelegram operation middleware
+func (sh *strictHandler) GetAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminTelegramRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminTelegram(ctx, request.(GetAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitGetAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminTelegram operation middleware
+func (sh *strictHandler) PutAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminTelegramRequestObject
+
+	var body PutAdminTelegramJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminTelegram(ctx, request.(PutAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitPutAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectAdminTelegram operation middleware
+func (sh *strictHandler) DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectAdminTelegramRequestObject
+
+	var body DisconnectAdminTelegramJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisconnectAdminTelegram(ctx, request.(DisconnectAdminTelegramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectAdminTelegram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectAdminTelegramResponseObject); ok {
+		if err := validResponse.VisitDisconnectAdminTelegramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MakeAdminTelegramTestLink operation middleware
+func (sh *strictHandler) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
+	var request MakeAdminTelegramTestLinkRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MakeAdminTelegramTestLink(ctx, request.(MakeAdminTelegramTestLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MakeAdminTelegramTestLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MakeAdminTelegramTestLinkResponseObject); ok {
+		if err := validResponse.VisitMakeAdminTelegramTestLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendAdminTelegramTestMessage operation middleware
+func (sh *strictHandler) SendAdminTelegramTestMessage(w http.ResponseWriter, r *http.Request) {
+	var request SendAdminTelegramTestMessageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SendAdminTelegramTestMessage(ctx, request.(SendAdminTelegramTestMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendAdminTelegramTestMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendAdminTelegramTestMessageResponseObject); ok {
+		if err := validResponse.VisitSendAdminTelegramTestMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminTelegramWebhook operation middleware
+func (sh *strictHandler) GetAdminTelegramWebhook(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminTelegramWebhookRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminTelegramWebhook(ctx, request.(GetAdminTelegramWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminTelegramWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminTelegramWebhookResponseObject); ok {
+		if err := validResponse.VisitGetAdminTelegramWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminUsers operation middleware
 func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
 	var request ListAdminUsersRequestObject
@@ -27562,6 +29866,70 @@ func (sh *strictHandler) GetAppVersion(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppVersionResponseObject); ok {
 		if err := validResponse.VisitGetAppVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestEmailCode operation middleware
+func (sh *strictHandler) RequestEmailCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestEmailCodeRequestObject
+
+	var body RequestEmailCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestEmailCode(ctx, request.(RequestEmailCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestEmailCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestEmailCodeResponseObject); ok {
+		if err := validResponse.VisitRequestEmailCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmailCode operation middleware
+func (sh *strictHandler) VerifyEmailCode(w http.ResponseWriter, r *http.Request, params VerifyEmailCodeParams) {
+	var request VerifyEmailCodeRequestObject
+
+	request.Params = params
+
+	var body VerifyEmailCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyEmailCode(ctx, request.(VerifyEmailCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmailCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailCodeResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -28226,6 +30594,63 @@ func (sh *strictHandler) AnalyzeColorProfile(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListConsents operation middleware
+func (sh *strictHandler) ListConsents(w http.ResponseWriter, r *http.Request) {
+	var request ListConsentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConsents(ctx, request.(ListConsentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConsents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConsentsResponseObject); ok {
+		if err := validResponse.VisitListConsentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeConsent operation middleware
+func (sh *strictHandler) ChangeConsent(w http.ResponseWriter, r *http.Request, kind ConsentKind) {
+	var request ChangeConsentRequestObject
+
+	request.Kind = kind
+
+	var body ChangeConsentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeConsent(ctx, request.(ChangeConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeConsentResponseObject); ok {
+		if err := validResponse.VisitChangeConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetLegalDocuments operation middleware
 func (sh *strictHandler) GetLegalDocuments(w http.ResponseWriter, r *http.Request) {
 	var request GetLegalDocumentsRequestObject
@@ -28585,6 +31010,68 @@ func (sh *strictHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateProfileResponseObject); ok {
 		if err := validResponse.VisitUpdateProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestEmailLinkCode operation middleware
+func (sh *strictHandler) RequestEmailLinkCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestEmailLinkCodeRequestObject
+
+	var body RequestEmailLinkCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestEmailLinkCode(ctx, request.(RequestEmailLinkCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestEmailLinkCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestEmailLinkCodeResponseObject); ok {
+		if err := validResponse.VisitRequestEmailLinkCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmailLink operation middleware
+func (sh *strictHandler) VerifyEmailLink(w http.ResponseWriter, r *http.Request) {
+	var request VerifyEmailLinkRequestObject
+
+	var body VerifyEmailLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyEmailLink(ctx, request.(VerifyEmailLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmailLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailLinkResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
