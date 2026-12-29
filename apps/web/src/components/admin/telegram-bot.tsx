@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Bot, ExternalLink, KeyRound, Send } from 'lucide-react'
+import { BellRing, Bot, ExternalLink, KeyRound, Send } from 'lucide-react'
 import { adminGet, adminSend, errorText } from '@/lib/admin/api'
 import { tashkentDateTime } from '@/lib/admin/format'
-import { signInLocked, signInRequest, signInTrouble, SIGN_IN_SWITCHES, type SignInSwitch } from '@/lib/admin/telegram'
+import { botTrouble, NOTICE_SWITCHES, noticeLocked, noticeOn, noticesRequest, signInLocked, signInRequest, SIGN_IN_SWITCHES, type NoticeSwitch, type SignInSwitch } from '@/lib/admin/telegram'
 import type { AdminTelegram, AdminTelegramBot, AdminTelegramTestLink, AdminTelegramWebhook } from '@/lib/admin/types'
 import { Dialog } from './dialog'
 import { Row, Switch } from './settings-fields'
@@ -15,7 +15,8 @@ import { useAdminData } from './use-admin-data'
 /**
  * Tizim sozlamalari → Telegram bot (docs/plan/TG-telegram-bot.md, ADR 0026). A Super Admin connects the bot with the
  * name and token BotFather gave, confirmed with the authenticator's code, sends a test message to their own chat,
- * replaces the token and disconnects the bot, and offers signing in to the app through it (TG2). An Admin sees the state only. The token goes to the server once and
+ * replaces the token and disconnects the bot, offers signing in to the app through it (TG2) and chooses the messages it
+ * sends to the users who linked their Telegram (TG3). An Admin sees the state only. The token goes to the server once and
  * never comes back; the page forgets it when the dialog closes.
  */
 
@@ -81,6 +82,7 @@ function Ready({ state, editable, sms, onState, onAsked }: ReadyProps) {
           )}
         </Card>
         <SignInCard state={state} sms={sms} editable={editable} onState={onState} />
+        <NoticesCard state={state} editable={editable} onState={onState} />
         {bot && editable && <TestCard key={bot.connectedAt} bot={bot} onState={onState} />}
       </div>
       {editable && (
@@ -174,7 +176,7 @@ export function SignInCard({ state, sms, editable, onState }: { state: AdminTele
   const [done, setDone] = useState(false)
   const [asking, setAsking] = useState(false)
   const { signIn } = state
-  const trouble = signInTrouble(state)
+  const trouble = botTrouble(state)
   const label = { enabled: t('bot.signInEnabled'), ios: t('bot.signInIos') }
   const hint = { enabled: t('bot.signInEnabledHint'), ios: t('bot.signInIosHint') }
   const send = async (key: SignInSwitch, on: boolean) => {
@@ -194,7 +196,7 @@ export function SignInCard({ state, sms, editable, onState }: { state: AdminTele
   return (
     <Card title={t('bot.signInTitle')} icon={KeyRound}>
       <p className="text-[15px] text-muted-foreground">{t('bot.signInIntro')}</p>
-      {trouble && <Note>{t(`bot.${trouble}`)}</Note>}
+      {trouble && <Note>{t(`bot.signIn${trouble}`)}</Note>}
       {!sms && <Note>{t('bot.signInNoSms')}</Note>}
       {editable ? (
         <div className="flex flex-col divide-y divide-border/70">
@@ -235,6 +237,66 @@ export function SignInCard({ state, sms, editable, onState }: { state: AdminTele
           </PrimaryButton>
         </div>
       </Dialog>
+    </Card>
+  )
+}
+
+/**
+ * The messages the bot sends to the users who linked their Telegram: the main switch, which also offers linking in the
+ * app, and one for each kind. Each is saved as soon as it is turned. Exported for its test.
+ */
+export function NoticesCard({ state, editable, onState }: { state: AdminTelegram; editable: boolean; onState: (next: AdminTelegram) => void }) {
+  const t = useTranslations('admin.settings')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+  const { notifications } = state
+  const trouble = botTrouble(state)
+  const send = async (key: NoticeSwitch, on: boolean) => {
+    setBusy(true)
+    setError(null)
+    setDone(false)
+    try {
+      onState(await adminSend<AdminTelegram>('PUT', '/telegram/notifications', noticesRequest(notifications, key, on)))
+      setDone(true)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title={t('bot.notices.title')} icon={BellRing}>
+      <p className="text-[15px] text-muted-foreground">{t('bot.notices.intro')}</p>
+      {trouble && <Note>{t(`bot.notices.${trouble}`)}</Note>}
+      {editable ? (
+        <div className="flex flex-col divide-y divide-border/70">
+          {NOTICE_SWITCHES.map((key) => (
+            <div key={key} className="py-2 first:pt-0">
+              <Switch
+                label={t(`bot.notices.${key}`)}
+                hint={t(`bot.notices.${key}Hint`)}
+                checked={noticeOn(notifications, key)}
+                disabled={busy || noticeLocked(state, key)}
+                onChange={(on) => void send(key, on)}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <dl>
+          {NOTICE_SWITCHES.map((key) => (
+            <Row key={key} label={t(`bot.notices.${key}`)}>
+              {noticeOn(notifications, key) ? t('on') : t('off')}
+            </Row>
+          ))}
+        </dl>
+      )}
+      <dl className="border-t border-border/70">
+        <Row label={t('bot.notices.blocked')}>{notifications.blockedAccounts}</Row>
+      </dl>
+      <FormError message={error} />
+      <FormDone message={done ? t('saved') : null} />
     </Card>
   )
 }

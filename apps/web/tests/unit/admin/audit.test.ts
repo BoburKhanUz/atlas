@@ -63,6 +63,7 @@ describe('a setting’s name in the Obyekt column', () => {
     for (const tier of ['free', 'premium'])
       for (const kind of ['stylist_chat', 'outfit_explanation', 'clothing_analysis', 'color_analysis']) expect(settingLabel(`tier.${tier}.${kind}`)).not.toBe(`tier.${tier}.${kind}`)
     for (const f of ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe', 'calendar']) expect(settingLabel(`premium.only.${f}`)).not.toBe(`premium.only.${f}`)
+    for (const key of ['features.telegramNotifications', 'telegram.notify.newSignIn', 'telegram.notify.premium', 'telegram.notify.morningOutfit', 'telegram.notify.garmentAnalysis']) expect(settingLabel(key)).not.toBe(key)
     expect(settingLabel('feature.x')).toBe('feature.x')
   })
 })

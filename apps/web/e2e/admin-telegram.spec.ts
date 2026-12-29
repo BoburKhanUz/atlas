@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { nextCode, signedInSuperAdmin, wrongCode } from './admin-helpers'
+import { registerViaApi, uniqueUser } from './helpers'
 
 // Tizim sozlamalari → Telegram bot (docs/plan/TG-telegram-bot.md, TG1), against a stand-in for Telegram
-// (telegram-fake.mjs), and signing in through it (TG2). The server has one bot, so its life is one test.
+// (telegram-fake.mjs), signing in through it (TG2) and its notifications (TG3). The server has one bot, so its life is one test.
 
 const TOKEN = '123456789:AAe2e_stand_in_token_for_the_specs_0001'
 const NEW_TOKEN = '123456789:AAe2e_stand_in_token_for_the_specs_0003'
@@ -18,7 +19,7 @@ const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).
 test.describe.configure({ mode: 'serial' })
 
 test('the bot is connected, sends a test message, and is disconnected', async ({ page }) => {
-  test.setTimeout(240_000) // each confirmation needs a new authenticator code: up to half a minute each
+  test.setTimeout(330_000) // each confirmation needs a new authenticator code: up to half a minute each; the notifications go once a minute
   const state = async () => (await (await page.request.get(`${TELEGRAM}/state`)).json()) as State
   const admin = await signedInSuperAdmin(page, 'telegram')
   await page.goto('/admin/settings#telegram-bot')
@@ -110,9 +111,9 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   const attempt = (await begun.json()) as { attemptId: string; secret: string; url: string }
   expect(attempt.url).toBe(`https://t.me/lookly_e2e_bot?start=${attempt.attemptId}`)
   const person = { id: Date.now(), is_bot: false, first_name: 'Yangi', language_code: 'uz' }
-  const told = async (n: number) => {
+  const told = async (n: number, timeout = 20_000) => {
     const toPerson = async () => (await state()).sent.filter((m) => m.chat_id === person.id)
-    await expect.poll(async () => (await toPerson()).length, { timeout: 20_000 }).toBe(n)
+    await expect.poll(async () => (await toPerson()).length, { timeout }).toBe(n)
     return (await toPerson())[n - 1]
   }
   const says = async (n: number, message: Record<string, unknown>) => {
@@ -136,6 +137,41 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.setViewportSize({ width: 1280, height: 900 })
+
+  // The notifications: the main switch, which also offers linking in the app, and a kind's own.
+  const notices = card(page, 'Telegram xabarlari')
+  for (const name of ['Xabarlar va Telegramni ulash', 'Yangi kirish']) {
+    await expect(notices.getByRole('switch', { name })).not.toBeChecked()
+    await notices.getByRole('switch', { name }).click()
+    await expect(notices.getByRole('switch', { name })).toBeChecked()
+  }
+  await expect(notices.getByRole('status')).toHaveText('Saqlandi')
+  await accessible(page)
+  const features = async () => ((await (await page.request.get('/api/v1/app/version')).json()) as { features: Record<string, boolean> }).features
+  await expect.poll(async () => (await features()).telegramNotifications, { timeout: 20_000 }).toBe(true)
+  // A user links their Telegram in the profile, signs in again, and the worker tells both.
+  const user = uniqueUser('telegram-notices')
+  await registerViaApi(page.request, user)
+  const signsIn = async () => {
+    const answer = await page.request.post('/api/v1/auth/login', { headers: mobile, data: { email: user.email, password: user.password } })
+    expect(answer.status()).toBe(200)
+    return (await answer.json()) as { accessToken: string }
+  }
+  const signedIn = { ...mobile, authorization: `Bearer ${(await signsIn()).accessToken}` }
+  const linking = await page.request.post('/api/v1/profile/telegram/link', { headers: signedIn })
+  expect(linking.status()).toBe(200)
+  const begin = ((await linking.json()) as { url: string }).url.split('start=')[1]
+  person.id += 1
+  await says(102, { text: `/start ${begin}` })
+  const linkCode = /\b(\d{6})\b/.exec((await told(1)).text)?.[1]
+  const linked = await page.request.post('/api/v1/profile/telegram/link/verify', { headers: signedIn, data: { code: linkCode } })
+  expect(linked.status()).toBe(200)
+  expect(await linked.json()).toMatchObject({ linked: true, blocked: false, offered: { newSignIn: true, morningOutfit: false } })
+  await signsIn()
+  await told(3, 80_000)
+  const texts = (await state()).sent.filter((m) => m.chat_id === person.id).map((m) => m.text).slice(1) // sent side by side, in no order
+  expect(texts.filter((text) => text.startsWith('Bu Telegram Lookly hisobiga ulandi.'))).toHaveLength(1)
+  expect(texts.filter((text) => text.startsWith('Lookly hisobingizga kirildi: '))).toHaveLength(1)
 
   // Another person's phone: the same card, a new chat, noticed by itself too.
   await page.getByRole('button', { name: 'Boshqa chatni ulash' }).click()
@@ -217,6 +253,7 @@ test('an old answer about the webhook does not undo a newer state', async ({ pag
     available: true,
     bot: { username: 'lookly_e2e_bot', name: 'Lookly', connectedAt: '2026-12-29T10:00:00.000Z', lastUpdateAt: null, testChat: 'Egasi', testLink: false },
     signIn: { enabled: true, ios: false, working: false, linkedAccounts: 0 },
+    notifications: { enabled: false, kinds: { newSignIn: false, premium: false, morningOutfit: false, garmentAnalysis: false }, blockedAccounts: 0 },
   }
   await page.route('**/api/admin/v1/telegram', (route) => route.fulfill({ json: state }))
   await page.route('**/api/admin/v1/telegram/webhook', (route) => route.fulfill({ json: { tokenValid: true, ours: true, pendingUpdates: 0, lastErrorAt: null, lastErrorMessage: null } }))

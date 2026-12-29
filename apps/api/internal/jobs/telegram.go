@@ -110,7 +110,9 @@ func (w *telegramCheckWorker) Timeout(*river.Job[TelegramCheckArgs]) time.Durati
 }
 
 // TelegramNotifier sends the bot's notifications (*notices.Service).
-type TelegramNotifier interface{ Run(ctx context.Context) error }
+type TelegramNotifier interface {
+	Run(ctx context.Context) error
+}
 
 // TelegramNoticesArgs is one run of the bot's notifications (TG3 design).
 type TelegramNoticesArgs struct{}

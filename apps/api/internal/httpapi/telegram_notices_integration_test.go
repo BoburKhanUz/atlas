@@ -437,7 +437,9 @@ func TestWhatStopsTheMessages(t *testing.T) {
 		{"linked anew", func(p person, _ int) {
 			w.exec(`UPDATE "TelegramAccount" SET "linkedAt" = atlas_now() + interval '1 second' WHERE "userId" = $1`, p.id)
 		}},
-		{"the user blocked the bot", func(_ person, tg int) { w.exec(`UPDATE "TelegramAccount" SET "blockedAt" = atlas_now() WHERE "telegramId" = $1`, tg) }},
+		{"the user blocked the bot", func(_ person, tg int) {
+			w.exec(`UPDATE "TelegramAccount" SET "blockedAt" = atlas_now() WHERE "telegramId" = $1`, tg)
+		}},
 		{"the account is blocked", func(p person, _ int) {
 			w.exec(`UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'spam' WHERE id = $1`, p.id)
 		}},
@@ -445,7 +447,9 @@ func TestWhatStopsTheMessages(t *testing.T) {
 		{"too young", func(p person, _ int) {
 			w.exec(`UPDATE "User" SET "birthDate" = (now() - interval '17 years')::date WHERE id = $1`, p.id)
 		}},
-		{"switched off by the user", func(p person, _ int) { w.exec(`UPDATE "TelegramAccount" SET "newSignIn" = false WHERE "userId" = $1`, p.id) }},
+		{"switched off by the user", func(p person, _ int) {
+			w.exec(`UPDATE "TelegramAccount" SET "newSignIn" = false WHERE "userId" = $1`, p.id)
+		}},
 		{"the account is deleted", func(p person, _ int) { w.exec(`DELETE FROM "User" WHERE id = $1`, p.id) }},
 	}
 	people := make([]person, len(stops))

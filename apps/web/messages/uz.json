@@ -775,7 +775,24 @@
         "signInNotWorking": "Hozir ilovada ko‘rinmaydi: bot bilan aloqa ishlamayapti. Aloqa har 5 daqiqada qayta tekshiriladi.",
         "signInNoSms": "SMS orqali kirish hozir ishlamaydi. Telegram orqali yangi foydalanuvchilar va Telegrami hisobiga ulanganlar kira oladi. Raqamida hisob bor, lekin Telegrami ulanmagan odam kira olmaydi: unga e-mail kerak.",
         "signInLinked": "Telegram ulangan hisoblar",
-        "signInOff": "Foydalanuvchilar Telegram orqali kira olmaydi, boshlangan kirishlar ham to‘xtaydi. SMS orqali kirish ham o‘chiq bo‘lsa, e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi."
+        "signInOff": "Foydalanuvchilar Telegram orqali kira olmaydi, boshlangan kirishlar ham to‘xtaydi. SMS orqali kirish ham o‘chiq bo‘lsa, e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi.",
+        "notices": {
+          "title": "Telegram xabarlari",
+          "intro": "Telegramini ulagan foydalanuvchilarga bot yuboradigan xabarlar. Har kim o‘ziga keraklisini ilovada tanlaydi. Bu bepul.",
+          "enabled": "Xabarlar va Telegramni ulash",
+          "enabledHint": "Boshida o‘chiq. Yoqilganda ilovaning Profil bo‘limida Telegramni ulash chiqadi. O‘chirilsa, hech narsa yuborilmaydi.",
+          "newSignIn": "Yangi kirish",
+          "newSignInHint": "Hisobga kimdir kirganida. Ulaganlarda boshidan yoqiq.",
+          "premium": "Premium va to‘lov",
+          "premiumHint": "To‘lov qabul qilinganda va Premium tugashiga 3 kun qolganda. Ulaganlarda boshidan yoqiq.",
+          "morningOutfit": "Tonggi obraz",
+          "morningOutfitHint": "Foydalanuvchi tanlagan vaqtda, garderobidagi kiyimlardan. Uni AI’siz ilovaning o‘zi tuzadi. Foydalanuvchi o‘zi yoqadi.",
+          "garmentAnalysis": "Kiyim tahlili tayyor",
+          "garmentAnalysisHint": "Garderobga yuborilgan rasmlar tahlil qilinganda. Foydalanuvchi o‘zi yoqadi.",
+          "NoBot": "Avval botni ulang: usiz xabarlarni yoqib bo‘lmaydi.",
+          "NotWorking": "Hozir xabar yuborilmaydi: bot bilan aloqa ishlamayapti. Aloqa har 5 daqiqada qayta tekshiriladi.",
+          "blocked": "Botni bloklaganlar"
+        }
       },
       "unsavedTab": "saqlanmagan o‘zgarish bor",
       "unsaved": "{count} ta o‘zgarish saqlanmagan",

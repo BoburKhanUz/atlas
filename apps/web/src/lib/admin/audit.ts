@@ -80,6 +80,11 @@ const SETTING_LABELS: Record<string, string> = {
   'features.buyingAdvisor': 'Xarid maslahati',
   'features.telegramSignIn': 'Telegram orqali kirish',
   'features.telegramSignInIos': 'Telegram orqali kirish: iPhone',
+  'features.telegramNotifications': 'Telegram xabarlari',
+  'telegram.notify.newSignIn': 'Telegram xabarlari: yangi kirish',
+  'telegram.notify.premium': 'Telegram xabarlari: Premium va to‘lov',
+  'telegram.notify.morningOutfit': 'Telegram xabarlari: tonggi obraz',
+  'telegram.notify.garmentAnalysis': 'Telegram xabarlari: kiyim tahlili',
   // Obuna va to‘lovlar (B11).
   'payments.audience': 'To‘lovlar kim uchun',
   'payments.testAccounts': 'Sinov hisoblari',
