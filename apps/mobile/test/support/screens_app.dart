@@ -384,6 +384,38 @@ class ScreensApp {
     container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
   }
 
+  /// Profile's "Telegram" (TG3) as the server has it in [account].
+  Future<void> openTelegram(Map<String, Object?> account, {bool on = true, String at = AtlasRoutes.profileTelegram}) {
+    h.backend.handlers[P.profileTelegram] = (_) => JsonReply(200, account);
+    container
+        .read(featureSwitchesProvider.notifier)
+        .apply(AppFeatures(colorProfile: true, telegramSignIn: true, telegramNotifications: on));
+    return go(at);
+  }
+
+  /// Linking one: the code step, answered with the refusal [code].
+  Future<void> openTelegramLinking([String? code]) async {
+    await openTelegram(profileTelegramJson());
+    h.backend.script(P.telegramLink, [JsonReply(200, telegramLinkStartJson())]);
+    // At large text the button is below what the list has built.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('telegram.link')),
+      200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).last,
+    );
+    await _press('telegram.link');
+    if (code == null) return;
+    h.backend.script(P.telegramLinkVerify, [JsonReply(400, errorBody(code))]);
+    await tester.enterText(find.byKey(const Key('code.field')), '482913');
+    await _press('code.submit');
+  }
+
+  /// "Telegram uzilsinmi?".
+  Future<void> openTelegramUnlink() async {
+    await openTelegram(profileTelegramJson(settings: telegramNoticesJson()));
+    await _press('telegram.unlink');
+  }
+
   /// The closed sign-in: the owner switched both ways off.
   Future<void> closeSignIn() async {
     h.backend.handlers[supportPath] = (_) =>

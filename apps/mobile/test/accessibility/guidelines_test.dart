@@ -9,6 +9,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
+import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -119,6 +120,47 @@ void main() {
     await app.settle();
     expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.emailSignInCode);
     await expectGuidelines(tester, 'code');
+    semantics.dispose();
+  });
+
+  testWidgets('the profile\'s Telegram, each of its states (TG3)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = A11yApp(tester);
+    await app.start();
+    app.container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(telegramSignIn: true, telegramNotifications: true));
+    app.h.backend
+      ..script(P.telegramLink, [JsonReply(200, telegramLinkStartJson())])
+      ..script(P.telegramLinkVerify, [JsonReply(409, errorBody('TELEGRAM_IN_USE'))])
+      ..script(P.profileTelegram, [JsonReply(200, profileTelegramJson())]);
+    await app.go(AtlasRoutes.profileTelegram);
+    await expectGuidelines(tester, 'not linked');
+    await app.tap(find.byKey(const Key('telegram.link')));
+    await expectGuidelines(tester, 'code');
+    await tester.enterText(find.byKey(const Key('code.field')), '123456');
+    await app.tap(find.byKey(const Key('code.submit')));
+    await expectGuidelines(tester, 'in use');
+    await app.go(AtlasRoutes.profile);
+    final on = telegramNoticesJson(morningOutfit: true, morningCity: 'tashkent');
+    app.h.backend.script(P.profileTelegram, [JsonReply(200, profileTelegramJson(settings: on, blocked: true))]);
+    app.container.invalidate(telegramLinkProvider);
+    await app.settle();
+    app.container.read(telegramLinkFlowProvider.notifier).discard();
+    await app.go(AtlasRoutes.profileTelegram);
+    await expectGuidelines(tester, 'linked, the bot blocked');
+    await app.reveal('telegram.morningCity');
+    await expectGuidelines(tester, 'the morning outfit');
+    // A screen reader hears the row's name with its value, and a switch with
+    // what it turns.
+    expect(
+      tester.getSemantics(find.byKey(const Key('telegram.morningTime'))),
+      isSemantics(label: 'Vaqti', value: '08:00', hint: 'Toshkent vaqti bilan.', isButton: true),
+    );
+    expect(
+      tester.getSemantics(find.byKey(const Key('telegram.notice.morningOutfit'))).label,
+      contains('Ertalabki obraz'),
+    );
     semantics.dispose();
   });
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/app_policy.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
@@ -63,6 +64,9 @@ class ProfileScreen extends ConsumerWidget {
     final auth = ref.watch(authStateProvider);
     final p = s.profile;
     final colorOn = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
+    // While the owner has it off, only who linked one before finds it.
+    final telegramOn = ref.watch(featureSwitchesProvider.select((f) => f.telegramNotifications));
+    final telegramLinked = ref.watch(telegramLinkProvider.select((t) => t.link?.linked));
     final details = [
       p?.name?.trim().isNotEmpty ?? false,
       p?.birthDate != null,
@@ -89,6 +93,8 @@ class ProfileScreen extends ConsumerWidget {
           refreshCounts(),
           // A purchase on another phone, or the owner's switch.
           ref.read(subscriptionProvider.notifier).refresh(),
+          ref.read(telegramLinkProvider.notifier).refresh(),
+          ref.read(featureSwitchesProvider.notifier).recheck(AppFeature.telegramNotifications),
         ]);
       },
       slivers: [
@@ -185,14 +191,32 @@ class ProfileScreen extends ConsumerWidget {
                   onPressed: edit,
                 ),
                 const SizedBox(height: AtlasSpacing.md),
-                // The account's phone number and e-mail address (AU).
+                // The account's phone number and e-mail address (AU), and its
+                // Telegram (TG3).
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                  child: LooklySettingsRow(
-                    key: const Key('profile.signInMethods'),
-                    glyph: LucideGlyph.lock,
-                    label: context.l10n.signInMethodsTitle,
-                    onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileSignInMethods),
+                  child: Column(
+                    children: [
+                      LooklySettingsRow(
+                        key: const Key('profile.signInMethods'),
+                        glyph: LucideGlyph.lock,
+                        label: context.l10n.signInMethodsTitle,
+                        onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileSignInMethods),
+                      ),
+                      if (telegramOn || telegramLinked == true)
+                        LooklySettingsRow(
+                          key: const Key('profile.telegram'),
+                          glyph: LucideGlyph.send,
+                          label: context.l10n.telegramTitle,
+                          divider: true,
+                          value: switch (telegramLinked) {
+                            true => context.l10n.telegramLinkedValue,
+                            false => context.l10n.signInMethodNone,
+                            null => null,
+                          },
+                          onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileTelegram),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AtlasCards.gap),

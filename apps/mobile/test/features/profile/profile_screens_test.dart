@@ -38,11 +38,13 @@ class ProfileApp {
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
 
+  /// Opens the app and goes to [at]; null stays where it opened.
+  ///
   /// With [realUpdateCheck], the start check asks the backend
   /// (GET /api/v1/app/version), whose answer sets the feature switches. With
   /// [consentRequired] null the consent check asks it too (GET /api/v1/auth/me).
   Future<void> start({
-    String at = AtlasRoutes.profile,
+    String? at = AtlasRoutes.profile,
     List<Override> overrides = const [],
     bool realUpdateCheck = false,
     bool? consentRequired = false,
@@ -80,6 +82,7 @@ class ProfileApp {
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
     await settle();
+    if (at == null) return;
     router.go(at);
     await settle();
   }

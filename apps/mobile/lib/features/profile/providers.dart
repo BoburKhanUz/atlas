@@ -3,15 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/contact_code/contact_channel.dart';
 import '../../core/contact_code/contact_code_flow.dart';
 import '../../core/network/providers.dart';
+import '../../core/session/providers.dart';
 import 'data/account_repository.dart';
 import 'data/color_profile_repository.dart';
 import 'data/contact_link_repository.dart';
+import 'data/telegram_link_attempt.dart';
+import 'data/telegram_link_repository.dart';
 import 'presentation/color_profile_controller.dart';
 import 'presentation/contact_link_flow.dart';
 import 'presentation/delete_account_controller.dart';
 import 'presentation/profile_controller.dart';
 import 'presentation/profile_edit_controller.dart';
 import 'presentation/selfie_analysis_controller.dart';
+import 'presentation/telegram_link_controller.dart';
+import 'presentation/telegram_link_flow.dart';
 
 final colorProfileRepositoryProvider = Provider<ColorProfileRepository>(
   (ref) => ColorProfileRepository(ref.watch(atlasApiClientProvider)),
@@ -51,3 +56,19 @@ final contactLinkRepositoryProvider = Provider<ContactLinkRepository>(
 final contactLinkFlowProvider = NotifierProvider.autoDispose.family<ContactLinkFlow, ContactCodeState, ContactChannel>(
   ContactLinkFlow.new,
 );
+
+final telegramLinkRepositoryProvider = Provider<TelegramLinkRepository>(
+  (ref) => TelegramLinkRepository(ref.watch(atlasApiClientProvider)),
+);
+
+final telegramLinkAttemptStoreProvider = Provider<TelegramLinkAttemptStore>(
+  (ref) => TelegramLinkAttemptStore(ref.watch(secureKeyValueStoreProvider)),
+);
+
+/// The user's linked Telegram account and what the bot sends to it (rebuilt
+/// per user).
+final telegramLinkProvider = NotifierProvider<TelegramLinkController, TelegramLinkState>(TelegramLinkController.new);
+
+/// Linking one. It lives as long as the app: the attempt goes on while its
+/// page is not on screen.
+final telegramLinkFlowProvider = NotifierProvider<TelegramLinkFlow, TelegramLinkFlowState>(TelegramLinkFlow.new);
