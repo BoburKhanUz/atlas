@@ -11,7 +11,7 @@ import (
 )
 
 const consentRecorded = `-- name: ConsentRecorded :one
-SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = $1 AND "version" = $2)
+SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = $1 AND "version" = $2 AND "endedAt" IS NULL)
 `
 
 type ConsentRecordedParams struct {
@@ -19,6 +19,7 @@ type ConsentRecordedParams struct {
 	Version string
 }
 
+// Whether an acceptance of the version counts: an ended one is given again.
 func (q *Queries) ConsentRecorded(ctx context.Context, arg ConsentRecordedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, consentRecorded, arg.UserID, arg.Version)
 	var exists bool

@@ -657,6 +657,55 @@ func FamilyOfSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (
 	return family, true, nil
 }
 
+// ErrSessionEnded: the session a signed-in request came with has ended (or
+// its account went) since the gate let the request in.
+var ErrSessionEnded = errors.New("session: the request's session has ended")
+
+// HoldSession locks the family of the session a signed-in request came with,
+// inside the caller's InTransaction, and returns it: ErrSessionEnded when it
+// is revoked or gone. The gate reads the session before the request's body,
+// so a request can finish long after its session ended; whatever changes how
+// the account is signed in to asks again here, before it locks the user's
+// row. A caller that also locks the user's other families does that first
+// (LockUserFamilies), to take them all in id order.
+func HoldSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (string, error) {
+	id, found, err := FamilyOfSession(ctx, tx, sessionID, userID)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", ErrSessionEnded
+	}
+	family, err := store.New(tx).LockSessionFamily(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && family.RevokedAt != nil) {
+		return "", ErrSessionEnded
+	} else if err != nil {
+		return "", fmt.Errorf("lock the session's family: %w", err)
+	}
+	return id, nil
+}
+
+// Held runs a change of a signed-in request in one transaction that holds the
+// request's session (HoldSession): the change happens only while the session
+// stands. UNAUTHORIZED when it has ended, SESSION_BUSY as InTransaction.
+type Held func(ctx context.Context, change func(tx pgx.Tx) error) error
+
+// Held is the Held of a session of the user's.
+func (s *Service) Held(sessionID, userID string) Held {
+	return func(ctx context.Context, change func(tx pgx.Tx) error) error {
+		err := s.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+			if _, err := HoldSession(ctx, tx, sessionID, userID); err != nil {
+				return err
+			}
+			return change(tx)
+		})
+		if errors.Is(err, ErrSessionEnded) {
+			return apierr.New(apierr.Unauthorized)
+		}
+		return err
+	}
+}
+
 // revokeFamily revokes a family whose lock the caller holds, stamps every
 // live session in it and clears its successor ciphertexts.
 func revokeFamily(ctx context.Context, q *store.Queries, familyID string, t time.Time, reason string) error {

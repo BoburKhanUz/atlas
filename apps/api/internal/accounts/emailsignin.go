@@ -10,6 +10,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/i18n"
+	"lookly/internal/legal"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
@@ -23,9 +24,14 @@ import (
 
 // The limits of the sign-in and link codes, counted together; every request
 // that passes validation counts. Wrong codes share EmailVerifyPerAddress.
+// A mailbox's day is counted for each client address, so that a stranger who
+// asks for codes to it does not lock its owner out, and in all, so that many
+// clients cannot flood it. Without a trusted proxy every client looks alike:
+// only the limit in all applies.
 var (
 	SignInCodePerMailboxResend = ratelimit.Rule{Name: "email-code:sign-in:mailbox:resend", Limit: 1, Window: EmailCodeResend}
-	SignInCodePerMailboxDay    = ratelimit.Rule{Name: "email-code:sign-in:mailbox:day", Limit: 10}
+	SignInCodePerMailboxClient = ratelimit.Rule{Name: "email-code:sign-in:mailbox-client:day", Limit: 10}
+	SignInCodePerMailboxDay    = ratelimit.Rule{Name: "email-code:sign-in:mailbox:day", Limit: 30}
 	SignInCodePerAddress       = ratelimit.Rule{Name: "email-code:sign-in:address", Limit: 20, Window: time.Hour}
 	SignInCodeShared           = ratelimit.Rule{Name: "email-code:sign-in:shared", Limit: 200, Window: time.Hour}
 )
@@ -56,16 +62,18 @@ func (s *Service) RequestEmailSignInCode(ctx context.Context, email string, lang
 		return EmailCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
 	email = normalizeEmail(email)
-	return s.askSignInCode(ctx, email, lang, c, func(q *store.Queries) (string, error) {
-		return q.AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeSignIn, Email: email, Ip: c.address()})
+	return s.askSignInCode(ctx, email, lang, c, func(tx pgx.Tx) (string, error) {
+		return store.New(tx).AskEmailCode(ctx, store.AskEmailCodeParams{ID: platform.NewID(), Purpose: emailPurposeSignIn, Email: email, Ip: c.address()})
 	})
 }
 
 // RequestEmailLinkCode queues a code for linking email to the user's
 // account, mailed in lang. The account's own address may be asked for only
 // while it is not confirmed (the code then confirms it). Whether another
-// account has the address is not said here (see VerifyEmailLink).
-func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, email string, lang i18n.Lang, c Client) (EmailCodeSent, error) {
+// account has the address is not said here (see VerifyEmailLink). sessionID
+// is the caller's session, which must still stand when the code's row is
+// made.
+func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, sessionID, email string, lang i18n.Lang, c Client) (EmailCodeSent, error) {
 	if !s.mailEnabled {
 		return EmailCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
@@ -79,20 +87,52 @@ func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, email string
 	if current.Email != nil && *current.Email == email && current.Verified {
 		return EmailCodeSent{}, apierr.Validation(MsgEmailAlreadyYours, apierr.Detail{Path: "email", Message: MsgEmailAlreadyYours})
 	}
-	return s.askSignInCode(ctx, email, lang, c, func(q *store.Queries) (string, error) {
-		return q.AskLinkEmailCode(ctx, store.AskLinkEmailCodeParams{ID: platform.NewID(), Email: email, UserID: userID, Ip: c.address()})
+	return s.askSignInCode(ctx, email, lang, c, func(tx pgx.Tx) (string, error) {
+		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+			return "", err
+		}
+		return store.New(tx).AskLinkEmailCode(ctx, store.AskLinkEmailCodeParams{ID: platform.NewID(), Email: email, UserID: userID, Ip: c.address()})
 	})
 }
 
+// holdCaller holds the session a signed-in request came with
+// (session.HoldSession); one that has ended is UNAUTHORIZED.
+func holdCaller(ctx context.Context, tx pgx.Tx, sessionID, userID string) (string, error) {
+	family, err := session.HoldSession(ctx, tx, sessionID, userID)
+	if errors.Is(err, session.ErrSessionEnded) {
+		return "", apierr.New(apierr.Unauthorized)
+	}
+	return family, err
+}
+
+// takeSignInCodeLimits counts a request for a sign-in or link code to email
+// against its limits (takeSteps) and returns the hits taken.
+func (s *Service) takeSignInCodeLimits(ctx context.Context, email string, c Client) ([]ratelimit.Hit, error) {
+	now, err := store.New(s.pool).PhoneClock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the database clock: %w", err)
+	}
+	steps := []limitStep{{SignInCodePerMailboxResend.For(email), msgResendTooSoon}}
+	if c.HasAddr {
+		// A client's address holds no "|": the two parts cannot run together.
+		steps = append(steps, limitStep{dayHit(SignInCodePerMailboxClient, now, ratelimit.AddressSubject(c.Addr)+"|"+email), msgMailboxDayUsed})
+	}
+	return s.takeSteps(ctx, append(steps,
+		limitStep{dayHit(SignInCodePerMailboxDay, now, email), msgMailboxDayUsed},
+		limitStep{perClient(c, SignInCodePerAddress, SignInCodeShared), apierr.RateLimited.Message()},
+	))
+}
+
 // askSignInCode counts a request for a sign-in or link code and, in one
-// transaction, makes its row (ask) and queues the job that mails the code.
-func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(*store.Queries) (string, error)) (EmailCodeSent, error) {
-	hits, err := s.takeEmailCodeLimits(ctx, email, c, SignInCodePerMailboxResend, SignInCodePerMailboxDay, SignInCodePerAddress, SignInCodeShared)
+// session-protocol transaction, makes its row (ask) and queues the job that
+// mails the code.
+func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(pgx.Tx) (string, error)) (EmailCodeSent, error) {
+	hits, err := s.takeSignInCodeLimits(ctx, email, c)
 	if err != nil {
 		return EmailCodeSent{}, err
 	}
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		id, err := ask(store.New(tx))
+	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+		id, err := ask(tx)
 		if err != nil {
 			return fmt.Errorf("make the code's row: %w", err)
 		}
@@ -236,7 +276,7 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 	if out.blocked || row.Verified {
 		return out, nil // confirmed while this waited for the locks: an ordinary sign-in
 	}
-	if out.families, err = secureForOwner(ctx, tx, t, row.ID); err != nil {
+	if out.families, err = secureForOwner(ctx, tx, t, row.ID, ""); err != nil {
 		return emailSignIn{}, err
 	}
 	out.secured, out.user.Phone = true, nil
@@ -244,15 +284,18 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 }
 
 // secureForOwner makes an account whose address nobody had confirmed the
-// address owner's alone, when they first prove themselves: anybody could
-// have registered it with their address and a password of their own, and
-// waited. Every session ends, the password and the number go, and so does
-// every link or code that could bring one of them back. The caller holds the
-// account's families and row, and has not made the owner's session yet. It
+// address owner's alone, when they first prove themselves, by signing in or
+// in the profile: anybody could have registered it with their address and a
+// password of their own, and waited. Every session but keep ends (the one
+// that confirms; "" for a sign-in, whose session is not made yet), the
+// password and the number go, and so does every link or code that could
+// bring one of them back. What was accepted at the consent step and the birth
+// date were somebody's who may not be the owner: they are asked for again
+// (legal.StartOver). The caller holds the account's families and row. It
 // returns how many families ended.
-func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID string) (int, error) {
+func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string) (int, error) {
 	q := store.New(tx)
-	families, err := session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonEmailConfirmed)
+	families, _, err := session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonEmailConfirmed)
 	if err != nil {
 		return 0, err
 	}
@@ -267,6 +310,9 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID string) 
 	}
 	if err := q.DeleteLinkCodesOfUser(ctx, userID); err != nil {
 		return 0, fmt.Errorf("delete the user's link codes: %w", err)
+	}
+	if err := legal.StartOver(ctx, q, userID, t); err != nil {
+		return 0, err
 	}
 	return families, nil
 }
@@ -292,8 +338,12 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // account has is refused (CONFLICT) without saying which account, and only
 // after the right code. The sessions, the number and the password stay, as
 // when a number is linked; a reset link or code sent to a replaced address
-// stops working.
-func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code string, c Client) (string, error) {
+// stops working. When the account had an address nobody had confirmed, this
+// is its first confirmation, and the account is made the caller's alone, as
+// at a sign-in (secureForOwner); the caller's session stays. sessionID is the
+// caller's session: one that ended since the gate let the request in links
+// nothing.
+func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
 	if !s.mailEnabled {
 		return "", apierr.New(apierr.FeatureDisabled)
 	}
@@ -306,15 +356,26 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code strin
 		outcome   codeOutcome
 		triesLeft int
 		taken     bool
+		secured   bool
+		families  int
 	)
 	defer func() {
 		if !outcome.wrongTry() {
 			s.giveBack(ctx, hits)
 		}
 	}()
-	// The account's row, then its link code, as VerifyLink.
-	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+	// The account's families (the caller's must still stand), its row, then
+	// its link code, as VerifyLink; all the families, because a first
+	// confirmation ends the others.
+	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		q := store.New(tx)
+		if err := session.LockUserFamilies(ctx, tx, userID); err != nil {
+			return err
+		}
+		caller, err := holdCaller(ctx, tx, sessionID, userID)
+		if err != nil {
+			return err
+		}
 		user, err := q.LockEmailUser(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
@@ -342,6 +403,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code strin
 		if err := q.SetUserEmail(ctx, store.SetUserEmailParams{Email: email, ID: userID}); err != nil {
 			return fmt.Errorf("link the address: %w", err)
 		}
+		if user.Email != nil && !user.Verified {
+			secured = true
+			families, err = secureForOwner(ctx, tx, t, userID, caller)
+			return err
+		}
 		if user.Email == nil || *user.Email == email {
 			return nil
 		}
@@ -364,5 +430,8 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, email, code strin
 		return "", outcome.emailErr(triesLeft)
 	}
 	s.log.InfoContext(ctx, "e-mail address linked", "userId", userID)
+	if secured {
+		s.log.InfoContext(ctx, "e-mail address confirmed for the first time, the account secured for its owner", "userId", userID, "families", families)
+	}
 	return email, nil
 }

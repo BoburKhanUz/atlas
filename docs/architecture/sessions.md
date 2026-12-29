@@ -84,7 +84,15 @@ the code's proof, the account and the family (`session.StartIn`). Its locks, in 
 3. for one whose address was never confirmed: its families in id order, then its row
    `FOR UPDATE`, then its own rows (reset links and codes, phone and e-mail link codes).
    Then every live family is revoked (`email_confirmed`), the password and the number are
-   cleared, the links and codes deleted, `emailVerifiedAt` set, and the new family made.
+   cleared, the links and codes deleted, `emailVerifiedAt` set, the consent step started
+   over, and the new family made.
+
+One narrow deadlock is left in case 3. A family made between the family locks and the row's
+lock (a password sign-in that was first) is revoked after the row is held, so its lock is
+taken after the row; a refresh of that very family holds it and wants the row's key
+(`FOR KEY SHARE`, for the new session). PostgreSQL detects it, one of the two is rolled back
+and answered `SESSION_BUSY`; a sign-in rolled back has not used up its code or counted a try,
+and trying again works.
 
 The account is looked up without a lock, so it is checked again once its row is held: if it
 went or has another address, the transaction is rolled back (the code's use with it) and run
@@ -92,11 +100,33 @@ again, up to three times, then `SESSION_BUSY`. The same happens when two sign-up
 the unique address. A blocked account is found under the same lock: nothing of it is changed,
 no family is made, and the code stays used up.
 
+**A signed-in request that changes how the account is signed in holds its own session.**
+The gate reads the session before it reads the request's body, so a client can keep a
+request open and finish it after the session ended. Linking a number or an address, and
+asking for a link code, therefore lock the family of the request's session first
+(`session.HoldSession`) and answer 401 when it is revoked or gone; the password change locks
+all the account's families and refuses the same way. So does the use of a link code for an
+address, because the first confirmation of an account's address ends every other session
+(`email_confirmed`), as the takeover above does.
+
+What an account is held to by its owner's word does the same (`session.Held`): the consent
+step, giving and withdrawing a consent, and every change of the profile (the birth date is one).
+Otherwise whoever had the account before its owner could finish a consent step held open since
+before the takeover, with their own birth date. These now wait for a refresh of the same
+session, and can answer `SESSION_BUSY`, which the app repeats by itself. The account deletion
+locks all the families as before and then checks the caller's; an account that is already gone
+stays `NOT_FOUND`, which the app reads as deleted.
+
+Writes of content (wardrobe, outfits, the calendar, the stylist, purchase checks, the colour
+profile, reports) do not ask again: they give no access to the account and decide nothing for
+its owner, so a request already let in may add or change an item, and a lock on the session for
+each of them would make uploads and AI calls wait for refreshes.
+
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to
 the account, the phone link code among them. Linking a phone number (B9,
-`internal/accounts/phone.go`) therefore locks the user's row before the account's
-link code, never the other way round, and `FOR UPDATE` from the start: it changes
+`internal/accounts/phone.go`) therefore locks, after its session's family, the user's row
+before the account's link code, never the other way round, and `FOR UPDATE` from the start: it changes
 the number, a unique key, whose update takes `FOR UPDATE` anyway, and a weaker
 lock strengthened at the update could deadlock with a transaction that holds a
 row referring to the user (its foreign key's `FOR KEY SHARE`) and then locks the
@@ -189,8 +219,8 @@ no key opens gets an internal error at the code step (fail closed, logged with t
 way out) and is recovered with `lookly admin reset`, which asks for a new
 authenticator.
 
-It seals the Telegram bot's token too (ADR 0026), and the token is resealed when it is next
-used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
+It seals the Telegram bot's token and its webhook's secret too (ADR 0026); both are resealed
+when the token is next used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
 key opens is not lost work: "Tokenni almashtirish" with the bot's token connects it again.
 
 ## Operations

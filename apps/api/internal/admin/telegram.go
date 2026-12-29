@@ -194,10 +194,11 @@ func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken
 	if err != nil {
 		return TelegramState{}, err
 	}
+	state, err := t.State(ctx) // before the slower part: the change is made, whatever comes of that
 	if before != nil && before.BotId != bot.ID {
 		t.silence(ctx, before)
 	}
-	return t.State(ctx)
+	return state, err
 }
 
 // Disconnect removes the bot and its token, once the Super Admin's code is
@@ -226,8 +227,9 @@ func (t *Telegram) Disconnect(ctx context.Context, who Identity, code string) (T
 	if err != nil {
 		return TelegramState{}, err
 	}
+	state, err := t.State(ctx)
 	t.silence(ctx, before)
-	return t.State(ctx)
+	return state, err
 }
 
 // TelegramWebhook is how Telegram sees the webhook. Ours is false when the
@@ -284,6 +286,11 @@ func (t *Telegram) TestLink(ctx context.Context, who Identity) (string, error) {
 		if err != nil {
 			return fmt.Errorf("read the bot: %w", err)
 		}
+		// The entry first: it holds the admin's row, which connecting takes
+		// before the bot's. The other way round the two could deadlock.
+		if err := audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramTestLink, row.BotId, row.Username, nil)); err != nil {
+			return err
+		}
 		n, err := q.StartTelegramTest(ctx, store.StartTelegramTestParams{CodeHash: hash, BotID: row.BotId})
 		if err != nil {
 			return fmt.Errorf("store the test link: %w", err)
@@ -292,7 +299,7 @@ func (t *Telegram) TestLink(ctx context.Context, who Identity) (string, error) {
 			return apierr.With(apierr.Conflict, MsgTelegramNotConnected) // disconnected or replaced just now
 		}
 		link = telegram.TestLink(row.Username, code)
-		return audit(ctx, q, t.service.now(), botEntry(who, ActionTelegramTestLink, row.BotId, row.Username, nil))
+		return nil
 	})
 	return link, err
 }
@@ -360,7 +367,7 @@ func (t *Telegram) connected(ctx context.Context) (store.TelegramBot, telegram.T
 	if err != nil {
 		return row, "", fmt.Errorf("read the bot: %w", err)
 	}
-	token, err := t.tokens.Open(ctx, q, row.Token)
+	token, err := t.tokens.Open(ctx, q, row)
 	return row, token, err
 }
 
@@ -386,13 +393,17 @@ func (t *Telegram) silence(ctx context.Context, bot *store.TelegramBot) {
 		case err != nil && !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("read the bot: %w", err)
 		}
-		token, err := t.tokens.Open(ctx, q, bot.Token)
+		token, err := t.tokens.Open(ctx, q, *bot)
 		if err != nil {
 			return err
 		}
 		info, err := t.api.Webhook(ctx, token)
-		if err != nil || info.URL != t.webhook || t.webhook == "" {
+		if err != nil {
 			return err
+		}
+		if info.URL != t.webhook || t.webhook == "" {
+			t.log.InfoContext(ctx, "telegram: the bot that was disconnected here has its webhook elsewhere, which is left as it is", "bot", bot.Username)
+			return nil
 		}
 		return t.api.DeleteWebhook(ctx, token)
 	})

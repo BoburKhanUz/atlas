@@ -17,6 +17,7 @@ import (
 
 	"lookly/internal/admin"
 	"lookly/internal/sealing"
+	"lookly/internal/store"
 	"lookly/internal/telegram"
 )
 
@@ -579,7 +580,7 @@ func TestATestMessageReachesTheChatThatOpenedTheLink(t *testing.T) {
 		t.Errorf("the audit: %v", a)
 	}
 	secret := p.fake.secret("111111111")
-	expired := "Bu havola eskirgan yoki ishlatilgan. Admin panelda yangisini oching."
+	expired := "Bu havola eskirgan yoki ishlatilgan. Admin panelda yangi havola oling."
 	reply := func(update, chat int, text string) string {
 		t.Helper()
 		got := p.update(secret, privateMessage(update, chat, text, "uz"))
@@ -755,14 +756,18 @@ func TestTheTokenSurvivesAKeyRotation(t *testing.T) {
 	next := bytes.Repeat([]byte{9}, 32)
 	p := newTelegramPanel(t, apiOptions{telegramKeys: &sealing.Keys{Active: next, DecryptOnly: [][]byte{harnessSessionKey}}})
 	p.connected()
-	old := telegram.NewTokens(sealing.Keys{Active: harnessSessionKey}).Seal(botToken)
-	p.exec(`UPDATE "TelegramBot" SET token = $1`, old)
+	retired := telegram.NewTokens(sealing.Keys{Active: harnessSessionKey})
+	old, secret := retired.Seal(botToken), p.fake.secret("111111111")
+	p.exec(`UPDATE "TelegramBot" SET token = $1, "webhookSecret" = $2`, old, retired.SealSecret(secret))
 	if got := p.bot(http.MethodGet, "/webhook", nil); got.body["tokenValid"] != true {
 		t.Fatalf("under the retired key: %s", got.raw)
 	}
 	stored := query[string](p.api, `SELECT token FROM "TelegramBot"`)
 	if stored == old || strings.Split(stored, ".")[1] == strings.Split(old, ".")[1] {
 		t.Error("the token was not sealed again with the active key")
+	}
+	if s, ok := telegram.NewTokens(sealing.Keys{Active: next}).OpenSecret(query[string](p.api, `SELECT "webhookSecret" FROM "TelegramBot"`)); !ok || s != secret {
+		t.Error("the webhook's secret was not sealed again with the active key")
 	}
 
 	lost := telegram.NewTokens(sealing.Keys{Active: bytes.Repeat([]byte{5}, 32)}).Seal(botToken)
@@ -777,6 +782,58 @@ func TestTheTokenSurvivesAKeyRotation(t *testing.T) {
 
 // Two Super Admins connect at once: one after the other, and the webhook's
 // secret Telegram holds is the one the server knows.
+// The same bot is connected again before the first disconnecting got to its
+// webhook: the webhook that is there now is the new connection's.
+func TestABotConnectedAgainMeanwhileIsNotSilenced(t *testing.T) {
+	t.Parallel()
+	p := newTelegramPanel(t, apiOptions{})
+	p.connected()
+	p.newAdmin("second@lookly.uz", adminPassword)
+	other, key := p.adminFirstSignIn("second@lookly.uz", adminPassword)
+	first := p.code()
+	second := authenticatorCode(t, key, p.adminNow())
+	ctx := t.Context()
+	hold, err := p.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Rollback(ctx)
+	if err := store.New(hold).LockTelegramChange(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waiting := func(n int) {
+		t.Helper()
+		for range 500 {
+			if query[int](p.api, `SELECT count(*)::int FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`) == n {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("%d changes never waited", n)
+	}
+	// The lock is given in the order it was asked for.
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if got := p.bot(http.MethodPost, "/disconnect", map[string]any{"code": first}); got.status != http.StatusOK {
+			t.Errorf("disconnect: %d %s", got.status, got.raw)
+		}
+	})
+	waiting(1)
+	wg.Go(func() {
+		if got := p.botAs(other, http.MethodPut, "", map[string]any{"username": "Lookly_Test_bot", "token": botToken, "code": second}); got.status != http.StatusOK {
+			t.Errorf("connect: %d %s", got.status, got.raw)
+		}
+	})
+	waiting(2)
+	if err := hold.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	if p.rows() != 1 || p.fake.secret("111111111") == "" {
+		t.Errorf("%d rows, the webhooks: %v", p.rows(), p.fake.webhooks)
+	}
+}
+
 func TestTwoChangesOfTheBotAtOnceAreOneAfterTheOther(t *testing.T) {
 	t.Parallel()
 	p := newTelegramPanel(t, apiOptions{})

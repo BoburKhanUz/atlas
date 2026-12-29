@@ -5,7 +5,8 @@
 -- name: ProfileUserByID :one
 -- The account as the profile shows it, with the birth date (which no other
 -- query reads: it is never logged and never given to an AI provider).
-SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1;
+SELECT "id", "email", "phone", "name", "createdAt", "birthDate",
+       ("emailVerifiedAt" IS NOT NULL)::boolean AS "emailVerified" FROM "User" WHERE "id" = $1;
 
 -- name: UserProfileByUser :one
 SELECT * FROM "UserProfile" WHERE "userId" = $1;

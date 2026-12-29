@@ -27,16 +27,18 @@ func (q *Queries) FillUserBirthDate(ctx context.Context, arg FillUserBirthDatePa
 
 const profileUserByID = `-- name: ProfileUserByID :one
 
-SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
+SELECT "id", "email", "phone", "name", "createdAt", "birthDate",
+       ("emailVerifiedAt" IS NOT NULL)::boolean AS "emailVerified" FROM "User" WHERE "id" = $1
 `
 
 type ProfileUserByIDRow struct {
-	ID        string
-	Email     *string
-	Phone     *string
-	Name      *string
-	CreatedAt time.Time
-	BirthDate *time.Time
+	ID            string
+	Email         *string
+	Phone         *string
+	Name          *string
+	CreatedAt     time.Time
+	BirthDate     *time.Time
+	EmailVerified bool
 }
 
 // Profile (internal/profile): the user's profile and style preferences.
@@ -54,6 +56,7 @@ func (q *Queries) ProfileUserByID(ctx context.Context, id string) (ProfileUserBy
 		&i.Name,
 		&i.CreatedAt,
 		&i.BirthDate,
+		&i.EmailVerified,
 	)
 	return i, err
 }

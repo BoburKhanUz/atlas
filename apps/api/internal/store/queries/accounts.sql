@@ -50,7 +50,8 @@ UPDATE "User" SET "passwordHash" = sqlc.arg(new_hash)::text, "updatedAt" = atlas
  WHERE "id" = sqlc.arg(id) AND "passwordHash" = sqlc.arg(old_hash)::text;
 
 -- name: ConsentRecorded :one
-SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id) AND "version" = sqlc.arg(version));
+-- Whether an acceptance of the version counts: an ended one is given again.
+SELECT EXISTS (SELECT 1 FROM "LegalConsent" WHERE "userId" = sqlc.arg(user_id) AND "version" = sqlc.arg(version) AND "endedAt" IS NULL);
 
 -- name: LockUser :one
 -- The user's row, locked until the transaction ends: what changes an

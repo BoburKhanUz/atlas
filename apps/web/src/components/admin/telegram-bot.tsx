@@ -114,13 +114,13 @@ function BotFacts({ bot }: { bot: AdminTelegramBot }) {
         <Row label={t('connectedAt')}>{tashkentDateTime(bot.connectedAt)}</Row>
         <Row label={t('lastUpdate')}>{bot.lastUpdateAt ? tashkentDateTime(bot.lastUpdateAt) : quiet(t('noUpdate'))}</Row>
       </dl>
-      <Delivery />
+      <Delivery lastUpdateAt={bot.lastUpdateAt} />
     </div>
   )
 }
 
 /** How Telegram sees the bot: asked from Telegram, so it comes after the rest of the card. */
-function Delivery() {
+function Delivery({ lastUpdateAt }: { lastUpdateAt: string | null }) {
   const t = useTranslations('admin.settings.bot')
   const { result, retry } = useAdminData<AdminTelegramWebhook>('/telegram/webhook')
   if (result.state === 'loading')
@@ -133,8 +133,9 @@ function Delivery() {
     )
   if (result.state === 'error') return <LoadError className="mt-3" message={result.message} onRetry={retry} />
   const w = result.data
-  // An error with nothing waiting is an old one: Telegram keeps the last.
-  const trouble = !w.tokenValid ? t('tokenInvalid') : !w.ours ? t('elsewhere') : w.pendingUpdates > 0 && w.lastErrorMessage ? t('notDelivered') : null
+  // Telegram keeps the last error: with nothing waiting, or an update that came since, it is an old one.
+  const failing = w.pendingUpdates > 0 && w.lastErrorAt !== null && (lastUpdateAt === null || Date.parse(lastUpdateAt) < Date.parse(w.lastErrorAt))
+  const trouble = !w.tokenValid ? t('tokenInvalid') : !w.ours ? t('elsewhere') : failing ? t('notDelivered') : null
   return (
     <dl className="border-t border-border/70">
       <Row label={t('delivery')}>{trouble ? <span className="text-destructive">{trouble}</span> : <span className="text-success">{t('deliveryOk')}</span>}</Row>
@@ -161,7 +162,6 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
     if (!link) return
     let alive = true
     const ask = async () => {
-      if (document.visibilityState === 'hidden') return // asked again once the page is looked at
       try {
         const next = await adminGet<AdminTelegram>('/telegram')
         if (!alive || next.bot?.testLink) return
@@ -171,8 +171,10 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
         // the next turn asks again
       }
     }
-    const every = setInterval(() => void ask(), LINK_POLL_MS)
-    const end = setTimeout(() => setLink(null), LINK_LIFE_MS)
+    const every = setInterval(() => {
+      if (document.visibilityState === 'visible') void ask()
+    }, LINK_POLL_MS)
+    const end = setTimeout(() => void ask().then(() => alive && setLink(null)), LINK_LIFE_MS)
     return () => {
       alive = false
       clearInterval(every)

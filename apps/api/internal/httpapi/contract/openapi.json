@@ -5385,6 +5385,10 @@
                 ],
                 "description": "null for an account made by phone sign-in (B9), which has no e-mail"
               },
+              "emailVerified": {
+                "description": "Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.",
+                "type": "boolean"
+              },
               "id": {
                 "type": "string"
               },
@@ -5570,6 +5574,10 @@
               }
             ],
             "description": "null for an account made by phone sign-in (B9), which has no e-mail"
+          },
+          "emailVerified": {
+            "description": "Whether the account's address is confirmed (AU): true once a code e-mailed to it was used to sign in, to link it or to register; false for an address never confirmed, which its owner can confirm with POST /api/v1/profile/email/code and /verify, and for an account without one. This server always sends it; an older server does not, so a client reads its absence as unknown.",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -14544,7 +14552,7 @@
     },
     "/api/admin/v1/telegram/disconnect": {
       "post": {
-        "description": "Removes the bot, its token and its webhook. 409 when none is connected. A Super Admin's, with the authenticator's code. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
+        "description": "Removes the bot and its token, and its webhook unless the bot was connected to another server since. 409 when none is connected. A Super Admin's, with the authenticator's code. Everything that changes the bot or sends through it is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the token.",
         "operationId": "disconnectAdminTelegram",
         "requestBody": {
           "content": {
@@ -17169,7 +17177,7 @@
       "post": {
         "operationId": "resetPasswordWithCode",
         "summary": "Set a new password with the e-mailed code. Every session of the account is signed out.",
-        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across this and registration (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
+        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
         "tags": [
           "auth"
         ],
@@ -17579,7 +17587,7 @@
                 }
               }
             },
-            "description": "Error. code: RATE_LIMITED (too many registrations, or too many wrong e-mail codes from the client address: 30 an hour across registration and the reset by code)",
+            "description": "Error. code: RATE_LIMITED (too many registrations, or too many wrong e-mail codes from the client address: 30 an hour across every operation that takes an e-mailed code)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -18944,7 +18952,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -18954,6 +18962,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -19232,7 +19241,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -19242,6 +19251,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -20810,7 +20820,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -20820,6 +20830,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -24362,7 +24373,7 @@
       "post": {
         "operationId": "requestEmailCode",
         "summary": "E-mail a six-digit sign-in code to an address",
-        "description": "The same answer, after the same work, whether or not the address has an account: the code signs in either way (verifyEmailCode). At most one code per address per 60 seconds and 10 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).",
+        "description": "The same answer, after the same work, whether or not the address has an account: the code signs in either way (verifyEmailCode). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).",
         "tags": [
           "auth"
         ],
@@ -24483,9 +24494,10 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -24504,7 +24516,7 @@
       "post": {
         "operationId": "verifyEmailCode",
         "summary": "Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one",
-        "description": "A right code signs the address's account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address's owner: every session of it ends, and its password, phone number and reset links are removed. A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "description": "A right code signs the address's account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address's owner: every session of it ends, its password, phone number, reset links and codes and unused link codes are removed, and its acceptance of the legal texts, its AI consents and its birth date are asked for again (CONSENT_REQUIRED until POST /api/v1/legal/consent). A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
         "tags": [
           "auth"
         ],
@@ -24833,10 +24845,11 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
               "SMS_UNAVAILABLE",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -25035,7 +25048,7 @@
       "post": {
         "operationId": "requestEmailLinkCode",
         "summary": "E-mail a six-digit code to an address to link it to the signed-in account",
-        "description": "The account's own address is refused once it is confirmed (VALIDATION_ERROR on `email`); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).",
+        "description": "The account's own address is refused once it is confirmed (VALIDATION_ERROR on `email`); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).",
         "tags": [
           "profile"
         ],
@@ -25178,9 +25191,10 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -25199,7 +25213,7 @@
       "post": {
         "operationId": "verifyEmailLink",
         "summary": "Link the address to the signed-in account with the e-mailed code (replaces an address linked before)",
-        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working.",
+        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again), reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way.",
         "tags": [
           "profile"
         ],

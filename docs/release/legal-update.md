@@ -10,6 +10,18 @@ only, as they sent them. A developer copies them into the files below, changes n
 them, and asks the lawyer about anything unclear (a missing section, a placeholder left
 in, a heading that does not fit) instead of filling it in.
 
+## What the lawyer must bring up to date
+
+The drafts were written before signing in by a code (`docs/plan/AU-one-sign-in.md`). Tell the
+lawyer the facts below and ask for the new wording; do not write it yourself.
+
+- **Passwords.** What the privacy policy says about passwords: the new app has none, people
+  sign in with a code sent to their number or address. Accounts made earlier may still have
+  one, kept as a hash; it is removed when the account's address is confirmed for the first time.
+- **The mail service.** What the policy says it gets: the e-mail address together with a
+  one-time code (to sign in, link the address, register or reset a password), not only a reset
+  link.
+
 ## Where the texts live
 
 | File | What |

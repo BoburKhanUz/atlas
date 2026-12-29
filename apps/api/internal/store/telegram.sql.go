@@ -103,18 +103,20 @@ func (q *Queries) RecordTelegramUpdate(ctx context.Context, arg RecordTelegramUp
 	return result.RowsAffected(), nil
 }
 
-const resealTelegramToken = `-- name: ResealTelegramToken :exec
-UPDATE "TelegramBot" SET token = $1 WHERE id = 1 AND token = $2
+const resealTelegramBot = `-- name: ResealTelegramBot :exec
+UPDATE "TelegramBot" SET token = $1, "webhookSecret" = $2 WHERE id = 1 AND token = $3
 `
 
-type ResealTelegramTokenParams struct {
-	Resealed string
-	Stored   string
+type ResealTelegramBotParams struct {
+	Token         string
+	WebhookSecret string
+	Stored        string
 }
 
-// The same token under the active key; not when it was replaced meanwhile.
-func (q *Queries) ResealTelegramToken(ctx context.Context, arg ResealTelegramTokenParams) error {
-	_, err := q.db.Exec(ctx, resealTelegramToken, arg.Resealed, arg.Stored)
+// The same token and secret under the active key; not when they were
+// replaced meanwhile.
+func (q *Queries) ResealTelegramBot(ctx context.Context, arg ResealTelegramBotParams) error {
+	_, err := q.db.Exec(ctx, resealTelegramBot, arg.Token, arg.WebhookSecret, arg.Stored)
 	return err
 }
 

@@ -54,7 +54,7 @@ func (s *Server) RequestEmailLinkCode(ctx context.Context, request contract.Requ
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	sent, err := s.s.Accounts.RequestEmailLinkCode(ctx, id.UserID, request.Body.Email, i18n.FromContext(ctx), s.client(requestFrom(ctx), nil))
+	sent, err := s.s.Accounts.RequestEmailLinkCode(ctx, id.UserID, id.SessionID, request.Body.Email, i18n.FromContext(ctx), s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (s *Server) VerifyEmailLink(ctx context.Context, request contract.VerifyEma
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	address, err := s.s.Accounts.VerifyEmailLink(ctx, id.UserID, request.Body.Email, request.Body.Code, s.client(requestFrom(ctx), nil))
+	address, err := s.s.Accounts.VerifyEmailLink(ctx, id.UserID, id.SessionID, request.Body.Email, request.Body.Code, s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}

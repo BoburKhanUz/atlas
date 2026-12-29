@@ -431,7 +431,7 @@ class ProfileApi {
   }
 
   /// E-mail a six-digit code to an address to link it to the signed-in account
-  /// The account&#39;s own address is refused once it is confirmed (VALIDATION_ERROR on &#x60;email&#x60;); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request&#39;s language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).
+  /// The account&#39;s own address is refused once it is confirmed (VALIDATION_ERROR on &#x60;email&#x60;); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request&#39;s language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).
   ///
   /// Parameters:
   /// * [emailSignInCodeRequest]
@@ -704,7 +704,7 @@ class ProfileApi {
   }
 
   /// Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
-  /// The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working.
+  /// The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again), reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way.
   ///
   /// Parameters:
   /// * [emailLinkVerifyRequest]

@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/dbtest"
 	"lookly/internal/legal"
+	"lookly/internal/session"
 	"lookly/migrations"
 )
 
@@ -40,6 +42,14 @@ func count(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {
 	return n
 }
 
+// within runs a change in a transaction, without a session to hold: that a
+// session has to stand is tested where the requests are (httpapi).
+func within(pool *pgxpool.Pool) session.Held {
+	return func(ctx context.Context, change func(pgx.Tx) error) error {
+		return pgx.BeginFunc(ctx, pool, change)
+	}
+}
+
 // addUser adds an adult's account.
 func addUser(t *testing.T, pool *pgxpool.Pool, id string) {
 	t.Helper()
@@ -51,7 +61,7 @@ func addUser(t *testing.T, pool *pgxpool.Pool, id string) {
 func TestAcceptForAnAccountThatIsGone(t *testing.T) {
 	t.Parallel()
 	pool := database(t)
-	err := legal.NewService(pool).Accept(context.Background(), "nobody", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}})
+	err := legal.NewService(pool).Accept(context.Background(), within(pool), "nobody", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}})
 	if !errors.Is(err, legal.ErrNoUser) {
 		t.Fatalf("err %v, want ErrNoUser", err)
 	}
@@ -77,7 +87,7 @@ func TestAcceptRecordsOncePerVersion(t *testing.T) {
 	s := legal.NewService(pool)
 	ctx := context.Background()
 	for range 3 {
-		if err := s.Accept(ctx, "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
+		if err := s.Accept(ctx, within(pool), "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,7 +105,7 @@ func TestAcceptRecordsOncePerVersion(t *testing.T) {
 	}
 	// What is recorded is what was given (the HTTP edge lets only a
 	// confirmed age or the guardian's consent through).
-	if err := s.Accept(ctx, "u2", legal.Acceptance{Version: legal.Version, Box: legal.Box{GuardianConsent: true}}); err != nil {
+	if err := s.Accept(ctx, within(pool), "u2", legal.Acceptance{Version: legal.Version, Box: legal.Box{GuardianConsent: true}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u2' AND NOT "ageConfirmed" AND "guardianConsent"`); n != 1 {
@@ -130,7 +140,7 @@ func TestTheConsentCheckReadsTheNewestConsents(t *testing.T) {
 	if required, err := s.ConsentRequired(ctx, "u1"); err != nil || !required {
 		t.Fatalf("sixty outdated consents: required %v, err %v", required, err)
 	}
-	if err := s.Accept(ctx, "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
+	if err := s.Accept(ctx, within(pool), "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
 		t.Fatal(err)
 	}
 	if required, err := s.ConsentRequired(ctx, "u1"); err != nil || required {

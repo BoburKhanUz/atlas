@@ -25,9 +25,10 @@ ON CONFLICT (id) DO UPDATE SET
 -- name: DeleteTelegramBot :exec
 DELETE FROM "TelegramBot" WHERE id = 1;
 
--- name: ResealTelegramToken :exec
--- The same token under the active key; not when it was replaced meanwhile.
-UPDATE "TelegramBot" SET token = sqlc.arg(resealed) WHERE id = 1 AND token = sqlc.arg(stored);
+-- name: ResealTelegramBot :exec
+-- The same token and secret under the active key; not when they were
+-- replaced meanwhile.
+UPDATE "TelegramBot" SET token = sqlc.arg(token), "webhookSecret" = sqlc.arg(webhook_secret) WHERE id = 1 AND token = sqlc.arg(stored);
 
 -- name: StartTelegramTest :execrows
 -- A new test link for the bot that is connected; the one before it ends.

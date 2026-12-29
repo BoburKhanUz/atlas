@@ -50,6 +50,9 @@ name the account it pays for, so the website must know who the buyer is.
   called.
 - Website subscriptions do not renew by themselves (Click and Payme take a
   one-off payment); the buyer pays again for another period.
+- `/premium` signs in with a password only. Accounts made by a code have none (AU), so the page
+  needs the code sign-in before payments open: `docs/plan/AU-one-sign-in.md`, "Open, before
+  release".
 
 ## Alternatives considered
 

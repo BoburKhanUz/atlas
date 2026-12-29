@@ -97,7 +97,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
 - **Limits per client address:**
   - register code: 20 an hour;
   - reset code: 10 an hour;
-  - wrong codes: 30 an hour across registration and the reset by code;
+  - wrong codes: 30 an hour across registration, the reset by code and, since AU, the sign-in
+    and link codes (`AU-one-sign-in.md`);
   - without a trusted proxy, 200 shared an hour for each.
 - **Mail text** (Uzbek). The plain text below, with an HTML alternative of the same paragraphs
   (the mail package always sends both). The address is never put in a log.

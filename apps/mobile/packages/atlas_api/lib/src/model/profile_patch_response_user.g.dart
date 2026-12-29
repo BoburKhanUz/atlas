@@ -10,6 +10,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   @override
   final String? email;
   @override
+  final bool? emailVerified;
+  @override
   final String id;
   @override
   final String? name;
@@ -29,6 +31,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
 
   _$ProfilePatchResponseUser._({
     this.email,
+    this.emailVerified,
     required this.id,
     this.name,
     this.preferences,
@@ -49,6 +52,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
     if (identical(other, this)) return true;
     return other is ProfilePatchResponseUser &&
         email == other.email &&
+        emailVerified == other.emailVerified &&
         id == other.id &&
         name == other.name &&
         preferences == other.preferences &&
@@ -62,6 +66,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   int get hashCode {
     var _$hash = 0;
     _$hash = $jc(_$hash, email.hashCode);
+    _$hash = $jc(_$hash, emailVerified.hashCode);
     _$hash = $jc(_$hash, id.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, preferences.hashCode);
@@ -77,6 +82,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   String toString() {
     return (newBuiltValueToStringHelper(r'ProfilePatchResponseUser')
           ..add('email', email)
+          ..add('emailVerified', emailVerified)
           ..add('id', id)
           ..add('name', name)
           ..add('preferences', preferences)
@@ -94,6 +100,10 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
   String? _email;
   String? get email => _$this._email;
   set email(String? email) => _$this._email = email;
+
+  bool? _emailVerified;
+  bool? get emailVerified => _$this._emailVerified;
+  set emailVerified(bool? emailVerified) => _$this._emailVerified = emailVerified;
 
   String? _id;
   String? get id => _$this._id;
@@ -131,6 +141,7 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
     final $v = _$v;
     if ($v != null) {
       _email = $v.email;
+      _emailVerified = $v.emailVerified;
       _id = $v.id;
       _name = $v.name;
       _preferences = $v.preferences?.toBuilder();
@@ -163,6 +174,7 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
           _$v ??
           _$ProfilePatchResponseUser._(
             email: email,
+            emailVerified: emailVerified,
             id: BuiltValueNullFieldError.checkNotNull(id, r'ProfilePatchResponseUser', 'id'),
             name: name,
             preferences: _preferences?.build(),

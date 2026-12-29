@@ -39,12 +39,34 @@ Signing in with a phone number exists (`B9.md`). This stage builds its e-mail tw
 ### An address nobody had confirmed
 
 Anybody can register somebody else's address with a password while the address is not checked, and
-wait for its owner. So when a right code signs in to an account whose address was never confirmed,
-one transaction ends every session of the account, removes the password and the phone number,
-deletes the reset links and codes and the unused link codes, marks the address confirmed, and only
-then makes the new session. The rest of the account (name, wardrobe, consents) stays: it may be the
-address owner's own, made before addresses were checked. Such an owner is signed out on their other
-devices, and links their number again in the profile.
+wait for its owner. So the first confirmation of an account's address, wherever it happens,
+secures the account for whoever confirms it, in one transaction:
+
+- every other session of the account ends (a sign-in then makes its own; a confirmation in the
+  profile keeps the session that made it);
+- the password and the phone number are removed, and the reset links and codes and the unused link
+  codes are deleted. A password reset confirms nothing, so without this a number that somebody
+  else linked would open the account for good;
+- the consent step starts over, because the person who accepted the texts, gave the AI consents
+  and typed the birth date may not be the owner: the acceptance ends, the AI consents are
+  withdrawn, and the birth date is cleared. The records of what was accepted and given stay
+  (`A1-adults-and-consents.md`, ADR 0024). Until the step is passed again, everything else answers
+  `CONSENT_REQUIRED`;
+- the address is marked confirmed.
+
+A birth date of someone under 18 (an account of before A1) is not cleared: it holds the account,
+and clearing it would let the same person type another. If the date was somebody else's, support
+has to help.
+
+The rest of the account (name, wardrobe) stays: it may be the address owner's own, made before
+addresses were checked. Such an owner is signed out on their other devices, passes the consent
+step again and links their number again in the profile ("a number linked before is taken off; link
+it again").
+
+Requests that were let in before and finish after are refused: the gate reads the session before
+the request's body, so linking a number or an address, asking for a link code, the consent step,
+giving or withdrawing a consent, changing the profile and deleting the account check under the
+session's lock that it has not ended (401). Content writes do not (`docs/architecture/sessions.md`).
 
 A blocked account is not changed by this: its owner is told it is blocked.
 
@@ -52,13 +74,20 @@ A blocked account is not changed by this: its owner is told it is blocked.
 
 - **`POST /api/v1/profile/email/code`** `{email}` → as above. The account's own confirmed address
   is `VALIDATION_ERROR` on `email`; its own address while unconfirmed may be asked for, and the
-  code confirms it.
+  code confirms it and secures the account (above).
 - **`POST /api/v1/profile/email/verify`** `{email, code}` → 200 `{email}`. It links the address or
   replaces the one there, and marks it confirmed. Sessions, the number and the password stay, as
-  when a number is linked. When an address is replaced, reset links and codes mailed to the earlier
+  when a number is linked. The exception is an account whose address was never confirmed: this is
+  its first confirmation, of the same address or of another, and secures it (above). An account
+  that had no address (made by an SMS code) keeps everything. When an address is replaced, reset links and codes mailed to the earlier
   one stop working.
 - **An address of another account** is `CONFLICT`, told only after the right code. Its owner can
   still sign in to that account with a code sent to the same address.
+- **`GET /api/v1/profile`** says whether the address is confirmed: `user.emailVerified` is true
+  once `emailVerifiedAt` is set, false for an address never confirmed and for an account without
+  one; the answer to `PATCH /api/v1/profile` carries it too. The app offers "Tasdiqlash" for an
+  address that is not. The contract keeps it optional: an older server does not send it, and its
+  absence means unknown. `GET /api/v1/auth/me` does not carry it.
 
 ### The mails
 
@@ -85,10 +114,25 @@ switch. `GET /api/v1/app/version` says so in `features.emailSignIn`; an app that
 | What | Limit |
 |---|---|
 | A new code for one mailbox | 60 seconds after the last |
-| Codes to one mailbox | 10 a day (Tashkent) |
+| Codes to one mailbox, asked for from one network address | 10 a day (Tashkent) |
+| Codes to one mailbox in all | 30 a day (Tashkent) |
 | Requests from one network address | 20 an hour (200 an hour for all without a trusted proxy) |
 | Wrong codes from one network address | 30 an hour, with the registration and reset codes (`EmailVerifyPerAddress`) |
 | A code | 10 minutes, 5 wrong tries, works once |
+
+Without a trusted proxy every client looks alike, so only the 30 a day apply to a mailbox.
+
+What a stranger can still do, and why it is accepted:
+
+- With several network addresses they can use up a mailbox's 30 codes, and its owner cannot sign
+  in by e-mail until midnight. A session that is open is not touched, and a linked number still
+  signs in. No limit at all would let anybody flood the mailbox.
+- By asking again and again they can hold the 60 seconds between codes, for at most 10 codes from
+  one address.
+- Whoever types five wrong codes ends a live code of somebody else; the owner asks for another.
+  The wrong-code limit (30 an hour from one address) bounds it.
+- SMS has the same shape, with 5 codes a day per number (`B9.md`): a stranger can use those up from
+  one address. That limit also bounds the cost of messages and is not changed here.
 
 ### Accounts without a password
 
@@ -110,6 +154,31 @@ Migration `00026_email_sign_in`: the e-mail codes get the purposes `sign_in` (on
 Rolling back deletes the sign-in and link codes, and is refused while an account with an e-mail and
 no password exists.
 
+Migration `00027_ended_acceptances`: an acceptance of the texts can end (`LegalConsent."endedAt"`).
+Rolling back keeps the rows, and an ended one counts again: the older schema cannot say otherwise.
+
+## Release
+
+The deployment migrates while the old release still serves (ADR 0022). Migration 00026 replaces
+the unique index that the old release's upserts of registration codes and reset codes name, so from
+the migration until the switch to the new release those two requests fail (500): asking for a
+registration code and the mail of a reset code. Signing in, sessions and everything else go on.
+If the deployment stops between the two, they go on failing until the new release is started or
+the migration is rolled back. So: deploy at a quiet hour, and after a stopped deployment go
+forward at once. A rollback to a release older than 00026 is refused, as for any migration.
+Migration 00027 adds a column the old release does not read.
+
+## Open, before release
+
+- **The website's `/premium` signs in only with a password** (`premium-page.tsx`, ADR 0018), so an
+  account without one cannot buy there. The page needs the code sign-in before payments open.
+- **The store reviewers' demo account signs in with a password** (`play-store-listing-uz.md`,
+  `deploy/demo/README.md`), which the new app does not offer. It needs a way in before the first
+  store submission; how is the owner's decision.
+- **The legal texts** still describe passwords and what the mail service gets as before:
+  `docs/release/legal-update.md` lists what the lawyer has to update.
+- **Mail or SMS must be on** where the new app is used: with both off nobody can sign in.
+
 ## Out of scope
 
 - Removing the password endpoints (when the older apps are gone).
@@ -122,7 +191,8 @@ no password exists.
 
 - Integration tests on PostgreSQL for each rule above, among them: the same answer for a known and
   an unknown address, the shared limits, two verifies at once, two sign-ups at once, a block during
-  a verify, the takeover of an unconfirmed address with the other person's requests in flight, and
-  migration 00026 up, down and refused.
+  a verify, the takeover of an unconfirmed address with the other person's requests in flight, the
+  first confirmation in the profile, link requests held open during a takeover, and migrations
+  00026 and 00027 up and down.
 - The code and the address are in no log and in no job's arguments.
 - The reviews and the security gate of `lookly-workflow` before the merge.
