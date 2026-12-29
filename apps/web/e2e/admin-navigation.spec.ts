@@ -37,9 +37,11 @@ const pageAnswer = (url: URL, route: Route) => url.searchParams.has('_rsc') && r
 /** The paths of the pages fetched ahead so far: whole (the menu's), or as their frame (a list's rows). */
 function fetchedAhead(page: Page) {
   const paths = new Set<string>()
-  page.on('requestfinished', (r) => {
+  // At the answer, not at the request's end: CI's Chromium did not report the end of most of these. That the page is
+  // really here shows when it opens while every new request is held.
+  page.on('response', (r) => {
     const url = new URL(r.url())
-    if (url.searchParams.has('_rsc') && r.headers()['next-router-segment-prefetch'] === undefined) paths.add(url.pathname)
+    if (r.ok() && url.searchParams.has('_rsc') && r.request().headers()['next-router-segment-prefetch'] === undefined) paths.add(url.pathname)
   })
   return paths
 }
