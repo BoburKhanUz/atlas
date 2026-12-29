@@ -163,6 +163,37 @@ func (s *Service) settleAge(ctx context.Context, q *store.Queries, userID string
 	return q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: given})
 }
 
+// StartOver puts an account back at the consent step inside the caller's
+// transaction, which holds the user's row, because whoever passed it may not
+// have been the account's owner (AU: the owner of its address confirmed it
+// for the first time at t). The acceptance of the texts ends, the consents
+// are withdrawn through the server's own channel, and the birth date goes:
+// the owner gives their own. The records stay, as after any withdrawal.
+//
+// A birth date of someone under MinimumAge stays (an account of before A1):
+// it holds the account, and clearing it would let the same person give
+// another, which the consent step refuses (ErrUnderAge).
+func StartOver(ctx context.Context, q *store.Queries, userID string, t time.Time) error {
+	row, err := q.AccountStanding(ctx, store.AccountStandingParams{UserID: userID, Limit: ConsentsRead})
+	if err != nil {
+		return fmt.Errorf("read the account's standing: %w", err)
+	}
+	if err := q.EndLegalConsents(ctx, userID); err != nil {
+		return fmt.Errorf("end the acceptance of the texts: %w", err)
+	}
+	for _, kind := range Kinds {
+		if err := q.WithdrawOpenConsent(ctx, store.WithdrawOpenConsentParams{UserID: userID, Kind: string(kind), Via: string(ViaServer)}); err != nil {
+			return fmt.Errorf("withdraw the consent %s: %w", kind, err)
+		}
+	}
+	if AgeOf(row.BirthDate, t) == AgeOK {
+		if err := q.ClearUserBirthDate(ctx, userID); err != nil {
+			return fmt.Errorf("clear the birth date: %w", err)
+		}
+	}
+	return nil
+}
+
 func lockUser(ctx context.Context, q *store.Queries, userID string) error {
 	_, err := q.LockUser(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {

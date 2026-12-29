@@ -84,7 +84,15 @@ the code's proof, the account and the family (`session.StartIn`). Its locks, in 
 3. for one whose address was never confirmed: its families in id order, then its row
    `FOR UPDATE`, then its own rows (reset links and codes, phone and e-mail link codes).
    Then every live family is revoked (`email_confirmed`), the password and the number are
-   cleared, the links and codes deleted, `emailVerifiedAt` set, and the new family made.
+   cleared, the links and codes deleted, `emailVerifiedAt` set, the consent step started
+   over, and the new family made.
+
+One narrow deadlock is left in case 3. A family made between the family locks and the row's
+lock (a password sign-in that was first) is revoked after the row is held, so its lock is
+taken after the row; a refresh of that very family holds it and wants the row's key
+(`FOR KEY SHARE`, for the new session). PostgreSQL detects it, one of the two is rolled back
+and answered `SESSION_BUSY`; a sign-in rolled back has not used up its code or counted a try,
+and trying again works.
 
 The account is looked up without a lock, so it is checked again once its row is held: if it
 went or has another address, the transaction is rolled back (the code's use with it) and run
@@ -97,7 +105,9 @@ The gate reads the session before it reads the request's body, so a client can k
 request open and finish it after the session ended. Linking a number or an address, and
 asking for a link code, therefore lock the family of the request's session first
 (`session.HoldSession`) and answer 401 when it is revoked or gone; the password change locks
-all the account's families and refuses the same way.
+all the account's families and refuses the same way. So does the use of a link code for an
+address, because the first confirmation of an account's address ends every other session
+(`email_confirmed`), as the takeover above does.
 
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to

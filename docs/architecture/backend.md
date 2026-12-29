@@ -392,12 +392,16 @@ recorded answer those rules change, and adds vectors for the new rules.
     account has the confirmed address, no password and no consent: the consent step takes
     the birth date and the consents, as after a phone sign-in;
   - an account whose address was never confirmed may have been registered by somebody else.
-    Its first sign-in by code makes it the address owner's alone (`secureForOwner`): every
-    session, the password, the number and every reset link and unused code go. The rest of
+    The first confirmation, by a sign-in or in the profile, makes it the address owner's
+    alone (`secureForOwner`): every session (but the one that confirms in the profile), the
+    password, the number and every reset link and unused code go, and the consent step starts
+    over (`legal.StartOver`: the acceptance gets `endedAt`, the AI consents are withdrawn as
+    `server`, an adult's birth date is cleared; the records stay). The rest of
     the account stays. Requests of the other person that were let in before and finish
     after it are refused by the locks and by what `session.Start` checks again;
   - `POST /profile/email/code` and `/verify` link an address or replace it, or confirm the
-    account's own. Another account's address is `CONFLICT`, only after the right code. The
+    account's own. The request's session must still stand when they write
+    (`session.HoldSession`). Another account's address is `CONFLICT`, only after the right code. The
     reset links and codes of a replaced address are deleted, and a reset link whose job runs
     later is stored only while the address it goes to is still the account's;
   - limits of the two kinds of code together: one a minute per mailbox; per Tashkent day 10

@@ -16,6 +16,7 @@ import (
 
 	"lookly/internal/dbtest"
 	"lookly/internal/legal"
+	"lookly/internal/store"
 )
 
 func day(y int, m time.Month, d int) *time.Time {
@@ -404,4 +405,62 @@ func TestTheAIIsDecidedOnOneSnapshot(t *testing.T) {
 	if !allowed(t, legal.NewService(traced), "u1") || seen.n.Load() != 1 {
 		t.Errorf("%d statements, want 1", seen.n.Load())
 	}
+}
+
+// An account put back at the consent step accepts the same texts again, as a
+// new record; a date of someone under age, which holds the account, stays.
+func TestStartingOverAsksForEverythingAgain(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	addUser(t, pool, "u1")
+	addUser(t, pool, "u2")
+	s := legal.NewService(pool)
+	ctx := context.Background()
+	startOver := func(user string) {
+		t.Helper()
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return legal.StartOver(ctx, store.New(tx), user, time.Now()) })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stands := func(user string, want legal.Standing) {
+		t.Helper()
+		if got, err := s.Standing(ctx, user); err != nil || got != want {
+			t.Errorf("%s: %+v, %v; want %+v", user, got, err, want)
+		}
+	}
+	for _, user := range []string{"u1", "u2"} {
+		accept(t, s, user)
+		for _, kind := range legal.Kinds {
+			if _, err := s.Grant(ctx, user, kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	startOver("u1")
+	stands("u1", legal.Standing{ConsentRequired: true, Age: legal.AgeMissing})
+	stands("u2", legal.Standing{Age: legal.AgeOK, AIAllowed: true}) // nobody else's
+	if allowed(t, s, "u1") || !allowed(t, s, "u2") {
+		t.Error("the AI is allowed for the account that starts over, or not for the other")
+	}
+	startOver("u1") // nothing left to end: the first time stays the time
+	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u1' AND "endedAt" IS NOT NULL`); n != 1 {
+		t.Errorf("%d ended acceptances", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM "UserConsent" WHERE "userId" = 'u1' AND "withdrawnVia" = 'server'`); n != len(legal.Kinds) {
+		t.Errorf("%d withdrawn consents, want %d", n, len(legal.Kinds))
+	}
+
+	if err := s.Accept(ctx, "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}, BirthDate: day(1988, 1, 2)}); err != nil {
+		t.Fatal(err)
+	}
+	stands("u1", legal.Standing{Age: legal.AgeOK})
+	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u1'`); n != 2 {
+		t.Errorf("%d acceptances recorded, want the ended one and the new one", n)
+	}
+
+	exec(t, pool, `UPDATE "User" SET "birthDate" = CURRENT_DATE - 3650 WHERE id = 'u2'`)
+	startOver("u2")
+	stands("u2", legal.Standing{ConsentRequired: true, Age: legal.AgeUnder})
 }

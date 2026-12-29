@@ -10,6 +10,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/i18n"
+	"lookly/internal/legal"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
@@ -275,7 +276,7 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 	if out.blocked || row.Verified {
 		return out, nil // confirmed while this waited for the locks: an ordinary sign-in
 	}
-	if out.families, err = secureForOwner(ctx, tx, t, row.ID); err != nil {
+	if out.families, err = secureForOwner(ctx, tx, t, row.ID, ""); err != nil {
 		return emailSignIn{}, err
 	}
 	out.secured, out.user.Phone = true, nil
@@ -283,15 +284,18 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 }
 
 // secureForOwner makes an account whose address nobody had confirmed the
-// address owner's alone, when they first prove themselves: anybody could
-// have registered it with their address and a password of their own, and
-// waited. Every session ends, the password and the number go, and so does
-// every link or code that could bring one of them back. The caller holds the
-// account's families and row, and has not made the owner's session yet. It
+// address owner's alone, when they first prove themselves, by signing in or
+// in the profile: anybody could have registered it with their address and a
+// password of their own, and waited. Every session but keep ends (the one
+// that confirms; "" for a sign-in, whose session is not made yet), the
+// password and the number go, and so does every link or code that could
+// bring one of them back. What was accepted at the consent step and the birth
+// date were somebody's who may not be the owner: they are asked for again
+// (legal.StartOver). The caller holds the account's families and row. It
 // returns how many families ended.
-func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID string) (int, error) {
+func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep string) (int, error) {
 	q := store.New(tx)
-	families, err := session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonEmailConfirmed)
+	families, _, err := session.RevokeOtherUserFamilies(ctx, tx, userID, keep, t, session.ReasonEmailConfirmed)
 	if err != nil {
 		return 0, err
 	}
@@ -306,6 +310,9 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID string) 
 	}
 	if err := q.DeleteLinkCodesOfUser(ctx, userID); err != nil {
 		return 0, fmt.Errorf("delete the user's link codes: %w", err)
+	}
+	if err := legal.StartOver(ctx, q, userID, t); err != nil {
+		return 0, err
 	}
 	return families, nil
 }
@@ -331,8 +338,11 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // account has is refused (CONFLICT) without saying which account, and only
 // after the right code. The sessions, the number and the password stay, as
 // when a number is linked; a reset link or code sent to a replaced address
-// stops working. sessionID is the caller's session: one that ended since the
-// gate let the request in links nothing.
+// stops working. When the account had an address nobody had confirmed, this
+// is its first confirmation, and the account is made the caller's alone, as
+// at a sign-in (secureForOwner); the caller's session stays. sessionID is the
+// caller's session: one that ended since the gate let the request in links
+// nothing.
 func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
 	if !s.mailEnabled {
 		return "", apierr.New(apierr.FeatureDisabled)
@@ -346,17 +356,24 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		outcome   codeOutcome
 		triesLeft int
 		taken     bool
+		secured   bool
+		families  int
 	)
 	defer func() {
 		if !outcome.wrongTry() {
 			s.giveBack(ctx, hits)
 		}
 	}()
-	// The caller's session, the account's row, then its link code, as
-	// VerifyLink.
-	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+	// The account's families (the caller's must still stand), its row, then
+	// its link code, as VerifyLink; all the families, because a first
+	// confirmation ends the others.
+	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		q := store.New(tx)
-		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
+		if err := session.LockUserFamilies(ctx, tx, userID); err != nil {
+			return err
+		}
+		caller, err := holdCaller(ctx, tx, sessionID, userID)
+		if err != nil {
 			return err
 		}
 		user, err := q.LockEmailUser(ctx, userID)
@@ -386,6 +403,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		if err := q.SetUserEmail(ctx, store.SetUserEmailParams{Email: email, ID: userID}); err != nil {
 			return fmt.Errorf("link the address: %w", err)
 		}
+		if user.Email != nil && !user.Verified {
+			secured = true
+			families, err = secureForOwner(ctx, tx, t, userID, caller)
+			return err
+		}
 		if user.Email == nil || *user.Email == email {
 			return nil
 		}
@@ -408,5 +430,8 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		return "", outcome.emailErr(triesLeft)
 	}
 	s.log.InfoContext(ctx, "e-mail address linked", "userId", userID)
+	if secured {
+		s.log.InfoContext(ctx, "e-mail address confirmed for the first time, the account secured for its owner", "userId", userID, "families", families)
+	}
 	return email, nil
 }

@@ -202,6 +202,7 @@ type LegalConsent struct {
 	AgeConfirmed    bool
 	AcceptedAt      time.Time
 	GuardianConsent bool
+	EndedAt         *time.Time
 }
 
 type Outfit struct {

@@ -17177,7 +17177,7 @@
       "post": {
         "operationId": "resetPasswordWithCode",
         "summary": "Set a new password with the e-mailed code. Every session of the account is signed out.",
-        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across this and registration (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
+        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
         "tags": [
           "auth"
         ],
@@ -17587,7 +17587,7 @@
                 }
               }
             },
-            "description": "Error. code: RATE_LIMITED (too many registrations, or too many wrong e-mail codes from the client address: 30 an hour across registration and the reset by code)",
+            "description": "Error. code: RATE_LIMITED (too many registrations, or too many wrong e-mail codes from the client address: 30 an hour across every operation that takes an e-mailed code)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -24512,7 +24512,7 @@
       "post": {
         "operationId": "verifyEmailCode",
         "summary": "Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one",
-        "description": "A right code signs the address's account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address's owner: every session of it ends, and its password, phone number and reset links are removed. A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "description": "A right code signs the address's account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address's owner: every session of it ends, its password, phone number, reset links and codes and unused link codes are removed, and its acceptance of the legal texts, its AI consents and its birth date are asked for again (CONSENT_REQUIRED until POST /api/v1/legal/consent). A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
         "tags": [
           "auth"
         ],
@@ -25207,7 +25207,7 @@
       "post": {
         "operationId": "verifyEmailLink",
         "summary": "Link the address to the signed-in account with the e-mailed code (replaces an address linked before)",
-        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working.",
+        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again), reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way.",
         "tags": [
           "profile"
         ],

@@ -24,7 +24,9 @@ request. Decision record: [ADR 0024](../adr/0024-adults-only-and-purpose-consent
 
 1. `birthDate` is required at registration. A date of someone under 18 today in Tashkent is
    refused (`VALIDATION_ERROR` on `birthDate`) and no account is made.
-2. An account without a birth date (a phone sign-in, an account made before this rule) or
+2. An account without a birth date (one made by a code sent to a phone number or, since AU,
+   to an e-mail address; an account made before this rule; one whose address was confirmed for
+   the first time, `AU-one-sign-in.md`) or
    with one under 18 is held at the consent step: every route except "who am I", the legal
    texts, the consents, sign-out and account deletion answers `CONSENT_REQUIRED`.
    `GET /auth/me` says why in `ageStatus`: `ok`, `missing` or `under_age`.
@@ -39,8 +41,9 @@ request. Decision record: [ADR 0024](../adr/0024-adults-only-and-purpose-consent
    it. No identity document is asked for and no admin sees the birth date. The app adds a
    neutral date field, one question whether a date under 18 is right, and a pause of 24
    hours on that phone after it is confirmed. The pause is a brake, not a check: clearing
-   the app's data ends it, and the server keeps no record of refused dates. A phone
-   sign-in with a new number still makes an account before the date is asked for; without
+   the app's data ends it, and the server keeps no record of refused dates. A
+   sign-in by code with a new number or a new e-mail address (AU) still makes an account before
+   the date is asked for; without
    an adult's date it stays at the consent step, where it can only be left or deleted.
 
 ### Consents

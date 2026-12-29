@@ -740,6 +740,8 @@ func TestReplacingTheAddressOfAnAccount(t *testing.T) {
 	link := a.resetToken(m.email)
 	code := a.resetCode(m.email)
 	replacement := a.newEmail()
+	// The address was confirmed: this is not the account's first one.
+	a.exec(`UPDATE "User" SET "emailVerifiedAt" = now() WHERE id = $1`, id)
 
 	a.is(a.confirmEmail(m.accessToken, replacement, a.emailLinkCode(m.accessToken, replacement)), http.StatusOK, "")
 	if got := query[string](a, `SELECT email FROM "User" WHERE id = $1`, id); got != replacement || !a.emailConfirmed(id) {
@@ -787,22 +789,16 @@ func TestAResetLinkInFlightDiesWithTheAddress(t *testing.T) {
 	}
 }
 
-// Its own address, never confirmed (registered while addresses were not
-// checked): the code confirms it, and nothing else changes.
-func TestConfirmingTheOwnAddressFromTheProfile(t *testing.T) {
+// Its own address, confirmed already, is not confirmed again; the first time
+// is TestTheFirstConfirmationInTheProfileSecuresTheAccount.
+func TestTheOwnConfirmedAddressIsNotLinkedAgain(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
 	m := a.mobileRegister(nil)
-	id := a.userID(m.email)
-	token := a.resetToken(m.email)
 	a.is(a.confirmEmail(m.accessToken, m.email, a.emailLinkCode(m.accessToken, m.email)), http.StatusOK, "")
-	if !a.emailConfirmed(id) || a.loginStatus(m.email, password) != http.StatusOK {
-		t.Error("the address is not confirmed, or the password went")
-	}
-	a.is(a.do(resetWith(token, newPassword)), http.StatusOK, "")
+	a.consented(m)
 	a.afterResend()
-	again := a.mobileLoginWith(m.email, newPassword)
-	refusedOnly(t, a.askEmailLink(again, m.email), "email", msgEmailYours)
+	refusedOnly(t, a.askEmailLink(m.accessToken, m.email), "email", msgEmailYours)
 }
 
 // mobileLoginWith is the access token of a password sign-in.
@@ -931,6 +927,7 @@ func TestTheProfileTellsWhetherTheAddressIsConfirmed(t *testing.T) {
 	registered := a.mobileRegister(nil)
 	told("never confirmed", read(registered.accessToken), false)
 	a.is(a.confirmEmail(registered.accessToken, registered.email, a.emailLinkCode(registered.accessToken, registered.email)), http.StatusOK, "")
+	a.consented(registered) // a first confirmation asks for them again
 	told("confirmed in the profile", read(registered.accessToken), true)
 	// The answer to a change of the profile is the same object.
 	told("after a change", a.do(call{method: http.MethodPatch, path: "/api/v1/profile", mobile: true, bearer: registered.accessToken, body: map[string]any{"name": "Ali"}}), true)

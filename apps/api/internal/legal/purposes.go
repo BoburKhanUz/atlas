@@ -50,7 +50,8 @@ const (
 	ViaIOS     Via = "ios"
 	// ViaMobile: the app, in a request that names no platform.
 	ViaMobile Via = "mobile"
-	// ViaServer: the server itself, for the demo account it makes.
+	// ViaServer: the server itself: the demo account it makes gives one, and
+	// StartOver withdraws what somebody else may have given.
 	ViaServer Via = "server"
 )
 

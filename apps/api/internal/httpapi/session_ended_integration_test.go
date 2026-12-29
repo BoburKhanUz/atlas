@@ -96,7 +96,7 @@ func TestALinkHeldOpenDuringTheTakeoverIsRefused(t *testing.T) {
 			}
 			// Even with a code that is right, the ended session links nothing,
 			// and costs the code no try.
-			right := c.code(a, sms, owner.text("accessToken"))
+			right := c.code(a, sms, a.consented(mobileSession{accessToken: owner.text("accessToken")}).accessToken)
 			a.is(verify.finish(right+`"}`), http.StatusUnauthorized, apierr.Unauthorized)
 			if n := query[int](a, `SELECT count(*)::int FROM "User" WHERE id = $1 AND email = $2 AND phone IS NULL`, id, thief.email); n != 1 {
 				t.Error("the thief's address or number is on the account")

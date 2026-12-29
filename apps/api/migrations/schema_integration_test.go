@@ -770,6 +770,10 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."UserConsent"`:                                      `0`,
 		`table public."UserConsent"`:                                     `r`,
 	})
+	// 00027_ended_acceptances: since when an acceptance no longer counts.
+	maps.Copy(want, map[string]string{
+		`column public."LegalConsent"."endedAt"`: `timestamp(3) without time zone`,
+	})
 	// 00026_email_sign_in: an e-mail without a password, and the codes that
 	// sign in and that link an address (AU, docs/plan/AU-one-sign-in.md).
 	maps.Copy(want, map[string]string{
@@ -2360,5 +2364,45 @@ func TestTheConsentMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 	// And up again: the Up runs on the database it rolled back.
 	if _, err := p.UpTo(ctx, 24); err != nil {
 		t.Fatalf("migrate up to 24 again: %v", err)
+	}
+}
+
+// 00027 lets an acceptance of the texts end while its row stays (AU). What
+// was accepted before counts on; rolling back keeps every row.
+func TestTheEndedAcceptancesMigrationKeepsTheRecords(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 26)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	number := func(sql string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return n
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'u1@test.local', 'x', now());
+		INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('c1', 'u1', 'v1', true)`)
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatalf("migrate up to 27: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "LegalConsent" WHERE "endedAt" IS NULL`); n != 1 {
+		t.Error("an acceptance of before the migration ended with it")
+	}
+	exec(`UPDATE "LegalConsent" SET "endedAt" = now(); INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('c2', 'u1', 'v1', true)`)
+	if _, err := p.DownTo(ctx, 26); err != nil {
+		t.Fatalf("roll back to 26: %v", err)
+	}
+	if n := number(`SELECT count(*) FROM "LegalConsent"`); n != 2 {
+		t.Errorf("%d acceptances after the roll back, want both records", n)
+	}
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatalf("migrate up to 27 again: %v", err)
 	}
 }
