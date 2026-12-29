@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
-import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
@@ -139,7 +138,7 @@ void main() {
       tester,
       city: 'tashkent',
       before: (h) => h.backend.script(_support, [_contacts]),
-      overrides: [featureSwitchesProvider.overrideWith(ColorProfileOnSwitches.new)],
+      colorProfile: true,
     );
     expect(path(c), AtlasRoutes.home);
     // The profile and the colour profile, as when their screens were opened.
