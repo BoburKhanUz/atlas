@@ -707,6 +707,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."TelegramBot"."testCodeExpiresAt"`:                       `timestamp(3) without time zone`,
 		`column public."TelegramBot"."testCodeHash"`:                            `bytea`,
 		`column public."TelegramBot"."webhookSecretHash"`:                       `bytea not null`,
+		`column public."TelegramBot"."webhookSecret"`:                           `text not null`,
 		`column public."TelegramBot".id`:                                        `smallint not null default 1`,
 		`column public."TelegramBot".name`:                                      `text not null`,
 		`column public."TelegramBot".token`:                                     `text not null`,
@@ -723,6 +724,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`constraint public."TelegramBot"."TelegramBot_token_check"`:             `CHECK (((token ~~ 'v1.%'::text) AND (char_length(token) <= 1000)))`,
 		`constraint public."TelegramBot"."TelegramBot_username_check"`:          `CHECK ((username ~ '^[A-Za-z0-9_]{4,32}$'::text))`,
 		`constraint public."TelegramBot"."TelegramBot_webhookSecretHash_check"`: `CHECK ((octet_length("webhookSecretHash") = 32))`,
+		`constraint public."TelegramBot"."TelegramBot_webhookSecret_check"`:     `CHECK ((("webhookSecret" ~~ 'v1.%'::text) AND (char_length("webhookSecret") <= 1000)))`,
 		`constraint public."TelegramUpdate"."TelegramUpdate_pkey"`:              `PRIMARY KEY ("botId", "updateId")`,
 		`index public."TelegramBot_pkey"`:                                       `CREATE UNIQUE INDEX "TelegramBot_pkey" ON public."TelegramBot" USING btree (id)`,
 		`index public."TelegramUpdate_pkey"`:                                    `CREATE UNIQUE INDEX "TelegramUpdate_pkey" ON public."TelegramUpdate" USING btree ("botId", "updateId")`,
@@ -2045,16 +2047,17 @@ func TestTheTelegramBotMigrationKeepsOneBotAndRollsBack(t *testing.T) {
 	if _, err := p.UpTo(ctx, 25); err != nil {
 		t.Fatalf("migrate up to 25: %v", err)
 	}
-	const insert = `INSERT INTO "TelegramBot" (id, "botId", username, name, token, "webhookSecretHash") VALUES `
-	if _, err := pool.Exec(ctx, insert+`(1, 42, 'lookly_bot', 'Lookly', 'v1.a.b', sha256('s'))`); err != nil {
+	const insert = `INSERT INTO "TelegramBot" (id, "botId", username, name, token, "webhookSecretHash", "webhookSecret") VALUES `
+	if _, err := pool.Exec(ctx, insert+`(1, 42, 'lookly_bot', 'Lookly', 'v1.a.b', sha256('s'), 'v1.c.d')`); err != nil {
 		t.Fatalf("the bot: %v", err)
 	}
 	for name, sql := range map[string]string{
-		"a second bot":                insert + `(2, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'))`,
-		"the same row again":          insert + `(1, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'))`,
+		"a second bot":                insert + `(2, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
+		"the same row again":          insert + `(1, 43, 'other_bot', 'Other', 'v1.a.b', sha256('s'), 'v1.c.d')`,
 		"a token as Telegram gave it": `UPDATE "TelegramBot" SET token = '42:abcdef'`,
 		"a username with an @":        `UPDATE "TelegramBot" SET username = '@lookly_bot'`,
 		"a secret that is no hash":    `UPDATE "TelegramBot" SET "webhookSecretHash" = 'secret'`,
+		"a secret in clear":           `UPDATE "TelegramBot" SET "webhookSecret" = 'secret'`,
 		"a test code with no end":     `UPDATE "TelegramBot" SET "testCodeHash" = sha256('c')`,
 		"a test chat with no name":    `UPDATE "TelegramBot" SET "testChatId" = 7`,
 	} {

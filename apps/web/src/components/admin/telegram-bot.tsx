@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Bot, ExternalLink, Send } from 'lucide-react'
 import { adminGet, adminSend, errorText } from '@/lib/admin/api'
@@ -27,6 +27,7 @@ type Told = { tone: 'done' | 'refused'; text: string } | null
 export function TelegramBot({ editable }: { editable: boolean }) {
   const { result, retry, update } = useAdminData<AdminTelegram>('/telegram')
   const t = useTranslations('admin')
+  const show = useCallback((next: AdminTelegram) => update(() => next), [update])
   if (result.state === 'error') return <LoadError message={result.message} onRetry={retry} />
   if (result.state === 'loading')
     return (
@@ -35,7 +36,7 @@ export function TelegramBot({ editable }: { editable: boolean }) {
         <Skeleton className="h-72 rounded-[20px]" />
       </div>
     )
-  return <Ready state={result.data} editable={editable} onState={(next) => update(() => next)} />
+  return <Ready state={result.data} editable={editable} onState={show} />
 }
 
 function Ready({ state, editable, onState }: { state: AdminTelegram; editable: boolean; onState: (next: AdminTelegram) => void }) {
@@ -104,15 +105,17 @@ function BotFacts({ bot }: { bot: AdminTelegramBot }) {
   const t = useTranslations('admin.settings.bot')
   const quiet = (text: string) => <span className="font-normal text-muted-foreground">{text}</span>
   return (
-    <dl className="flex flex-col">
-      <Row label={t('bot')}>
-        {bot.name}
-        <span className="block text-sm font-normal text-muted-foreground">@{bot.username}</span>
-      </Row>
-      <Row label={t('connectedAt')}>{tashkentDateTime(bot.connectedAt)}</Row>
-      <Row label={t('lastUpdate')}>{bot.lastUpdateAt ? tashkentDateTime(bot.lastUpdateAt) : quiet(t('noUpdate'))}</Row>
+    <div>
+      <dl className="flex flex-col">
+        <Row label={t('bot')}>
+          <span className="block sm:text-right">{bot.name}</span>
+          <span className="block text-sm font-normal text-muted-foreground sm:text-right">@{bot.username}</span>
+        </Row>
+        <Row label={t('connectedAt')}>{tashkentDateTime(bot.connectedAt)}</Row>
+        <Row label={t('lastUpdate')}>{bot.lastUpdateAt ? tashkentDateTime(bot.lastUpdateAt) : quiet(t('noUpdate'))}</Row>
+      </dl>
       <Delivery />
-    </dl>
+    </div>
   )
 }
 
@@ -122,15 +125,18 @@ function Delivery() {
   const { result, retry } = useAdminData<AdminTelegramWebhook>('/telegram/webhook')
   if (result.state === 'loading')
     return (
-      <Row label={t('delivery')}>
-        <span className="font-normal text-muted-foreground">{t('checking')}</span>
-      </Row>
+      <dl className="border-t border-border/70">
+        <Row label={t('delivery')}>
+          <span className="font-normal text-muted-foreground">{t('checking')}</span>
+        </Row>
+      </dl>
     )
   if (result.state === 'error') return <LoadError className="mt-3" message={result.message} onRetry={retry} />
   const w = result.data
-  const trouble = !w.tokenValid ? t('tokenInvalid') : !w.ours ? t('elsewhere') : null
+  // An error with nothing waiting is an old one: Telegram keeps the last.
+  const trouble = !w.tokenValid ? t('tokenInvalid') : !w.ours ? t('elsewhere') : w.pendingUpdates > 0 && w.lastErrorMessage ? t('notDelivered') : null
   return (
-    <>
+    <dl className="border-t border-border/70">
       <Row label={t('delivery')}>{trouble ? <span className="text-destructive">{trouble}</span> : <span className="text-success">{t('deliveryOk')}</span>}</Row>
       {w.pendingUpdates > 0 && <Row label={t('pending')}>{w.pendingUpdates}</Row>}
       {w.lastErrorMessage && (
@@ -139,25 +145,26 @@ function Delivery() {
           {w.lastErrorAt && <span className="block text-sm font-normal text-muted-foreground">{tashkentDateTime(w.lastErrorAt)}</span>}
         </Row>
       )}
-    </>
+    </dl>
   )
 }
 
 function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: AdminTelegram) => void }) {
   const t = useTranslations('admin.settings.bot')
-  const [link, setLink] = useState<{ url: string; before: string | null } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'link' | 'message' | null>(null)
   const [told, setTold] = useState<Told>(null)
 
-  // The link is opened in Telegram, away from this page: ask until the chat is there, for as long as the link works.
+  // The link is opened in Telegram, away from this page: ask until it was used, for as long as it works.
   // A question that fails is asked again at the next turn.
   useEffect(() => {
     if (!link) return
     let alive = true
     const ask = async () => {
+      if (document.visibilityState === 'hidden') return // asked again once the page is looked at
       try {
         const next = await adminGet<AdminTelegram>('/telegram')
-        if (!alive || (next.bot && next.bot.testChat === link.before)) return
+        if (!alive || next.bot?.testLink) return
         setLink(null)
         onState(next)
       } catch {
@@ -173,24 +180,24 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
     }
   }, [link, onState])
 
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true)
+  const run = async (what: 'link' | 'message', action: () => Promise<void>) => {
+    setBusy(what)
     setTold(null)
     try {
       await action()
     } catch (err) {
       setTold({ tone: 'refused', text: errorText(err) })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
   const makeLink = () =>
-    run(async () => {
+    run('link', async () => {
       const { url } = await adminSend<AdminTelegramTestLink>('POST', '/telegram/test-link')
-      setLink({ url, before: bot.testChat })
+      setLink(url)
     })
   const send = () =>
-    run(async () => {
+    run('message', async () => {
       setLink(null)
       try {
         await adminSend('POST', '/telegram/test-message')
@@ -210,7 +217,7 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
       {link && (
         <div className="flex flex-col items-start gap-2 rounded-xl bg-secondary px-4 py-3">
           <p className="text-[15px]">{t('linkHint')}</p>
-          <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline-offset-4 hover:underline">
+          <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline-offset-4 hover:underline">
             <ExternalLink aria-hidden className="size-5" />
             {t('openLink')}
           </a>
@@ -219,11 +226,11 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
       <Notice notice={told} />
       <div className="flex flex-wrap gap-2">
         {bot.testChat !== null && (
-          <PrimaryButton type="button" disabled={busy} onClick={() => void send()}>
-            {t('sendTest')}
+          <PrimaryButton type="button" disabled={busy !== null} onClick={() => void send()}>
+            {busy === 'message' ? t('sending') : t('sendTest')}
           </PrimaryButton>
         )}
-        <PrimaryButton type="button" variant={bot.testChat === null ? 'default' : 'outline'} disabled={busy} onClick={() => void makeLink()}>
+        <PrimaryButton type="button" variant={bot.testChat === null ? 'default' : 'outline'} disabled={busy !== null} onClick={() => void makeLink()}>
           {bot.testChat === null ? t('makeLink') : t('changeChat')}
         </PrimaryButton>
       </div>
@@ -312,18 +319,20 @@ function ConnectDialog({ open, title, username, onClose, onDone }: DialogProps &
   const { busy, error, close, send } = useSend(onClose, onDone)
   return (
     <Dialog open={open} title={title} busy={busy} onClose={close}>
-      <ConnectForm username={username} busy={busy} error={error} onCancel={close} onSubmit={(body) => void send('PUT', '/telegram', body)} />
+      <ConnectForm label={title} username={username} busy={busy} error={error} onCancel={close} onSubmit={(body) => void send('PUT', '/telegram', body)} />
     </Dialog>
   )
 }
 
 function ConnectForm({
+  label,
   username,
   busy,
   error,
   onCancel,
   onSubmit,
 }: {
+  label: string
   username: string
   busy: boolean
   error: string | null
@@ -338,7 +347,7 @@ function ConnectForm({
       ready={name.trim() !== '' && token.trim() !== ''}
       busy={busy}
       error={error}
-      submitLabel={busy ? t('connecting') : t('connect')}
+      submitLabel={busy ? t('connecting') : label}
       onCancel={onCancel}
       onSubmit={(code) => onSubmit({ username: name.trim(), token: token.trim(), code })}
     >

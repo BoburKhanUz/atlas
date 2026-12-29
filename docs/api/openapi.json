@@ -10890,6 +10890,10 @@
               }
             ],
             "description": "The name of the chat the test messages go to; null until a test link was opened in the bot."
+          },
+          "testLink": {
+            "type": "boolean",
+            "description": "true while a test link waits to be opened: it was made, not used, and has not expired."
           }
         },
         "required": [
@@ -10897,7 +10901,8 @@
           "name",
           "connectedAt",
           "lastUpdateAt",
-          "testChat"
+          "testChat",
+          "testLink"
         ]
       },
       "AdminTelegram": {
@@ -14441,7 +14446,7 @@
                 }
               }
             },
-            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was saved, and a bot that was connected goes on working)",
             "x-error-codes": [
               "TELEGRAM_UNAVAILABLE"
             ]
@@ -14680,7 +14685,7 @@
                 }
               }
             },
-            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was saved, and a bot that was connected goes on working)",
             "x-error-codes": [
               "TELEGRAM_UNAVAILABLE"
             ]
@@ -14895,7 +14900,7 @@
                 }
               }
             },
-            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was changed)",
+            "description": "Error. code: TELEGRAM_UNAVAILABLE (Telegram did not answer or refused the call; nothing was saved, and a bot that was connected goes on working)",
             "x-error-codes": [
               "TELEGRAM_UNAVAILABLE"
             ]

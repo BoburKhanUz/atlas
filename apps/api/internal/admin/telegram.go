@@ -41,8 +41,8 @@ const (
 
 // Messages about the bot.
 var (
-	MsgTelegramUsername = i18n.T("Bot nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin",
-		"The bot's name must be 5–32 Latin letters, digits or _", "Имя бота должно состоять из 5–32 латинских букв, цифр или _")
+	MsgTelegramUsername = i18n.T("Bot username’i 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin",
+		"The bot's username must be 5–32 Latin letters, digits or _", "Username бота должен состоять из 5–32 латинских букв, цифр или _")
 	MsgTelegramToken = i18n.T("Token noto‘g‘ri. Uni BotFather bergan ko‘rinishda to‘liq kiriting",
 		"The token is not valid. Enter it in full, as BotFather gave it", "Неверный токен. Введите его полностью, как его выдал BotFather")
 	MsgTelegramOtherBot = i18n.T("Bu token boshqa botniki: @%s",
@@ -103,6 +103,7 @@ type TelegramBot struct {
 	ConnectedAt    time.Time
 	LastUpdateAt   *time.Time
 	TestChat       *string
+	TestLink       bool // a test link waits to be opened
 }
 
 // TelegramState is the bot's state: Available says whether a bot can be
@@ -122,7 +123,8 @@ func (t *Telegram) State(ctx context.Context) (TelegramState, error) {
 	if err != nil {
 		return out, fmt.Errorf("read the bot: %w", err)
 	}
-	out.Bot = &TelegramBot{Username: row.Username, Name: row.Name, ConnectedAt: row.ConnectedAt, LastUpdateAt: row.LastUpdateAt, TestChat: row.TestChatName}
+	out.Bot = &TelegramBot{Username: row.Username, Name: row.Name, ConnectedAt: row.ConnectedAt, LastUpdateAt: row.LastUpdateAt, TestChat: row.TestChatName,
+		TestLink: row.TestCodeExpiresAt != nil && row.TestCodeExpiresAt.After(t.service.now())}
 	return out, nil
 }
 
@@ -130,10 +132,11 @@ func (t *Telegram) State(ctx context.Context) (TelegramState, error) {
 // with a new token of the same bot, or with another bot. Telegram says whose
 // the token is; it must be the bot named. Then the Super Admin's
 // authenticator code is checked, the bot's menu and description are set,
-// and last its webhook, so that a call that fails leaves the bot that was
-// there working. All of it is in one transaction, which holds only the
-// admin's own row and the lock of such changes while Telegram answers; what
-// fails rolls back and leaves the code unused.
+// and last its webhook. A new token of the same bot keeps the webhook's
+// secret, so whatever fails, a lost answer to setWebhook included, the bot
+// that was there goes on working. All of it is in one transaction, which
+// holds only the admin's own row and the lock of such changes while Telegram
+// answers; what fails rolls back and leaves the code unused.
 func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken, code string) (TelegramState, error) {
 	if t.webhook == "" {
 		return TelegramState{}, apierr.With(apierr.Conflict, MsgTelegramNoAddress)
@@ -165,6 +168,11 @@ func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken
 			return err
 		}
 		before = row
+		if row != nil && row.BotId == bot.ID {
+			if kept, ok := t.tokens.OpenSecret(row.WebhookSecret); ok {
+				secret, hash = kept, telegram.HashSecret(kept)
+			}
+		}
 		if err := t.api.Describe(ctx, token); err != nil {
 			return t.unavailable(ctx, err)
 		}
@@ -172,7 +180,8 @@ func (t *Telegram) Connect(ctx context.Context, who Identity, username, rawToken
 			return t.unavailable(ctx, err)
 		}
 		if err := q.PutTelegramBot(ctx, store.PutTelegramBotParams{
-			BotID: bot.ID, Username: bot.Username, Name: clipped(bot.Name, 200), Token: t.tokens.Seal(token), WebhookSecretHash: hash,
+			BotID: bot.ID, Username: bot.Username, Name: clipped(bot.Name, 200), Token: t.tokens.Seal(token),
+			WebhookSecretHash: hash, WebhookSecret: t.tokens.SealSecret(secret),
 		}); err != nil {
 			return fmt.Errorf("store the bot: %w", err)
 		}
@@ -355,13 +364,38 @@ func (t *Telegram) connected(ctx context.Context) (store.TelegramBot, telegram.T
 	return row, token, err
 }
 
-// silence stops the updates of a bot that is no longer connected. What
-// fails is logged: the bot's updates are refused here in any case.
+// silenceTime is how long silence may take, whatever became of the request
+// that disconnected the bot.
+const silenceTime = 20 * time.Second
+
+// silence stops the updates of a bot that is no longer connected, unless
+// they go to another server (the bot was connected there since) or the bot
+// was connected here again meanwhile. What fails is logged: the bot's
+// updates are refused here in any case.
 func (t *Telegram) silence(ctx context.Context, bot *store.TelegramBot) {
-	token, err := t.tokens.Open(ctx, store.New(t.service.pool), bot.Token)
-	if err == nil {
-		err = t.api.DeleteWebhook(ctx, token)
-	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), silenceTime)
+	defer cancel()
+	err := pgx.BeginTxFunc(ctx, t.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if err := q.LockTelegramChange(ctx); err != nil {
+			return fmt.Errorf("lock the bot's changes: %w", err)
+		}
+		switch now, err := q.TelegramBot(ctx); {
+		case err == nil && now.BotId == bot.BotId:
+			return nil
+		case err != nil && !errors.Is(err, pgx.ErrNoRows):
+			return fmt.Errorf("read the bot: %w", err)
+		}
+		token, err := t.tokens.Open(ctx, q, bot.Token)
+		if err != nil {
+			return err
+		}
+		info, err := t.api.Webhook(ctx, token)
+		if err != nil || info.URL != t.webhook || t.webhook == "" {
+			return err
+		}
+		return t.api.DeleteWebhook(ctx, token)
+	})
 	if err != nil {
 		t.log.WarnContext(ctx, "telegram: the webhook of the bot that was disconnected could not be removed", "bot", bot.Username, "err", err.Error())
 	}

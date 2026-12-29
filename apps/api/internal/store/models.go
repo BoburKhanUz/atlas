@@ -443,6 +443,7 @@ type TelegramBot struct {
 	Name              string
 	Token             string
 	WebhookSecretHash []byte
+	WebhookSecret     string
 	ConnectedAt       time.Time
 	LastUpdateAt      *time.Time
 	TestCodeHash      []byte

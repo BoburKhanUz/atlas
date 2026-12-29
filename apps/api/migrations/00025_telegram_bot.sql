@@ -5,7 +5,8 @@
 --
 -- "token" is the bot's token, sealed (internal/sealing): the database alone
 -- does not give it. "webhookSecretHash" is the SHA-256 of the random secret
--- Telegram sends with each update. "testCodeHash" is the SHA-256 of the
+-- Telegram sends with each update, and "webhookSecret" the secret itself,
+-- sealed: a new token of the same bot keeps it. "testCodeHash" is the SHA-256 of the
 -- one-time code in the link an admin opens to receive test messages, and
 -- "testChatId"/"testChatName" the chat that opened it.
 --
@@ -22,6 +23,7 @@ CREATE TABLE public."TelegramBot" (
     name text NOT NULL,
     token text NOT NULL,
     "webhookSecretHash" bytea NOT NULL,
+    "webhookSecret" text NOT NULL,
     "connectedAt" timestamp(3) without time zone DEFAULT atlas_now() NOT NULL,
     "lastUpdateAt" timestamp(3) without time zone,
     "testCodeHash" bytea,
@@ -35,6 +37,7 @@ CREATE TABLE public."TelegramBot" (
     CONSTRAINT "TelegramBot_name_check" CHECK (char_length(name) <= 200),
     CONSTRAINT "TelegramBot_token_check" CHECK (token LIKE 'v1.%' AND char_length(token) <= 1000),
     CONSTRAINT "TelegramBot_webhookSecretHash_check" CHECK (octet_length("webhookSecretHash") = 32),
+    CONSTRAINT "TelegramBot_webhookSecret_check" CHECK ("webhookSecret" LIKE 'v1.%' AND char_length("webhookSecret") <= 1000),
     CONSTRAINT "TelegramBot_testCode_check" CHECK (("testCodeHash" IS NULL) = ("testCodeExpiresAt" IS NULL)
         AND ("testCodeHash" IS NULL OR octet_length("testCodeHash") = 32)),
     CONSTRAINT "TelegramBot_testChat_check" CHECK (("testChatId" IS NULL) = ("testChatName" IS NULL)

@@ -928,9 +928,11 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   sends `features`. `AdminSettings.features` also shows the server's own AI switches.
 - **Telegram bot** (`admin.Telegram` and `internal/telegram`, TG1, ADR 0026,
   `docs/plan/TG-telegram-bot.md`): `/api/admin/v1/telegram` shows the bot and connects
-  (`PUT`), `/disconnect` removes it (both Super Admin with a new authenticator code; 30 an
-  hour per admin), `/webhook` asks Telegram how it delivers, `/test-link` and
-  `/test-message` try the bot in the admin's own chat. The token is sealed in the one row of
+  (`PUT`), `/disconnect` removes it (both Super Admin with a new authenticator code),
+  `/webhook` asks Telegram how it delivers, `/test-link` and `/test-message` try the bot in
+  the admin's own chat. An admin has 30 of these an hour, and 120 of `/webhook`; the bot
+  answers a chat at most 20 times in 10 minutes. `LOOKLY_TELEGRAM_API_URL` points the client
+  at a stand-in, outside a deployed server only. The token is sealed in the one row of
   `TelegramBot`. A failure at Telegram is `TELEGRAM_UNAVAILABLE` (503). Telegram posts
   updates to `/api/v1/telegram/webhook`, which has no session: the secret in its header is
   the proof. It is exempt from the app's version and maintenance gates. Each update's number
@@ -1158,7 +1160,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   sessions 30 days after they were revoked or
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
-  `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9) and the
+  numbers of Telegram updates after 2 days (TG1), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

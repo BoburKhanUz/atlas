@@ -5760,6 +5760,9 @@ type AdminTelegramBot struct {
 	// TestChat The name of the chat the test messages go to; null until a test link was opened in the bot.
 	TestChat nullable.Nullable[string] `json:"testChat"`
 
+	// TestLink true while a test link waits to be opened: it was made, not used, and has not expired.
+	TestLink bool `json:"testLink"`
+
 	// Username Without the @.
 	Username string `json:"username"`
 }

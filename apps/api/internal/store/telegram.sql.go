@@ -51,11 +51,11 @@ func (q *Queries) LockTelegramChange(ctx context.Context) error {
 }
 
 const putTelegramBot = `-- name: PutTelegramBot :exec
-INSERT INTO "TelegramBot" ("botId", username, name, token, "webhookSecretHash")
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO "TelegramBot" ("botId", username, name, token, "webhookSecretHash", "webhookSecret")
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (id) DO UPDATE SET
     "botId" = EXCLUDED."botId", username = EXCLUDED.username, name = EXCLUDED.name, token = EXCLUDED.token,
-    "webhookSecretHash" = EXCLUDED."webhookSecretHash", "connectedAt" = atlas_now(),
+    "webhookSecretHash" = EXCLUDED."webhookSecretHash", "webhookSecret" = EXCLUDED."webhookSecret", "connectedAt" = atlas_now(),
     "testCodeHash" = NULL, "testCodeExpiresAt" = NULL,
     "lastUpdateAt" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."lastUpdateAt" END,
     "testChatId" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."testChatId" END,
@@ -68,6 +68,7 @@ type PutTelegramBotParams struct {
 	Name              string
 	Token             string
 	WebhookSecretHash []byte
+	WebhookSecret     string
 }
 
 // Connects a bot in place of the one there. The same bot (a new token) keeps
@@ -79,6 +80,7 @@ func (q *Queries) PutTelegramBot(ctx context.Context, arg PutTelegramBotParams) 
 		arg.Name,
 		arg.Token,
 		arg.WebhookSecretHash,
+		arg.WebhookSecret,
 	)
 	return err
 }
@@ -136,7 +138,7 @@ func (q *Queries) StartTelegramTest(ctx context.Context, arg StartTelegramTestPa
 }
 
 const telegramBot = `-- name: TelegramBot :one
-SELECT id, "botId", username, name, token, "webhookSecretHash", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName" FROM "TelegramBot" WHERE id = 1
+SELECT id, "botId", username, name, token, "webhookSecretHash", "webhookSecret", "connectedAt", "lastUpdateAt", "testCodeHash", "testCodeExpiresAt", "testChatId", "testChatName" FROM "TelegramBot" WHERE id = 1
 `
 
 func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
@@ -149,6 +151,7 @@ func (q *Queries) TelegramBot(ctx context.Context) (TelegramBot, error) {
 		&i.Name,
 		&i.Token,
 		&i.WebhookSecretHash,
+		&i.WebhookSecret,
 		&i.ConnectedAt,
 		&i.LastUpdateAt,
 		&i.TestCodeHash,

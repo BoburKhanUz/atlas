@@ -377,6 +377,8 @@ export type AdminTelegramBot = {
   connectedAt: string
   lastUpdateAt: string | null
   testChat: string | null
+  /** A test link waits to be opened. */
+  testLink: boolean
 }
 
 export type AdminTelegram = { available: boolean; bot: AdminTelegramBot | null }

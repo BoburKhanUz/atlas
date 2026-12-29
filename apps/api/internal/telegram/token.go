@@ -12,10 +12,12 @@ import (
 )
 
 // tokenLabel names the bot token's use of the session keys (package
-// sealing); tokenPlace binds a sealed token to its place.
+// sealing); tokenPlace binds a sealed token to its place,
+// and secretPlace the sealed secret of its webhook.
 const (
-	tokenLabel = "lookly telegram bot token v1"
-	tokenPlace = "telegram-bot"
+	tokenLabel  = "lookly telegram bot token v1"
+	tokenPlace  = "telegram-bot"
+	secretPlace = "telegram-bot-webhook"
 )
 
 // ErrSealed: the stored token cannot be opened: it was sealed with a key
@@ -30,6 +32,17 @@ func NewTokens(keys sealing.Keys) Tokens { return Tokens{box: sealing.New(tokenL
 
 // Seal is the token as the database keeps it.
 func (t Tokens) Seal(token Token) string { return string(t.box.Seal([]byte(token), tokenPlace)) }
+
+// SealSecret is the webhook's secret as the database keeps it.
+func (t Tokens) SealSecret(secret string) string {
+	return string(t.box.Seal([]byte(secret), secretPlace))
+}
+
+// OpenSecret opens a secret SealSecret sealed; ok is false when no key does.
+func (t Tokens) OpenSecret(stored string) (secret string, ok bool) {
+	plain, _, ok := t.box.Open([]byte(stored), secretPlace)
+	return string(plain), ok
+}
 
 // Open reads the token of the connected bot; one sealed with a key that is
 // being retired is sealed again with the active one.

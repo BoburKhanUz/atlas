@@ -12,11 +12,11 @@ SELECT * FROM "TelegramBot" WHERE id = 1;
 -- name: PutTelegramBot :exec
 -- Connects a bot in place of the one there. The same bot (a new token) keeps
 -- its test chat and its last update; an unused test link ends either way.
-INSERT INTO "TelegramBot" ("botId", username, name, token, "webhookSecretHash")
-VALUES (sqlc.arg(bot_id), sqlc.arg(username), sqlc.arg(name), sqlc.arg(token), sqlc.arg(webhook_secret_hash))
+INSERT INTO "TelegramBot" ("botId", username, name, token, "webhookSecretHash", "webhookSecret")
+VALUES (sqlc.arg(bot_id), sqlc.arg(username), sqlc.arg(name), sqlc.arg(token), sqlc.arg(webhook_secret_hash), sqlc.arg(webhook_secret))
 ON CONFLICT (id) DO UPDATE SET
     "botId" = EXCLUDED."botId", username = EXCLUDED.username, name = EXCLUDED.name, token = EXCLUDED.token,
-    "webhookSecretHash" = EXCLUDED."webhookSecretHash", "connectedAt" = atlas_now(),
+    "webhookSecretHash" = EXCLUDED."webhookSecretHash", "webhookSecret" = EXCLUDED."webhookSecret", "connectedAt" = atlas_now(),
     "testCodeHash" = NULL, "testCodeExpiresAt" = NULL,
     "lastUpdateAt" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."lastUpdateAt" END,
     "testChatId" = CASE WHEN "TelegramBot"."botId" = EXCLUDED."botId" THEN "TelegramBot"."testChatId" END,

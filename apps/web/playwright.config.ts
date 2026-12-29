@@ -64,7 +64,7 @@ export default defineConfig({
       env: { ...PINNED_AI_ENV, HOSTNAME: '127.0.0.1', PORT: String(PORT + 10), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', LOOKLY_API_INTERNAL_URL: `http://127.0.0.1:${PORT + 20}` },
       ...quiet,
     },
-    { command: 'node e2e/telegram-fake.mjs', url: `http://127.0.0.1:${PORT + 40}/state`, timeout: 30_000, env: { TELEGRAM_PORT: String(PORT + 40) }, ...quiet },
+    { command: 'node e2e/telegram-fake.mjs', url: `http://127.0.0.1:${PORT + 40}/state`, timeout: 30_000, env: { ...PINNED_AI_ENV, TELEGRAM_PORT: String(PORT + 40) }, ...quiet },
     { command: `"${BINARY}" serve`, url: `http://127.0.0.1:${PORT + 20}/api/health`, timeout: 60_000, env: { ...go, LOOKLY_HTTP_ADDR: `127.0.0.1:${PORT + 20}` }, ...quiet },
     { command: 'node e2e/go-worker.mjs', url: `http://127.0.0.1:${PORT + 30}/`, timeout: 60_000, env: { ...go, GO_BINARY: BINARY, WORKER_PORT: String(PORT + 30) }, ...quiet },
     {

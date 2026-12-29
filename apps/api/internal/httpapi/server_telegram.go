@@ -153,7 +153,7 @@ func adminTelegramOf(state admin.TelegramState) contract.AdminTelegram {
 	if b := state.Bot; b != nil {
 		out.Bot = nullable.NewNullableWithValue(contract.AdminTelegramBot{
 			Username: b.Username, Name: b.Name, ConnectedAt: b.ConnectedAt.UTC(),
-			LastUpdateAt: nullableOf(b.LastUpdateAt, time.Time.UTC), TestChat: nullableOf(b.TestChat, asIs),
+			LastUpdateAt: nullableOf(b.LastUpdateAt, time.Time.UTC), TestChat: nullableOf(b.TestChat, asIs), TestLink: b.TestLink,
 		})
 	}
 	return out

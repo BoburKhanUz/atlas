@@ -43,6 +43,7 @@ type fakeTelegram struct {
 	calls    []string                  // token's bot id + method
 	sent     []map[string]any
 	fail     map[string]string // method → the answer instead
+	lose     string            // the method that is done but whose answer is lost
 	info     map[string]any    // more of getWebhookInfo
 }
 
@@ -94,6 +95,10 @@ func (f *fakeTelegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "sendMessage":
 		f.sent = append(f.sent, params)
 		result = map[string]any{"message_id": len(f.sent)}
+	}
+	if method == f.lose {
+		w.WriteHeader(http.StatusBadGateway)
+		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": result})
 }
@@ -323,15 +328,16 @@ func TestATokenIsReplaced(t *testing.T) {
 	p.linkTestChat(1, 77)
 	old := p.fake.secret("111111111")
 
-	// The same bot's new token: the test chat stays, the secret is new.
+	// The same bot's new token: the test chat and the webhook's secret stay.
 	got := p.connect("Lookly_Test_bot", botNewToken, p.code())
 	p.is(got, http.StatusOK, "")
 	if bot := got.body["bot"].(map[string]any); bot["testChat"] != "Bobur @bobur_x" || bot["lastUpdateAt"] == nil {
 		t.Errorf("the same bot with a new token: %s", got.raw)
 	}
-	if got := p.update(old, privateMessage(2, 77, "salom", "uz")); got.status != http.StatusUnauthorized {
-		t.Errorf("the old secret: %d", got.status)
+	if p.fake.secret("111111111") != old {
+		t.Error("the same bot got another secret")
 	}
+	p.is(p.update(old, privateMessage(2, 77, "salom", "uz")), http.StatusOK, "")
 	p.fake.set(func() { delete(p.fake.bots, botToken) }) // revoked
 	p.is(p.bot(http.MethodPost, "/test-message", nil), http.StatusOK, "")
 
@@ -356,6 +362,53 @@ func TestATokenIsReplaced(t *testing.T) {
 		t.Errorf("the bot that is there: %d %s", got.status, got.raw)
 	}
 	p.noSecrets()
+}
+
+// Telegram did what was asked and its answer was lost: the bot that was
+// there goes on working, and the panel says it.
+func TestALostAnswerLeavesTheBotWorking(t *testing.T) {
+	t.Parallel()
+	p := newTelegramPanel(t, apiOptions{})
+	p.connected()
+	p.fake.set(func() { p.fake.lose = "setWebhook" })
+	wantError(t, p.connect("Lookly_Test_bot", botNewToken, p.code()), http.StatusServiceUnavailable, "TELEGRAM_UNAVAILABLE", "")
+	p.is(p.update(p.fake.secret("111111111"), privateMessage(1, 77, "salom", "uz")), http.StatusOK, "")
+	p.fake.set(func() { p.fake.lose = "" })
+	if got := p.bot(http.MethodGet, "/webhook", nil); got.body["ours"] != true || got.body["tokenValid"] != true {
+		t.Errorf("the webhook: %s", got.raw)
+	}
+
+	// Disconnected and connected again, the bot has a new secret.
+	old := p.fake.secret("111111111")
+	p.is(p.bot(http.MethodPost, "/disconnect", map[string]any{"code": p.code()}), http.StatusOK, "")
+	p.connected()
+	if s := p.fake.secret("111111111"); s == "" || s == old {
+		t.Error("the secret is the one from before")
+	}
+	p.noSecrets()
+}
+
+// The same bot was connected to another server since: leaving it here does
+// not stop it there.
+func TestABotOfAnotherServerIsNotSilenced(t *testing.T) {
+	t.Parallel()
+	const elsewhere = "https://other.example/api/v1/telegram/webhook"
+	for name, leave := range map[string]func(*telegramPanel) answer{
+		"disconnected": func(p *telegramPanel) answer {
+			return p.bot(http.MethodPost, "/disconnect", map[string]any{"code": p.code()})
+		},
+		"replaced": func(p *telegramPanel) answer { return p.connect("Other_Test_bot", otherBotToken, p.code()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newTelegramPanel(t, apiOptions{})
+			p.connected()
+			p.fake.set(func() { p.fake.webhooks["111111111"]["url"] = elsewhere })
+			p.is(leave(p), http.StatusOK, "")
+			if hook := p.fake.webhooks["111111111"]; hook == nil || hook["url"] != elsewhere {
+				t.Errorf("the other server's webhook: %v", hook)
+			}
+		})
+	}
 }
 
 func TestABotIsDisconnected(t *testing.T) {
@@ -446,6 +499,19 @@ func TestTheChangesOfTheBotAreLimited(t *testing.T) {
 	if got.header.Get("Retry-After") == "" || p.rows() != 0 {
 		t.Errorf("Retry-After %q, %d rows", got.header.Get("Retry-After"), p.rows())
 	}
+}
+
+func TestTheQuestionsAboutTheWebhookAreLimited(t *testing.T) {
+	t.Parallel()
+	p := newTelegramPanel(t, apiOptions{})
+	p.connected()
+	for i := range admin.TelegramChecksPerAdmin.Limit {
+		if got := p.bot(http.MethodGet, "/webhook", nil); got.status != http.StatusOK {
+			t.Fatalf("question %d: %d %s", i+1, got.status, got.raw)
+		}
+	}
+	wantError(t, p.bot(http.MethodGet, "/webhook", nil), http.StatusTooManyRequests, "RATE_LIMITED", "")
+	p.is(p.bot(http.MethodGet, "", nil), http.StatusOK, "") // the bot itself is still shown
 }
 
 func TestTheWebhooksStateInThePanel(t *testing.T) {

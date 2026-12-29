@@ -28,9 +28,9 @@ var (
 		"Done! The bot is connected to the Lookly server. Test messages will come to this chat.",
 		"Готово! Бот подключён к серверу Lookly. Тестовые сообщения будут приходить в этот чат.")
 	textTestExpired = i18n.T(
-		"Bu havola eskirgan yoki ishlatilgan. Admin panelda yangisini oching.",
-		"This link has expired or was used. Open a new one in the admin panel.",
-		"Эта ссылка устарела или уже использована. Откройте новую в панели администратора.")
+		"Bu havola eskirgan yoki ishlatilgan. Admin panelda yangi havola oling.",
+		"This link has expired or was used. Get a new one in the admin panel.",
+		"Эта ссылка устарела или уже использована. Получите новую в панели администратора.")
 	// TextTest is the test message sent from the admin panel.
 	TextTest = i18n.T(
 		"Sinov xabari: Lookly boti ishlayapti.",

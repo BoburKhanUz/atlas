@@ -34,9 +34,12 @@ print the address.
   the authenticator. An Admin sees the state.
 - **One bot per server**: the table takes one row. The token must belong to the username
   typed, as Telegram's `getMe` tells.
-- **Updates come by webhook**, to `POST /api/v1/telegram/webhook`. A random secret, new at
-  each connection, comes back in Telegram's header; the database keeps its SHA-256 only and
-  it is compared in constant time. Without the right secret the update is refused before it
+- **Updates come by webhook**, to `POST /api/v1/telegram/webhook`. A random secret
+  comes back in Telegram's header; its SHA-256 is compared in constant time, and the secret
+  itself is stored sealed, like the token. A new token of the same bot keeps the secret:
+  when Telegram's answer to `setWebhook` is lost, nobody knows whether it was done, and
+  either way the bot goes on working. Disconnecting and connecting again makes a new one.
+  Caddy's error log leaves the header out (`deploy/caddy`, `deploy/edge`). Without the right secret the update is refused before it
   is read further. Each update is handled once: its number is kept for two days (Telegram
   repeats an update for up to 24 hours).
 - **Plain HTTPS from `internal/telegram`**, no new dependency. `LOOKLY_TELEGRAM_API_URL`
@@ -63,5 +66,5 @@ print the address.
   it from the panel, which was the request.
 - **Asking Telegram for updates (long polling)**: no public address needed, but it needs a
   process that never stops and only one of them, and adds delay to a sign-in.
-- **A bot library for Go**: the bot uses eight simple calls, and a library would put the
+- **A bot library for Go**: the bot uses seven simple calls, and a library would put the
   token in errors and logs in ways we do not control.
