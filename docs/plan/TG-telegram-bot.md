@@ -434,7 +434,10 @@ about a number: `phoneProven` stays as it was.
 
 **When it goes.** As in TG2's table. One row more: a link made in the profile does not stand on the
 number's proof (`"byNumber"` false), so the first e-mail confirmation of an account removes it
-always, also when the number is kept: somebody else's session may have made it. An account without
+always, also when the number is kept: somebody else's session may have made it. So does a new
+password, by a reset or a change, for the same reason: it ends the other sessions, and an intruder's own
+Telegram must not sign them in again. The link in progress goes too. An admin's block does not remove
+the link: the account is closed while it lasts, and support resets the password if it was stolen. An account without
 a number that gets one loses its link too, as at every change of the number.
 
 **The sign-in switched off.** Linking works: it is for the notifications, which have a switch of

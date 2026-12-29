@@ -124,6 +124,9 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string, 
 		if err := q.DeleteResetCodesOfUser(ctx, id); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
 		}
+		if err := unlinkProfileTelegram(ctx, q, id); err != nil {
+			return err
+		}
 		userID = id
 		families, err = session.RevokeUserFamilies(ctx, tx, id, t)
 		return err
