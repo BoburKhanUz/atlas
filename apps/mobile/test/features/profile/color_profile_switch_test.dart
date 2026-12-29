@@ -88,7 +88,7 @@ void main() {
       await t.reveal('selfie.gallery');
       expect(t.enabled('selfie.gallery'), isFalse);
       expect(t.app.h.backend.calls(P.analyze), 1);
-      expect(t.app.container.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
+      expect(t.app.container.read(featureSwitchesProvider), const AppFeatures(colorProfile: false, emailSignIn: true));
 
       await t.app.open(_key('selfie.back'));
       expect(find.byType(ColorProfileScreen), findsOneWidget);
