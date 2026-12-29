@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 
 import 'package:atlas_api/src/model/auth_response.dart';
 import 'package:atlas_api/src/model/email_code_response.dart';
+import 'package:atlas_api/src/model/email_sign_in_code_request.dart';
+import 'package:atlas_api/src/model/email_verify_request.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/login_request.dart';
 import 'package:atlas_api/src/model/me_response.dart';
@@ -447,6 +449,91 @@ class AuthApi {
     }
 
     return Response<AuthResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// E-mail a six-digit sign-in code to an address
+  /// The same answer, after the same work, whether or not the address has an account: the code signs in either way (verifyEmailCode). At most one code per address per 60 seconds and 10 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request&#39;s language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).
+  ///
+  /// Parameters:
+  /// * [emailSignInCodeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [EmailCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<EmailCodeResponse>> requestEmailCode({
+    required EmailSignInCodeRequest emailSignInCodeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/email/code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(EmailSignInCodeRequest);
+      _bodyData = _serializers.serialize(emailSignInCodeRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    EmailCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(EmailCodeResponse))
+                as EmailCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<EmailCodeResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,
@@ -954,6 +1041,92 @@ class AuthApi {
     }
 
     return Response<OkResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
+  /// A right code signs the address&#39;s account in, or creates an account for an address that has none (the address confirmed, no password, no phone number; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. An account whose address had never been confirmed (registered with a password while addresses were not checked) is first secured for the address&#39;s owner: every session of it ends, and its password, phone number and reset links are removed. A wrong code is EMAIL_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is EMAIL_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.
+  ///
+  /// Parameters:
+  /// * [emailVerifyRequest]
+  /// * [xAtlasClient] - `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AuthResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AuthResponse>> verifyEmailCode({
+    required EmailVerifyRequest emailVerifyRequest,
+    String? xAtlasClient,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/email/verify';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{if (xAtlasClient != null) r'X-Atlas-Client': xAtlasClient, ...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(EmailVerifyRequest);
+      _bodyData = _serializers.serialize(emailVerifyRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AuthResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AuthResponse)) as AuthResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AuthResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,
