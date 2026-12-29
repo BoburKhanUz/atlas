@@ -105,11 +105,16 @@ Class | Method | HTTP request | Description
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
 [*ProfileApi*](doc/ProfileApi.md) | [**getColorProfile**](doc/ProfileApi.md#getcolorprofile) | **GET** /api/v1/color-profile | The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfile**](doc/ProfileApi.md#getprofile) | **GET** /api/v1/profile | Profile and style preferences
+[*ProfileApi*](doc/ProfileApi.md) | [**getProfileTelegram**](doc/ProfileApi.md#getprofiletelegram) | **GET** /api/v1/profile/telegram | The Telegram account linked to the signed-in account, and what the bot sends to it
+[*ProfileApi*](doc/ProfileApi.md) | [**putProfileTelegramNotifications**](doc/ProfileApi.md#putprofiletelegramnotifications) | **PUT** /api/v1/profile/telegram/notifications | Choose what the bot sends
 [*ProfileApi*](doc/ProfileApi.md) | [**requestEmailLinkCode**](doc/ProfileApi.md#requestemaillinkcode) | **POST** /api/v1/profile/email/code | E-mail a six-digit code to an address to link it to the signed-in account
 [*ProfileApi*](doc/ProfileApi.md) | [**requestPhoneLinkCode**](doc/ProfileApi.md#requestphonelinkcode) | **POST** /api/v1/profile/phone/code | Send a code by SMS to a phone number to link it to the signed-in account
+[*ProfileApi*](doc/ProfileApi.md) | [**startProfileTelegramLink**](doc/ProfileApi.md#startprofiletelegramlink) | **POST** /api/v1/profile/telegram/link | Begin linking a Telegram account to the signed-in account
+[*ProfileApi*](doc/ProfileApi.md) | [**unlinkProfileTelegram**](doc/ProfileApi.md#unlinkprofiletelegram) | **DELETE** /api/v1/profile/telegram | Unlink the Telegram account
 [*ProfileApi*](doc/ProfileApi.md) | [**updateProfile**](doc/ProfileApi.md#updateprofile) | **PATCH** /api/v1/profile | Update name, profile fields or preferences
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyEmailLink**](doc/ProfileApi.md#verifyemaillink) | **POST** /api/v1/profile/email/verify | Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyPhoneLink**](doc/ProfileApi.md#verifyphonelink) | **POST** /api/v1/profile/phone/verify | Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
+[*ProfileApi*](doc/ProfileApi.md) | [**verifyProfileTelegramLink**](doc/ProfileApi.md#verifyprofiletelegramlink) | **POST** /api/v1/profile/telegram/link/verify | Link the Telegram account with the bot&#39;s code
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppLanding**](doc/ServiceApi.md#getapplanding) | **GET** /api/v1/app/landing | The store links the landing page shows
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppLanguage**](doc/ServiceApi.md#getapplanguage) | **GET** /api/v1/app/language | The language the app suggests for the request&#39;s country (the app asks on its first screen)
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppSupport**](doc/ServiceApi.md#getappsupport) | **GET** /api/v1/app/support | The support contacts the app shows (e-mail, Telegram, FAQ link)
@@ -255,6 +260,8 @@ Class | Method | HTTP request | Description
  - [ProfilePreferences](doc/ProfilePreferences.md)
  - [ProfileResponse](doc/ProfileResponse.md)
  - [ProfileRow](doc/ProfileRow.md)
+ - [ProfileTelegram](doc/ProfileTelegram.md)
+ - [ProfileTelegramLinkVerifyRequest](doc/ProfileTelegramLinkVerifyRequest.md)
  - [ProfileUser](doc/ProfileUser.md)
  - [PurchaseCheck](doc/PurchaseCheck.md)
  - [PurchaseCheckAdvice](doc/PurchaseCheckAdvice.md)
@@ -296,6 +303,10 @@ Class | Method | HTTP request | Description
  - [SubscriptionResponse](doc/SubscriptionResponse.md)
  - [SubscriptionState](doc/SubscriptionState.md)
  - [TelegramAttemptRequest](doc/TelegramAttemptRequest.md)
+ - [TelegramCity](doc/TelegramCity.md)
+ - [TelegramLinkStart](doc/TelegramLinkStart.md)
+ - [TelegramNoticeKinds](doc/TelegramNoticeKinds.md)
+ - [TelegramNotifications](doc/TelegramNotifications.md)
  - [TelegramSignInStart](doc/TelegramSignInStart.md)
  - [TelegramSignInStartRequest](doc/TelegramSignInStartRequest.md)
  - [TelegramVerifyRequest](doc/TelegramVerifyRequest.md)

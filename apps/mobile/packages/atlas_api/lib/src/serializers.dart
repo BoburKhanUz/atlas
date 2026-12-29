@@ -122,6 +122,8 @@ import 'package:atlas_api/src/model/profile_patch_response_user.dart';
 import 'package:atlas_api/src/model/profile_preferences.dart';
 import 'package:atlas_api/src/model/profile_response.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
+import 'package:atlas_api/src/model/profile_telegram.dart';
+import 'package:atlas_api/src/model/profile_telegram_link_verify_request.dart';
 import 'package:atlas_api/src/model/profile_user.dart';
 import 'package:atlas_api/src/model/purchase_check.dart';
 import 'package:atlas_api/src/model/purchase_check_advice.dart';
@@ -163,6 +165,10 @@ import 'package:atlas_api/src/model/subscription_plan.dart';
 import 'package:atlas_api/src/model/subscription_response.dart';
 import 'package:atlas_api/src/model/subscription_state.dart';
 import 'package:atlas_api/src/model/telegram_attempt_request.dart';
+import 'package:atlas_api/src/model/telegram_city.dart';
+import 'package:atlas_api/src/model/telegram_link_start.dart';
+import 'package:atlas_api/src/model/telegram_notice_kinds.dart';
+import 'package:atlas_api/src/model/telegram_notifications.dart';
 import 'package:atlas_api/src/model/telegram_sign_in_start.dart';
 import 'package:atlas_api/src/model/telegram_sign_in_start_request.dart';
 import 'package:atlas_api/src/model/telegram_verify_request.dart';
@@ -300,6 +306,8 @@ part 'serializers.g.dart';
   ProfilePreferences,
   ProfileResponse,
   ProfileRow,
+  ProfileTelegram,
+  ProfileTelegramLinkVerifyRequest,
   ProfileUser,
   PurchaseCheck,
   PurchaseCheckAdvice,
@@ -341,6 +349,10 @@ part 'serializers.g.dart';
   SubscriptionResponse,
   SubscriptionState,
   TelegramAttemptRequest,
+  TelegramCity,
+  TelegramLinkStart,
+  TelegramNoticeKinds,
+  TelegramNotifications,
   TelegramSignInStart,
   TelegramSignInStartRequest,
   TelegramVerifyRequest,

@@ -26,7 +26,7 @@ const JOB: Record<Status['jobs'][number]['kind'], string> = {
   wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
   stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
   telegram_webhook_check: 'Telegram bot aloqasini tekshirish',
-  telegram_notices: 'Telegram xabarlarini yuborish',
+  telegram_notices: 'Telegram bildirishnomalarini yuborish',
 }
 const isStatus = (url: string) => new URL(url).pathname === '/api/admin/v1/status'
 
@@ -135,7 +135,7 @@ test.describe('admin system status', () => {
       'Kiyim deb tanilmagan rasmlarni o‘chirishHar 1 soatda05.12.2026 15:05Ishlayapti',
       'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlashHar 5 daqiqada05.12.2026 15:08Ishlayapti',
       'Telegram bot aloqasini tekshirishHar 5 daqiqada05.12.2026 15:26Ishlayapti',
-      'Telegram xabarlarini yuborishHar 1 daqiqada05.12.2026 15:29Ishlayapti',
+      'Telegram bildirishnomalarini yuborishHar 1 daqiqada05.12.2026 15:29Ishlayapti',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])

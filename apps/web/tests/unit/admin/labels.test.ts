@@ -109,7 +109,7 @@ describe('the panel names every value the contract sends', () => {
     expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili', 'Xarid maslahati'])
   })
   it('scheduled jobs, as docs/plan/B8.md words them', () => {
-    expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish', wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish', stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash', telegram_webhook_check: 'Telegram bot aloqasini tekshirish', telegram_notices: 'Telegram xabarlarini yuborish' })
+    expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish', wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish', stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash', telegram_webhook_check: 'Telegram bot aloqasini tekshirish', telegram_notices: 'Telegram bildirishnomalarini yuborish' })
     expect(Object.keys(JOB_LABELS).sort()).toEqual([...schemas.AdminStatusJob.properties.kind.enum].sort())
   })
   it('status states and roles', () => {

@@ -139,8 +139,8 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   await page.setViewportSize({ width: 1280, height: 900 })
 
   // The notifications: the main switch, which also offers linking in the app, and a kind's own.
-  const notices = card(page, 'Telegram xabarlari')
-  for (const name of ['Xabarlar va Telegramni ulash', 'Yangi kirish']) {
+  const notices = card(page, 'Bildirishnomalar')
+  for (const name of ['Bildirishnomalar va Telegramni ulash', 'Yangi kirish']) {
     await expect(notices.getByRole('switch', { name })).not.toBeChecked()
     await notices.getByRole('switch', { name }).click()
     await expect(notices.getByRole('switch', { name })).toBeChecked()
