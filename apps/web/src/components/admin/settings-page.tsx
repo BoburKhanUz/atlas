@@ -6,6 +6,7 @@ import { Bot, Headset, Smartphone, ToggleRight, TriangleAlert, Wallet, Wrench, t
 import { adminSend, errorText } from '@/lib/admin/api'
 import { maintenanceConfirmation, offeredVersion, PLATFORM_NAMES, platformConfirmation } from '@/lib/admin/app-policy'
 import { settingLabel } from '@/lib/admin/audit'
+import { smsWorks } from '@/lib/admin/features'
 import { formatUsd, tashkentDateTime } from '@/lib/admin/format'
 import { MAINTENANCE_STATE_LABELS, POLICY_STATE_LABELS, RELEASE_STATUS_LABELS, type MaintenanceState, type ReleaseStatus } from '@/lib/admin/labels'
 import { setLeaveGuard } from '@/lib/admin/leave-guard'
@@ -264,7 +265,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
             {id === 'mobile-app' && <MobileAppTab ctx={ctx} />}
             {id === 'support' && <SupportTab ctx={ctx} />}
             {id === 'ai-budget' && <BudgetTab ctx={ctx} />}
-            {id === 'telegram-bot' && botSeen && <TelegramBot editable={editable} />}
+            {id === 'telegram-bot' && botSeen && <TelegramBot editable={editable} sms={smsWorks(settings.features)} />}
           </fieldset>
         </div>
       ))}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { confirmMessage, FEATURES, featuresRequest, serverLack, switchLocked } from '@/lib/admin/features'
+import { confirmMessage, FEATURES, featuresRequest, serverLack, smsWorks, switchLocked } from '@/lib/admin/features'
 import type { AdminFeatureSettings } from '@/lib/admin/types'
 
 // Funksiyalar (P1.4; SMS sign-in, docs/plan/B9.md; the e-mail code, docs/plan/B9-email.md; the buying advisor,
@@ -77,6 +77,8 @@ describe('what the server itself lacks', () => {
 
   it('no SMS provider: the SMS switch; an AI switch off on the server: its three AI features, not the colour profile', () => {
     expect(serverLack(features({ serverSms: false }), 'smsSignIn')).toBe('serverSmsOff')
+    // A code reaches a phone only with both the switch and a provider.
+    expect([true, false].flatMap((smsSignIn) => [true, false].map((serverSms) => smsWorks(features({ smsSignIn, serverSms }))))).toEqual([true, false, false, false])
     expect(serverLack(features({ serverSms: false }), 'emailVerification')).toBeNull()
     const noAi = features({ serverAi: { stylist: false, visionAi: false, outfitAi: false } })
     expect(FEATURES.map((k) => serverLack(noAi, k))).toEqual(['serverAiOff', null, 'serverAiOff', 'serverAiOff', 'serverAiOff', null, null])

@@ -62,6 +62,9 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
   await expect(fact(page, 'Telegram bot', 'Telegram bilan aloqa')).toHaveText('Ishlayapti')
   expect(await page.content()).not.toContain(TOKEN)
 
+  // SMS sign-in is off here: the card says who can come in all the same.
+  await expect(signIn).toContainText('Raqamida hisob bor, lekin Telegrami ulanmagan odam kira olmaydi')
+
   // Signing in through it: the main switch, then the iPhones' own; each is saved as it is turned.
   await expect(signIn).not.toContainText('Avval botni ulang')
   await main.click()
@@ -205,4 +208,28 @@ test('the bot is connected, sends a test message, and is disconnected', async ({
     expect(await page.content()).not.toContain(TOKEN)
     expect(await page.content()).not.toContain(NEW_TOKEN)
   }
+})
+
+// What Telegram said of the bot is applied to the sign-in's card once, when it comes: a newer state is not undone by it.
+test('an old answer about the webhook does not undo a newer state', async ({ page }) => {
+  await signedInSuperAdmin(page, 'telegram-webhook')
+  const state = {
+    available: true,
+    bot: { username: 'lookly_e2e_bot', name: 'Lookly', connectedAt: '2026-12-29T10:00:00.000Z', lastUpdateAt: null, testChat: 'Egasi', testLink: false },
+    signIn: { enabled: true, ios: false, working: false, linkedAccounts: 0 },
+  }
+  await page.route('**/api/admin/v1/telegram', (route) => route.fulfill({ json: state }))
+  await page.route('**/api/admin/v1/telegram/webhook', (route) => route.fulfill({ json: { tokenValid: true, ours: true, pendingUpdates: 0, lastErrorAt: null, lastErrorMessage: null } }))
+  await page.route('**/api/admin/v1/telegram/test-message', (route) => route.fulfill({ status: 503, json: { error: 'Telegram javob bermadi.', code: 'TELEGRAM_UNAVAILABLE', requestId: 'r' } }))
+  await page.goto('/admin/settings#telegram-bot')
+  const signIn = card(page, 'Telegram orqali kirish')
+  const notWorking = 'Hozir ilovada ko‘rinmaydi'
+  // The state said "not working", and Telegram's own answer after it is newer.
+  await expect(fact(page, 'Telegram bot', 'Telegram bilan aloqa')).toHaveText('Ishlayapti')
+  await expect(signIn).toContainText('Bu bepul')
+  await expect(signIn).not.toContainText(notWorking)
+  // A test message fails, and the state asked for after it says that the bot stopped working.
+  await page.getByRole('button', { name: 'Sinov xabari yuborish' }).click()
+  await expect(card(page, 'Sinov xabari')).toContainText('Telegram javob bermadi.')
+  await expect(signIn).toContainText(notWorking)
 })

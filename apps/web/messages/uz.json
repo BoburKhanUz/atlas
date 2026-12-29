@@ -703,7 +703,7 @@
         "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
         "outfitAi": "Obrazlar AI izohisiz tuziladi.",
         "buyingAdvisor": "Foydalanuvchilar yangi kiyimni tekshira olmaydi; oldingi tekshiruvlari ko‘rinib turadi.",
-        "smsSignIn": "Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi.",
+        "smsSignIn": "SMS kod bilan kirib bo‘lmaydi. E-maili ulanganlar kiraveradi; Telegram orqali kirish yoqilgan bo‘lsa, Telegrami ulanganlar ham. Qolganlar tizimdan chiqqach qayta kira olmaydi.",
         "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi."
       },
       "featureOn": {
@@ -774,6 +774,7 @@
         "signInIosHint": "Faqat yuqoridagisi ham yoqilganda ishlaydi. App Store tekshiruvida bu kirish usuliga e’tiroz bildirilsa, uni faqat iPhone uchun o‘chirib qo‘ying.",
         "signInNoBot": "Avval botni ulang: usiz bu kirish usulini yoqib bo‘lmaydi va u ilovada ko‘rinmaydi.",
         "signInNotWorking": "Hozir ilovada ko‘rinmaydi: bot bilan aloqa ishlamayapti. Aloqa har 5 daqiqada qayta tekshiriladi.",
+        "signInNoSms": "SMS orqali kirish hozir ishlamaydi. Telegram orqali yangi foydalanuvchilar va Telegrami hisobiga ulanganlar kira oladi. Raqamida hisob bor, lekin Telegrami ulanmagan odam kira olmaydi: unga e-mail kerak.",
         "signInLinked": "Telegram ulangan hisoblar",
         "signInOff": "Foydalanuvchilar Telegram orqali kira olmaydi, boshlangan kirishlar ham to‘xtaydi. SMS orqali kirish ham o‘chiq bo‘lsa, e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi."
       },
