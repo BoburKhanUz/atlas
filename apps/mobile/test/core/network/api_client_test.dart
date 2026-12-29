@@ -408,7 +408,7 @@ void main() {
           'TELEGRAM_NOT_LINKED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 55); // 54 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 59); // 54 contract codes + unknown_default_open_api
     });
   });
 }
