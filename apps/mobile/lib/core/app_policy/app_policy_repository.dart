@@ -25,12 +25,13 @@ class AppPolicyRepository {
           : AppMaintenanceState(active: m.active, message: _text(m.message), endsAt: m.endsAt?.toUtc()),
       features: f == null
           ? AppFeatures.defaults
-          // smsSignIn or emailSignIn absent (an older server): off.
+          // A way to sign in that is absent (an older server): off.
           : AppFeatures(
               stylist: f.stylist,
               colorProfile: f.colorProfile,
               smsSignIn: f.smsSignIn ?? false,
               emailSignIn: f.emailSignIn ?? false,
+              telegramSignIn: f.telegramSignIn ?? false,
             ),
     );
     _onAnswer?.call(policy);

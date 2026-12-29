@@ -1660,6 +1660,53 @@
   },
   "phoneSwitchedOff": "Telefon raqam bilan kirish hozir ishlamayapti.",
   "emailSwitchedOff": "Email bilan kirish hozir ishlamayapti.",
+  "loginWithTelegram": "Telegram orqali kirish",
+  "telegramSignInLine": "Telegram botimiz sizga kod yuboradi.",
+  "@telegramSignInLine": {
+    "description": "Under the title of the sign-in's first screen while Telegram is the only way in."
+  },
+  "telegramSwitchedOff": "Telegram orqali kirish hozir ishlamayapti.",
+  "telegramCodeTitle": "Telegramdagi kodni kiriting",
+  "telegramStepOpen": "Lookly botini oching va «Start» («Boshlash») tugmasini bosing.",
+  "@telegramStepOpen": {
+    "description": "The first of three steps above the code boxes; the button is Telegram's own."
+  },
+  "telegramStepShare": "Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.",
+  "@telegramStepShare": {
+    "description": "The second step; the button's name is the bot's (apps/api/internal/telegram/texts.go)."
+  },
+  "telegramStepCode": "Bot yuborgan 6 xonali kodni shu yerga yozing.",
+  "@telegramStepCode": {
+    "description": "The third step."
+  },
+  "telegramOpen": "Telegramni ochish",
+  "telegramCodeLabel": "Telegram kodi",
+  "@telegramCodeLabel": {
+    "description": "What a screen reader calls the code field."
+  },
+  "telegramNotOpened": "Telegram ochilmadi. U telefoningizda borligini tekshirib, «Telegramni ochish» tugmasini qayta bosing.",
+  "telegramEndedTitle": "Qaytadan boshlang",
+  "telegramEndedBody": "Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.",
+  "@telegramEndedBody": {
+    "description": "The sign-in through Telegram expired, was used, or took five wrong codes; the server does not say which."
+  },
+  "telegramStartAgain": "Yangi kod olish",
+  "telegramProofTitle": "Raqamni tasdiqlang",
+  "telegramProofBody": "Bu raqamda hisob bor: u sizniki ekanini faqat bir marta SMS kod bilan tekshiramiz.",
+  "@telegramProofBody": {
+    "description": "Why an SMS is needed after the right Telegram code; later sign-ins need Telegram alone."
+  },
+  "telegramProofGet": "SMS kod olish",
+  "codeRequestedShared": "Raqamingizga SMS kod so‘raldi.",
+  "@codeRequestedShared": {
+    "description": "The number was shared in Telegram and the server has not said which it is."
+  },
+  "telegramNotLinkedTitle": "SMS hozir ishlamayapti",
+  "telegramNotLinkedEmail": "Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Hisobingizga email ulangan bo‘lsa, email bilan kiring.",
+  "telegramNotLinkedWait": "Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorTelegramSignInExpired": "Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.",
+  "errorTelegramProofRequired": "Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.",
+  "errorTelegramNotLinked": "Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.",
   "signInConnecting": "Ulanmoqda…",
   "@signInConnecting": {
     "description": "The first screen while the app asks the server which ways to sign in it has."
@@ -1667,7 +1714,7 @@
   "signInNotConnected": "Ulanib bo‘lmadi",
   "signInClosedTitle": "Kirish hozircha yopiq",
   "@signInClosedTitle": {
-    "description": "The server can send codes neither by SMS nor by e-mail."
+    "description": "The server has no way to sign in: no codes by SMS, by e-mail or through Telegram."
   },
   "signInClosedBody": "Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
   "supportTelegram": "Telegram orqali yozish",

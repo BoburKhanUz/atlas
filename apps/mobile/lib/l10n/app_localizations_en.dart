@@ -3020,6 +3020,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailSwitchedOff => 'Signing in with email isn’t available right now.';
 
   @override
+  String get loginWithTelegram => 'Sign in with Telegram';
+
+  @override
+  String get telegramSignInLine => 'Our Telegram bot will send you a code.';
+
+  @override
+  String get telegramSwitchedOff => 'Signing in with Telegram isn’t available right now.';
+
+  @override
+  String get telegramCodeTitle => 'Enter the code from Telegram';
+
+  @override
+  String get telegramStepOpen => 'Open the Lookly bot and press “Start”.';
+
+  @override
+  String get telegramStepShare => 'If the bot asks, press “Share my number”.';
+
+  @override
+  String get telegramStepCode => 'Type the bot’s 6-digit code here.';
+
+  @override
+  String get telegramOpen => 'Open Telegram';
+
+  @override
+  String get telegramCodeLabel => 'Telegram code';
+
+  @override
+  String get telegramNotOpened =>
+      'Telegram didn’t open. Check that it is on your phone and press “Open Telegram” again.';
+
+  @override
+  String get telegramEndedTitle => 'Start again';
+
+  @override
+  String get telegramEndedBody =>
+      'This sign-in is over: its time has passed or the code no longer works. Get a new code in Telegram.';
+
+  @override
+  String get telegramStartAgain => 'Get a new code';
+
+  @override
+  String get telegramProofTitle => 'Confirm your number';
+
+  @override
+  String get telegramProofBody =>
+      'This number already has an account: we check that it is yours with an SMS code, only once.';
+
+  @override
+  String get telegramProofGet => 'Get an SMS code';
+
+  @override
+  String get codeRequestedShared => 'An SMS code was requested for your number.';
+
+  @override
+  String get telegramNotLinkedTitle => 'SMS isn’t working right now';
+
+  @override
+  String get telegramNotLinkedEmail =>
+      'This number has an account, but linking Telegram to it needs an SMS code. If your account has an email, sign in with it.';
+
+  @override
+  String get telegramNotLinkedWait =>
+      'This number has an account, but linking Telegram to it needs an SMS code. Please try again a little later.';
+
+  @override
+  String get errorTelegramSignInExpired => 'This Telegram sign-in has expired or is not valid. Please start again.';
+
+  @override
+  String get errorTelegramProofRequired =>
+      'This number already has an account. To link Telegram to it, confirm the number once with an SMS code.';
+
+  @override
+  String get errorTelegramNotLinked =>
+      'This number already has an account, but this Telegram is not linked to it. Please sign in another way.';
+
+  @override
   String get signInConnecting => 'Connecting…';
 
   @override

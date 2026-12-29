@@ -8,7 +8,7 @@ import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
 /// app last learned it: [AppFeatures.defaults] until the server says
-/// otherwise (the sections on, both ways to sign in off).
+/// otherwise (the sections on, every way to sign in off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
 ///   the maintenance checks): no request of its own.
@@ -18,11 +18,11 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. While
 ///   all are on nothing is asked: the server's refusal is what tells the
 ///   app.
-/// - The ways to sign in (SMS, e-mail) are off until the server says on, so
+/// - The ways to sign in (SMS, e-mail, Telegram) are off until the server says on, so
 ///   a failed start check hides them too. The screens that offer them
 ///   [recheck] them when they open and when the app comes back to the front
 ///   (`SignInWaysRecheck`), under the same throttle and with no timer. With
-///   neither on, the closed sign-in screen asks by itself.
+///   none on, the closed sign-in screen asks by itself.
 /// - Whether the server has said anything, and why the last ask failed, is
 ///   in `featureCheckProvider`.
 class FeatureSwitches extends Notifier<AppFeatures> {
@@ -82,7 +82,9 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   /// first ask while the server has never answered: a refusal alone says
   /// nothing about the rest.
   Future<void> recheck({bool signIn = false, bool now = false}) async {
-    final allOn = signIn ? state.smsSignIn && state.emailSignIn : state.stylist && state.colorProfile;
+    final allOn = signIn
+        ? state.smsSignIn && state.emailSignIn && state.telegramSignIn
+        : state.stylist && state.colorProfile;
     if (allOn || _askedAt != null) return;
     final check = ref.read(featureCheckProvider.notifier);
     final time = _now();

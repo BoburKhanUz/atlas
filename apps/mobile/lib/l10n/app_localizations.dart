@@ -5505,6 +5505,144 @@ abstract class AppLocalizations {
   /// **'Email bilan kirish hozir ishlamayapti.'**
   String get emailSwitchedOff;
 
+  /// No description provided for @loginWithTelegram.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram orqali kirish'**
+  String get loginWithTelegram;
+
+  /// Under the title of the sign-in's first screen while Telegram is the only way in.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram botimiz sizga kod yuboradi.'**
+  String get telegramSignInLine;
+
+  /// No description provided for @telegramSwitchedOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram orqali kirish hozir ishlamayapti.'**
+  String get telegramSwitchedOff;
+
+  /// No description provided for @telegramCodeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramdagi kodni kiriting'**
+  String get telegramCodeTitle;
+
+  /// The first of three steps above the code boxes; the button is Telegram's own.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lookly botini oching va «Start» («Boshlash») tugmasini bosing.'**
+  String get telegramStepOpen;
+
+  /// The second step; the button's name is the bot's (apps/api/internal/telegram/texts.go).
+  ///
+  /// In uz, this message translates to:
+  /// **'Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.'**
+  String get telegramStepShare;
+
+  /// The third step.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bot yuborgan 6 xonali kodni shu yerga yozing.'**
+  String get telegramStepCode;
+
+  /// No description provided for @telegramOpen.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegramni ochish'**
+  String get telegramOpen;
+
+  /// What a screen reader calls the code field.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram kodi'**
+  String get telegramCodeLabel;
+
+  /// No description provided for @telegramNotOpened.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram ochilmadi. U telefoningizda borligini tekshirib, «Telegramni ochish» tugmasini qayta bosing.'**
+  String get telegramNotOpened;
+
+  /// No description provided for @telegramEndedTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytadan boshlang'**
+  String get telegramEndedTitle;
+
+  /// The sign-in through Telegram expired, was used, or took five wrong codes; the server does not say which.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.'**
+  String get telegramEndedBody;
+
+  /// No description provided for @telegramStartAgain.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi kod olish'**
+  String get telegramStartAgain;
+
+  /// No description provided for @telegramProofTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Raqamni tasdiqlang'**
+  String get telegramProofTitle;
+
+  /// Why an SMS is needed after the right Telegram code; later sign-ins need Telegram alone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu raqamda hisob bor: u sizniki ekanini faqat bir marta SMS kod bilan tekshiramiz.'**
+  String get telegramProofBody;
+
+  /// No description provided for @telegramProofGet.
+  ///
+  /// In uz, this message translates to:
+  /// **'SMS kod olish'**
+  String get telegramProofGet;
+
+  /// The number was shared in Telegram and the server has not said which it is.
+  ///
+  /// In uz, this message translates to:
+  /// **'Raqamingizga SMS kod so‘raldi.'**
+  String get codeRequestedShared;
+
+  /// No description provided for @telegramNotLinkedTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'SMS hozir ishlamayapti'**
+  String get telegramNotLinkedTitle;
+
+  /// No description provided for @telegramNotLinkedEmail.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Hisobingizga email ulangan bo‘lsa, email bilan kiring.'**
+  String get telegramNotLinkedEmail;
+
+  /// No description provided for @telegramNotLinkedWait.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Birozdan so‘ng qayta urinib ko‘ring.'**
+  String get telegramNotLinkedWait;
+
+  /// No description provided for @errorTelegramSignInExpired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.'**
+  String get errorTelegramSignInExpired;
+
+  /// No description provided for @errorTelegramProofRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.'**
+  String get errorTelegramProofRequired;
+
+  /// No description provided for @errorTelegramNotLinked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.'**
+  String get errorTelegramNotLinked;
+
   /// The first screen while the app asks the server which ways to sign in it has.
   ///
   /// In uz, this message translates to:
@@ -5517,7 +5655,7 @@ abstract class AppLocalizations {
   /// **'Ulanib bo‘lmadi'**
   String get signInNotConnected;
 
-  /// The server can send codes neither by SMS nor by e-mail.
+  /// The server has no way to sign in: no codes by SMS, by e-mail or through Telegram.
   ///
   /// In uz, this message translates to:
   /// **'Kirish hozircha yopiq'**

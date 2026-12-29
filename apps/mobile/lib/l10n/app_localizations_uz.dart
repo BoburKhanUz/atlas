@@ -2928,6 +2928,80 @@ class AppLocalizationsUz extends AppLocalizations {
   String get emailSwitchedOff => 'Email bilan kirish hozir ishlamayapti.';
 
   @override
+  String get loginWithTelegram => 'Telegram orqali kirish';
+
+  @override
+  String get telegramSignInLine => 'Telegram botimiz sizga kod yuboradi.';
+
+  @override
+  String get telegramSwitchedOff => 'Telegram orqali kirish hozir ishlamayapti.';
+
+  @override
+  String get telegramCodeTitle => 'Telegramdagi kodni kiriting';
+
+  @override
+  String get telegramStepOpen => 'Lookly botini oching va «Start» («Boshlash») tugmasini bosing.';
+
+  @override
+  String get telegramStepShare => 'Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.';
+
+  @override
+  String get telegramStepCode => 'Bot yuborgan 6 xonali kodni shu yerga yozing.';
+
+  @override
+  String get telegramOpen => 'Telegramni ochish';
+
+  @override
+  String get telegramCodeLabel => 'Telegram kodi';
+
+  @override
+  String get telegramNotOpened =>
+      'Telegram ochilmadi. U telefoningizda borligini tekshirib, «Telegramni ochish» tugmasini qayta bosing.';
+
+  @override
+  String get telegramEndedTitle => 'Qaytadan boshlang';
+
+  @override
+  String get telegramEndedBody => 'Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.';
+
+  @override
+  String get telegramStartAgain => 'Yangi kod olish';
+
+  @override
+  String get telegramProofTitle => 'Raqamni tasdiqlang';
+
+  @override
+  String get telegramProofBody => 'Bu raqamda hisob bor: u sizniki ekanini faqat bir marta SMS kod bilan tekshiramiz.';
+
+  @override
+  String get telegramProofGet => 'SMS kod olish';
+
+  @override
+  String get codeRequestedShared => 'Raqamingizga SMS kod so‘raldi.';
+
+  @override
+  String get telegramNotLinkedTitle => 'SMS hozir ishlamayapti';
+
+  @override
+  String get telegramNotLinkedEmail =>
+      'Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Hisobingizga email ulangan bo‘lsa, email bilan kiring.';
+
+  @override
+  String get telegramNotLinkedWait =>
+      'Bu raqamda hisob bor, lekin Telegramni unga ulash uchun SMS kod kerak. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorTelegramSignInExpired => 'Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.';
+
+  @override
+  String get errorTelegramProofRequired =>
+      'Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.';
+
+  @override
+  String get errorTelegramNotLinked =>
+      'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.';
+
+  @override
   String get signInConnecting => 'Ulanmoqda…';
 
   @override

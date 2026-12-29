@@ -403,9 +403,12 @@ void main() {
           'PURCHASE_IN_USE',
           'PAYMENT_UNAVAILABLE',
           'TELEGRAM_UNAVAILABLE',
+          'TELEGRAM_SIGN_IN_EXPIRED',
+          'TELEGRAM_PROOF_REQUIRED',
+          'TELEGRAM_NOT_LINKED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 52); // 51 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 55); // 54 contract codes + unknown_default_open_api
     });
   });
 }

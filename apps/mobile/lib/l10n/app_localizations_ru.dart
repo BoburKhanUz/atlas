@@ -3102,6 +3102,82 @@ class AppLocalizationsRu extends AppLocalizations {
   String get emailSwitchedOff => 'Вход по эл. почте сейчас недоступен.';
 
   @override
+  String get loginWithTelegram => 'Войти через Telegram';
+
+  @override
+  String get telegramSignInLine => 'Наш бот в Telegram отправит вам код.';
+
+  @override
+  String get telegramSwitchedOff => 'Вход через Telegram сейчас недоступен.';
+
+  @override
+  String get telegramCodeTitle => 'Введите код из Telegram';
+
+  @override
+  String get telegramStepOpen => 'Откройте бота Lookly и нажмите «Start» («Начать»).';
+
+  @override
+  String get telegramStepShare => 'Если бот попросит, нажмите «Поделиться номером».';
+
+  @override
+  String get telegramStepCode => 'Введите здесь 6-значный код от бота.';
+
+  @override
+  String get telegramOpen => 'Открыть Telegram';
+
+  @override
+  String get telegramCodeLabel => 'Код из Telegram';
+
+  @override
+  String get telegramNotOpened =>
+      'Telegram не открылся. Проверьте, что он есть на телефоне, и снова нажмите «Открыть Telegram».';
+
+  @override
+  String get telegramEndedTitle => 'Начните заново';
+
+  @override
+  String get telegramEndedBody =>
+      'Этот вход завершён: время вышло или код больше не действует. Получите новый код в Telegram.';
+
+  @override
+  String get telegramStartAgain => 'Получить новый код';
+
+  @override
+  String get telegramProofTitle => 'Подтвердите номер';
+
+  @override
+  String get telegramProofBody => 'С этим номером уже есть аккаунт: один раз проверим по коду из SMS, что он ваш.';
+
+  @override
+  String get telegramProofGet => 'Получить код по SMS';
+
+  @override
+  String get codeRequestedShared => 'Код по SMS запрошен на ваш номер.';
+
+  @override
+  String get telegramNotLinkedTitle => 'SMS сейчас не работает';
+
+  @override
+  String get telegramNotLinkedEmail =>
+      'С этим номером есть аккаунт, но чтобы привязать к нему Telegram, нужен код из SMS. Если к аккаунту привязана эл. почта, войдите по ней.';
+
+  @override
+  String get telegramNotLinkedWait =>
+      'С этим номером есть аккаунт, но чтобы привязать к нему Telegram, нужен код из SMS. Попробуйте чуть позже.';
+
+  @override
+  String get errorTelegramSignInExpired =>
+      'Время входа через Telegram истекло, или вход недействителен. Начните заново.';
+
+  @override
+  String get errorTelegramProofRequired =>
+      'С этим номером уже есть аккаунт. Чтобы привязать к нему Telegram, один раз подтвердите номер кодом из SMS.';
+
+  @override
+  String get errorTelegramNotLinked =>
+      'С этим номером уже есть аккаунт, но этот Telegram к нему не привязан. Войдите другим способом.';
+
+  @override
   String get signInConnecting => 'Подключение…';
 
   @override

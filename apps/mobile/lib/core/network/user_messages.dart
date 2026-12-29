@@ -103,6 +103,9 @@ abstract final class UserMessages {
       ApiErrorCode.wardrobeTooSmall => null,
       // The admin panel's: the app has no call that answers it.
       ApiErrorCode.telegramUnavailable => null,
+      ApiErrorCode.telegramSignInExpired => _l.errorTelegramSignInExpired,
+      ApiErrorCode.telegramProofRequired => _l.errorTelegramProofRequired,
+      ApiErrorCode.telegramNotLinked => _l.errorTelegramNotLinked,
       ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };
