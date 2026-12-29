@@ -285,7 +285,7 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.premium, modal: true, builder: (_, _) => const PaywallScreen()),
     atlasFullScreenRoute(
       path: AtlasRoutes.profileSignInMethods,
-      builder: (_, _) => const SignInWaysRecheck(child: SignInMethodsScreen()),
+      builder: (_, _) => const SignInWaysRecheck(ways: SignInMethodsScreen.ways, child: SignInMethodsScreen()),
     ),
     for (final (link, code, channel) in const [
       (AtlasRoutes.profilePhone, AtlasRoutes.profilePhoneCode, ContactChannel.phone),

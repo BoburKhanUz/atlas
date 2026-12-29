@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_policy.dart';
 import 'feature_switches.dart';
 import 'providers.dart';
 
@@ -12,7 +13,10 @@ import 'providers.dart';
 /// every [FeatureSwitches.recheckEvery]; there is no timer. So one failed
 /// check or one refusal does not hide a way until the app is started again.
 class SignInWaysRecheck extends ConsumerStatefulWidget {
-  const SignInWaysRecheck({super.key, required this.child});
+  const SignInWaysRecheck({super.key, this.ways = FeatureSwitches.signInWays, required this.child});
+
+  /// The ways the screen offers: nothing is asked while these are on.
+  final List<AppFeature> ways;
 
   final Widget child;
 
@@ -43,7 +47,7 @@ class _SignInWaysRecheckState extends ConsumerState<SignInWaysRecheck> with Widg
     if (state == AppLifecycleState.resumed && _shown) _ask();
   }
 
-  void _ask() => unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true));
+  void _ask() => unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true, ways: widget.ways));
 
   @override
   void dispose() {

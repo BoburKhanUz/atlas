@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/app_policy.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/contact_code/contact_channel.dart';
 import '../../../core/design/palette.dart';
@@ -29,12 +30,16 @@ import '../providers.dart';
 class SignInMethodsScreen extends ConsumerWidget {
   const SignInMethodsScreen({super.key});
 
+  /// The ways this page links; Telegram is not one of them.
+  static const ways = [AppFeature.smsSignIn, AppFeature.emailSignIn];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(profileProvider);
     final features = ref.watch(featureSwitchesProvider);
     final check = ref.watch(featureCheckProvider);
-    void askAgain() => unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true, now: true));
+    void askAgain() =>
+        unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true, ways: ways, now: true));
     // Until the server has said which codes it can send, the cards would
     // have no actions and no reason why.
     final failure = s.profile == null ? s.failure : check.failure;

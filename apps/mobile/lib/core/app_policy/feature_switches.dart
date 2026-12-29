@@ -76,15 +76,16 @@ class FeatureSwitches extends Notifier<AppFeatures> {
     state = state.without(feature);
   }
 
-  /// Asks the server again while a section is off, or with [signIn] while a
-  /// way to sign in is (throttled). A failed check keeps what the app knows.
+  /// Every way to sign in.
+  static const signInWays = [AppFeature.smsSignIn, AppFeature.emailSignIn, AppFeature.telegramSignIn];
+
+  /// Asks the server again while a section is off, or with [signIn] while one
+  /// of the [ways] to sign in is (throttled). A failed check keeps what the app knows.
   /// [now]: the user asked for it, so it is not held back. Neither is the
   /// first ask while the server has never answered: a refusal alone says
   /// nothing about the rest.
-  Future<void> recheck({bool signIn = false, bool now = false}) async {
-    final allOn = signIn
-        ? state.smsSignIn && state.emailSignIn && state.telegramSignIn
-        : state.stylist && state.colorProfile;
+  Future<void> recheck({bool signIn = false, List<AppFeature> ways = signInWays, bool now = false}) async {
+    final allOn = signIn ? ways.every(state.isOn) : state.stylist && state.colorProfile;
     if (allOn || _askedAt != null) return;
     final check = ref.read(featureCheckProvider.notifier);
     final time = _now();
