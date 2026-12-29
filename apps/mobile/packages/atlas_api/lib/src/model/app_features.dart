@@ -12,7 +12,7 @@ part 'app_features.g.dart';
 ///
 /// Properties:
 /// * [stylist] - The stylist chat takes new messages.
-/// * [colorProfile] - The colour profile takes a new analysis.
+/// * [colorProfile] - The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 /// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 /// * [telegramSignIn] - Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
 /// * [emailSignIn] - Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
@@ -24,7 +24,7 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   @BuiltValueField(wireName: r'stylist')
   bool get stylist;
 
-  /// The colour profile takes a new analysis.
+  /// The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
   @BuiltValueField(wireName: r'colorProfile')
   bool get colorProfile;
 

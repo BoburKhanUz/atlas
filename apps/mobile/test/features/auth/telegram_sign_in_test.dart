@@ -149,7 +149,7 @@ void main() {
       await app.start(smsOn: false, emailOn: false, telegramOn: true, expectAt: AtlasRoutes.telegramSignIn);
       app.h.backend.handlers[versionPath] = (_) => JsonReply(200, versionJson(telegramOn: true));
       app.clock = app.clock.add(const Duration(minutes: 1));
-      unawaited(app.container.read(featureSwitchesProvider.notifier).recheck(signIn: true));
+      unawaited(app.container.read(featureSwitchesProvider.notifier).recheckSignIn());
       await app.transition();
       expect(app.path, AtlasRoutes.telegramSignIn);
       await app.tapAndGo(_key('telegram.toPhone'));

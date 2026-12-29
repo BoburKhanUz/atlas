@@ -21,6 +21,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
   serverSms: true,
   serverMail: true,
+  serverColorProfile: true,
   ...over,
 })
 
@@ -90,6 +91,24 @@ describe('what the server itself lacks', () => {
   })
 })
 
+describe('the colour profile (off until the legal review; owner decision of 2026-12-28)', () => {
+  it('says so while the server’s own flag does not allow it, and cannot be turned on', () => {
+    const f = features({ serverColorProfile: false, colorProfile: false })
+    expect(serverLack(f, 'colorProfile')).toBe('serverColorProfileOff')
+    expect(switchLocked(f, 'colorProfile')).toBe(true)
+    for (const k of FEATURES.filter((k) => k !== 'colorProfile')) {
+      expect(serverLack(f, k), k).toBeNull()
+      expect(switchLocked(f, k), k).toBe(false)
+    }
+  })
+
+  it('once on it can always be turned off, and with the flag it can be turned either way', () => {
+    expect(switchLocked(features({ serverColorProfile: false, colorProfile: true }), 'colorProfile')).toBe(false)
+    expect(switchLocked(features({ colorProfile: false }), 'colorProfile')).toBe(false)
+    expect(serverLack(features(), 'colorProfile')).toBeNull()
+  })
+})
+
 describe('a switch that cannot be turned', () => {
   it('the e-mail code cannot be turned on while the server cannot send mail', () => {
     expect(switchLocked(features({ serverMail: false }), 'emailVerification')).toBe(true)
@@ -111,10 +130,11 @@ describe('which turns ask first', () => {
     for (const k of FEATURES) expect(confirmMessage(k, false), k).toBe(`featureOff.${k}`)
   })
 
-  it('turning on asks only for SMS sign-in (paid SMS), the e-mail code (older apps cannot register) and the buying advisor (paid AI)', () => {
+  it('turning on asks only for SMS sign-in (paid SMS), the e-mail code (older apps cannot register), the buying advisor (paid AI) and the colour profile (the legal review)', () => {
+    expect(confirmMessage('colorProfile', true)).toBe('featureOn.colorProfile')
     expect(confirmMessage('smsSignIn', true)).toBe('featureOn.smsSignIn')
     expect(confirmMessage('emailVerification', true)).toBe('featureOn.emailVerification')
     expect(confirmMessage('buyingAdvisor', true)).toBe('featureOn.buyingAdvisor')
-    for (const k of ['stylist', 'colorProfile', 'visionAi', 'outfitAi'] as const) expect(confirmMessage(k, true), k).toBeNull()
+    for (const k of ['stylist', 'visionAi', 'outfitAi'] as const) expect(confirmMessage(k, true), k).toBeNull()
   })
 })

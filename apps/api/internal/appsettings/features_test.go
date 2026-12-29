@@ -7,15 +7,15 @@ import (
 	"lookly/internal/appsettings"
 )
 
-// Each switch is on unless stored as "false"; a value that is not valid is
-// ignored (on) and named (P1.4).
+// Each of the first switches is on unless stored as "false"; a value that is
+// not valid is ignored (on) and named (P1.4).
 func TestTheFeatureSwitchesAreOnUnlessTurnedOff(t *testing.T) {
 	t.Parallel()
 	if got := appsettings.PolicyFrom(nil).Features; got != (appsettings.Features{}) {
 		t.Errorf("nothing stored: %+v", got)
 	}
 	p := appsettings.PolicyFrom(map[string]string{
-		appsettings.KeyFeatureStylist: "false", appsettings.KeyFeatureColorProfile: "true",
+		appsettings.KeyFeatureStylist:  "false",
 		appsettings.KeyFeatureVisionAI: "false", appsettings.KeyFeatureOutfitAI: "off",
 	})
 	if want := (appsettings.Features{StylistOff: true, VisionAIOff: true}); p.Features != want {
@@ -30,6 +30,24 @@ func TestTheFeatureSwitchesAreOnUnlessTurnedOff(t *testing.T) {
 		}
 		if !slices.Contains(appsettings.PolicyKeys(), key) {
 			t.Errorf("%s is not read with the policy", key)
+		}
+	}
+}
+
+// The colour profile (owner decision of 2026-12-28) is off unless stored as
+// "true": nothing stored, a value that is not valid and a policy that could
+// not be read all leave it off.
+func TestTheColourProfileSwitchIsOffUnlessTurnedOn(t *testing.T) {
+	t.Parallel()
+	if appsettings.PolicyFrom(nil).Features.ColorProfileOn || (appsettings.Features{}).ColorProfileOn {
+		t.Error("on with nothing stored")
+	}
+	if got := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureColorProfile: "true"}).Features; got != (appsettings.Features{ColorProfileOn: true}) {
+		t.Errorf("stored as true: %+v", got)
+	}
+	for _, v := range []string{"false", "yes", "1", "TRUE", ""} {
+		if appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureColorProfile: v}).Features.ColorProfileOn {
+			t.Errorf("%q: on", v)
 		}
 	}
 }

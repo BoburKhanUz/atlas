@@ -721,6 +721,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get colorProfileTitle => 'Rang profili';
 
   @override
+  String get colorProfileOffHint =>
+      'Avval aniqlangan rang profili ishlatilmaydi. Uni yuqoridagi tugma bilan o‘chirishingiz mumkin.';
+
+  @override
   String get colorProfileDeleteLabel => 'Rang profilini o‘chirish';
 
   @override
@@ -1347,6 +1351,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get profileCompletionHint =>
       'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.';
+
+  @override
+  String get profileCompletionHintNoColor =>
+      'Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.';
 
   @override
   String get themeTitle => 'Mavzu';

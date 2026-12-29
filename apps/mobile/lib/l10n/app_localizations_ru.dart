@@ -732,6 +732,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get colorProfileTitle => 'Цветотип';
 
   @override
+  String get colorProfileOffHint => 'Ранее определённый цветотип не используется. Его можно удалить кнопкой вверху.';
+
+  @override
   String get colorProfileDeleteLabel => 'Удалить цветотип';
 
   @override
@@ -1385,6 +1388,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get profileCompletionHint =>
       'Укажите имя, дату рождения, стиль, цвета и цветотип. Стиль, цвета и цветотип помогают точнее подбирать образы.';
+
+  @override
+  String get profileCompletionHintNoColor =>
+      'Укажите имя, дату рождения, стиль и цвета. Стиль и цвета помогают точнее подбирать образы.';
 
   @override
   String get themeTitle => 'Тема';

@@ -38,8 +38,7 @@ class SignInMethodsScreen extends ConsumerWidget {
     final s = ref.watch(profileProvider);
     final features = ref.watch(featureSwitchesProvider);
     final check = ref.watch(featureCheckProvider);
-    void askAgain() =>
-        unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true, ways: ways, now: true));
+    void askAgain() => unawaited(ref.read(featureSwitchesProvider.notifier).recheckSignIn(ways: ways, now: true));
     // Until the server has said which codes it can send, the cards would
     // have no actions and no reason why.
     final failure = s.profile == null ? s.failure : check.failure;

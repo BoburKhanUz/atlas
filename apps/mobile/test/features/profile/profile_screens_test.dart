@@ -27,9 +27,13 @@ import '../wardrobe/wardrobe_fixtures.dart';
 import 'profile_fixtures.dart';
 
 class ProfileApp {
-  ProfileApp(this.tester, {FakePicker? picker}) : picker = picker ?? FakePicker(result: photo('selfie.jpg'));
+  ProfileApp(this.tester, {FakePicker? picker, this.colorProfile = true})
+    : picker = picker ?? FakePicker(result: photo('selfie.jpg'));
   final WidgetTester tester;
   final FakePicker picker;
+
+  /// The colour profile's switch when the app starts (it ships off).
+  final bool colorProfile;
   final h = SessionHarness(stored: livePair(1));
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
@@ -61,7 +65,12 @@ class ProfileApp {
     }
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, realUpdateCheck: realUpdateCheck, consentRequired: consentRequired),
+        ...appOverrides(
+          h,
+          realUpdateCheck: realUpdateCheck,
+          consentRequired: consentRequired,
+          colorProfile: colorProfile,
+        ),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         ...overrides,
@@ -222,7 +231,7 @@ void main() {
     expect(find.byKey(const Key('selfie.done')), findsOneWidget);
     expect(find.textContaining('Ishonch: 82%'), findsOneWidget);
     expect(find.byKey(const Key('color.disclaimer')), findsOneWidget);
-    expect(app.picker.front, [true]);
+    expect(app.picker.selfies, [true]);
   });
 
   testWidgets('selfie: a picker failure shows a message, the user can try again or leave', (tester) async {

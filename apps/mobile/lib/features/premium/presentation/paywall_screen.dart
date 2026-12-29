@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
@@ -145,7 +146,7 @@ class _Offer extends ConsumerWidget {
     final offers = e.canBuy ? ref.watch(storeOffersProvider) : null;
     final chosen = offers?.of(plan) ?? offers?.offers.firstOrNull;
     final buying = flow.step == PurchaseStep.buying || flow.step == PurchaseStep.verifying;
-    final benefits = premiumBenefits(e);
+    final benefits = premiumBenefits(e, colorProfile: ref.watch(featureSwitchesProvider.select((f) => f.colorProfile)));
     final trialLabel = PremiumLabels.trial(e);
     // Restoring needs payments on (the server takes no purchase otherwise).
     final restorable = store != null && e.paymentsEnabled;

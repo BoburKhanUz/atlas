@@ -1,3 +1,5 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,9 @@ final mainScreens = <MainScreen>[
   ),
   (name: 'profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profile)),
   (name: 'color_profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profileColor)),
+  // The colour profile switched off, as the app ships.
+  (name: 'profile_color_off', signedIn: true, open: (a) => _colorOff(a, AtlasRoutes.profile)),
+  (name: 'color_profile_off', signedIn: true, open: (a) => _colorOff(a, AtlasRoutes.profileColor)),
   // B11: the Premium offer to a free user, the payments switch on.
   (
     name: 'paywall',
@@ -55,3 +60,8 @@ final mainScreens = <MainScreen>[
   ),
   (name: 'telegram_over', signedIn: false, open: (a) => a.openTelegramRefused('TELEGRAM_SIGN_IN_EXPIRED')),
 ];
+
+Future<void> _colorOff(ScreensApp app, String location) async {
+  app.container.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
+  await app.go(location);
+}

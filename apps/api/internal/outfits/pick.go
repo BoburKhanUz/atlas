@@ -147,9 +147,10 @@ const (
 )
 
 // pickAsk is what the stylist is asked, kept with the pending choice: the
-// ranking's context of the candidates, and their tempIds in the order of its
-// references.
+// ranking's context of the candidates, their tempIds in the order of its
+// references, and the ranking's version the context was written for.
 type pickAsk struct {
+	Version string   `json:"version"`
 	Context string   `json:"context"`
 	TempIDs []string `json:"tempIds"`
 }
@@ -223,12 +224,12 @@ var errTooManyPicks = errors.New("outfits: too many choices waiting")
 // pickID is nil when no choice will come; recorded says the record was
 // written, or may have been (a commit whose outcome is not known): the
 // caller writes the plain record otherwise.
-func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candidates []engine.Candidate, engineOccasion string, wx *engine.WeatherContext, profile *engine.ColorProfile) (pickID *string, recorded bool) {
+func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candidates []engine.Candidate, engineOccasion string, wx *engine.WeatherContext) (pickID *string, recorded bool) {
 	charge := p.admit(ctx, userID)
 	if charge == nil {
 		return nil, false
 	}
-	ask := pickAsk{Context: engine.RankingContext(candidates, engineOccasion, wx, profile), TempIDs: make([]string, len(candidates))}
+	ask := pickAsk{Version: engine.RankingVersion, Context: engine.RankingContext(candidates, engineOccasion, wx), TempIDs: make([]string, len(candidates))}
 	for i, c := range candidates {
 		ask.TempIDs[i] = c.TempID
 	}
@@ -344,6 +345,13 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 	if err := json.Unmarshal(row.PickAsk, &ask); err != nil || len(ask.TempIDs) == 0 {
 		p.c.Log.ErrorContext(ctx, "outfits: what the stylist is asked is not readable; the choice ends none", "pick", pickID)
 		return p.none(ctx, row, PickReasonAIUnavailable, "ask_unreadable")
+	}
+	if ask.Version != engine.RankingVersion {
+		// Asked before an update of the server. Its context may hold what is
+		// no longer sent (before v3, the user's colour profile): it is never
+		// sent, and the user keeps the engine's outfits.
+		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "outdated_ask"})
+		return p.none(ctx, row, PickReasonAIUnavailable, "outdated_ask")
 	}
 	if provider == config.AIMock {
 		// The development mock makes no choice: the API asks for none with

@@ -82,8 +82,8 @@ class _FeatureRecheckState extends ConsumerState<FeatureRecheck> with WidgetsBin
       return;
     }
     final switches = ref.read(featureSwitchesProvider.notifier);
-    unawaited(switches.recheck());
-    _every = Timer.periodic(FeatureSwitches.recheckEvery, (_) => unawaited(switches.recheck()));
+    unawaited(switches.recheck(widget.feature));
+    _every = Timer.periodic(FeatureSwitches.recheckEvery, (_) => unawaited(switches.recheck(widget.feature)));
   }
 
   @override

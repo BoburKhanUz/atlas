@@ -135,7 +135,7 @@ func TestAnAdminChoosesNeitherTheAudienceNorTheTestAccounts(t *testing.T) {
 func TestTheLocksAndLimitsFollowTheAudience(t *testing.T) {
 	t.Parallel()
 	google := storestest.NewGoogle(t)
-	a := newAPI(t, apiOptions{env: config.Production, google: google})
+	a := newAPI(t, apiOptions{env: config.Production, google: google, colorProfile: true})
 	token := a.premiumAdmin()
 	tester, other := a.mobileRegister(nil), a.mobileRegister(nil)
 	testerID, otherID := a.userID(tester.email), a.userID(other.email)

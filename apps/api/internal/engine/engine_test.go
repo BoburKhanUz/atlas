@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -107,13 +108,6 @@ func (g goldenInput) input() Input {
 	if p := g.Profile; p != nil {
 		in.Profile = &Profile{Gender: p.Gender, PreferredStyles: p.PreferredStyles, DislikedStyles: p.DislikedStyles, FavoriteColors: p.FavoriteColors, DislikedColors: p.DislikedColors, PreferredFit: p.PreferredFit}
 	}
-	if c := g.ColorProfile; c != nil {
-		in.ColorProfile = &ColorProfile{
-			Season: c.Season, SecondarySeason: c.SecondarySeason, Undertone: c.Undertone, Confidence: c.Confidence,
-			UndertoneConfidence: c.UndertoneConfidence, SecondaryConfidence: c.SecondaryConfidence,
-			RecommendedColors: c.RecommendedColors, NeutralColors: c.NeutralColors, CautionColors: c.CautionColors,
-		}
-	}
 	if f := g.Feedback; f != nil {
 		in.Feedback = &Feedback{RejectedItemIDs: f.RejectedItemIDs, LikedItemIDs: f.LikedItemIDs, RejectedOutfitKeys: f.RejectedOutfitKeys}
 	}
@@ -174,6 +168,47 @@ func asJSON(r Result, occasion string) map[string]any {
 	return out
 }
 
+// colorProfile is the case's colour profile (nil: none), which is no input
+// of Generate.
+func (g goldenInput) colorProfile() *ColorProfile {
+	c := g.ColorProfile
+	if c == nil {
+		return nil
+	}
+	return &ColorProfile{
+		Season: c.Season, SecondarySeason: c.SecondarySeason, Undertone: c.Undertone, Confidence: c.Confidence,
+		UndertoneConfidence: c.UndertoneConfidence, SecondaryConfidence: c.SecondaryConfidence,
+		RecommendedColors: c.RecommendedColors, NeutralColors: c.NeutralColors, CautionColors: c.CautionColors,
+	}
+}
+
+// sameAnswer reports where an answer differs from the wanted one.
+func sameAnswer(t *testing.T, name string, got, want map[string]any) {
+	t.Helper()
+	if reflect.DeepEqual(got, want) {
+		return
+	}
+	// Say where it differs first.
+	for _, field := range []string{"problem", "evaluated", "weather"} {
+		if !reflect.DeepEqual(got[field], want[field]) {
+			t.Errorf("%s: %s is %v, want %v", name, field, got[field], want[field])
+		}
+	}
+	gotOutfits, wantOutfits := got["outfits"].([]any), want["outfits"].([]any)
+	if len(gotOutfits) != len(wantOutfits) {
+		t.Errorf("%s: %d outfits, want %d", name, len(gotOutfits), len(wantOutfits))
+		return
+	}
+	for i := range wantOutfits {
+		g, w := gotOutfits[i].(map[string]any), wantOutfits[i].(map[string]any)
+		for field, value := range w {
+			if !reflect.DeepEqual(g[field], value) {
+				t.Errorf("%s: outfit %d: %s is %v, want %v", name, i+1, field, g[field], value)
+			}
+		}
+	}
+}
+
 // Every golden case gives what the TypeScript engine gives: the same
 // outfits in the same order, each field equal, the unrounded score to the
 // bit, and the same explanation.
@@ -194,31 +229,68 @@ func TestTheEngineGivesWhatTheTypeScriptEngineGives(t *testing.T) {
 		if len(want["outfits"].([]any)) > 0 {
 			withOutfits++
 		}
-		if reflect.DeepEqual(got, want) {
-			continue
-		}
-		// Say where it differs first.
-		for _, field := range []string{"problem", "evaluated", "weather"} {
-			if !reflect.DeepEqual(got[field], want[field]) {
-				t.Errorf("%s: %s is %v, want %v", c.Name, field, got[field], want[field])
-			}
-		}
-		gotOutfits, wantOutfits := got["outfits"].([]any), want["outfits"].([]any)
-		if len(gotOutfits) != len(wantOutfits) {
-			t.Errorf("%s: %d outfits, want %d", c.Name, len(gotOutfits), len(wantOutfits))
-			continue
-		}
-		for i := range wantOutfits {
-			g, w := gotOutfits[i].(map[string]any), wantOutfits[i].(map[string]any)
-			for field, value := range w {
-				if !reflect.DeepEqual(g[field], value) {
-					t.Errorf("%s: outfit %d: %s is %v, want %v", c.Name, i+1, field, g[field], value)
-				}
-			}
-		}
+		sameAnswer(t, c.Name, got, want)
 	}
 	if withOutfits < 100 {
 		t.Errorf("only %d golden cases have outfits", withOutfits)
+	}
+}
+
+// The colour profile is applied to the outfits already made: the same
+// outfits by the same ids, scored again with it and in the order of those
+// scores, as the TypeScript engine's own scoring gives (the vectors'
+// "withColorProfile").
+func TestTheColourProfileOnlyScoresAndOrdersTheOutfitsMadeWithoutIt(t *testing.T) {
+	t.Parallel()
+	applied, reordered := 0, 0
+	for _, c := range loadGolden(t).Cases {
+		var in goldenInput
+		if err := json.Unmarshal(c.Input, &in); err != nil {
+			t.Fatal(err)
+		}
+		profile := in.colorProfile()
+		if (profile == nil) != (c.WithColorProfile == nil) {
+			t.Fatalf("%s: a profile without its expected answer, or the reverse", c.Name)
+		}
+		result := Generate(in.input())
+		before := asJSON(result, in.Occasion)
+		if same := result.WithColorProfile(nil); !reflect.DeepEqual(same, result.Outfits) {
+			t.Errorf("%s: no profile changes the outfits", c.Name)
+		}
+		if profile == nil {
+			continue
+		}
+		var want map[string]any
+		if err := json.Unmarshal(c.WithColorProfile, &want); err != nil {
+			t.Fatal(err)
+		}
+		with := result
+		with.Outfits = result.WithColorProfile(profile)
+		sameAnswer(t, c.Name, asJSON(with, in.Occasion), want)
+		if after := asJSON(result, in.Occasion); !reflect.DeepEqual(after, before) {
+			t.Errorf("%s: applying the profile changed the result itself", c.Name)
+		}
+		ids := func(list []Candidate) (ids []string) {
+			for _, o := range list {
+				ids = append(ids, o.TempID)
+			}
+			return ids
+		}
+		old, now := ids(result.Outfits), ids(with.Outfits)
+		if !slices.Equal(old, now) {
+			reordered++
+		}
+		if !reflect.DeepEqual(with.Outfits, result.Outfits) {
+			applied++
+		}
+		slices.Sort(old)
+		slices.Sort(now)
+		if !slices.Equal(old, now) {
+			t.Errorf("%s: other outfits with the profile: %v, without %v", c.Name, now, old)
+		}
+	}
+	if applied < 20 || reordered < 5 {
+		t.Errorf("the profile changed the scores of %d cases and the order of %d: too few to prove anything", applied, reordered)
 	}
 }
 

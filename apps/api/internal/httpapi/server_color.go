@@ -80,6 +80,16 @@ func colorProfileBodyOf(p color.Profile) colorProfileBody {
 	}
 }
 
+// colorProfileOn refuses a request for the colour profile while it is off:
+// it is on only when the server's flag and the admin panel's switch both say
+// so (apppolicy.Cache.ColorProfileAllowed), whatever the app shows.
+func (s *Server) colorProfileOn(ctx context.Context) error {
+	if !s.features(ctx).ColorProfileOn {
+		return apierr.New(apierr.FeatureDisabled)
+	}
+	return nil
+}
+
 // AnalyzeColorProfile: a selfie (the form's "file") analysed in process and
 // dropped; the result replaces the caller's colour profile. The gate's
 // header rule has judged the length and the form's type.
@@ -88,10 +98,9 @@ func (s *Server) AnalyzeColorProfile(ctx context.Context, request contract.Analy
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	// The owner turned the colour profile off (P1.4): refused before a byte
-	// of the body is read.
-	if s.features(ctx).ColorProfileOff {
-		return nil, apierr.New(apierr.FeatureDisabled)
+	// Refused before a byte of the body is read.
+	if err := s.colorProfileOn(ctx); err != nil {
+		return nil, err
 	}
 	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumColorProfile); err != nil {
 		return nil, err
@@ -161,11 +170,14 @@ func (r colorAnalyzedResponse) VisitAnalyzeColorProfileResponse(w http.ResponseW
 }
 
 // GetColorProfile: the caller's current colour profile, or that there is
-// none yet.
+// none yet. A saved one is not shown while the feature is off.
 func (s *Server) GetColorProfile(ctx context.Context, _ contract.GetColorProfileRequestObject) (contract.GetColorProfileResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
+	}
+	if err := s.colorProfileOn(ctx); err != nil {
+		return nil, err
 	}
 	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumColorProfile); err != nil {
 		return nil, err
@@ -199,7 +211,7 @@ func (r colorCurrentResponse) VisitGetColorProfileResponse(w http.ResponseWriter
 }
 
 // DeleteColorProfile: the caller's colour profile and what the selfie gave
-// the profile, gone. Idempotent.
+// the profile, gone. Idempotent, and possible while the feature is off.
 func (s *Server) DeleteColorProfile(ctx context.Context, _ contract.DeleteColorProfileRequestObject) (contract.DeleteColorProfileResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {

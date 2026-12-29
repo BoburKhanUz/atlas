@@ -403,7 +403,6 @@ type loaded struct {
 	items       []WardrobeRow
 	profile     engine.Profile
 	preferences Preferences
-	colors      *ColorProfile
 	history     []HistoryRow
 }
 
@@ -462,21 +461,6 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (lo
 		Gender: gender, PreferredFit: p.PreferredFit, PreferredStyles: p.PreferredStyles, DislikedStyles: p.DislikedStyles,
 		FavoriteColors: p.FavoriteColors, DislikedColors: p.DislikedColors,
 	}
-	// The stored colour profile's summary; never made up when there is none.
-	switch colors, err := q.ColorProfileOfUser(ctx, userID); {
-	case err == nil:
-		of := func(raw, column string) []string {
-			return s.list(ctx, raw, "colorProfile", colors.ID, "column", column)
-		}
-		data.colors = &ColorProfile{
-			Season: colors.Season, Undertone: colors.Undertone, ContrastLevel: colors.ContrastLevel,
-			RecommendedColors: of(colors.RecommendedColors, "recommendedColors"), NeutralColors: of(colors.NeutralColors, "neutralColors"),
-			CautionColors: of(colors.CautionColors, "cautionColors"),
-		}
-	case !errors.Is(err, pgx.ErrNoRows):
-		return loaded{}, fmt.Errorf("colour profile: %w", err)
-	}
-
 	return data, nil
 }
 
@@ -616,7 +600,7 @@ func prepare(data loaded, r Request) (Built, Summary) {
 	}
 	built := Build(BuildInput{
 		Items: data.items, Candidates: candidates, Occasion: occasion, Weather: weather,
-		Preferences: &data.preferences, ColorProfile: data.colors,
+		Preferences: &data.preferences,
 	})
 	return built, Summary{WardrobeItemCount: len(built.Refs), WeatherProvided: weather != nil, EventProvided: r.Event != nil}
 }

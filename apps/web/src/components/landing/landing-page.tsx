@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { getTranslations } from 'next-intl/server'
-import { CalendarDays, ChevronDown, CircleCheck, Globe, Lock, Menu, Palette, Shirt, Sparkles } from 'lucide-react'
+import { CalendarDays, ChevronDown, CircleCheck, Globe, Lock, Menu, Shirt, Sparkles } from 'lucide-react'
 import { StoreBadges } from '@/components/landing/store-badges'
 import { BRAND } from '@/lib/brand-colors'
 import { fetchStoreLinks } from '@/lib/landing/store-links'
@@ -30,7 +30,6 @@ export async function LandingPage() {
     { icon: Shirt, title: t('features.wardrobeTitle'), text: t('features.wardrobeText') },
     { icon: CalendarDays, title: t('features.outfitTitle'), text: t('features.outfitText') },
     { icon: Sparkles, title: t('features.stylistTitle'), text: t('features.stylistText') },
-    { icon: Palette, title: t('features.colorTitle'), text: t('features.colorText') },
   ]
   const steps = [
     { image: '/landing/step-photo.webp', width: 385, height: 425, text: t('how.step1') },
@@ -98,7 +97,7 @@ export async function LandingPage() {
         {/* Features */}
         <section id={SECTIONS.features} aria-labelledby="features-title" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-16 sm:px-6">
           <h2 id="features-title" className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">{t('features.title')}</h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-8 grid gap-4 lg:grid-cols-3">
             {features.map((f) => (
               <li key={f.title} className="flex gap-4 rounded-3xl border border-border bg-card p-5 shadow-card lg:flex-col">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
@@ -140,8 +139,8 @@ export async function LandingPage() {
             <Image src="/landing/shield.webp" alt="" width={296} height={348} className="h-auto w-20 shrink-0 sm:w-28" />
             <div>
               <h2 id="privacy-title" className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{t('privacy.title')}</h2>
-              <ul className="mt-4 grid gap-3 text-base md:grid-cols-3 md:gap-6">
-                {[t('privacy.selfie'), t('privacy.photos'), t('privacy.delete')].map((line) => (
+              <ul className="mt-4 grid gap-3 text-base md:grid-cols-2 md:gap-6">
+                {[t('privacy.photos'), t('privacy.delete')].map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
                     {line}

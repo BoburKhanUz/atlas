@@ -53,13 +53,15 @@ class AppMaintenanceState {
 }
 
 /// A section the owner can switch off in the admin panel (P1.4). Off, it
-/// stays in place with its notice and its action disabled; what was already
-/// made (conversations, the colour profile) can still be read.
+/// stays in place with its notice and its action disabled; the conversations
+/// already made can still be read.
 enum AppFeature {
   /// New messages to the stylist.
   stylist,
 
-  /// A new colour analysis (the selfie).
+  /// The colour profile: its page, the selfie and what is read of it. Off
+  /// until the server says it is on; while off nothing of it is read, only
+  /// deleting an earlier profile is offered.
   colorProfile,
 
   /// Sign-in with a phone number and an SMS code, and linking a number in
@@ -83,14 +85,15 @@ enum AppFeature {
 class AppFeatures {
   const AppFeatures({
     this.stylist = true,
-    this.colorProfile = true,
+    this.colorProfile = false,
     this.smsSignIn = false,
     this.emailSignIn = false,
     this.telegramSignIn = false,
   });
 
   /// What the app assumes until the server answers, and what an answer
-  /// without `features` means: the sections on, every way to sign in off.
+  /// without `features` means: the stylist on; the colour profile and
+  /// every way to sign in off.
   static const defaults = AppFeatures();
 
   final bool stylist;

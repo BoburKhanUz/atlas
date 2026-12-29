@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/app_date.dart';
@@ -12,6 +13,7 @@ import '../../../core/language/providers.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -60,6 +62,13 @@ class ProfileScreen extends ConsumerWidget {
     final s = ref.watch(profileProvider);
     final auth = ref.watch(authStateProvider);
     final p = s.profile;
+    final colorOn = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
+    final details = [
+      p?.name?.trim().isNotEmpty ?? false,
+      p?.birthDate != null,
+      p?.preferredStyles.isNotEmpty ?? false,
+      p?.favoriteColors.isNotEmpty ?? false,
+    ];
     final language = ref.watch(appLanguageProvider).nameIn(context.l10n);
     void edit() => context.push(AtlasRoutes.profileEdit);
     Widget boxed(Widget child) => SliverPadding(
@@ -132,18 +141,13 @@ class ProfileScreen extends ConsumerWidget {
                 ?reminder,
                 // The app's look (M4): the phone's, light or dark.
                 const ThemeSetting(),
-                // Shown once the colour profile is known, so a complete profile never
-                // flashes "4 / 5" while it loads.
-                if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
-                  _Completion(
-                    steps: [
-                      p.name != null && p.name!.trim().isNotEmpty,
-                      p.birthDate != null,
-                      p.preferredStyles.isNotEmpty,
-                      p.favoriteColors.isNotEmpty,
-                      colour is Analysed,
-                    ],
-                  ),
+                // The colour profile counts only while it is switched on. It is then
+                // shown once known, so a complete profile never flashes "4 / 5"
+                // while it loads.
+                if (!colorOn)
+                  _Completion(hint: context.l10n.profileCompletionHintNoColor, steps: details)
+                else if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
+                  _Completion(hint: context.l10n.profileCompletionHint, steps: [...details, colour is Analysed]),
                 const _ColorProfileCard(),
                 const SizedBox(height: AtlasCards.gap),
                 _Preferences(
@@ -456,8 +460,9 @@ class _Stats extends StatelessWidget {
 /// How much of the profile is filled in, and why it matters (gone once
 /// everything is filled in).
 class _Completion extends StatelessWidget {
-  const _Completion({required this.steps});
+  const _Completion({required this.steps, required this.hint});
   final List<bool> steps;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -508,10 +513,7 @@ class _Completion extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AtlasSpacing.xs),
-            Text(
-              context.l10n.profileCompletionHint,
-              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-            ),
+            Text(hint, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
           ],
         ),
       ),
@@ -683,7 +685,9 @@ class _ColorProfileCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(colorProfileProvider);
     final text = Theme.of(context).textTheme;
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
     final subtitle = switch (s.current) {
+      _ when !on => UserMessages.featureDisabled,
       Analysed(:final profile) => context.l10n.profileSeasonTone(
         ProfileLabels.season(profile.season),
         ProfileLabels.undertone(profile.undertone),

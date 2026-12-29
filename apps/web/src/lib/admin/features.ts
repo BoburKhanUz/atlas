@@ -15,14 +15,14 @@ export function featuresRequest(features: AdminFeatureSettings, key: FeatureKey,
 }
 
 /** The admin.settings message naming what the server itself lacks for the feature to work, or null. */
-export function serverLack(features: AdminFeatureSettings, key: FeatureKey): 'serverSmsOff' | 'serverMailOff' | 'serverAiOff' | null {
+export function serverLack(features: AdminFeatureSettings, key: FeatureKey): 'serverSmsOff' | 'serverMailOff' | 'serverColorProfileOff' | 'serverAiOff' | null {
   switch (key) {
     case 'smsSignIn':
       return features.serverSms ? null : 'serverSmsOff'
     case 'emailVerification':
       return features.serverMail ? null : 'serverMailOff'
     case 'colorProfile':
-      return null
+      return features.serverColorProfile ? null : 'serverColorProfileOff'
     case 'buyingAdvisor':
       // A check is the vision AI's analysis of a photo: none without it.
       return features.serverAi.visionAi ? null : 'serverAiOff'
@@ -35,23 +35,25 @@ export function serverLack(features: AdminFeatureSettings, key: FeatureKey): 'se
 export const smsWorks = (features: AdminFeatureSettings) => features.smsSignIn && features.serverSms
 
 /**
- * The e-mail code cannot be turned on while the server cannot send mail: no code could reach anyone. Once on, it can
- * always be turned off.
+ * The e-mail code cannot be turned on while the server cannot send mail: no code could reach anyone; nor the colour
+ * profile while the server's own flag does not allow it. Once on, either can always be turned off.
  */
 export function switchLocked(features: AdminFeatureSettings, key: FeatureKey): boolean {
-  return key === 'emailVerification' && !features.serverMail && !features.emailVerification
+  if (features[key]) return false
+  return (key === 'emailVerification' && !features.serverMail) || (key === 'colorProfile' && !features.serverColorProfile)
 }
 
 /**
  * The admin.settings message a turn asks to confirm, or null to save at once: turning any switch off names what users
  * lose; turning SMS sign-in on names the paid SMS, turning the e-mail code on the older apps that cannot register, and
- * turning the buying advisor on the paid AI analysis every check is.
+ * turning the buying advisor on the paid AI analysis every check is, and turning the colour profile on the legal review
+ * it waits for.
  */
 export function confirmMessage(
   key: FeatureKey,
   on: boolean,
-): `featureOff.${FeatureKey}` | 'featureOn.smsSignIn' | 'featureOn.emailVerification' | 'featureOn.buyingAdvisor' | null {
+): `featureOff.${FeatureKey}` | 'featureOn.smsSignIn' | 'featureOn.emailVerification' | 'featureOn.buyingAdvisor' | 'featureOn.colorProfile' | null {
   if (!on) return `featureOff.${key}`
-  if (key === 'smsSignIn' || key === 'emailVerification' || key === 'buyingAdvisor') return `featureOn.${key}`
+  if (key === 'smsSignIn' || key === 'emailVerification' || key === 'buyingAdvisor' || key === 'colorProfile') return `featureOn.${key}`
   return null
 }

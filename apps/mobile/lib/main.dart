@@ -15,6 +15,7 @@ import 'core/design/theme_preference.dart';
 import 'core/logging/android_crashes.dart';
 import 'core/logging/app_log.dart';
 import 'core/logging/crash_reporter.dart';
+import 'core/media/photo_picker.dart';
 import 'core/network/api_failure.dart';
 import 'core/network/providers.dart';
 import 'core/session/providers.dart';
@@ -40,6 +41,8 @@ Future<void> main() async {
   UnexpectedErrors.report = (error, stack) => crashes.record(error, stack, kind: ClientErrorReportKindEnum.dart);
   // Crashes outside Dart that ended an earlier run.
   if (Platform.isAndroid) unawaited(crashes.reportAndroidCrashes(const MethodChannelAndroidCrashRecords()));
+  // A selfie Android kept when it stopped the app over the camera.
+  unawaited(PlatformPhotoPicker().discardLostSelfieAtStart());
   AppLog.info('Lookly starting (${config.environment.name})');
   // The look chosen in the profile, read before the first frame (bounded):
   // the app opens in it instead of flashing the phone's look first.

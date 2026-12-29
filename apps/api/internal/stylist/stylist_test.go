@@ -213,11 +213,7 @@ func TestTheContextIsTheNextJSOne(t *testing.T) {
 			if len(ids) != len(c.Candidates) || !slices.EqualFunc(ids, c.Candidates, slices.Equal) {
 				t.Fatalf("the engine's candidates: %v, want %v", ids, c.Candidates)
 			}
-			var profile *ColorProfile
-			if cp := in.ColorProfile; cp != nil {
-				profile = &ColorProfile{Season: cp.Season, Undertone: cp.Undertone, ContrastLevel: cp.ContrastLevel, RecommendedColors: cp.RecommendedColors, NeutralColors: cp.NeutralColors, CautionColors: cp.CautionColors}
-			}
-			built := Build(BuildInput{Items: rows, Candidates: candidates, Occasion: occasion, Weather: weather, Preferences: prefs, ColorProfile: profile})
+			built := Build(BuildInput{Items: rows, Candidates: candidates, Occasion: occasion, Weather: weather, Preferences: prefs})
 			if built.Data != c.Context {
 				t.Errorf("the context:\n got %s\nwant %s", built.Data, c.Context)
 			}

@@ -98,13 +98,13 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 	if err != nil {
 		return nil, err
 	}
-	body := profileBody{Profile: profileRow(view.Profile), Preferences: preferencesWithLists(view.Preferences)}
+	body := profileBody{Profile: profileRow(view.Profile, s.features(ctx).ColorProfileOn), Preferences: preferencesWithLists(view.Preferences)}
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
 	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
-	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
+	body.User.Profile, body.User.Preferences = profileRow(view.Profile, s.features(ctx).ColorProfileOn), preferencesRow(view.Preferences)
 	return profileResponse{body}, nil
 }
 
@@ -125,6 +125,11 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		change.BirthDate = &d
 	}
 	if p := request.Body.Profile; p != nil {
+		if setsColouring(p.SkinTone) || setsColouring(p.SkinUndertone) || setsColouring(p.HairColor) || setsColouring(p.EyeColor) {
+			if err := s.colorProfileOn(ctx); err != nil {
+				return nil, err
+			}
+		}
 		change.Profile = &profile.ProfileChange{
 			Gender: textField(p.Gender), AgeRange: textField(p.AgeRange),
 			Height: field(p.Height, same[float64]), Weight: field(p.Weight, same[float64]),
@@ -167,9 +172,14 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.EmailVerified = view.User.EmailVerified
 	body.User.Language = view.Language
-	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
+	body.User.Profile, body.User.Preferences = profileRow(view.Profile, s.features(ctx).ColorProfileOn), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
 }
+
+// setsColouring says whether the request gives one of the user's own
+// colourings (skin tone, undertone, hair, eyes) a value: not while the
+// colour profile is off, though they may always be cleared (null).
+func setsColouring[T any](n nullable.Nullable[T]) bool { return n.IsSpecified() && !n.IsNull() }
 
 // field reads one member of the profile section: named or not, and null or
 // a value (converted with to).
@@ -259,16 +269,21 @@ type profileRowBody struct {
 	UpdatedAt      string   `json:"updatedAt"`
 }
 
-func profileRow(p *profile.Profile) *profileRowBody {
+// colouring says whether the colour profile is on: off, the user's own
+// colourings and the saved profile's id are answered as null.
+func profileRow(p *profile.Profile, colouring bool) *profileRowBody {
 	if p == nil {
 		return nil
 	}
-	return &profileRowBody{
+	row := &profileRowBody{
 		ID: p.ID, UserID: p.UserID, Gender: p.Gender, AgeRange: p.AgeRange, Height: p.Height, Weight: p.Weight,
-		BodyShape: p.BodyShape, SkinTone: p.SkinTone, SkinUndertone: p.SkinUndertone, HairColor: p.HairColor, EyeColor: p.EyeColor,
-		ClothingSize: p.ClothingSize, PreferredFit: p.PreferredFit, TypicalBudget: p.TypicalBudget, ColorProfileID: p.ColorProfileID,
+		BodyShape: p.BodyShape, ClothingSize: p.ClothingSize, PreferredFit: p.PreferredFit, TypicalBudget: p.TypicalBudget,
 		CreatedAt: isoMillis(p.CreatedAt), UpdatedAt: isoMillis(p.UpdatedAt),
 	}
+	if colouring {
+		row.SkinTone, row.SkinUndertone, row.HairColor, row.EyeColor, row.ColorProfileID = p.SkinTone, p.SkinUndertone, p.HairColor, p.EyeColor, p.ColorProfileID
+	}
+	return row
 }
 
 // preferencesRowBody is the stored row: its lists are JSON text.

@@ -3,6 +3,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 )
@@ -19,17 +20,18 @@ func featureSwitches(stylist, colorProfile, visionAi, outfitAi bool) map[string]
 
 func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{})
+	a := newAPI(t, apiOptions{colorProfileFlag: true})
 	token := a.signedInAdmin()
 	m := a.mobileRegister(nil)
 
-	// All on until turned off.
+	// All on until turned off, but the colour profile, which is off until
+	// turned on (owner decision of 2026-12-28).
 	got := a.adminSettings(token)
 	a.is(got, http.StatusOK, "")
-	if want := `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
+	if want := `{"buyingAdvisor":false,"colorProfile":false,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverColorProfile":true,"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
 		t.Errorf("features before %s, want %s", section(t, got, "features"), want)
 	}
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":true,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":true,"telegramSignIn":false}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":true,"telegramSignIn":false}` {
 		t.Errorf("the app before: %s", v.raw)
 	}
 
@@ -56,8 +58,8 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	if analyze.status != http.StatusServiceUnavailable || analyze.body["code"] != "FEATURE_DISABLED" {
 		t.Errorf("colour analysis while off: %d %s", analyze.status, analyze.raw)
 	}
-	// The saved profile stays readable and can be deleted.
-	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	// The saved profile is not read either; it can always be deleted.
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusServiceUnavailable, "FEATURE_DISABLED")
 	a.is(a.do(call{method: http.MethodDelete, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
 
 	// On again: the chat is no longer refused for the switch, even with the
@@ -66,6 +68,7 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 		t.Errorf("%d idempotency keys claimed while off", n)
 	}
 	a.is(a.putSettings(token, "features", featureSwitches(true, true, true, true)), http.StatusOK, "")
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
 	if again := a.do(call{path: chatPath, mobile: true, bearer: m.accessToken, body: map[string]any{"message": "Bugun nima kiyay?"}, headers: map[string]string{"Idempotency-Key": "k-features-1"}}); again.body["code"] == "FEATURE_DISABLED" {
 		t.Errorf("chat after turning it on: %d %s", again.status, again.raw)
 	}
@@ -102,6 +105,73 @@ func TestOnlyASuperAdminChangesTheSwitchesAndEachIsRequired(t *testing.T) {
 	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": "true"}), "smsSignIn", "Yoqilgan yoki o‘chirilgan bo‘lsin")
 	if n := len(a.settingAudits()); n != 0 {
 		t.Errorf("%d changes audited", n)
+	}
+}
+
+// The colour profile needs the server's own flag as well as the admin
+// panel's switch: without the flag nothing of it works, whatever is saved,
+// and deleting still does.
+func TestTheColourProfileStaysOffWithoutTheServersFlag(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	// An admin panel that saved its switches while this one was on by default
+	// left it stored as on: it is not shown as on, and the next save of any
+	// switch stores it as off, so a flag set later finds it off.
+	a.exec(`INSERT INTO "AppSetting" (key, value, "updatedAt") VALUES ('features.colorProfile', 'true', now())`)
+	a.policy.Refresh(context.Background())
+	if f := a.adminSettings(token).body["features"].(map[string]any); f["colorProfile"] != false || f["serverColorProfile"] != false {
+		t.Errorf("the panel is not told it is off and why: %v", f)
+	}
+	saved := a.putSettings(token, "features", featureSwitches(true, true, true, true))
+	a.is(saved, http.StatusOK, "")
+	if f := saved.body["features"].(map[string]any); f["colorProfile"] != false {
+		t.Errorf("saved as on without the server's flag: %v", f)
+	}
+	if v := query[string](a, `SELECT value FROM "AppSetting" WHERE key = 'features.colorProfile'`); v != "false" {
+		t.Errorf("stored as %q", v)
+	}
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); v.body["features"].(map[string]any)["colorProfile"] != false {
+		t.Errorf("the app is told it is on: %s", v.raw)
+	}
+	a.exec(`INSERT INTO "ColorProfile" (id, "userId", season, undertone, "updatedAt") VALUES ('cp-1', $1, 'winter', 'cool', now())`, user)
+	a.exec(`INSERT INTO "UserProfile" (id, "userId", "colorProfileId", "skinTone", "skinUndertone", "hairColor", "eyeColor", "updatedAt")
+		VALUES ('p-1', $1, 'cp-1', 'deep', 'cool', 'qora', 'yashil', now())
+		ON CONFLICT ("userId") DO UPDATE SET "colorProfileId" = 'cp-1', "skinTone" = 'deep', "skinUndertone" = 'cool', "hairColor" = 'qora', "eyeColor" = 'yashil'`, user)
+	off := func(what string, got answer) {
+		t.Helper()
+		if got.status != http.StatusServiceUnavailable || got.body["code"] != "FEATURE_DISABLED" {
+			t.Errorf("%s: %d %s", what, got.status, got.raw)
+		}
+	}
+	off("analyse", a.do(call{path: analyzePath, mobile: true, bearer: m.accessToken, body: "x", headers: map[string]string{"Content-Type": "multipart/form-data; boundary=x"}}))
+	off("read", a.do(call{method: http.MethodGet, path: profilePath, mobile: true, bearer: m.accessToken}))
+	for _, field := range []string{"skinTone", "skinUndertone", "hairColor", "eyeColor"} {
+		value := map[string]any{"skinTone": "light", "skinUndertone": "warm"}[field]
+		if value == nil {
+			value = "malla"
+		}
+		off("setting "+field, a.do(patchProfile(m, map[string]any{"profile": map[string]any{field: value, "height": 170}})))
+	}
+	// What is stored is not shown; the rest of the profile is as always.
+	read := a.do(getProfile(m))
+	a.is(read, http.StatusOK, "")
+	row := object(t, read.body, "profile")
+	for _, field := range []string{"skinTone", "skinUndertone", "hairColor", "eyeColor", "colorProfileId", "height"} {
+		if row[field] != nil {
+			t.Errorf("%s is shown while off: %v", field, row[field])
+		}
+	}
+	changed := a.do(patchProfile(m, map[string]any{"profile": map[string]any{"height": 170, "hairColor": nil}}))
+	a.is(changed, http.StatusOK, "")
+	if row := object(t, changed.body, "user", "profile"); row["height"] != 170.0 || row["skinTone"] != nil {
+		t.Errorf("after a change of the height: %s", changed.raw)
+	}
+	a.is(a.do(call{method: http.MethodDelete, path: profilePath, mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	if n := query[int](a, `SELECT count(*)::int FROM "ColorProfile"`); n != 0 {
+		t.Errorf("%d profiles after the deletion", n)
 	}
 }
 

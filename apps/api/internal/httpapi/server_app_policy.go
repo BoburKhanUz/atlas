@@ -67,7 +67,7 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// works.
 	telegramSignIn := s.telegramSignInOn(ctx)
 	body.Features = &contract.AppFeatures{
-		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
+		Stylist: !p.Features.StylistOff, ColorProfile: p.Features.ColorProfileOn, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
 		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor, TelegramSignIn: &telegramSignIn,
 	}
 	if r := requestFrom(ctx); r != nil {
@@ -186,13 +186,18 @@ func (s *Server) PutAdminMaintenanceSettings(ctx context.Context, request contra
 // docs/plan/P1-admin-insights.md).
 func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.PutAdminFeatureSettingsRequestObject) (contract.PutAdminFeatureSettingsResponseObject, error) {
 	b := request.Body
+	// Without the server's flag the colour profile is stored as off, not
+	// refused: a panel sends every switch with each save, and one left on
+	// from before the flag existed must not stop the others from being saved
+	// nor come on by itself when the flag is set.
+	colorProfile := b.ColorProfile && s.s.ServerColorProfile
 	value := func(on bool) *string {
 		v := strconv.FormatBool(on)
 		return &v
 	}
 	values := map[string]*string{
 		appsettings.KeyFeatureStylist:      value(b.Stylist),
-		appsettings.KeyFeatureColorProfile: value(b.ColorProfile),
+		appsettings.KeyFeatureColorProfile: value(colorProfile),
 		appsettings.KeyFeatureVisionAI:     value(b.VisionAi),
 		appsettings.KeyFeatureOutfitAI:     value(b.OutfitAi),
 		appsettings.KeyFeatureSMSSignIn:    value(b.SmsSignIn),
@@ -214,7 +219,7 @@ func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.P
 }
 
 // features are the feature switches in force (P1.4): every section on
-// while no policy could be read.
+// (and those that are off by default off) while no policy could be read.
 func (s *Server) features(ctx context.Context) appsettings.Features {
 	return s.appPolicy(ctx).Policy.Features
 }

@@ -13,7 +13,7 @@ const stylist = (content: string): StylistSetup => ({ refs: ['W1'], messages: [{
 
 describe('case setups', () => {
   it('are stored with each text once and read back whole', () => {
-    const outfit = { candidates: [], weatherProvided: false, profileSent: false, profileStrength: null, problem: 'empty_wardrobe', fallbackExplanation: null, messages: [{ role: 'system', content: 'rules' }], schema: { name: 'o', schema: {} } } satisfies OutfitSetup
+    const outfit = { candidates: [], weatherProvided: false, problem: 'empty_wardrobe', fallbackExplanation: null, messages: [{ role: 'system', content: 'rules' }], schema: { name: 'o', schema: {} } } satisfies OutfitSetup
     const setups: CaseSetups = { stylist: { a: stylist('one'), b: stylist('two') }, outfit: { c: outfit } }
     const packed = pack(setups)
     expect(packed.texts).toEqual(['rules', 'one', 'two'])
