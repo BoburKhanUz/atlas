@@ -3,7 +3,7 @@
 
 Prints `skip=,<job>,<job>,`: ci.yml's jobs that no changed file concerns. A job runs
 unless it is named there, so when this script fails, or prints nothing, every job runs.
-Anything but a pull request (a push to main) skips nothing: Deploy and the Android
+Anything but a pull request into main (a push to main) skips nothing: Deploy and the Android
 release accept only a run in which every job ran.
 
 JOBS_OF below is the whole mapping. A file runs the jobs of every row it falls under;
@@ -33,8 +33,10 @@ JOBS_OF = {
     "apps/mobile/lib/core/weather/data/cities.dart": {"api"},
     "apps/mobile/lib/l10n/": {"api"},
     "apps/web/src/lib/legal/": {"api"},
+    "deploy/demo/": {"api"},
     "deploy/monitor/": {"api"},
-    # Texts no test reads; repo-rules and secret-scan, which always run, check them.
+    "docs/deploy/backups.md": {"docker"},  # deploy/rollback-test.sh runs its SQL
+    # Texts no test reads, but the one above; repo-rules and secret-scan, which always run, check them.
     "docs/": set(),
     ".claude/": set(),
     "CLAUDE.md": set(),
@@ -64,7 +66,9 @@ def changed_files():
 
 def main():
     skip = set()
-    if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+    # A pull request into another branch leaves out what that branch changed, and its
+    # checks would still count after its base is changed to main: it runs everything.
+    if os.environ["GITHUB_EVENT_NAME"] == "pull_request" and os.environ["GITHUB_BASE_REF"] == "main":
         files = changed_files()
         skip = ALL_JOBS - jobs_for(files)
         print(f"{len(files)} changed files; not needed: {', '.join(sorted(skip)) or 'none'}", file=sys.stderr)

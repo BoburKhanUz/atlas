@@ -5,7 +5,7 @@ name: CI
 # store release are built from: Deploy and the Android release accept only a run of
 # a push to them (deploy/github-deploy.sh, apps/mobile/tool/release/ci_passed.sh).
 #
-# A push runs every job; a pull request only those its changed files concern (owner,
+# A push runs every job; a pull request into main only those its changed files concern (owner,
 # 2026-12-29). The mapping is .github/scripts/changed_parts.py, run by repo-rules, which
 # every other job but secret-scan waits for; its output names the jobs to skip, and a
 # job that is not named runs, also when repo-rules failed (it is a required check, so

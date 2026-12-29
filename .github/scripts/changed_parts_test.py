@@ -81,7 +81,11 @@ class Mapping(unittest.TestCase):
             self.assertTrue((REPO / path).exists(), path)
 
     def test_a_file_read_by_another_parts_tests_runs_them(self):
-        """Each path to another part's file, written whole in a test, must run that test's job."""
+        """Each path to another part's file, written whole in a test, must run that test's job.
+
+        A path put together from pieces, or read by a script in deploy/, is not found
+        here: test_reads_the_scan_cannot_see names those.
+        """
         tracked = set(subprocess.run(["git", "ls-files", "-z"], cwd=REPO, check=True, capture_output=True, text=True).stdout.split("\0"))
         readers = {
             "apps/mobile/test/": ("flutter-tests", ".dart"),
@@ -109,11 +113,20 @@ class Mapping(unittest.TestCase):
             self.assertIn(job, parts.jobs_for([file]), f"{name} reads {file}")
 
 
+    def test_reads_the_scan_cannot_see(self):
+        for reader, words, job, file in (
+            ("deploy/rollback-test.sh", "docs/deploy/backups.md", "docker", "docs/deploy/backups.md"),
+            ("apps/api/internal/demo/manifest_test.go", "manifest.example.json", "api", "deploy/demo/manifest.example.json"),
+        ):
+            self.assertIn(words, (REPO / reader).read_text(encoding="utf-8"))
+            self.assertIn(job, parts.jobs_for([file]), f"{reader} reads {file}")
+
+
 class Output(unittest.TestCase):
-    def run_script(self, cwd, event):
+    def run_script(self, cwd, event, base="main"):
         return subprocess.run(
             [sys.executable, "-I", "-B", str(HERE / "changed_parts.py")], cwd=cwd, capture_output=True, text=True,
-            env={"PATH": os.environ["PATH"], "GITHUB_EVENT_NAME": event},
+            env={"PATH": os.environ["PATH"], "GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": base},
         )
 
     def test_in_a_repository(self):
@@ -145,7 +158,8 @@ class Output(unittest.TestCase):
             git("merge", "-q", "--no-ff", "-m", "merge", "work")
             everything = f"skip=,{','.join(sorted(parts.ALL_JOBS))},\n"
             self.assertEqual(self.run_script(tmp, "pull_request").stdout, everything)
-            self.assertEqual(self.run_script(tmp, "push").stdout, "skip=,,\n")
+            self.assertEqual(self.run_script(tmp, "push", base="").stdout, "skip=,,\n")
+            self.assertEqual(self.run_script(tmp, "pull_request", base="another").stdout, "skip=,,\n")
 
             # A file moved out of a part changes that part.
             git("switch", "-qc", "move")
