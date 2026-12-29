@@ -452,6 +452,26 @@ check "backup from too old to none (same severity): the new state is sent once" 
 backup_at $(($(now) - 600))
 run
 check "a backup again: a recovery" recovered "Backups are current again"
+rm -rf "$T/repo/deploy/backups/"*
+cp "$T/repo/deploy/server.env" "$T/env-before"
+echo LOOKLY_BACKUPS=off >>"$T/repo/deploy/server.env"
+run
+check "no backup on a staging server with LOOKLY_BACKUPS=off: no alert" quiet_ok
+sed 's/^LOOKLY_ENV=.*/LOOKLY_ENV=production/' "$T/repo/deploy/server.env" >"$T/env-production"
+cp "$T/env-production" "$T/repo/deploy/server.env"
+echo lookly-production >"$T/fake/project"
+run
+production_alert() { [[ $rc == 0 && $(sent) == 1 ]] && sent_has "[Lookly production | $host] CRITICAL: " && sent_has "No complete backup is on this server"; }
+check "... on production the setting changes nothing: the alert is sent" production_alert
+echo atlas >"$T/fake/project"
+{ cat "$T/env-before"; echo LOOKLY_BACKUPS=off; } >"$T/repo/deploy/server.env"
+run
+check "... switched off while the alert is active: it is closed" recovered "Backups are switched off on this staging server"
+cp "$T/env-before" "$T/repo/deploy/server.env"
+run
+check "... switched on again: the alert is sent" fired CRITICAL "No complete backup is on this server"
+backup_at $(($(now) - 600))
+run
 
 cycle "certificate expiring within 14 days" WARNING "The HTTPS certificate of staging.example.com expires in 10 days" \
   'cert_ends_in_days 10' 'cert_ends_in_days 80'

@@ -680,6 +680,41 @@ load "$Y" good
 check "images loaded and never deployed go with the next load, except one a container uses" \
   test "$(kept | grep -E ":($Z|$Y) ")" = "$({ wanted "$Y"; echo "lookly-web:$Z "; } | sort)"
 
+echo "== a staging server without backups (LOOKLY_BACKUPS=off)"
+E0=$(commit E0)
+load "$E0" good
+echo LOOKLY_BACKUPS=off >>"$tmp/opt/deploy/server.env"
+check "a deployment goes on" server deploy "$E0"
+check "... no backup is made" sh -c "! grep 'backup.sh' '$tmp/calls' && grep -q ' migrate$' '$tmp/calls'"
+check "... it says so" says "NO BACKUP is made before this deployment"
+check "... and the record names none" test "$(tail -n 1 "$tmp/var/releases" | cut -f 2,3,9)" = "deployed	$E0	-"
+E1=$(commit E1)
+load "$E1" good
+echo LOOKLY_BACKUPS= >>"$tmp/opt/deploy/server.env"
+echo 'backup backup.sh' >"$tmp/fail"
+check "switched on again (the last line wins), a failed backup stops the deployment" refuses deploy "$E1"
+: >"$tmp/fail"
+settings staging
+for value in no OFF 'off ' off: $'off\r'; do
+  echo "LOOKLY_BACKUPS=$value" >>"$tmp/opt/deploy/server.env"
+  check "LOOKLY_BACKUPS='$value' is refused" unchanged deploy "$E1"
+  settings staging
+done
+settings production
+echo LOOKLY_BACKUPS=off >>"$tmp/opt/deploy/server.env"
+check "production with LOOKLY_BACKUPS=off is not deployed" unchanged deploy "$E1" production
+check "... saying why" says "LOOKLY_BACKUPS=off is for staging only"
+settings staging
+echo LOOKLY_BACKUPS=off >>"$tmp/opt/deploy/server.env"
+echo 'SELECT 1;' >"$src/apps/api/migrations/$(printf %05d $((newest + 2)))_test.sql"
+E2=$(commit E2)
+load "$E2" good
+check "a migration without a backup" server deploy "$E2"
+check "... a rollback past it is refused" unchanged rollback "$E0"
+check "... saying that no backup was made" says "NO BACKUP was made before the newer release"
+check "... and naming no older one to restore" sh -c "! grep -q 'restore.sh' '$tmp/out'"
+settings staging
+
 echo
 echo "remote-deploy-test: $passed passed, $failed failed"
 [[ $failed == 0 ]]

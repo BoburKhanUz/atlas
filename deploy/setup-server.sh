@@ -480,10 +480,17 @@ rm -rf "$site_dir"
 # LOOKLY_BACKUP_* settings are filled in, each run fails and says what is missing.
 install -o root -g root -m 644 deploy/systemd/lookly-backup.service deploy/systemd/lookly-backup.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now lookly-backup.timer >/dev/null
-if grep -q '^LOOKLY_BACKUP_AGE_RECIPIENTS=.' deploy/server.env && grep -q '^LOOKLY_BACKUP_REMOTE=.' deploy/server.env; then
+# A staging server with LOOKLY_BACKUPS=off runs none.
+# shellcheck source=deploy/stack.sh
+. deploy/stack.sh
+if stack_backups_off deploy/server.env; then
+  systemctl disable --now lookly-backup.timer >/dev/null
+  echo "WARNING: this staging server makes no backups (LOOKLY_BACKUPS=off in deploy/server.env): lost data cannot be brought back" >&2
+elif grep -q '^LOOKLY_BACKUP_AGE_RECIPIENTS=.' deploy/server.env && grep -q '^LOOKLY_BACKUP_REMOTE=.' deploy/server.env; then
+  systemctl enable --now lookly-backup.timer >/dev/null
   echo "Daily backup timer installed (03:15 Tashkent). Check it now: sudo deploy/backup.sh"
 else
+  systemctl enable --now lookly-backup.timer >/dev/null
   echo "WARNING: daily backup timer installed, but the backup settings in deploy/server.env are empty; fill them in (docs/deploy/backups.md), then run: sudo deploy/backup.sh" >&2
 fi
 # The monitor (docs/deploy/monitoring.md): checks every 5 minutes, alerts to
@@ -601,14 +608,22 @@ case "$make_key" in
 esac
 
 if [ -z "$rotate" ] && [ -n "$earlier" ]; then
+  # What the first Deploy leaves to go back to: said as it is.
+  if stack_backups_off deploy/server.env; then
+    finds_no_images="deploy/compose.sh finds no images and fails"
+    before_migrating="makes NO backup before it migrates (LOOKLY_BACKUPS=off), and"
+  else
+    finds_no_images="deploy/compose.sh and the nightly backup find no images and fail"
+    before_migrating="makes a backup before it migrates, but"
+  fi
   cat <<EOF
 
 The new deployment command is installed. The version from before still runs at
 https://$domain, unchanged, with its data and its admins.
 Now, today: GitHub > Actions > Deploy > Run workflow: branch $branch, action deploy, target $env;
 then approve it. (Its CI must be green: Deploy sends the images CI tested.)
-Until it has run, deploy/compose.sh and the nightly backup find no images and fail.
-That first Deploy makes a backup before it migrates, but it has no release to roll
+Until it has run, $finds_no_images.
+That first Deploy $before_migrating it has no release to roll
 back to: the version from before is not one (its images were never tested in CI).
 EOF
 elif [ -z "$rotate" ] && [ -z "$running" ]; then

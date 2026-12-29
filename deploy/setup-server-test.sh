@@ -167,6 +167,11 @@ server "$B" "deployed $A" "deployed $B"
 check "on the newest release" setup /opt/lookly 'n\nn\n'
 check "... the deployment command of the checkout is installed" current
 check "... and the key is kept" key_is OLDKEY
+check "... with the daily backup on" grep -qx 'systemctl enable --now lookly-backup.timer' "$tmp/calls"
+echo LOOKLY_BACKUPS=off >>"$s/opt/lookly/deploy/server.env"
+check "with LOOKLY_BACKUPS=off" setup /opt/lookly 'n\nn\n'
+check "... the daily backup is switched off" sh -c "grep -qx 'systemctl disable --now lookly-backup.timer' '$tmp/calls' && ! grep 'enable.*lookly-backup' '$tmp/calls'"
+check "... and it says so" says "this staging server makes no backups"
 
 echo "== another branch"
 "$tmp/fake/git" clone --quiet --branch main "$url" "$tmp/checkout"
@@ -196,6 +201,11 @@ check "... starts, stops and builds nothing" fails grep -E '^docker compose .*(u
 check "... says that the version from before still runs" says "The version from before still runs at https://lookly.example.com, unchanged"
 check "... that the first Deploy has no release to roll back to" says "it has no release to roll back to"
 check "... and speaks neither of a server without Lookly nor of a first admin" fails grep -E 'not deployed on it yet|first Super Admin|does not run' "$tmp/out"
+check "... and that it makes a backup first" says "That first Deploy makes a backup before it migrates, but it has no release"
+echo LOOKLY_BACKUPS=off >>"$s/opt/lookly/deploy/server.env"
+check "the same with LOOKLY_BACKUPS=off" setup /opt/lookly 'n\n'
+check "... promises no backup" says "That first Deploy makes NO backup before it migrates (LOOKLY_BACKUPS=off), and it has no release"
+check "... and speaks of no nightly one" fails grep -E 'nightly backup|Daily backup timer' "$tmp/out"
 server "$B"
 check "where nothing runs yet" setup /opt/lookly 'n\n'
 check "... it says how to start Lookly and make the first admin" says "creates the first Super Admin"
