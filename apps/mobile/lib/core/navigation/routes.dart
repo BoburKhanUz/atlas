@@ -15,6 +15,12 @@ abstract final class AtlasRoutes {
   static const emailSignIn = '/email';
   static const emailSignInCode = '/email/code';
 
+  /// Signing in through the Lookly Telegram bot (TG2): the first screen while
+  /// it is the only way in, and the steps of a sign-in under way (the bot's
+  /// code, then once the SMS code).
+  static const telegramSignIn = '/telegram';
+  static const telegramSignInCode = '/telegram/code';
+
   /// No way to sign in is known, or the server has none for now.
   static const signInClosed = '/sign-in/closed';
   static const home = '/home';

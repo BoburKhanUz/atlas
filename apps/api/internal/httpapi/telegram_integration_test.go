@@ -218,7 +218,7 @@ func TestASuperAdminConnectsTheTelegramBot(t *testing.T) {
 	p := newTelegramPanel(t, apiOptions{})
 	got := p.bot(http.MethodGet, "", nil)
 	p.is(got, http.StatusOK, "")
-	if s := string(bytes.TrimSpace(got.raw)); s != `{"available":true,"bot":null}` {
+	if s := string(bytes.TrimSpace(got.raw)); s != `{"available":true,"bot":null,"signIn":{"enabled":false,"ios":false,"linkedAccounts":0,"working":false}}` {
 		t.Fatalf("before: %s", s)
 	}
 
@@ -467,6 +467,7 @@ func TestWhoMayManageTheBot(t *testing.T) {
 		{http.MethodPost, "/disconnect", map[string]any{"code": code}},
 		{http.MethodPost, "/test-link", nil},
 		{http.MethodPost, "/test-message", nil},
+		{http.MethodPut, "/sign-in", map[string]any{"enabled": true, "ios": true}},
 	}
 	for _, r := range routes {
 		wantError(t, p.botAs(helper, r.method, r.path, r.body), http.StatusForbidden, "FORBIDDEN", "")

@@ -208,9 +208,10 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Log:     log,
 	})
 	server := httpapi.NewServer(httpapi.Services{
-		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, log),
+		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, adminSettings, log),
 		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
 			Pool: pool, Limiter: limiter, Site: cfg.PublicBaseURL, Support: SupportContact(settings), Log: log,
+			SignInOn: appPolicy.TelegramSignInOn, Queue: queue,
 		}),
 		Health:   health.New(pool, version, healthPingTimeout),
 		Accounts: users,
@@ -281,19 +282,24 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	}), nil
 }
 
-// newAdminTelegram manages the Telegram bot: at Telegram itself, unless a
-// test names a stand-in (never on a deployed server).
-func newAdminTelegram(cfg config.Config, service *admin.Service, limiter *ratelimit.Limiter, codes *admin.Auth, log *slog.Logger) *admin.Telegram {
+// newAdminTelegram manages the Telegram bot.
+func newAdminTelegram(cfg config.Config, service *admin.Service, limiter *ratelimit.Limiter, codes *admin.Auth, settings *admin.SettingsService, log *slog.Logger) *admin.Telegram {
+	client, tokens, webhook := telegramBot(cfg)
+	return admin.NewTelegram(admin.TelegramConfig{
+		Service: service, Limiter: limiter, Codes: codes, API: client, Tokens: tokens, WebhookURL: webhook, Settings: settings, Log: log,
+	})
+}
+
+// telegramBot is what the server and the worker reach the bot with: Telegram
+// itself, unless a test names a stand-in (never on a deployed server), the
+// keys its token is sealed with, and the webhook's address ("" for none).
+func telegramBot(cfg config.Config) (*telegram.Client, telegram.Tokens, string) {
 	api, real := cfg.TelegramAPI, cfg.TelegramAPI == ""
 	if real {
 		api = telegram.API
 	}
 	webhook, _ := telegram.WebhookURL(cfg.PublicBaseURL, real)
-	return admin.NewTelegram(admin.TelegramConfig{
-		Service: service, Limiter: limiter, Codes: codes, API: telegram.NewClient(api),
-		Tokens:     telegram.NewTokens(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys}),
-		WebhookURL: webhook, Log: log,
-	})
+	return telegram.NewClient(api), telegram.NewTokens(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys}), webhook
 }
 
 // SupportContact is the contact the bot names: the support's Telegram, or
@@ -626,7 +632,11 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 	picks := outfits.NewPicker(outfits.PickerConfig{
 		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Outfit, Allowed: policy.OutfitAIAllowed, Consented: consent.AIAllowed, Events: monitor, Log: log,
 	})
+	bot, botTokens, webhook := telegramBot(cfg)
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
+		Telegram: telegram.NewMessenger(telegram.MessengerConfig{
+			Pool: pool, Client: bot, Tokens: botTokens, Key: telegram.NewSignInKey(cfg.JWTSecret), WebhookURL: webhook, Log: log,
+		}),
 		Cleanup:         maintenance.New(pool),
 		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
 		CodeMailer:      accounts.NewCodeMailer(pool, sender, cfg.JWTSecret, log),

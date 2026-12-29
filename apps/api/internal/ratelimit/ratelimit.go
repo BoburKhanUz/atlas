@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/platform"
 	"lookly/internal/store"
 )
 
@@ -39,6 +40,15 @@ type Rule struct {
 // For is one attempt under the rule by a subject. The caller normalises the
 // subject (a lower-cased email, a canonical address).
 func (r Rule) For(subject string) Hit { return Hit{Rule: r, Subject: subject} }
+
+// ForDay is one attempt under a daily rule, which has no Window of its own:
+// the bucket is the subject's on the Tashkent date of now, and its window
+// ends at the next Tashkent midnight, so RetryAfter says when the day ends.
+func (r Rule) ForDay(now time.Time, subject string) Hit {
+	wall := platform.TashkentWall(now)
+	r.Window = wall.Truncate(24 * time.Hour).Add(24 * time.Hour).Sub(wall)
+	return r.For(wall.Format("2006-01-02") + "|" + subject)
+}
 
 // Hit is one attempt counted against one bucket.
 type Hit struct {

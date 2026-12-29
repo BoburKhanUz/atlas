@@ -150,6 +150,13 @@ func (c *Cache) OutfitAIAllowed(ctx context.Context) bool {
 	return !c.Current(ctx).Policy.Features.OutfitAIOff
 }
 
+// TelegramSignInOn says whether signing in to the app through the Telegram
+// bot is switched on (TG2), on some platform at least: the bot asks. Off
+// while no policy could be read.
+func (c *Cache) TelegramSignInOn(ctx context.Context) bool {
+	return c.Current(ctx).Policy.Features.TelegramSignInOn
+}
+
 // StylistAllowed says whether the owner left the stylist on (P1.4): the
 // worker reads it before preparing an answer (B12 part 2).
 func (c *Cache) StylistAllowed(ctx context.Context) bool {

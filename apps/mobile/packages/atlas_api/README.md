@@ -76,10 +76,14 @@ Class | Method | HTTP request | Description
 [*AuthApi*](doc/AuthApi.md) | [**requestPasswordResetCode**](doc/AuthApi.md#requestpasswordresetcode) | **POST** /api/v1/auth/password/code | E-mail a six-digit password reset code. The answer is the same whether or not the account exists.
 [*AuthApi*](doc/AuthApi.md) | [**requestPhoneCode**](doc/AuthApi.md#requestphonecode) | **POST** /api/v1/auth/phone/code | Send a sign-in code by SMS to an Uzbek phone number
 [*AuthApi*](doc/AuthApi.md) | [**requestRegisterCode**](doc/AuthApi.md#requestregistercode) | **POST** /api/v1/auth/register/code | E-mail a six-digit code to an address before registering with it
+[*AuthApi*](doc/AuthApi.md) | [**requestTelegramSmsCode**](doc/AuthApi.md#requesttelegramsmscode) | **POST** /api/v1/auth/telegram/sms-code | Send the SMS proof of a sign-in through the Telegram bot
 [*AuthApi*](doc/AuthApi.md) | [**resetPassword**](doc/AuthApi.md#resetpassword) | **POST** /api/v1/auth/password/reset | Set a new password with the e-mailed token. Every session of the account is signed out.
 [*AuthApi*](doc/AuthApi.md) | [**resetPasswordWithCode**](doc/AuthApi.md#resetpasswordwithcode) | **POST** /api/v1/auth/password/reset-code | Set a new password with the e-mailed code. Every session of the account is signed out.
+[*AuthApi*](doc/AuthApi.md) | [**startTelegramSignIn**](doc/AuthApi.md#starttelegramsignin) | **POST** /api/v1/auth/telegram/start | Begin a sign-in through the Telegram bot
 [*AuthApi*](doc/AuthApi.md) | [**verifyEmailCode**](doc/AuthApi.md#verifyemailcode) | **POST** /api/v1/auth/email/verify | Sign in with the e-mailed code (web: cookies; mobile: tokens in the body); an address without an account gets a new one
 [*AuthApi*](doc/AuthApi.md) | [**verifyPhoneCode**](doc/AuthApi.md#verifyphonecode) | **POST** /api/v1/auth/phone/verify | Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+[*AuthApi*](doc/AuthApi.md) | [**verifyTelegramSignIn**](doc/AuthApi.md#verifytelegramsignin) | **POST** /api/v1/auth/telegram/verify | Sign in with the Telegram bot&#39;s code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+[*AuthApi*](doc/AuthApi.md) | [**verifyTelegramSmsCode**](doc/AuthApi.md#verifytelegramsmscode) | **POST** /api/v1/auth/telegram/sms-verify | Finish a sign-in through the Telegram bot with the SMS proof
 [*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Pass the consent step: accept the current legal texts and, for an account without one, give the birth date (ends CONSENT_REQUIRED)
 [*LegalApi*](doc/LegalApi.md) | [**changeConsent**](doc/LegalApi.md#changeconsent) | **PUT** /api/v1/consents/{kind} | Give or withdraw the consent for one purpose
 [*LegalApi*](doc/LegalApi.md) | [**getLegalDocuments**](doc/LegalApi.md#getlegaldocuments) | **GET** /api/v1/legal | The current privacy policy and terms of use (versioned; registration accepts the version)
@@ -291,6 +295,10 @@ Class | Method | HTTP request | Description
  - [SubscriptionPlan](doc/SubscriptionPlan.md)
  - [SubscriptionResponse](doc/SubscriptionResponse.md)
  - [SubscriptionState](doc/SubscriptionState.md)
+ - [TelegramAttemptRequest](doc/TelegramAttemptRequest.md)
+ - [TelegramSignInStart](doc/TelegramSignInStart.md)
+ - [TelegramSignInStartRequest](doc/TelegramSignInStartRequest.md)
+ - [TelegramVerifyRequest](doc/TelegramVerifyRequest.md)
  - [WardrobeItem](doc/WardrobeItem.md)
  - [WardrobeItemPatchRequest](doc/WardrobeItemPatchRequest.md)
  - [WardrobeItemResponse](doc/WardrobeItemResponse.md)

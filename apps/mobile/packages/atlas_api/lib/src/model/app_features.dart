@@ -14,6 +14,7 @@ part 'app_features.g.dart';
 /// * [stylist] - The stylist chat takes new messages.
 /// * [colorProfile] - The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 /// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
+/// * [telegramSignIn] - Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
 /// * [emailSignIn] - Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
 /// * [emailVerification] - Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 /// * [buyingAdvisor] - The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
@@ -30,6 +31,10 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
   @BuiltValueField(wireName: r'smsSignIn')
   bool? get smsSignIn;
+
+  /// Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
+  @BuiltValueField(wireName: r'telegramSignIn')
+  bool? get telegramSignIn;
 
   /// Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
   @BuiltValueField(wireName: r'emailSignIn')
@@ -74,6 +79,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
       yield r'smsSignIn';
       yield serializers.serialize(object.smsSignIn, specifiedType: const FullType(bool));
     }
+    if (object.telegramSignIn != null) {
+      yield r'telegramSignIn';
+      yield serializers.serialize(object.telegramSignIn, specifiedType: const FullType(bool));
+    }
     if (object.emailSignIn != null) {
       yield r'emailSignIn';
       yield serializers.serialize(object.emailSignIn, specifiedType: const FullType(bool));
@@ -116,6 +125,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
         case r'smsSignIn':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.smsSignIn = valueDes;
+          break;
+        case r'telegramSignIn':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.telegramSignIn = valueDes;
           break;
         case r'emailSignIn':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;

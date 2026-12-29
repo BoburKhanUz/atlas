@@ -18,6 +18,11 @@ lawyer the facts below and ask for the new wording; do not write it yourself.
 - **Passwords.** What the privacy policy says about passwords: the new app has none, people
   sign in with a code sent to their number or address. Accounts made earlier may still have
   one, kept as a hash; it is removed when the account's address is confirmed for the first time.
+- **The Telegram bot** (off until the owner turns it on; `docs/plan/TG-telegram-bot.md`). A person
+  who signs in through it shares their number with the bot, and Telegram, whose servers are
+  abroad, delivers the bot's messages, the one-time code among them. Lookly keeps the Telegram
+  account's id while it is linked to the account; an attempt's number and id are deleted when it
+  ends, or by the hourly clean-up after it expires.
 - **The mail service.** What the policy says it gets: the e-mail address together with a
   one-time code (to sign in, link the address, register or reset a password), not only a reset
   link.

@@ -171,6 +171,10 @@ lib/src/model/subscription_limits.dart
 lib/src/model/subscription_plan.dart
 lib/src/model/subscription_response.dart
 lib/src/model/subscription_state.dart
+lib/src/model/telegram_attempt_request.dart
+lib/src/model/telegram_sign_in_start.dart
+lib/src/model/telegram_sign_in_start_request.dart
+lib/src/model/telegram_verify_request.dart
 lib/src/model/wardrobe_item.dart
 lib/src/model/wardrobe_item_patch_request.dart
 lib/src/model/wardrobe_item_response.dart

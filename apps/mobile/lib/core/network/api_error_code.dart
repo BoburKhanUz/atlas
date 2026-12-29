@@ -51,6 +51,9 @@ enum ApiErrorCode {
   paymentUnavailable('PAYMENT_UNAVAILABLE', ApiErrorKind.server),
   wardrobeTooSmall('WARDROBE_TOO_SMALL', ApiErrorKind.conflict),
   telegramUnavailable('TELEGRAM_UNAVAILABLE', ApiErrorKind.server),
+  telegramSignInExpired('TELEGRAM_SIGN_IN_EXPIRED', ApiErrorKind.invalidRequest),
+  telegramProofRequired('TELEGRAM_PROOF_REQUIRED', ApiErrorKind.conflict),
+  telegramNotLinked('TELEGRAM_NOT_LINKED', ApiErrorKind.conflict),
   aiConsentRequired('AI_CONSENT_REQUIRED', ApiErrorKind.aiConsentRequired),
   unknown('', ApiErrorKind.unknown);
 

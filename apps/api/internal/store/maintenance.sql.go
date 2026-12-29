@@ -151,6 +151,23 @@ func (q *Queries) DeleteExpiredResetTokens(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredTelegramSignIns = `-- name: DeleteExpiredTelegramSignIns :execrows
+DELETE FROM "TelegramSignIn" WHERE id IN (
+    SELECT id FROM "TelegramSignIn" WHERE coalesce("provenUntil", "codeExpiresAt", "openUntil") <= atlas_now()
+     FOR UPDATE SKIP LOCKED)
+`
+
+// Attempts to sign in through the bot that were left to expire (TG2): the
+// number shared and the Telegram id go with them. One in use is skipped. No
+// index: the table holds about an hour of attempts.
+func (q *Queries) DeleteExpiredTelegramSignIns(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredTelegramSignIns)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredWeatherCache = `-- name: DeleteExpiredWeatherCache :execrows
 DELETE FROM "WeatherCache" WHERE "expiresAt" <= atlas_now()
 `

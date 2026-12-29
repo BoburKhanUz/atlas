@@ -31,6 +31,9 @@ export function serverLack(features: AdminFeatureSettings, key: FeatureKey): 'se
   }
 }
 
+/** Whether a code by SMS reaches anybody: the switch is on and the server has a provider. */
+export const smsWorks = (features: AdminFeatureSettings) => features.smsSignIn && features.serverSms
+
 /**
  * The e-mail code cannot be turned on while the server cannot send mail: no code could reach anyone; nor the colour
  * profile while the server's own flag does not allow it. Once on, either can always be turned off.

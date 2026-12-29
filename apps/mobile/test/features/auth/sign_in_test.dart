@@ -322,7 +322,7 @@ void main() {
     '30 s, and offers it once it is on',
     (tester) async {
       final app = SignInApp(tester);
-      await app.start();
+      await app.start(telegramOn: true);
       await app.askCode(_phone, reply: JsonReply(503, errorBody('FEATURE_DISABLED')));
       await app.transition();
       expect(app.path, AtlasRoutes.emailSignIn);
@@ -339,7 +339,7 @@ void main() {
       expect(app.path, AtlasRoutes.phoneSignIn);
       app.clock = app.clock.add(const Duration(minutes: 1));
       await _comeBack(app);
-      expect(app.h.backend.calls(versionPath), before + 1, reason: 'both are on');
+      expect(app.h.backend.calls(versionPath), before + 1, reason: 'every way is on');
     },
   );
 

@@ -165,8 +165,8 @@ The password endpoints (`/auth/register`, `/auth/login`, the reset and the chang
 ## App
 
 Built on the branch `claude/one-sign-in-app`. The approved picture is the owner's of 2026-12-29
-(number, address, code, "Yana bir qadam"); its Telegram buttons wait for TG2 and nothing of them is
-in the app.
+(number, address, code, "Yana bir qadam"); its Telegram button came later, with TG2
+(`TG-telegram-bot.md`).
 
 ### Signing in
 

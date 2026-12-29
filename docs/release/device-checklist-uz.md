@@ -131,11 +131,17 @@ kelishamiz.
     tugash vaqti (Toshkent vaqtida) chiqadi. O‘chirgach, ilova odatdagidek ishlaydi.
 27. **Telefon raqam bilan kirish** (M8). Haqiqiy SMS pullik, shuning uchun alohida
     roziligingiz bilan qilinadi.
+28. **Telegram orqali kirish** (A57–A59). Bot ulangan va "Telegram orqali kirish" yoqilgan
+    bo‘lsa: ilovada shu tugma → botda "Boshlash" → "Raqamni ulashish" → kelgan kodni
+    ilovaga yozing.
+    Kutiladi: yangi raqamda "Yana bir qadam" chiqadi. Hisobi bor raqamda bir marta SMS kod
+    so‘raladi (SMS pullik, roziligingiz bilan). Telegramda turganda ilovani yopib
+    tashlasangiz ham, qayta ochganda kod yoziladigan sahifa chiqadi.
 
 Kompyuter va maxsus dasturlar kerak bo‘lgan bandlarni (A02, A03, A10–A14, A22, A25–A27,
 A31, A32, A40, A44, A45) men yoki dasturchi alohida bajaradi, sizdan talab qilinmaydi.
 
 ## C. Keyinroq: iPhone
 
-iPhone tekshiruvlari (I01–I17) TestFlight orqali qilinadi. Buning uchun avval Apple
+iPhone tekshiruvlari (I01–I19) TestFlight orqali qilinadi. Buning uchun avval Apple
 dasturchi hisobi kerak. Hisob tayyor bo‘lgach, iPhone uchun alohida ro‘yxat beraman.

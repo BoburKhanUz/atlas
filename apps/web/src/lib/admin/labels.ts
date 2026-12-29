@@ -52,6 +52,7 @@ export const JOB_LABELS = {
   ai_budget_check: 'AI byudjetini tekshirish',
   wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
   stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
+  telegram_webhook_check: 'Telegram bot aloqasini tekshirish',
 } as const
 export type JobKind = keyof typeof JOB_LABELS
 

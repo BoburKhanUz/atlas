@@ -25,7 +25,7 @@ class LooklyBlockButton extends StatelessWidget {
   /// Null: disabled.
   final VoidCallback? onPressed;
 
-  /// The icon before the label (violet).
+  /// The icon before the label: violet when [outlined], else as the label.
   final LucideGlyph? glyph;
   final bool outlined;
 
@@ -43,7 +43,7 @@ class LooklyBlockButton extends StatelessWidget {
           )
         : glyph == null
         ? null
-        : LucideIcon(glyph!, size: 24, color: context.palette.accentVivid);
+        : LucideIcon(glyph!, size: 24, color: outlined ? context.palette.accentVivid : fg);
     return Semantics(
       button: true,
       enabled: enabled,

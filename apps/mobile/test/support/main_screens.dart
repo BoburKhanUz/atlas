@@ -47,6 +47,18 @@ final mainScreens = <MainScreen>[
   (name: 'sign_in_phone', signedIn: false, open: (a) => a.openSignIn(ContactChannel.phone)),
   (name: 'sign_in_email', signedIn: false, open: (a) => a.openSignIn(ContactChannel.email)),
   (name: 'sign_in_code', signedIn: false, open: (a) => a.openEmailCode()),
+  // TG2: the sign-in through the Telegram bot.
+  (name: 'telegram_phone', signedIn: false, open: (a) => a.openTelegramEntry()),
+  (name: 'telegram_only', signedIn: false, open: (a) => a.openTelegramEntry(smsOn: false, emailOn: false)),
+  (name: 'telegram_code', signedIn: false, open: (a) => a.openTelegramCode()),
+  (name: 'telegram_proof', signedIn: false, open: (a) => a.openTelegramRefused('TELEGRAM_PROOF_REQUIRED')),
+  (name: 'telegram_sms_code', signedIn: false, open: (a) => a.openTelegramSmsCode()),
+  (
+    name: 'telegram_not_linked',
+    signedIn: false,
+    open: (a) => a.openTelegramRefused('TELEGRAM_NOT_LINKED', smsOn: false),
+  ),
+  (name: 'telegram_over', signedIn: false, open: (a) => a.openTelegramRefused('TELEGRAM_SIGN_IN_EXPIRED')),
 ];
 
 Future<void> _colorOff(ScreensApp app, String location) async {

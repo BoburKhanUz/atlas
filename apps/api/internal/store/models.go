@@ -437,6 +437,12 @@ type SystemMarker struct {
 	Value time.Time
 }
 
+type TelegramAccount struct {
+	TelegramId int64
+	UserId     string
+	LinkedAt   time.Time
+}
+
 type TelegramBot struct {
 	ID                int16
 	BotId             int64
@@ -451,6 +457,23 @@ type TelegramBot struct {
 	TestCodeExpiresAt *time.Time
 	TestChatId        *int64
 	TestChatName      *string
+	WebhookWorks      bool
+}
+
+type TelegramSignIn struct {
+	ID            string
+	StartHash     []byte
+	SecretHash    []byte
+	Language      string
+	OpenUntil     time.Time
+	TelegramId    *int64
+	Phone         *string
+	CodeExpiresAt *time.Time
+	Attempts      int32
+	ProvenUntil   *time.Time
+	SmsCodeHash   *string
+	SmsExpiresAt  *time.Time
+	SmsAttempts   int32
 }
 
 type TelegramUpdate struct {
@@ -473,6 +496,7 @@ type User struct {
 	BlockedNote     *string
 	Phone           *string
 	EmailVerifiedAt *time.Time
+	PhoneProven     bool
 }
 
 type UserActiveDay struct {

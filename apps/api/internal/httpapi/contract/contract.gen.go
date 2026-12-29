@@ -972,6 +972,7 @@ const (
 	MaintenanceCleanup            AdminStatusJobKind = "maintenance_cleanup"
 	StorageSweep                  AdminStatusJobKind = "storage_sweep"
 	StylistEndAbandonedAnswers    AdminStatusJobKind = "stylist_end_abandoned_answers"
+	TelegramWebhookCheck          AdminStatusJobKind = "telegram_webhook_check"
 	WardrobeRemoveRejectedUploads AdminStatusJobKind = "wardrobe_remove_rejected_uploads"
 )
 
@@ -985,6 +986,8 @@ func (e AdminStatusJobKind) Valid() bool {
 	case StorageSweep:
 		return true
 	case StylistEndAbandonedAnswers:
+		return true
+	case TelegramWebhookCheck:
 		return true
 	case WardrobeRemoveRejectedUploads:
 		return true
@@ -1650,6 +1653,9 @@ const (
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TELEGRAMNOTLINKED        ErrorResponseCode = "TELEGRAM_NOT_LINKED"
+	TELEGRAMPROOFREQUIRED    ErrorResponseCode = "TELEGRAM_PROOF_REQUIRED"
+	TELEGRAMSIGNINEXPIRED    ErrorResponseCode = "TELEGRAM_SIGN_IN_EXPIRED"
 	TELEGRAMUNAVAILABLE      ErrorResponseCode = "TELEGRAM_UNAVAILABLE"
 	TRIALALREADYUSED         ErrorResponseCode = "TRIAL_ALREADY_USED"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
@@ -1748,6 +1754,12 @@ func (e ErrorResponseCode) Valid() bool {
 	case SMSUNAVAILABLE:
 		return true
 	case SUBSCRIPTIONACTIVE:
+		return true
+	case TELEGRAMNOTLINKED:
+		return true
+	case TELEGRAMPROOFREQUIRED:
+		return true
+	case TELEGRAMSIGNINEXPIRED:
 		return true
 	case TELEGRAMUNAVAILABLE:
 		return true
@@ -4224,6 +4236,36 @@ func (e RegisterParamsXAtlasClient) Valid() bool {
 	}
 }
 
+// Defines values for VerifyTelegramSmsCodeParamsXAtlasClient.
+const (
+	VerifyTelegramSmsCodeParamsXAtlasClientMobile VerifyTelegramSmsCodeParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the VerifyTelegramSmsCodeParamsXAtlasClient enum.
+func (e VerifyTelegramSmsCodeParamsXAtlasClient) Valid() bool {
+	switch e {
+	case VerifyTelegramSmsCodeParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VerifyTelegramSignInParamsXAtlasClient.
+const (
+	VerifyTelegramSignInParamsXAtlasClientMobile VerifyTelegramSignInParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the VerifyTelegramSignInParamsXAtlasClient enum.
+func (e VerifyTelegramSignInParamsXAtlasClient) Valid() bool {
+	switch e {
+	case VerifyTelegramSignInParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListOutfitsParamsSaved.
 const (
 	ListOutfitsParamsSavedFalse ListOutfitsParamsSaved = "false"
@@ -5582,7 +5624,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers).
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -5590,7 +5632,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers).
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
@@ -5765,6 +5807,9 @@ type AdminTelegram struct {
 
 	// Bot null while no bot is connected.
 	Bot nullable.Nullable[AdminTelegramBot] `json:"bot"`
+
+	// SignIn Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).
+	SignIn AdminTelegramSignIn `json:"signIn"`
 }
 
 // AdminTelegramBot The connected Telegram bot. The token is never in an answer.
@@ -5801,6 +5846,27 @@ type AdminTelegramConnectRequest struct {
 
 	// Username The bot's username; a leading @ is dropped.
 	Username string `json:"username"`
+}
+
+// AdminTelegramSignIn Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).
+type AdminTelegramSignIn struct {
+	// Enabled The switch. The app offers the sign-in while it is on, a bot is connected and its webhook works.
+	Enabled bool `json:"enabled"`
+
+	// Ios The iPhones' own switch: they are offered it only while both are on.
+	Ios bool `json:"ios"`
+
+	// LinkedAccounts How many accounts have a Telegram account linked.
+	LinkedAccounts int `json:"linkedAccounts"`
+
+	// Working Whether the bot's webhook worked when Telegram was last asked (every five minutes); false while no bot is connected.
+	Working bool `json:"working"`
+}
+
+// AdminTelegramSignInRequest The switches of signing in through the bot.
+type AdminTelegramSignInRequest struct {
+	Enabled bool `json:"enabled"`
+	Ios     bool `json:"ios"`
 }
 
 // AdminTelegramTestLink A link that makes the chat it is opened in the test chat.
@@ -6136,6 +6202,9 @@ type AppFeatures struct {
 
 	// Stylist The stylist chat takes new messages.
 	Stylist bool `json:"stylist"`
+
+	// TelegramSignIn Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off.
+	TelegramSignIn *bool `json:"telegramSignIn,omitempty"`
 }
 
 // AppLandingResponse defines model for AppLandingResponse.
@@ -7783,6 +7852,51 @@ type SubscriptionSource string
 // SubscriptionState none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
 type SubscriptionState string
 
+// TelegramAttemptRequest defines model for TelegramAttemptRequest.
+type TelegramAttemptRequest struct {
+	// AttemptId The attemptId of the start answer.
+	AttemptId string `json:"attemptId"`
+
+	// Secret The secret of the start answer.
+	Secret string `json:"secret"`
+}
+
+// TelegramSignInStart A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.
+type TelegramSignInStart struct {
+	// AttemptId Names the attempt; it is also in the link.
+	AttemptId string `json:"attemptId"`
+
+	// ExpiresInSeconds How long the bot's code can be typed at the latest; a code itself lasts five minutes.
+	ExpiresInSeconds int `json:"expiresInSeconds"`
+
+	// Secret Proves that the code is typed in the app that began the attempt. Never in a link, a log or an error report.
+	Secret string `json:"secret"`
+
+	// Url https://t.me/<bot>?start=<attemptId>: open it in Telegram.
+	Url string `json:"url"`
+}
+
+// TelegramSignInStartRequest defines model for TelegramSignInStartRequest.
+type TelegramSignInStartRequest struct {
+	// Language The language the user chose in the app: the bot writes in it, and an account this sign-in creates gets it. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
+}
+
+// TelegramVerifyRequest defines model for TelegramVerifyRequest.
+type TelegramVerifyRequest struct {
+	// AttemptId The attemptId of the start answer.
+	AttemptId string `json:"attemptId"`
+
+	// Code The six digits: from the bot (verify) or the SMS (sms-verify). Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+
+	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Secret The secret of the start answer.
+	Secret string `json:"secret"`
+}
+
 // WardrobeItem defines model for WardrobeItem.
 type WardrobeItem struct {
 	Category      string               `json:"category"`
@@ -8184,6 +8298,24 @@ type RegisterParams struct {
 // RegisterParamsXAtlasClient defines parameters for Register.
 type RegisterParamsXAtlasClient string
 
+// VerifyTelegramSmsCodeParams defines parameters for VerifyTelegramSmsCode.
+type VerifyTelegramSmsCodeParams struct {
+	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+	XAtlasClient *VerifyTelegramSmsCodeParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// VerifyTelegramSmsCodeParamsXAtlasClient defines parameters for VerifyTelegramSmsCode.
+type VerifyTelegramSmsCodeParamsXAtlasClient string
+
+// VerifyTelegramSignInParams defines parameters for VerifyTelegramSignIn.
+type VerifyTelegramSignInParams struct {
+	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+	XAtlasClient *VerifyTelegramSignInParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// VerifyTelegramSignInParamsXAtlasClient defines parameters for VerifyTelegramSignIn.
+type VerifyTelegramSignInParamsXAtlasClient string
+
 // GetCalendarParams defines parameters for GetCalendar.
 type GetCalendarParams struct {
 	// From The first day, YYYY-MM-DD
@@ -8322,6 +8454,9 @@ type PutAdminTelegramJSONRequestBody = AdminTelegramConnectRequest
 // DisconnectAdminTelegramJSONRequestBody defines body for DisconnectAdminTelegram for application/json ContentType.
 type DisconnectAdminTelegramJSONRequestBody = AdminTelegramCodeRequest
 
+// PutAdminTelegramSignInJSONRequestBody defines body for PutAdminTelegramSignIn for application/json ContentType.
+type PutAdminTelegramSignInJSONRequestBody = AdminTelegramSignInRequest
+
 // BlockAdminUserJSONRequestBody defines body for BlockAdminUser for application/json ContentType.
 type BlockAdminUserJSONRequestBody = AdminBlockRequest
 
@@ -8372,6 +8507,18 @@ type RegisterJSONRequestBody = RegisterRequest
 
 // RequestRegisterCodeJSONRequestBody defines body for RequestRegisterCode for application/json ContentType.
 type RequestRegisterCodeJSONRequestBody = RegisterCodeRequest
+
+// RequestTelegramSmsCodeJSONRequestBody defines body for RequestTelegramSmsCode for application/json ContentType.
+type RequestTelegramSmsCodeJSONRequestBody = TelegramAttemptRequest
+
+// VerifyTelegramSmsCodeJSONRequestBody defines body for VerifyTelegramSmsCode for application/json ContentType.
+type VerifyTelegramSmsCodeJSONRequestBody = TelegramVerifyRequest
+
+// StartTelegramSignInJSONRequestBody defines body for StartTelegramSignIn for application/json ContentType.
+type StartTelegramSignInJSONRequestBody = TelegramSignInStartRequest
+
+// VerifyTelegramSignInJSONRequestBody defines body for VerifyTelegramSignIn for application/json ContentType.
+type VerifyTelegramSignInJSONRequestBody = TelegramVerifyRequest
 
 // StartBillingCheckoutJSONRequestBody defines body for StartBillingCheckout for application/json ContentType.
 type StartBillingCheckoutJSONRequestBody = CheckoutRequest
@@ -8811,6 +8958,9 @@ type ServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(w http.ResponseWriter, r *http.Request)
+	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
+	// (PUT /api/admin/v1/telegram/sign-in)
+	PutAdminTelegramSignIn(w http.ResponseWriter, r *http.Request)
 	// MakeAdminTelegramTestLink Make a test link
 	// (POST /api/admin/v1/telegram/test-link)
 	MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request)
@@ -8907,6 +9057,18 @@ type ServerInterface interface {
 	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
 	// (POST /api/v1/auth/register/code)
 	RequestRegisterCode(w http.ResponseWriter, r *http.Request)
+	// RequestTelegramSmsCode Send the SMS proof of a sign-in through the Telegram bot
+	// (POST /api/v1/auth/telegram/sms-code)
+	RequestTelegramSmsCode(w http.ResponseWriter, r *http.Request)
+	// VerifyTelegramSmsCode Finish a sign-in through the Telegram bot with the SMS proof
+	// (POST /api/v1/auth/telegram/sms-verify)
+	VerifyTelegramSmsCode(w http.ResponseWriter, r *http.Request, params VerifyTelegramSmsCodeParams)
+	// StartTelegramSignIn Begin a sign-in through the Telegram bot
+	// (POST /api/v1/auth/telegram/start)
+	StartTelegramSignIn(w http.ResponseWriter, r *http.Request)
+	// VerifyTelegramSignIn Sign in with the Telegram bot's code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+	// (POST /api/v1/auth/telegram/verify)
+	VerifyTelegramSignIn(w http.ResponseWriter, r *http.Request, params VerifyTelegramSignInParams)
 	// StartBillingCheckout Start a website payment
 	// (POST /api/v1/billing/checkout)
 	StartBillingCheckout(w http.ResponseWriter, r *http.Request)
@@ -10021,6 +10183,20 @@ func (siw *ServerInterfaceWrapper) DisconnectAdminTelegram(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// PutAdminTelegramSignIn operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminTelegramSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminTelegramSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MakeAdminTelegramTestLink operation middleware
 func (siw *ServerInterfaceWrapper) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
 
@@ -10771,6 +10947,116 @@ func (siw *ServerInterfaceWrapper) RequestRegisterCode(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestRegisterCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestTelegramSmsCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestTelegramSmsCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestTelegramSmsCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyTelegramSmsCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyTelegramSmsCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyTelegramSmsCodeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient VerifyTelegramSmsCodeParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyTelegramSmsCode(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartTelegramSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartTelegramSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTelegramSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyTelegramSignIn operation middleware
+func (siw *ServerInterfaceWrapper) VerifyTelegramSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyTelegramSignInParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient VerifyTelegramSignInParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyTelegramSignIn(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12167,6 +12453,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.GetAdminTelegram)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.PutAdminTelegram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/disconnect", wrapper.DisconnectAdminTelegram)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram/sign-in", wrapper.PutAdminTelegramSignIn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram/webhook", wrapper.GetAdminTelegramWebhook)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-link", wrapper.MakeAdminTelegramTestLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/test-message", wrapper.SendAdminTelegramTestMessage)
@@ -12238,6 +12525,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/analytics", wrapper.GetAdminAnalytics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/client-errors", wrapper.GetAdminClientErrors)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/features", wrapper.PutAdminFeatureSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/telegram/start", wrapper.StartTelegramSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/telegram/verify", wrapper.VerifyTelegramSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/telegram/sms-code", wrapper.RequestTelegramSmsCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/telegram/sms-verify", wrapper.VerifyTelegramSmsCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/code", wrapper.RequestPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/email/code", wrapper.RequestEmailCode)
@@ -16408,6 +16699,136 @@ func (response DisconnectAdminTelegram500JSONResponse) VisitDisconnectAdminTeleg
 	return err
 }
 
+type PutAdminTelegramSignInRequestObject struct {
+	Body *PutAdminTelegramSignInJSONRequestBody
+}
+
+type PutAdminTelegramSignInResponseObject interface {
+	VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error
+}
+
+type PutAdminTelegramSignIn200JSONResponse AdminTelegram
+
+func (response PutAdminTelegramSignIn200JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn400JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn400JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn401JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn401JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn403JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn403JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn409JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn409JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn413JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn413JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminTelegramSignIn429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminTelegramSignIn429ResponseHeaders
+}
+
+func (response PutAdminTelegramSignIn429JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminTelegramSignIn500JSONResponse ErrorResponse
+
+func (response PutAdminTelegramSignIn500JSONResponse) VisitPutAdminTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MakeAdminTelegramTestLinkRequestObject struct {
 }
 
@@ -20113,6 +20534,650 @@ type RequestRegisterCode503JSONResponse struct {
 }
 
 func (response RequestRegisterCode503JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCodeRequestObject struct {
+	Body *RequestTelegramSmsCodeJSONRequestBody
+}
+
+type RequestTelegramSmsCodeResponseObject interface {
+	VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestTelegramSmsCode200JSONResponse PhoneCodeResponse
+
+func (response RequestTelegramSmsCode200JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode400JSONResponse ErrorResponse
+
+func (response RequestTelegramSmsCode400JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode403JSONResponse ErrorResponse
+
+func (response RequestTelegramSmsCode403JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode413JSONResponse ErrorResponse
+
+func (response RequestTelegramSmsCode413JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode426JSONResponse ErrorResponse
+
+func (response RequestTelegramSmsCode426JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestTelegramSmsCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestTelegramSmsCode429ResponseHeaders
+}
+
+func (response RequestTelegramSmsCode429JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode500JSONResponse ErrorResponse
+
+func (response RequestTelegramSmsCode500JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTelegramSmsCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestTelegramSmsCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestTelegramSmsCode503ResponseHeaders
+}
+
+func (response RequestTelegramSmsCode503JSONResponse) VisitRequestTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCodeRequestObject struct {
+	Params VerifyTelegramSmsCodeParams
+	Body   *VerifyTelegramSmsCodeJSONRequestBody
+}
+
+type VerifyTelegramSmsCodeResponseObject interface {
+	VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error
+}
+
+type VerifyTelegramSmsCode200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyTelegramSmsCode200JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyTelegramSmsCode200ResponseHeaders
+}
+
+func (response VerifyTelegramSmsCode200JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode201ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyTelegramSmsCode201JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyTelegramSmsCode201ResponseHeaders
+}
+
+func (response VerifyTelegramSmsCode201JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode400JSONResponse ErrorResponse
+
+func (response VerifyTelegramSmsCode400JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode403JSONResponse ErrorResponse
+
+func (response VerifyTelegramSmsCode403JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode413JSONResponse ErrorResponse
+
+func (response VerifyTelegramSmsCode413JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode426JSONResponse ErrorResponse
+
+func (response VerifyTelegramSmsCode426JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyTelegramSmsCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyTelegramSmsCode429ResponseHeaders
+}
+
+func (response VerifyTelegramSmsCode429JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode500JSONResponse ErrorResponse
+
+func (response VerifyTelegramSmsCode500JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSmsCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyTelegramSmsCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyTelegramSmsCode503ResponseHeaders
+}
+
+func (response VerifyTelegramSmsCode503JSONResponse) VisitVerifyTelegramSmsCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignInRequestObject struct {
+	Body *StartTelegramSignInJSONRequestBody
+}
+
+type StartTelegramSignInResponseObject interface {
+	VisitStartTelegramSignInResponse(w http.ResponseWriter) error
+}
+
+type StartTelegramSignIn200JSONResponse TelegramSignInStart
+
+func (response StartTelegramSignIn200JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn400JSONResponse ErrorResponse
+
+func (response StartTelegramSignIn400JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn403JSONResponse ErrorResponse
+
+func (response StartTelegramSignIn403JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn413JSONResponse ErrorResponse
+
+func (response StartTelegramSignIn413JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn426JSONResponse ErrorResponse
+
+func (response StartTelegramSignIn426JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartTelegramSignIn429JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartTelegramSignIn429ResponseHeaders
+}
+
+func (response StartTelegramSignIn429JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn500JSONResponse ErrorResponse
+
+func (response StartTelegramSignIn500JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTelegramSignIn503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartTelegramSignIn503JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartTelegramSignIn503ResponseHeaders
+}
+
+func (response StartTelegramSignIn503JSONResponse) VisitStartTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignInRequestObject struct {
+	Params VerifyTelegramSignInParams
+	Body   *VerifyTelegramSignInJSONRequestBody
+}
+
+type VerifyTelegramSignInResponseObject interface {
+	VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error
+}
+
+type VerifyTelegramSignIn200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyTelegramSignIn200JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyTelegramSignIn200ResponseHeaders
+}
+
+func (response VerifyTelegramSignIn200JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn201ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyTelegramSignIn201JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyTelegramSignIn201ResponseHeaders
+}
+
+func (response VerifyTelegramSignIn201JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn400JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn400JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn403JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn403JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn409JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn409JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn413JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn413JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn426JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn426JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyTelegramSignIn429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyTelegramSignIn429ResponseHeaders
+}
+
+func (response VerifyTelegramSignIn429JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn500JSONResponse ErrorResponse
+
+func (response VerifyTelegramSignIn500JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyTelegramSignIn503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyTelegramSignIn503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyTelegramSignIn503ResponseHeaders
+}
+
+func (response VerifyTelegramSignIn503JSONResponse) VisitVerifyTelegramSignInResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -27909,6 +28974,9 @@ type StrictServerInterface interface {
 	// DisconnectAdminTelegram Disconnect the Telegram bot
 	// (POST /api/admin/v1/telegram/disconnect)
 	DisconnectAdminTelegram(ctx context.Context, request DisconnectAdminTelegramRequestObject) (DisconnectAdminTelegramResponseObject, error)
+	// PutAdminTelegramSignIn Turn signing in through the Telegram bot on or off
+	// (PUT /api/admin/v1/telegram/sign-in)
+	PutAdminTelegramSignIn(ctx context.Context, request PutAdminTelegramSignInRequestObject) (PutAdminTelegramSignInResponseObject, error)
 	// MakeAdminTelegramTestLink Make a test link
 	// (POST /api/admin/v1/telegram/test-link)
 	MakeAdminTelegramTestLink(ctx context.Context, request MakeAdminTelegramTestLinkRequestObject) (MakeAdminTelegramTestLinkResponseObject, error)
@@ -28005,6 +29073,18 @@ type StrictServerInterface interface {
 	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
 	// (POST /api/v1/auth/register/code)
 	RequestRegisterCode(ctx context.Context, request RequestRegisterCodeRequestObject) (RequestRegisterCodeResponseObject, error)
+	// RequestTelegramSmsCode Send the SMS proof of a sign-in through the Telegram bot
+	// (POST /api/v1/auth/telegram/sms-code)
+	RequestTelegramSmsCode(ctx context.Context, request RequestTelegramSmsCodeRequestObject) (RequestTelegramSmsCodeResponseObject, error)
+	// VerifyTelegramSmsCode Finish a sign-in through the Telegram bot with the SMS proof
+	// (POST /api/v1/auth/telegram/sms-verify)
+	VerifyTelegramSmsCode(ctx context.Context, request VerifyTelegramSmsCodeRequestObject) (VerifyTelegramSmsCodeResponseObject, error)
+	// StartTelegramSignIn Begin a sign-in through the Telegram bot
+	// (POST /api/v1/auth/telegram/start)
+	StartTelegramSignIn(ctx context.Context, request StartTelegramSignInRequestObject) (StartTelegramSignInResponseObject, error)
+	// VerifyTelegramSignIn Sign in with the Telegram bot's code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+	// (POST /api/v1/auth/telegram/verify)
+	VerifyTelegramSignIn(ctx context.Context, request VerifyTelegramSignInRequestObject) (VerifyTelegramSignInResponseObject, error)
 	// StartBillingCheckout Start a website payment
 	// (POST /api/v1/billing/checkout)
 	StartBillingCheckout(ctx context.Context, request StartBillingCheckoutRequestObject) (StartBillingCheckoutResponseObject, error)
@@ -29397,6 +30477,37 @@ func (sh *strictHandler) DisconnectAdminTelegram(w http.ResponseWriter, r *http.
 	}
 }
 
+// PutAdminTelegramSignIn operation middleware
+func (sh *strictHandler) PutAdminTelegramSignIn(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminTelegramSignInRequestObject
+
+	var body PutAdminTelegramSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminTelegramSignIn(ctx, request.(PutAdminTelegramSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminTelegramSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminTelegramSignInResponseObject); ok {
+		if err := validResponse.VisitPutAdminTelegramSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MakeAdminTelegramTestLink operation middleware
 func (sh *strictHandler) MakeAdminTelegramTestLink(w http.ResponseWriter, r *http.Request) {
 	var request MakeAdminTelegramTestLinkRequestObject
@@ -30311,6 +31422,134 @@ func (sh *strictHandler) RequestRegisterCode(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RequestRegisterCodeResponseObject); ok {
 		if err := validResponse.VisitRequestRegisterCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestTelegramSmsCode operation middleware
+func (sh *strictHandler) RequestTelegramSmsCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestTelegramSmsCodeRequestObject
+
+	var body RequestTelegramSmsCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestTelegramSmsCode(ctx, request.(RequestTelegramSmsCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestTelegramSmsCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestTelegramSmsCodeResponseObject); ok {
+		if err := validResponse.VisitRequestTelegramSmsCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyTelegramSmsCode operation middleware
+func (sh *strictHandler) VerifyTelegramSmsCode(w http.ResponseWriter, r *http.Request, params VerifyTelegramSmsCodeParams) {
+	var request VerifyTelegramSmsCodeRequestObject
+
+	request.Params = params
+
+	var body VerifyTelegramSmsCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyTelegramSmsCode(ctx, request.(VerifyTelegramSmsCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyTelegramSmsCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyTelegramSmsCodeResponseObject); ok {
+		if err := validResponse.VisitVerifyTelegramSmsCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartTelegramSignIn operation middleware
+func (sh *strictHandler) StartTelegramSignIn(w http.ResponseWriter, r *http.Request) {
+	var request StartTelegramSignInRequestObject
+
+	var body StartTelegramSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartTelegramSignIn(ctx, request.(StartTelegramSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTelegramSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTelegramSignInResponseObject); ok {
+		if err := validResponse.VisitStartTelegramSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyTelegramSignIn operation middleware
+func (sh *strictHandler) VerifyTelegramSignIn(w http.ResponseWriter, r *http.Request, params VerifyTelegramSignInParams) {
+	var request VerifyTelegramSignInRequestObject
+
+	request.Params = params
+
+	var body VerifyTelegramSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyTelegramSignIn(ctx, request.(VerifyTelegramSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyTelegramSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyTelegramSignInResponseObject); ok {
+		if err := validResponse.VisitVerifyTelegramSignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

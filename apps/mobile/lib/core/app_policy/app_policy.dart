@@ -73,28 +73,41 @@ enum AppFeature {
   /// address in the profile (AU). Off until the server says it can send mail,
   /// and hidden while off, like [smsSignIn].
   emailSignIn,
+
+  /// Sign-in with a code from the Lookly Telegram bot (TG2). Off until the
+  /// server says the bot is connected and switched on for this platform, and
+  /// hidden while off, like [smsSignIn].
+  telegramSignIn,
 }
 
 /// Which [AppFeature]s are on.
 @immutable
 class AppFeatures {
-  const AppFeatures({this.stylist = true, this.colorProfile = false, this.smsSignIn = false, this.emailSignIn = false});
+  const AppFeatures({
+    this.stylist = true,
+    this.colorProfile = false,
+    this.smsSignIn = false,
+    this.emailSignIn = false,
+    this.telegramSignIn = false,
+  });
 
   /// What the app assumes until the server answers, and what an answer
-  /// without `features` means: the stylist on; the colour profile and both
-  /// ways to sign in off.
+  /// without `features` means: the stylist on; the colour profile and
+  /// every way to sign in off.
   static const defaults = AppFeatures();
 
   final bool stylist;
   final bool colorProfile;
   final bool smsSignIn;
   final bool emailSignIn;
+  final bool telegramSignIn;
 
   bool isOn(AppFeature feature) => switch (feature) {
     AppFeature.stylist => stylist,
     AppFeature.colorProfile => colorProfile,
     AppFeature.smsSignIn => smsSignIn,
     AppFeature.emailSignIn => emailSignIn,
+    AppFeature.telegramSignIn => telegramSignIn,
   };
 
   /// The same with [feature] off.
@@ -103,6 +116,7 @@ class AppFeatures {
     colorProfile: colorProfile && feature != AppFeature.colorProfile,
     smsSignIn: smsSignIn && feature != AppFeature.smsSignIn,
     emailSignIn: emailSignIn && feature != AppFeature.emailSignIn,
+    telegramSignIn: telegramSignIn && feature != AppFeature.telegramSignIn,
   );
 
   @override
@@ -111,12 +125,14 @@ class AppFeatures {
       other.stylist == stylist &&
       other.colorProfile == colorProfile &&
       other.smsSignIn == smsSignIn &&
-      other.emailSignIn == emailSignIn;
+      other.emailSignIn == emailSignIn &&
+      other.telegramSignIn == telegramSignIn;
 
   @override
-  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn, emailSignIn);
+  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn, emailSignIn, telegramSignIn);
 
   @override
   String toString() =>
-      'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, emailSignIn: $emailSignIn)';
+      'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
+      'emailSignIn: $emailSignIn, telegramSignIn: $telegramSignIn)';
 }

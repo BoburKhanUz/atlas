@@ -230,6 +230,8 @@ Actions > Deploy > Run workflow with action `rollback`, the target, and in `comm
 
 If the database has a migration newer than that release knows, the server **refuses and changes nothing**, because older code on a newer schema can fail or damage data. Then either deploy a fix (usually better: nothing is lost), or, with the owner's approval, go back together with the database: the refusal names the backup made before the newer release and the command to restore it ([`backups.md`](backups.md), "Going back to an older release together with the database"). Everything users did since that backup is lost. The named backup may be gone (pre-deploy backups are deleted after `LOOKLY_BACKUP_KEEP_PRE_DEPLOY_DAYS`): then take the newest one from before that release.
 
+Never start an older release by hand on such a database: one older than sign-in through the Telegram bot (migration 00028) leaves Telegram links that must be cleared before the newer release starts again. The step is in [`TG-telegram-bot.md`](../plan/TG-telegram-bot.md), "Rolling the server back".
+
 ### After a security fix: retire the releases that have the hole
 
 A rollback starts an old release with everything that was wrong in it. So once a security fix is deployed, take away the way back to the releases without it, on the server:

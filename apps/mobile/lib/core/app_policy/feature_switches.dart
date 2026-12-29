@@ -8,7 +8,7 @@ import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
 /// app last learned it: [AppFeatures.defaults] until the server says
-/// otherwise (the stylist on; the colour profile and both ways to sign in
+/// otherwise (the stylist on; the colour profile and every way to sign in
 /// off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
@@ -19,11 +19,11 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. A
 ///   screen whose section is on asks nothing: the server's refusal is what
 ///   tells the app.
-/// - The ways to sign in (SMS, e-mail) are off until the server says on, so
-///   a failed start check hides them too. The screens that offer them
-///   [recheckSignIn] when they open and when the app comes back to the front
-///   (`SignInWaysRecheck`), under the same throttle and with no timer. With
-///   neither on, the closed sign-in screen asks by itself.
+/// - The ways to sign in (SMS, e-mail, Telegram) are off until the server
+///   says on, so a failed start check hides them too. The screens that offer
+///   them [recheckSignIn] when they open and when the app comes back to the
+///   front (`SignInWaysRecheck`), under the same throttle and with no timer.
+///   With none on, the closed sign-in screen asks by itself.
 /// - Whether the server has said anything, and why the last ask failed, is
 ///   in `featureCheckProvider`.
 class FeatureSwitches extends Notifier<AppFeatures> {
@@ -53,12 +53,13 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   void apply(AppFeatures features) {
     final now = _now();
     _learnedAt = _askedAt ?? now;
-    ref.read(featureCheckProvider.notifier).answered();
     var next = features;
     for (final MapEntry(key: feature, value: at) in _refusedAt.entries) {
       if (_within(now, at)) next = next.without(feature);
     }
     if (next != state) state = next;
+    // Last: whoever learns of an answer finds it in the switches.
+    ref.read(featureCheckProvider.notifier).answered();
   }
 
   /// Less than [recheckEvery] after [then]. A device clock set back before
@@ -77,6 +78,9 @@ class FeatureSwitches extends Notifier<AppFeatures> {
     state = state.without(feature);
   }
 
+  /// Every way to sign in.
+  static const signInWays = [AppFeature.smsSignIn, AppFeature.emailSignIn, AppFeature.telegramSignIn];
+
   /// Asks the server again while [feature] is off (throttled, for all of
   /// them together: one answer tells about each). A failed check keeps what
   /// the app knows.
@@ -84,11 +88,11 @@ class FeatureSwitches extends Notifier<AppFeatures> {
     if (!state.isOn(feature)) await _recheck();
   }
 
-  /// The same while a way to sign in is off. [now]: the user asked for it, so
-  /// it is not held back. Neither is the first ask while the server has never
-  /// answered: a refusal alone says nothing about the rest.
-  Future<void> recheckSignIn({bool now = false}) async {
-    if (state.smsSignIn && state.emailSignIn) return;
+  /// The same while one of the [ways] to sign in is off. [now]: the user asked
+  /// for it, so it is not held back. Neither is the first ask while the server
+  /// has never answered: a refusal alone says nothing about the rest.
+  Future<void> recheckSignIn({List<AppFeature> ways = signInWays, bool now = false}) async {
+    if (ways.every(state.isOn)) return;
     await _recheck(atOnce: now || ref.read(featureCheckProvider.notifier).neverAsked);
   }
 

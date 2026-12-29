@@ -122,7 +122,7 @@ func (s *Service) takeEmailCodeLimits(ctx context.Context, email string, c Clien
 	}
 	return s.takeSteps(ctx, []limitStep{
 		{resend.For(email), msgResendTooSoon},
-		{dayHit(day, now, email), msgMailboxDayUsed},
+		{day.ForDay(now, email), msgMailboxDayUsed},
 		{perClient(c, perAddress, shared), apierr.RateLimited.Message()},
 	})
 }

@@ -4,7 +4,8 @@
 // weather cache rows, rate-limit windows, old active days, SMS and e-mail
 // codes a day after they expired (docs/plan/B9.md, B9-email.md), the admin panel's old records
 // (docs/plan/B8.md), AI content reports a year after their review
-// (docs/plan/R4.md) and the numbers of the Telegram bot's updates
+// (docs/plan/R4.md), the numbers of the Telegram bot's updates and the
+// sign-ins through it that were left to expire
 // (docs/plan/TG-telegram-bot.md); the queries are in
 // internal/store/queries.
 package maintenance
@@ -47,6 +48,7 @@ type Report struct {
 	OldOutfitPicksCleared       int64
 	OldAiReports                int64
 	OldTelegramUpdates          int64
+	ExpiredTelegramSignIns      int64
 	EndedAdminSessions          int64
 	StalePaymentOrders          int64
 }
@@ -71,6 +73,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("oldOutfitPicksCleared", r.OldOutfitPicksCleared),
 		slog.Int64("oldAiReports", r.OldAiReports),
 		slog.Int64("oldTelegramUpdates", r.OldTelegramUpdates),
+		slog.Int64("expiredTelegramSignIns", r.ExpiredTelegramSignIns),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
 		slog.Int64("stalePaymentOrders", r.StalePaymentOrders),
 	)
@@ -176,6 +179,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old Telegram updates", func() (err error) {
 				r.OldTelegramUpdates, err = q.DeleteOldTelegramUpdates(ctx)
+				return err
+			}},
+			{"delete expired Telegram sign-ins", func() (err error) {
+				r.ExpiredTelegramSignIns, err = q.DeleteExpiredTelegramSignIns(ctx)
 				return err
 			}},
 			{"delete ended admin sessions", func() (err error) {

@@ -35,7 +35,8 @@ class ContactEntryParts {
 /// mockup). [notice] shows while the flow has no message of its own (why the
 /// user is signed out, R3), and with [noticeWhen] only while that says yes to
 /// the number or address typed, as it would be sent (null while it cannot be);
-/// [initial] is typed already (an address to confirm).
+/// [initial] is typed already (an address to confirm). While [held] nothing
+/// is sent, the keyboard's Done included: another way in is being started.
 class ContactEntryView extends ConsumerStatefulWidget {
   const ContactEntryView({
     super.key,
@@ -47,6 +48,7 @@ class ContactEntryView extends ConsumerStatefulWidget {
     this.notice,
     this.noticeWhen,
     this.initial,
+    this.held = false,
     this.layout,
   }) : assert(layout != null || title != '', 'the default layout needs a title');
 
@@ -58,6 +60,7 @@ class ContactEntryView extends ConsumerStatefulWidget {
   final Widget? notice;
   final bool Function(String? contact)? noticeWhen;
   final String? initial;
+  final bool held;
   final Widget Function(BuildContext context, ContactEntryParts parts)? layout;
 
   @override
@@ -106,7 +109,7 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
   String? _validate(String? value) => _channel.problemWith(value ?? '');
 
   Future<void> _submit() async {
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (widget.held || !(_form.currentState?.validate() ?? false)) return;
     final outcome = await ref.read(widget.flow.notifier).request(_typed.text);
     if (!mounted) return;
     if (outcome != CodeRequestOutcome.refused) widget.onCodeStep();

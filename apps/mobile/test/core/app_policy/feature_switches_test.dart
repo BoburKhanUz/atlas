@@ -219,15 +219,37 @@ void main() {
       expect(h.sent, hasLength(3));
     });
 
-    test('both on: nothing is asked, even when the user asks', () async {
+    test('all three on: nothing is asked, even when the user asks', () async {
       final h = Harness([]);
       final c = containerFor(h);
       final switches = c.read(featureSwitchesProvider.notifier)
-        ..apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+        ..apply(const AppFeatures(smsSignIn: true, emailSignIn: true, telegramSignIn: true));
       now = now.add(const Duration(minutes: 5));
       await switches.recheckSignIn();
       await switches.recheckSignIn(now: true);
       expect(h.sent, isEmpty);
+    });
+
+    test('Telegram alone is off: asked about too (TG2)', () async {
+      final h = Harness([
+        JsonReply(200, {
+          'minimumVersion': null,
+          'features': {
+            'stylist': true,
+            'colorProfile': true,
+            'smsSignIn': true,
+            'emailSignIn': true,
+            'telegramSignIn': true,
+          },
+        }),
+      ]);
+      final c = containerFor(h);
+      final switches = c.read(featureSwitchesProvider.notifier)
+        ..apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+      now = now.add(const Duration(seconds: 30));
+      await switches.recheckSignIn();
+      expect(h.sent, hasLength(1));
+      expect(switches.isOn(AppFeature.telegramSignIn), isTrue);
     });
 
     test('the user asks: not held back by the 30 s, but never two at once', () async {

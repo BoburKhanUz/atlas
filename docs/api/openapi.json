@@ -3249,7 +3249,10 @@
               "PAYMENT_UNAVAILABLE",
               "WARDROBE_TOO_SMALL",
               "AI_CONSENT_REQUIRED",
-              "TELEGRAM_UNAVAILABLE"
+              "TELEGRAM_UNAVAILABLE",
+              "TELEGRAM_SIGN_IN_EXPIRED",
+              "TELEGRAM_PROOF_REQUIRED",
+              "TELEGRAM_NOT_LINKED"
             ],
             "type": "string"
           },
@@ -6901,9 +6904,10 @@
               "storage_sweep",
               "ai_budget_check",
               "wardrobe_remove_rejected_uploads",
-              "stylist_end_abandoned_answers"
+              "stylist_end_abandoned_answers",
+              "telegram_webhook_check"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check)."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -8270,6 +8274,10 @@
             "type": "boolean",
             "description": "Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off."
           },
+          "telegramSignIn": {
+            "type": "boolean",
+            "description": "Sign-in through the Telegram bot is available on the request's platform (X-Lookly-Platform): the owner switched it on, for iOS with a switch of its own, and the bot is connected and its webhook works. Absent (older servers): off."
+          },
           "emailSignIn": {
             "type": "boolean",
             "description": "Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off."
@@ -8409,6 +8417,104 @@
           "outfitAi"
         ],
         "type": "object"
+      },
+      "TelegramSignInStartRequest": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "The language the user chose in the app: the bot writes in it, and an account this sign-in creates gets it. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`."
+          }
+        }
+      },
+      "TelegramSignInStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A sign-in attempt through the Telegram bot. The app keeps in its secure storage until the attempt ends: attemptId and secret; the step the sign-in is at (the bot's code, or the SMS proof); its deadline (expiresInSeconds from this answer; after TELEGRAM_PROOF_REQUIRED a new one, ten minutes from that answer); and, once POST /api/v1/auth/telegram/sms-code answered, the number it sent to and when a code can be asked for again.",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Names the attempt; it is also in the link."
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Proves that the code is typed in the app that began the attempt. Never in a link, a log or an error report."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "https://t.me/<bot>?start=<attemptId>: open it in Telegram."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How long the bot's code can be typed at the latest; a code itself lasts five minutes."
+          }
+        },
+        "required": [
+          "attemptId",
+          "secret",
+          "url",
+          "expiresInSeconds"
+        ]
+      },
+      "TelegramAttemptRequest": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The attemptId of the start answer."
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The secret of the start answer."
+          }
+        },
+        "required": [
+          "attemptId",
+          "secret"
+        ]
+      },
+      "TelegramVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The attemptId of the start answer."
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The secret of the start answer."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits: from the bot (verify) or the SMS (sms-verify). Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+          },
+          "deviceName": {
+            "description": "Mobile only: a label for the device in the session list (ignored for web).",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "attemptId",
+          "secret",
+          "code"
+        ]
       },
       "PhoneCodeRequest": {
         "type": "object",
@@ -11015,11 +11121,62 @@
               }
             ],
             "description": "null while no bot is connected."
+          },
+          "signIn": {
+            "$ref": "#/components/schemas/AdminTelegramSignIn"
           }
         },
         "required": [
           "available",
-          "bot"
+          "bot",
+          "signIn"
+        ]
+      },
+      "AdminTelegramSignIn": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The switch. The app offers the sign-in while it is on, a bot is connected and its webhook works."
+          },
+          "ios": {
+            "type": "boolean",
+            "description": "The iPhones' own switch: they are offered it only while both are on."
+          },
+          "working": {
+            "type": "boolean",
+            "description": "Whether the bot's webhook worked when Telegram was last asked (every five minutes); false while no bot is connected."
+          },
+          "linkedAccounts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many accounts have a Telegram account linked."
+          }
+        },
+        "required": [
+          "enabled",
+          "ios",
+          "working",
+          "linkedAccounts"
+        ]
+      },
+      "AdminTelegramSignInRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The switches of signing in through the bot.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ios": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "ios"
         ]
       },
       "AdminTelegramConnectRequest": {
@@ -12175,6 +12332,44 @@
             "required": [
               "is_disabled"
             ]
+          },
+          "reply_markup": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The button that shares the person's own number, or remove_keyboard to take it away.",
+            "properties": {
+              "keyboard": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "request_contact": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "request_contact"
+                    ]
+                  }
+                }
+              },
+              "resize_keyboard": {
+                "type": "boolean"
+              },
+              "one_time_keyboard": {
+                "type": "boolean"
+              },
+              "remove_keyboard": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -14687,6 +14882,144 @@
           }
         ],
         "summary": "Disconnect the Telegram bot",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/sign-in": {
+      "put": {
+        "description": "Turns signing in through the bot on or off, on iPhones apart. Turning a switch on is refused with 409 while no bot is connected; turning off always works. A replaced or disconnected bot leaves the switches as they are; without a bot they have no effect. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each switch that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "operationId": "putAdminTelegramSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTelegramSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "Saved: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Turn signing in through the Telegram bot on or off",
         "tags": [
           "admin"
         ],
@@ -24047,6 +24380,680 @@
         "x-admin-role": "super_admin"
       }
     },
+    "/api/v1/auth/telegram/start": {
+      "post": {
+        "operationId": "startTelegramSignIn",
+        "summary": "Begin a sign-in through the Telegram bot",
+        "description": "Makes an attempt and the link that opens it in the Telegram bot. The bot asks for the number with Telegram's own button (a Telegram account already linked to an account is not asked) and sends a six-digit code, which works once, for five minutes, and only together with this attempt's secret. The person has ten minutes from this answer to share the number (a linked Telegram account: to press Start in the bot); after that the attempt is over and a new one is needed. The answer says nothing about any account. At most 30 an hour per client address (300 shared when the server has no trusted client address). Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramSignInStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramSignInStart"
+                }
+              }
+            },
+            "description": "The attempt"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (a write from another site)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/telegram/verify": {
+      "post": {
+        "operationId": "verifyTelegramSignIn",
+        "summary": "Sign in with the Telegram bot's code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
+        "description": "A right code signs in the account this Telegram account is linked to, or creates an account for a number that has none (no e-mail, no password; 201), links it and signs it in; a new account then passes the consent step as after an SMS sign-in. When the number has an account this Telegram account is not linked to, nobody is signed in: TELEGRAM_PROOF_REQUIRED asks for one more proof, once (POST /api/v1/auth/telegram/sms-code, then sms-verify, within ten minutes of this answer), or TELEGRAM_NOT_LINKED while SMS sign-in is off. From then on this route gives the same answer for the attempt whatever the code, signs nobody in and counts no try. A new account's number is not proven by SMS: its first SMS proof secures the account (POST /api/v1/auth/phone/verify). A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth ends the attempt. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "in": "header",
+            "name": "X-Atlas-Client",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mobile"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Signed in to the account linked to the Telegram account",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "A new account was created for the number and signed in",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | TELEGRAM_SIGN_IN_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "TELEGRAM_SIGN_IN_EXPIRED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TELEGRAM_PROOF_REQUIRED | TELEGRAM_NOT_LINKED",
+            "x-error-codes": [
+              "TELEGRAM_PROOF_REQUIRED",
+              "TELEGRAM_NOT_LINKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (too many wrong bot codes and unknown attempts from the client address: 30 an hour, counted apart from the SMS codes)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/telegram/sms-code": {
+      "post": {
+        "operationId": "requestTelegramSmsCode",
+        "summary": "Send the SMS proof of a sign-in through the Telegram bot",
+        "description": "After TELEGRAM_PROOF_REQUIRED: sends a code by SMS to the number shared in the bot and answers which number that is. The code works only for this attempt. The SMS limits of sign-in and linking apply, counted together with them. Before the bot's code was proven, and for an attempt that is over, TELEGRAM_SIGN_IN_EXPIRED. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramAttemptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneCodeResponse"
+                }
+              }
+            },
+            "description": "Code sent"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | TELEGRAM_SIGN_IN_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "TELEGRAM_SIGN_IN_EXPIRED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (a write from another site)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SMS_UNAVAILABLE",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/telegram/sms-verify": {
+      "post": {
+        "operationId": "verifyTelegramSmsCode",
+        "summary": "Finish a sign-in through the Telegram bot with the SMS proof",
+        "description": "A right SMS code signs in the account of the number and links the Telegram account to it; from then the bot's code alone signs in. In place of another Telegram account's link: every other session of the account ends. The first SMS proof of the number secures the account as POST /api/v1/auth/phone/verify does, but this Telegram account is linked. An account deleted meanwhile is made anew (201). A wrong code is PHONE_CODE_INVALID and its message counts the tries left. An SMS code that expired, had five wrong tries or was not asked for is PHONE_CODE_EXPIRED: ask for a new one, the attempt still stands. An attempt that expired, was used, had five wrong codes or is unknown, or a secret that is not its own, is TELEGRAM_SIGN_IN_EXPIRED, never told apart: start again. A blocked account is ACCOUNT_BLOCKED after the right code. FEATURE_DISABLED also while SMS sign-in is off. Off (FEATURE_DISABLED) while GET /api/v1/app/version features.telegramSignIn is false for the request's platform (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "in": "header",
+            "name": "X-Atlas-Client",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mobile"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Signed in to the account of the number",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "A new account was created for the number and signed in",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | PHONE_CODE_EXPIRED | TELEGRAM_SIGN_IN_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "PHONE_CODE_EXPIRED",
+              "TELEGRAM_SIGN_IN_EXPIRED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (too many wrong SMS codes from the client address: 30 an hour, together with the codes of the other SMS routes; unknown attempts are counted with those of POST /api/v1/auth/telegram/verify)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/phone/code": {
       "post": {
         "operationId": "requestPhoneCode",
@@ -24194,7 +25201,7 @@
       "post": {
         "operationId": "verifyPhoneCode",
         "summary": "Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
-        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent, which also takes the birth date a new account has not given. The first SMS proof of a number nobody has proven yet (its account was made with the Telegram bot's code) secures the account for the person who proves it: every other session of it ends, the Telegram account linked to it, its password, e-mail address, reset links and codes and unused link codes are removed, and its acceptance of the legal texts, its AI consents and its birth date are asked for again (CONSENT_REQUIRED until POST /api/v1/legal/consent); the wardrobe stays. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
         "tags": [
           "auth"
         ],

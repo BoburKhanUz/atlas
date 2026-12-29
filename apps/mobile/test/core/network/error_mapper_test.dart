@@ -64,6 +64,9 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('WARDROBE_TOO_SMALL', 409, ApiErrorKind.conflict, false),
   ('TELEGRAM_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('AI_CONSENT_REQUIRED', 403, ApiErrorKind.aiConsentRequired, true),
+  ('TELEGRAM_SIGN_IN_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
+  ('TELEGRAM_PROOF_REQUIRED', 409, ApiErrorKind.conflict, false),
+  ('TELEGRAM_NOT_LINKED', 409, ApiErrorKind.conflict, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -74,7 +77,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 50 contract codes', () {
+  test('the mapper knows exactly the contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
@@ -94,6 +97,26 @@ void main() {
       ('PHONE_CODE_EXPIRED', 400, 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.'),
       ('PHONE_IN_USE', 409, 'Bu telefon raqami boshqa hisobga ulangan.'),
       ('SMS_UNAVAILABLE', 503, 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.'),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.userMessage, text, reason: code);
+    }
+  });
+
+  test('the Telegram sign-in\'s codes read in the server\'s own words (TG2)', () {
+    for (final (code, status, text) in [
+      ('TELEGRAM_SIGN_IN_EXPIRED', 400, 'Telegram orqali kirish vaqti tugadi yoki u yaroqsiz. Qaytadan boshlang.'),
+      (
+        'TELEGRAM_PROOF_REQUIRED',
+        409,
+        'Bu raqam bilan hisob bor. Telegramni unga ulash uchun raqamni bir marta SMS kod bilan tasdiqlang.',
+      ),
+      (
+        'TELEGRAM_NOT_LINKED',
+        409,
+        'Bu raqam bilan hisob bor, lekin bu Telegram unga ulanmagan. Boshqa usul bilan kiring.',
+      ),
     ]) {
       final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
       expect(f.code.wire, code);

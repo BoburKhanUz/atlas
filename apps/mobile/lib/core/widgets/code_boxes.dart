@@ -17,6 +17,7 @@ class CodeBoxes extends StatelessWidget {
     required this.controller,
     this.rejected = false,
     this.enabled = true,
+    this.autofocus = true,
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
@@ -32,6 +33,10 @@ class CodeBoxes extends StatelessWidget {
   final TextEditingController controller;
   final bool rejected;
   final bool enabled;
+
+  /// The keyboard opens with the screen; not where there is something to do
+  /// first (the Telegram bot's code).
+  final bool autofocus;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -66,7 +71,7 @@ class CodeBoxes extends StatelessWidget {
             key: fieldKey,
             controller: controller,
             enabled: enabled,
-            autofocus: true,
+            autofocus: autofocus,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.oneTimeCode],

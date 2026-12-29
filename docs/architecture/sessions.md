@@ -22,7 +22,7 @@ been the only implementation since B7.6.
   (`LEAST(C + 90 d, GREATEST(chain start + 90 d, C + 30 d))`, `C` =
   `legacyCutoverAt`; `docs/database/cutover.md`, *Legacy session lifetime*).
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
-  `anomaly`, `password_reset`, `password_change`, `email_confirmed`, `blocked`) end the whole family. A password
+  `anomaly`, `password_reset`, `password_change`, `email_confirmed`, `phone_proven`, `blocked`) end the whole family. A password
   reset (by link or by e-mailed code) revokes every live family of the account in the same
   transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
   in id order by `session.LockUserFamilies`). A password change while signed in (B9,
@@ -31,7 +31,8 @@ been the only implementation since B7.6.
   confirmation of an address on an account whose address nobody had confirmed (AU,
   `docs/plan/AU-one-sign-in.md`) ends them with the reason `email_confirmed`: a sign-in with an
   e-mailed code ends all of them, before it makes its own; a confirmation in the profile
-  ends all but the caller's own. An admin's block (B8) does the same with the
+  ends all but the caller's own. The first SMS proof of an account's number, and a Telegram
+  account linked in place of another (TG2, below), end them with the reason `phone_proven`. An admin's block (B8) does the same with the
   reason `blocked`, then locks the user row and sets the block mark
   (`internal/admin/user_actions.go`); a refresh that finds the mark revokes its
   family with that reason too, so a sign-in committed at the same moment as the
@@ -75,7 +76,13 @@ either committed first (the sign-in sees the new hash) or waits for the new fami
 revokes it. Registration does the same with the hash it has just stored, and a phone
 sign-in with the number whose code it checked (`StartOptions.Phone`, `ErrPhoneChanged`,
 answered as an expired code): an e-mail sign-in that takes the account back for the
-address's owner (below) may have removed either in between.
+address's owner (below) may have removed either in between. A phone sign-in whose number nobody
+had proven (`"User"."phoneProven"` false: the Telegram bot made the account) first secures the
+account, in the transaction that uses the code: after the code's row it takes the account's
+families in id order, then its row `FOR UPDATE`, looks at the number again, ends every live
+family (`phone_proven`), clears the password, the e-mail address, the Telegram link and the reset
+and link codes, and starts the consent step over (`secureByNumber`). A number that moved
+meanwhile rolls the try back, and it is run again, up to three times.
 
 **A sign-in by e-mailed code is one transaction** (AU, `internal/accounts/emailsignin.go`):
 the code's proof, the account and the family (`session.StartIn`). Its locks, in order:
@@ -225,6 +232,27 @@ It seals the Telegram bot's token and its webhook's secret too (ADR 0026); both 
 when the token is next used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
 key opens is not lost work: "Tokenni almashtirish" with the bot's token connects it again.
 
+## Signing in through the Telegram bot
+
+`internal/accounts/telegramsignin.go` (TG2, `docs/plan/TG-telegram-bot.md`) is one transaction too:
+the proof, the account, the link and the family. Its locks, in order:
+
+1. the attempt's row (`TelegramSignIn`), `FOR UPDATE`. It belongs to no account, and no other
+   transaction takes it after a family or a user's row;
+2. at the SMS proof, the account's families in id order: other sessions end when the number is
+   proven for the first time (`secureByNumber`, as above) or when another Telegram account's
+   link is replaced (`phone_proven`);
+3. the account's row: `FOR SHARE` when the Telegram account is linked, as a password sign-in,
+   which ends no session and holds no family lock; `FOR UPDATE` at the SMS proof, since the link
+   and perhaps the e-mail address are changed under it;
+4. the account's `TelegramAccount` row, and the new family.
+
+The narrow deadlock of the e-mail sign-in's case 3 is here too, with the same answer. The account was looked up without a lock, so the
+link, the number and the block are read again under the row's; when they changed, the
+transaction is rolled back and run again, three times at most (`SESSION_BUSY` after that). Whoever
+changes the number (`VerifyLink`, `secureForOwner`) holds the same row and removes the link there.
+What an older server leaves behind is in the plan ("Rolling the server back").
+
 ## Operations
 
 The Go worker (`lookly worker`) runs the cleanup hourly and once at every start
@@ -249,6 +277,8 @@ Go (`apps/api`):
   cookies, the gate, and the recovery vectors' server side.
 - `internal/httpapi/email_takeover_integration_test.go` — the sign-in by e-mailed code:
   its lock order, its races, and the requests of whoever had an unconfirmed account before.
+- `internal/httpapi/telegram_sign_in_integration_test.go` — the sign-in through the Telegram bot:
+  its attacks by name, its races, its limits and the life of the link.
 - `internal/maintenance/maintenance_integration_test.go` — the cleanup, including its
   races with a refresh and a revocation.
 

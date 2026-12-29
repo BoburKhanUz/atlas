@@ -21,6 +21,8 @@ import '../features/auth/presentation/sign_in_closed_screen.dart';
 import '../features/auth/presentation/sign_in_code_screen.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
+import '../features/auth/presentation/telegram_sign_in_screen.dart';
+import '../features/auth/presentation/telegram_steps_screen.dart';
 import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
 import '../features/intro/providers.dart';
@@ -85,6 +87,8 @@ String? authRedirect(
     AtlasRoutes.phoneSignInCode,
     AtlasRoutes.emailSignIn,
     AtlasRoutes.emailSignInCode,
+    AtlasRoutes.telegramSignIn,
+    AtlasRoutes.telegramSignInCode,
     AtlasRoutes.signInClosed,
   }.contains(location);
   final onLegalPage = location == AtlasRoutes.privacy || location == AtlasRoutes.terms;
@@ -175,6 +179,10 @@ String? appRedirect(
       home = AtlasRoutes.phoneSignIn;
     case SignInEntry.email:
       home = AtlasRoutes.emailSignIn;
+    case SignInEntry.telegram:
+      home = AtlasRoutes.telegramSignIn;
+    case SignInEntry.telegramAttempt:
+      home = AtlasRoutes.telegramSignInCode;
     case SignInEntry.none:
       home = AtlasRoutes.signInClosed;
   }
@@ -243,6 +251,13 @@ GoRouter buildRouter({
           ),
         ],
       ),
+    GoRoute(
+      path: AtlasRoutes.telegramSignIn,
+      builder: (_, _) => const SignInWaysRecheck(child: TelegramSignInScreen()),
+    ),
+    // Beside the first screens, not under one: back leads to whichever is
+    // first then.
+    GoRoute(path: AtlasRoutes.telegramSignInCode, builder: (_, _) => const TelegramStepsScreen()),
     GoRoute(path: AtlasRoutes.signInClosed, builder: (_, _) => const SignInClosedScreen()),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
@@ -270,7 +285,7 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.premium, modal: true, builder: (_, _) => const PaywallScreen()),
     atlasFullScreenRoute(
       path: AtlasRoutes.profileSignInMethods,
-      builder: (_, _) => const SignInWaysRecheck(child: SignInMethodsScreen()),
+      builder: (_, _) => const SignInWaysRecheck(ways: SignInMethodsScreen.ways, child: SignInMethodsScreen()),
     ),
     for (final (link, code, channel) in const [
       (AtlasRoutes.profilePhone, AtlasRoutes.profilePhoneCode, ContactChannel.phone),

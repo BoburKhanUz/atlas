@@ -27,6 +27,9 @@ const (
 	// maxAnswer bounds how much of an answer is read: the answers used here
 	// are a few hundred bytes, a sent message a few thousand.
 	maxAnswer = 256 << 10
+	// mostRetryAfter bounds, in seconds, how long Telegram's word makes a
+	// caller wait: a day, longer than anything here waits.
+	mostRetryAfter = 24 * 60 * 60
 )
 
 // Token is a bot's token: whoever holds it is the bot. The Bot API takes it
@@ -66,6 +69,17 @@ var (
 	ErrChat = errors.New("telegram: the chat does not take messages")
 )
 
+// LaterError: Telegram takes no more calls before After has passed (its
+// flood control, 429 with retry_after).
+type LaterError struct{ After time.Duration }
+
+func (e *LaterError) Error() string {
+	return fmt.Sprintf("telegram: too many calls, the next one in %s", e.After)
+}
+
+// Unwrap makes it one kind of ErrUnavailable.
+func (e *LaterError) Unwrap() error { return ErrUnavailable }
+
 // Client calls the Bot API.
 type Client struct {
 	base string
@@ -88,6 +102,9 @@ type envelope struct {
 	Result      json.RawMessage `json:"result"`
 	ErrorCode   int             `json:"error_code"`
 	Description string          `json:"description"`
+	Parameters  struct {
+		RetryAfter int64 `json:"retry_after"` // seconds
+	} `json:"parameters"`
 }
 
 // call calls a method and reads its result into out (nil: not read).
@@ -148,6 +165,8 @@ func refusal(method string, e envelope) error {
 		return fmt.Errorf("%w (%s answered %d)", ErrToken, method, e.ErrorCode)
 	case method == "sendMessage" && (e.ErrorCode == http.StatusForbidden || strings.Contains(e.Description, "chat not found")):
 		return ErrChat
+	case e.ErrorCode == http.StatusTooManyRequests && e.Parameters.RetryAfter > 0:
+		return &LaterError{After: time.Duration(min(e.Parameters.RetryAfter, mostRetryAfter)) * time.Second}
 	}
 	return fmt.Errorf("%w: %s answered %d: %s", ErrUnavailable, method, e.ErrorCode, clip(e.Description))
 }

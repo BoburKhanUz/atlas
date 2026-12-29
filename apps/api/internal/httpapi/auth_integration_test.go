@@ -296,6 +296,8 @@ type api struct {
 	stylist *stylist.Service
 	// picker asks for the stylist's outfit choices and makes them (pickAll).
 	picker *outfits.Picker
+	// messenger sends the Telegram bot's messages of the sign-ins (TG2).
+	messenger *telegram.Messenger
 	// subs keeps the users' Premium (B11).
 	subs     *subscriptions.Service
 	sessions *session.Service
@@ -469,15 +471,25 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if o.noWebhook {
 		webhookAt = ""
 	}
+	signInQueue, ok := queue.(telegram.SignInQueue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue the bot's messages", queue)
+	}
+	telegramTokens := telegram.NewTokens(telegramKeys)
+	a.messenger = telegram.NewMessenger(telegram.MessengerConfig{
+		Pool: pool, Client: telegram.NewClient(o.telegramAt), Tokens: telegramTokens,
+		Key: telegram.NewSignInKey([]byte("http-test-secret-http-test-secret-http")), WebhookURL: webhookAt, Log: log,
+	})
 	server := httpapi.NewServer(httpapi.Services{
 		ServerColorProfile: o.colorProfileFlag,
 		AdminTelegram: admin.NewTelegram(admin.TelegramConfig{
 			Service: a.admins, Limiter: limiter, Codes: a.admin, API: telegram.NewClient(o.telegramAt),
-			Tokens: telegram.NewTokens(telegramKeys), WebhookURL: webhookAt, Log: log,
+			Tokens: telegramTokens, WebhookURL: webhookAt, Settings: a.appSettings, Log: log,
 		}),
 		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
 			Pool: pool, Limiter: limiter, Site: "https://lookly.example",
 			Support: app.SupportContact(appsettings.New(pool, log, o.settingsEnv())), Log: log,
+			SignInOn: a.policy.TelegramSignInOn, Queue: signInQueue,
 		}),
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, ConsentLimiter: limiter, Profile: profile.New(pool),

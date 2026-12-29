@@ -20,6 +20,7 @@ import '../features/wardrobe/wardrobe_fixtures.dart' show itemJson, pageJson;
 import '../support/fake_http.dart';
 import '../support/fake_session.dart';
 import '../support/jpeg_fixtures.dart';
+import '../support/sign_in_app.dart' show telegramStartJson;
 
 /// The real app with data on every main screen (items with images, saved
 /// outfits, conversations, weather for a stored city).
@@ -118,6 +119,38 @@ void main() {
     await app.settle();
     expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.emailSignInCode);
     await expectGuidelines(tester, 'code');
+    semantics.dispose();
+  });
+
+  testWidgets('signed-out screens: the sign-in through Telegram, each of its steps (TG2)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = A11yApp(tester, signedIn: false);
+    await app.start();
+    app.container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(emailSignIn: true, telegramSignIn: true));
+    await app.go(AtlasRoutes.telegramSignIn);
+    await expectGuidelines(tester, 'Telegram alone');
+    app.h.backend
+      ..script(P.telegramStart, [JsonReply(200, telegramStartJson())])
+      ..script(P.telegramVerify, [
+        JsonReply(400, errorBody('PHONE_CODE_INVALID')),
+        JsonReply(409, errorBody('TELEGRAM_PROOF_REQUIRED')),
+      ])
+      ..script(P.telegramSmsCode, [JsonReply(400, errorBody('TELEGRAM_SIGN_IN_EXPIRED'))]);
+    await app.tap(find.byKey(const Key('telegram.start')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    // Each step is one thing to a screen reader, its number first.
+    expect(find.bySemanticsLabel(RegExp(r'^1\n.*Start')), findsOneWidget);
+    await expectGuidelines(tester, 'the bot\'s code');
+    await tester.enterText(find.byKey(const Key('code.field')), '000000');
+    await app.tap(find.byKey(const Key('code.submit')));
+    await expectGuidelines(tester, 'a wrong code');
+    await app.tap(find.byKey(const Key('code.submit')));
+    await expectGuidelines(tester, 'why an SMS code');
+    await app.tap(find.byKey(const Key('telegram.smsCode')));
+    await expectGuidelines(tester, 'start again');
     semantics.dispose();
   });
 

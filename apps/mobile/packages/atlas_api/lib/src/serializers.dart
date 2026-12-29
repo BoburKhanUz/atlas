@@ -162,6 +162,10 @@ import 'package:atlas_api/src/model/subscription_limits.dart';
 import 'package:atlas_api/src/model/subscription_plan.dart';
 import 'package:atlas_api/src/model/subscription_response.dart';
 import 'package:atlas_api/src/model/subscription_state.dart';
+import 'package:atlas_api/src/model/telegram_attempt_request.dart';
+import 'package:atlas_api/src/model/telegram_sign_in_start.dart';
+import 'package:atlas_api/src/model/telegram_sign_in_start_request.dart';
+import 'package:atlas_api/src/model/telegram_verify_request.dart';
 import 'package:atlas_api/src/model/wardrobe_item.dart';
 import 'package:atlas_api/src/model/wardrobe_item_patch_request.dart';
 import 'package:atlas_api/src/model/wardrobe_item_response.dart';
@@ -336,6 +340,10 @@ part 'serializers.g.dart';
   SubscriptionPlan,
   SubscriptionResponse,
   SubscriptionState,
+  TelegramAttemptRequest,
+  TelegramSignInStart,
+  TelegramSignInStartRequest,
+  TelegramVerifyRequest,
   WardrobeItem,
   WardrobeItemPatchRequest,
   WardrobeItemResponse,

@@ -115,6 +115,15 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_AI_CONSENT_REQUIRED = const 
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE = const ErrorResponseCodeEnum._(
   'TELEGRAM_UNAVAILABLE',
 );
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_SIGN_IN_EXPIRED = const ErrorResponseCodeEnum._(
+  'TELEGRAM_SIGN_IN_EXPIRED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED = const ErrorResponseCodeEnum._(
+  'TELEGRAM_PROOF_REQUIRED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED = const ErrorResponseCodeEnum._(
+  'TELEGRAM_NOT_LINKED',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -223,6 +232,12 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_AI_CONSENT_REQUIRED;
     case 'TELEGRAM_UNAVAILABLE':
       return _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE;
+    case 'TELEGRAM_SIGN_IN_EXPIRED':
+      return _$errorResponseCodeEnum_TELEGRAM_SIGN_IN_EXPIRED;
+    case 'TELEGRAM_PROOF_REQUIRED':
+      return _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED;
+    case 'TELEGRAM_NOT_LINKED':
+      return _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -283,6 +298,9 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_WARDROBE_TOO_SMALL,
     _$errorResponseCodeEnum_AI_CONSENT_REQUIRED,
     _$errorResponseCodeEnum_TELEGRAM_UNAVAILABLE,
+    _$errorResponseCodeEnum_TELEGRAM_SIGN_IN_EXPIRED,
+    _$errorResponseCodeEnum_TELEGRAM_PROOF_REQUIRED,
+    _$errorResponseCodeEnum_TELEGRAM_NOT_LINKED,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -342,6 +360,9 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
     'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
     'TELEGRAM_UNAVAILABLE': 'TELEGRAM_UNAVAILABLE',
+    'TELEGRAM_SIGN_IN_EXPIRED': 'TELEGRAM_SIGN_IN_EXPIRED',
+    'TELEGRAM_PROOF_REQUIRED': 'TELEGRAM_PROOF_REQUIRED',
+    'TELEGRAM_NOT_LINKED': 'TELEGRAM_NOT_LINKED',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -396,6 +417,9 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'WARDROBE_TOO_SMALL': 'WARDROBE_TOO_SMALL',
     'AI_CONSENT_REQUIRED': 'AI_CONSENT_REQUIRED',
     'TELEGRAM_UNAVAILABLE': 'TELEGRAM_UNAVAILABLE',
+    'TELEGRAM_SIGN_IN_EXPIRED': 'TELEGRAM_SIGN_IN_EXPIRED',
+    'TELEGRAM_PROOF_REQUIRED': 'TELEGRAM_PROOF_REQUIRED',
+    'TELEGRAM_NOT_LINKED': 'TELEGRAM_NOT_LINKED',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

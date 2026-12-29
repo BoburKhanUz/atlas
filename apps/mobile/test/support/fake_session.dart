@@ -107,6 +107,9 @@ class MemorySecureStore implements SecureKeyValueStore {
   /// Reads of these keys wait until the test releases them (a slow store).
   final readGates = <String, Gate>{};
 
+  /// The same for writes: the value is there once released.
+  final writeGates = <String, Gate>{};
+
   @override
   Future<String?> read(String key) async {
     ops.add('read');
@@ -118,6 +121,7 @@ class MemorySecureStore implements SecureKeyValueStore {
   @override
   Future<void> write(String key, String value) async {
     ops.add('write');
+    if (writeGates[key] case final gate?) await gate.future;
     if (failWrites) throw StateError('keystore unavailable');
     if (!dropWrites) values[key] = value;
   }
@@ -313,6 +317,10 @@ abstract final class P {
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
   static const phoneLinkVerify = '/api/v1/profile/phone/verify';
+  static const telegramStart = '/api/v1/auth/telegram/start';
+  static const telegramVerify = '/api/v1/auth/telegram/verify';
+  static const telegramSmsCode = '/api/v1/auth/telegram/sms-code';
+  static const telegramSmsVerify = '/api/v1/auth/telegram/sms-verify';
   static const subscription = '/api/v1/subscription';
   static const trial = '/api/v1/subscription/trial';
   static const googlePurchase = '/api/v1/subscription/google';

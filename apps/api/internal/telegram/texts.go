@@ -38,6 +38,46 @@ var (
 		"Тестовое сообщение: бот Lookly работает.")
 )
 
+// Signing in to the app (signin.go). None of them says, or hints, whether a
+// number has an account.
+var (
+	textShareNumber = i18n.T("Raqamni ulashish", "Share my number", "Поделиться номером")
+	textAskNumber   = i18n.T(
+		"Lookly ilovasiga kirish uchun pastdagi «Raqamni ulashish» tugmasini bosing.\n\nIlovada kirishni o‘zingiz boshlamagan bo‘lsangiz, raqamingizni ulashmang va bu xabarga e’tibor bermang.",
+		"To sign in to the Lookly app, press “Share my number” below.\n\nIf you did not start signing in yourself, do not share your number and ignore this message.",
+		"Чтобы войти в приложение Lookly, нажмите кнопку «Поделиться номером» ниже.\n\nЕсли вы не начинали вход сами, не делитесь номером и не обращайте внимания на это сообщение.")
+	// textCode: the warning comes before the code, so that whoever reads the
+	// code has read it.
+	textCode = i18n.T(
+		"Bu kodni hech kimga aytmang. Uni faqat Lookly ilovasining o‘ziga yozing: Lookly xodimlari kodni hech qachon so‘ramaydi.\n\nKirish kodingiz: %s\n\nKod 5 daqiqa amal qiladi. Uni siz so‘ramagan bo‘lsangiz, bu xabarga e’tibor bermang.",
+		"Never tell anyone this code. Type it only in the Lookly app itself: nobody from Lookly will ever ask for it.\n\nYour sign-in code: %s\n\nThe code works for 5 minutes. If you did not ask for this, ignore this message.",
+		"Никому не сообщайте этот код. Введите его только в самом приложении Lookly: сотрудники Lookly никогда его не спрашивают.\n\nВаш код для входа: %s\n\nКод действует 5 минут. Если вы его не запрашивали, не обращайте внимания на это сообщение.")
+	textCodeSent = i18n.T(
+		"Kod yuborilgan: yuqoridagi xabarga qarang va uni Lookly ilovasiga yozing. Kod kelmagan yoki eskirgan bo‘lsa, kirishni ilovada qaytadan boshlang.",
+		"The code has been sent: see the message above and type it in the Lookly app. If it did not come or has expired, start signing in again in the app.",
+		"Код отправлен: посмотрите сообщение выше и введите его в приложении Lookly. Если код не пришёл или устарел, начните вход в приложении заново.")
+	textPressTheButton = i18n.T(
+		"Raqam faqat pastdagi «Raqamni ulashish» tugmasi orqali qabul qilinadi va faqat o‘zingizniki bo‘lishi kerak.",
+		"A number is taken only through the “Share my number” button below, and it must be your own.",
+		"Номер принимается только через кнопку «Поделиться номером» ниже, и он должен быть вашим собственным.")
+	textForeignNumber = i18n.T(
+		"Bot orqali faqat O‘zbekiston raqami (+998) bilan kirish mumkin. Ilovada boshqa kirish usulini tanlang.",
+		"Only an Uzbek number (+998) can sign in through the bot. Choose another way to sign in, in the app.",
+		"Через бота можно войти только с номером Узбекистана (+998). Выберите в приложении другой способ входа.")
+	textLinkOver = i18n.T(
+		"Bu kirish havolasi endi amal qilmaydi. Lookly ilovasida kirishni qaytadan boshlang.",
+		"This sign-in link is no longer valid. Start signing in again in the Lookly app.",
+		"Эта ссылка для входа больше не действует. Начните вход в приложении Lookly заново.")
+	textTooManyCodes = i18n.T(
+		"Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring yoki ilovada boshqa kirish usulini tanlang.",
+		"Too many codes were asked for today. Try again tomorrow, or choose another way to sign in, in the app.",
+		"Сегодня запрошено слишком много кодов. Попробуйте завтра или выберите в приложении другой способ входа.")
+	textSignInOff = i18n.T(
+		"Telegram orqali kirish hozircha ishlamayapti. Ilovada boshqa kirish usulini tanlang.",
+		"Signing in through Telegram is not available right now. Choose another way to sign in, in the app.",
+		"Вход через Telegram сейчас недоступен. Выберите в приложении другой способ входа.")
+)
+
 type command struct{ name, text string }
 
 type presentation struct {

@@ -47,10 +47,24 @@ Map<String, Object?> phoneCodeJson({int resendAfterSeconds = 60}) => {
   'resendAfterSeconds': resendAfterSeconds,
 };
 
+/// A `TelegramSignInStart`: attempt [n], its link in the bot.
+Map<String, Object?> telegramStartJson([int n = 1]) => {
+  'attemptId': 'attempt-id-$n',
+  'secret': 'attempt-secret-$n',
+  'url': 'https://t.me/lookly_bot?start=attempt-id-$n',
+  'expiresInSeconds': 900,
+};
+
 /// The version answer with these ways to sign in.
-Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true}) => {
+Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool? telegramOn}) => {
   'minimumVersion': null,
-  'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': smsOn, 'emailSignIn': ?emailOn},
+  'features': {
+    'stylist': true,
+    'colorProfile': true,
+    'smsSignIn': smsOn,
+    'emailSignIn': ?emailOn,
+    'telegramSignIn': ?telegramOn,
+  },
 };
 
 /// The real app on a fake backend, with the real start check (GET
@@ -65,17 +79,23 @@ class SignInApp {
   DateTime clock = DateTime.utc(2026, 12, 8, 10);
   final opened = <Uri>[];
 
+  /// Whether the phone can open a link (Telegram or a browser).
+  bool linksOpen = true;
+
   /// Starts the app. [version] replaces the version answer; [expectAt] is
   /// where the app should land (by default the first screen of the ways
   /// that are on).
   Future<void> start({
     bool smsOn = true,
     bool? emailOn = true,
+    bool? telegramOn,
     bool? consentRequired = false,
     FakeReply? version,
     String? expectAt,
   }) async {
-    h.backend.script(versionPath, [version ?? JsonReply(200, versionJson(smsOn: smsOn, emailOn: emailOn))]);
+    h.backend.script(versionPath, [
+      version ?? JsonReply(200, versionJson(smsOn: smsOn, emailOn: emailOn, telegramOn: telegramOn)),
+    ]);
     container = ProviderContainer(
       overrides: [
         ...appOverrides(h, realUpdateCheck: true, consentRequired: consentRequired),
@@ -83,7 +103,7 @@ class SignInApp {
         featureSwitchesClockProvider.overrideWithValue(() => clock),
         linkLauncherProvider.overrideWithValue((link) async {
           opened.add(link);
-          return true;
+          return linksOpen;
         }),
       ],
     );
