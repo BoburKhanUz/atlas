@@ -59,6 +59,7 @@ class SignInScreen extends ConsumerWidget {
     final starting = ref.watch(telegramSignInProvider.select((s) => s.starting));
     final view = ContactEntryView(
       flow: signInFlowProvider(channel),
+      held: starting,
       notice: signedOutNotice(ref, supportKeyPrefix: '${channel.name}.support'),
       onCodeStep: () => context.go(switch (channel) {
         ContactChannel.phone => AtlasRoutes.phoneSignInCode,
