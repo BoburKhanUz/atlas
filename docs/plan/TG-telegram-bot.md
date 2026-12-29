@@ -1,10 +1,11 @@
 # TG: The Lookly Telegram bot — sign-in, notifications, managed from the admin panel
 
 Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", then "bot
-ochilgan tayyor" and "Kodini tayyor qil"). TG1 is built on the branch `claude/telegram-bot`
-(started at `81346d0b`, ADR 0026); not merged, not deployed. TG2's server and
-admin switch are built on `claude/telegram-sign-in` (migration 00028, "TG2 design" below), its app
-part on `claude/telegram-sign-in-app`; neither merged nor deployed. TG3 and TG4 are not started.
+ochilgan tayyor" and "Kodini tayyor qil"). TG1 (ADR 0026) is in `main` since 2026-12-29 (pull
+request 14). TG2 (migration 00028, "TG2 design" below) is built on `claude/telegram-sign-in-app`
+(pull request 17); the owner approved its eight screens from pictures (2026-12-29, "Ha, oynalar
+ma'qul, davom et", then "Oynalar ma'qul"). Neither is deployed. TG3 is being built on
+`claude/telegram-notifications`; TG4 is not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
