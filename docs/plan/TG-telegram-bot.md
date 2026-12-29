@@ -375,6 +375,183 @@ password they had added opens the account until that SMS sign-in.
 4. A linked Telegram account signs in to its account even if its own Telegram number is now
    another one. Unlinking by hand comes with the profile page (TG3).
 
+## TG3 design (server; written 2026-12-29)
+
+This section is exact and wins over the outline above where they differ. Differences: the kinds of
+notification are four, the rows of the table in part 4 ("Premium ends soon" and "payment
+received" are one switch); the settings are columns of the link, not a table of their own; the
+user's city, which only the phone knew, is now sent to the server for the morning outfit.
+
+### The app's requests
+
+All need a signed-in session, with the profile routes' ordinary refusals.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/v1/profile/telegram` | — | `ProfileTelegram`: linked or not, since when, whether the bot is blocked, the bot's address, whether it can be unlinked now, the kinds the owner offers, the settings |
+| `POST /api/v1/profile/telegram/link` | — | 200 `url`, `expiresInSeconds` |
+| `POST /api/v1/profile/telegram/link/verify` | `code` | 200 `ProfileTelegram`, linked |
+| `DELETE /api/v1/profile/telegram` | — | 200 `ProfileTelegram`, not linked (also when it was not) |
+| `PUT /api/v1/profile/telegram/notifications` | all the settings | 200 `ProfileTelegram`; `CONFLICT` when nothing is linked |
+
+| New code | Status | When |
+|---|---|---|
+| `TELEGRAM_LINK_EXPIRED` | 400 | there is no attempt to link that can go on: expired, used, five wrong tries, begun in another session, or no code sent yet and a wrong one typed five times |
+| `TELEGRAM_ALREADY_LINKED` | 409 | this account has another Telegram account: unlink it first |
+| `TELEGRAM_IN_USE` | 409 | after the right code only: this Telegram account belongs to another Lookly account; which one is never said |
+| `TELEGRAM_LAST_SIGN_IN` | 409 | unlinking would leave no way in |
+
+A wrong code is `PHONE_CODE_INVALID` with the tries left, as at the sign-in.
+
+**What is shown of the linked account:** that there is one, and since when. The database keeps
+only its Telegram id; a name or username would be more personal data for a line on a page.
+
+### Linking
+
+1. `link` makes the account's one attempt (a new one replaces it), bound to the caller's session,
+   and gives `https://t.me/<bot>?start=ln_<43 random characters>`. Ten minutes to open it.
+2. The first Telegram account that opens the link in a private chat has the attempt; to any other
+   it is no longer valid. The bot sends six digits (derived, stored nowhere, as TG2's) that work five
+   minutes, five tries, once. The message says that the code ties this Telegram to a Lookly account
+   and lets it sign in, and to give it to nobody.
+3. `link/verify` takes the code from the **same signed-in session** that began it.
+
+**Why a stolen or forwarded link ties nobody.** The link says nothing about whose it is and signs
+nobody in. A victim who opens an attacker's link gets a code; the attacker, whose session waits, does
+not. An attacker who opens a victim's link gets a code; only the victim's session takes it. What
+remains is a victim who hands their code to the attacker; the message warns before the code, and
+the bot then says "linked", with what to do. Such a victim who signs in through Telegram lands in the
+attacker's account and can unlink there.
+
+**One to one.** A Telegram account signs in one Lookly account and the reverse. One that has another
+Lookly account is refused (`TELEGRAM_IN_USE`) and never taken away: it is unlinked over there, or that
+account is deleted. An account that has another Telegram account unlinks it first. The same pair linked
+again is a success and changes nothing.
+
+**What it gives.** The link is TG2's (`TelegramAccount`), so it also signs in while that switch is on:
+the plan names "linking from the profile while signed in" as the one more proof. It proves nothing
+about a number: `phoneProven` stays as it was.
+
+**When it goes.** As in TG2's table. One row more: a link made in the profile does not stand on the
+number's proof (`"byNumber"` false), so the first e-mail confirmation of an account removes it
+always, also when the number is kept: somebody else's session may have made it. An account without
+a number that gets one loses its link too, as at every change of the number.
+
+**The sign-in switched off.** Linking works: it is for the notifications, which have a switch of
+their own, and signs nobody in until the owner turns the sign-in on. It is offered while
+`features.telegramNotifications` is true.
+
+### Unlinking
+
+A way in is, now or when its switch is on again: a **proven** number while the server can send SMS and
+the owner's switch is on, or a **confirmed** e-mail address while the server sends mail. With neither,
+`TELEGRAM_LAST_SIGN_IN`: add an e-mail address or prove the number first. An unproven number does not
+count: the bot took it from a Telegram account, which can outlive the number. An old password does not
+either: the app has no screen for it. The refusal holds while Telegram sign-in is off as well, or the
+account could be lost the day it is turned on again. Unlinking removes the settings, the attempt
+under way and the messages not sent. Sessions stay. It works whatever the switches say.
+
+**Blocking the bot** marks the link (`"blockedAt"`): by Telegram's news of it, or by the 403 of a
+message. Nothing more is sent. Unblocking, `/start` or any message to the bot clears the mark; what came
+up meanwhile is not sent later.
+
+### Notifications
+
+| Kind | Default | When | Dropped after |
+|---|---|---|---|
+| `newSignIn` | on | a session began in the account after the link was made, wherever; also a phone used before: nothing a client says of itself proves it is the same one | 1 hour |
+| `premium` | on | a payment: a `purchased` or `renewed` event of a real purchase | 6 hours |
+| | | Premium ends within three days and does not renew itself (trial included), said between 09:00 and 21:00 | 1 day, or its end |
+| `morningOutfit` | off | the chosen time, 05:00 to 12:00 in half hours, 08:00 at first, Asia/Tashkent | 90 minutes |
+| `garmentAnalysis` | off | the photos sent are all analysed: one message for all of them, with how many became garments and how many did not | 1 hour |
+| linked | always | the link was made: a word to the Telegram account itself | 1 hour |
+
+**How.** One job, `telegram_notices`, every minute, on a queue of its own with one worker:
+
+1. **Collects** what is due from the rows that already exist (session families, subscription events,
+   grants, garments) into `TelegramNotice`. The payment, session and wardrobe code is not touched.
+   Each notice has a key (`sign-in:<family>`, `payment:<event>`, `premium-end:<time>`,
+   `morning:<date>`) unique for its user, so collecting twice, by two workers too, makes one.
+2. **Sends** them, at most 25 a second. Before each, everything is asked again: the link stands and
+   is as old as the notice, the bot is not blocked, the owner's switch and the user's are on, the
+   account is not blocked and not held at the consent step (which holds everyone without an adult's
+   birth date, so the age pause too). Otherwise it is dropped.
+
+**Once.** A notice is marked `sending`, and that is committed, before Telegram is asked. A refusal
+that says the message was not taken (429, a connection never made) puts it back until it is dropped.
+When the answer is lost nobody knows, and it is **not** sent again: a message lost now and then is
+better than one that comes twice. So is one whose worker died in between.
+
+**Pace.** One run at a time in the whole system (an advisory lock), 25 a second; the codes of the
+sign-in are apart and leave room under Telegram's 30. On 429 the run stops and no other starts before
+`"sendAfter"`, kept with the bot.
+
+**The morning outfit** is the engine's first outfit from the user's garments, with the weather of their
+city. No AI is asked, nothing is saved, no generation is counted or recorded, and the colour profile
+is not used. A day that has a planned outfit in the calendar gets that one. The message names the
+garments as the app does ("oq futbolka"), the city and the weather; no photo. Without weather it goes
+without it. When no outfit can be made (no top with bottom, or no dress, or no shoes) **nothing is
+sent** that day; the page in the app should say what is needed.
+
+**The city.** The app kept it only on the phone. For this the server stores the id of one of the
+app's 13 cities, never a position, and only while the morning outfit was chosen. All who chose a
+city share its cached weather, and none of a user's own limits is used.
+
+**The texts** are in the account's language and end with where to switch them off. None has a name, an
+address, a number, a photo, a device's name (whoever signs in writes it) or a word from the stylist.
+
+### Tables (migration 00029)
+
+- `TelegramAccount`: `"blockedAt"`, `"byNumber"`, `"newSignIn"`, `premium`, `"garmentAnalysis"`,
+  `"morningOutfit"`, `"morningMinute"`, `"morningCity"`.
+- `TelegramLink`: the attempts to link, one per user; gone when over, or by the hourly cleanup.
+- `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text and no
+  Telegram id. Deleted a week after it is over.
+- `TelegramBot."sendAfter"`.
+- An index each on `SessionFamily."createdAt"` and `SubscriptionEvent.at`.
+
+### Limits
+
+| What | Limit |
+|---|---|
+| `link` | 10 an hour per user |
+| wrong codes | 30 an hour per user, five per attempt |
+| codes per Telegram account | TG2's 10 per Tashkent day, together with the sign-in's |
+| changes of the settings, unlinking | 60 an hour per user |
+
+### The switches
+
+`features.telegramNotifications` and one per kind, `telegram.notify.newSignIn`, `.premium`,
+`.morningOutfit`, `.garmentAnalysis`: all off at first, in the panel's card "Bildirishnomalar"
+(`PUT /api/admin/v1/telegram/notifications`, a Super Admin's, audited; 409 without a bot). The card also
+counts the accounts linked and those that blocked the bot. The version check gives the app
+`features.telegramNotifications`: the main switch is on and the bot works. Turned off, linking and
+messages stop within 15 seconds; seeing the state, changing the settings and unlinking go on. What
+came up while a switch was off is sent only if it is still within its time.
+
+### Privacy
+
+New to Telegram (abroad): the texts above, so when somebody signed in, until when Premium is paid, and,
+for those who asked for the morning outfit, the names of the garments and the city. `docs/ai/privacy.md`
+lists it. The lawyer's text must too, before the switch is turned on: that is the owner's step.
+
+### Rolling the server back
+
+A TG2 server ignores the new columns and tables and sends nothing. Links made in the profile stay and
+sign in as TG2's do. But it does not know `"byNumber"`: at an account's first e-mail confirmation it
+keeps a profile's link when it keeps the number. That narrow case is accepted, since the Deploy workflow
+does not go back past a migration. Migrating down removes the settings, the blocks and the notices;
+the links stay.
+
+### Safer defaults chosen here (the owner can change them)
+
+1. Every sign-in is told, also from a phone used before.
+2. A message whose answer was lost is not repeated.
+3. Nobody can unlink their last way in, also while Telegram sign-in is off.
+4. Linking a second Telegram account needs the first to be unlinked.
+5. The city is stored on the server for those who ask for the morning outfit.
+6. No message about a garment before all photos sent are done, and one for all.
+
 ## Risks to settle
 
 1. **Law.** Telegram's servers are abroad. What is sent there (the number, the message texts)
