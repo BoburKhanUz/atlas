@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 	"lookly/internal/i18n"
 	"lookly/internal/ratelimit"
 	"lookly/internal/store"
@@ -70,18 +71,20 @@ type TelegramAPI interface {
 
 // Telegram manages the bot.
 type Telegram struct {
-	service *Service
-	limiter Limiter
-	codes   Codes
-	api     TelegramAPI
-	tokens  telegram.Tokens
-	webhook string
-	log     *slog.Logger
+	service  *Service
+	limiter  Limiter
+	codes    Codes
+	api      TelegramAPI
+	tokens   telegram.Tokens
+	webhook  string
+	settings *SettingsService
+	log      *slog.Logger
 }
 
 // TelegramConfig is what a Telegram needs. WebhookURL is the address
 // Telegram is to send the updates to (telegram.WebhookURL); "" when the
 // server has none Telegram could call: no bot can be connected then.
+// Settings saves the switches of signing in through the bot.
 type TelegramConfig struct {
 	Service    *Service
 	Limiter    Limiter
@@ -89,12 +92,13 @@ type TelegramConfig struct {
 	API        TelegramAPI
 	Tokens     telegram.Tokens
 	WebhookURL string
+	Settings   *SettingsService
 	Log        *slog.Logger
 }
 
 // NewTelegram is a Telegram.
 func NewTelegram(cfg TelegramConfig) *Telegram {
-	return &Telegram{service: cfg.Service, limiter: cfg.Limiter, codes: cfg.Codes, api: cfg.API, tokens: cfg.Tokens, webhook: cfg.WebhookURL, log: cfg.Log}
+	return &Telegram{service: cfg.Service, limiter: cfg.Limiter, codes: cfg.Codes, api: cfg.API, tokens: cfg.Tokens, webhook: cfg.WebhookURL, settings: cfg.Settings, log: cfg.Log}
 }
 
 // TelegramBot is the connected bot as the panel shows it.
@@ -111,21 +115,62 @@ type TelegramBot struct {
 type TelegramState struct {
 	Available bool
 	Bot       *TelegramBot
+	SignIn    TelegramSignIn
+}
+
+// TelegramSignIn is signing in to the app through the bot: its two switches
+// (an iPhone needs both), whether the webhook worked when Telegram was last
+// asked, and how many accounts have a Telegram account linked.
+type TelegramSignIn struct {
+	Enabled, IOS   bool
+	Working        bool
+	LinkedAccounts int
 }
 
 // State reads the bot's state.
 func (t *Telegram) State(ctx context.Context) (TelegramState, error) {
 	out := TelegramState{Available: t.webhook != ""}
-	row, err := store.New(t.service.pool).TelegramBot(ctx)
+	policy, err := t.settings.settings.Policy(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.SignIn.Enabled, out.SignIn.IOS = policy.Features.TelegramSignInOn, policy.Features.TelegramSignInIOSOn
+	q := store.New(t.service.pool)
+	linked, err := q.CountTelegramAccounts(ctx)
+	if err != nil {
+		return out, fmt.Errorf("count the linked accounts: %w", err)
+	}
+	out.SignIn.LinkedAccounts = int(linked)
+	row, err := q.TelegramBot(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
 	if err != nil {
 		return out, fmt.Errorf("read the bot: %w", err)
 	}
+	out.SignIn.Working = row.WebhookWorks
 	out.Bot = &TelegramBot{Username: row.Username, Name: row.Name, ConnectedAt: row.ConnectedAt, LastUpdateAt: row.LastUpdateAt, TestChat: row.TestChatName,
 		TestLink: row.TestCodeExpiresAt != nil && row.TestCodeExpiresAt.After(t.service.now())}
 	return out, nil
+}
+
+// SetSignIn saves the switches of signing in through the bot. One can be
+// turned on only while a bot is connected; turning off always works.
+func (t *Telegram) SetSignIn(ctx context.Context, who Identity, enabled, ios bool) (TelegramState, error) {
+	before, err := t.State(ctx)
+	if err != nil {
+		return TelegramState{}, err
+	}
+	if before.Bot == nil && ((enabled && !before.SignIn.Enabled) || (ios && !before.SignIn.IOS)) {
+		return TelegramState{}, apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+	}
+	main, iphones := strconv.FormatBool(enabled), strconv.FormatBool(ios)
+	if _, err := t.settings.Save(ctx, who, map[string]*string{
+		appsettings.KeyFeatureTelegramSignIn: &main, appsettings.KeyFeatureTelegramSignInIOS: &iphones,
+	}); err != nil {
+		return TelegramState{}, err
+	}
+	return t.State(ctx)
 }
 
 // Connect connects the bot the token belongs to, in place of the one there:
@@ -243,26 +288,29 @@ type TelegramWebhook struct {
 	ErrorText  *string
 }
 
-// Webhook asks Telegram how the bot's webhook is doing.
+// Webhook asks Telegram how the bot's webhook is doing; the answer decides
+// at once whether the app is offered signing in through the bot.
 func (t *Telegram) Webhook(ctx context.Context, who Identity) (TelegramWebhook, error) {
 	if err := take(ctx, t.limiter, TelegramChecksPerAdmin.For(who.AdminID)); err != nil {
 		return TelegramWebhook{}, err
 	}
-	_, token, err := t.connected(ctx)
-	if errors.Is(err, telegram.ErrSealed) {
-		return TelegramWebhook{}, nil
+	q := store.New(t.service.pool)
+	bot, err := q.TelegramBot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TelegramWebhook{}, apierr.With(apierr.Conflict, MsgTelegramNotConnected)
+	}
+	if err != nil {
+		return TelegramWebhook{}, fmt.Errorf("read the bot: %w", err)
+	}
+	status, err := telegram.AskWebhook(ctx, q, t.api, t.tokens, bot, t.webhook)
+	if errors.Is(err, telegram.ErrUnavailable) {
+		return TelegramWebhook{}, t.unavailable(ctx, err)
 	}
 	if err != nil {
 		return TelegramWebhook{}, err
 	}
-	info, err := t.api.Webhook(ctx, token)
-	if errors.Is(err, telegram.ErrToken) {
-		return TelegramWebhook{}, nil
-	}
-	if err != nil {
-		return TelegramWebhook{}, t.unavailable(ctx, err)
-	}
-	out := TelegramWebhook{TokenValid: true, Ours: info.URL == t.webhook && t.webhook != "", Pending: info.Pending, ErrorAt: info.ErrorAt}
+	info := status.Info
+	out := TelegramWebhook{TokenValid: status.TokenValid, Ours: status.Ours, Pending: info.Pending, ErrorAt: info.ErrorAt}
 	if info.ErrorAt != nil && info.ErrorText != "" {
 		out.ErrorText = &info.ErrorText
 	}

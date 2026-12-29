@@ -115,10 +115,10 @@ func (s *Service) takeSignInCodeLimits(ctx context.Context, email string, c Clie
 	steps := []limitStep{{SignInCodePerMailboxResend.For(email), msgResendTooSoon}}
 	if c.HasAddr {
 		// A client's address holds no "|": the two parts cannot run together.
-		steps = append(steps, limitStep{dayHit(SignInCodePerMailboxClient, now, ratelimit.AddressSubject(c.Addr)+"|"+email), msgMailboxDayUsed})
+		steps = append(steps, limitStep{SignInCodePerMailboxClient.ForDay(now, ratelimit.AddressSubject(c.Addr)+"|"+email), msgMailboxDayUsed})
 	}
 	return s.takeSteps(ctx, append(steps,
-		limitStep{dayHit(SignInCodePerMailboxDay, now, email), msgMailboxDayUsed},
+		limitStep{SignInCodePerMailboxDay.ForDay(now, email), msgMailboxDayUsed},
 		limitStep{perClient(c, SignInCodePerAddress, SignInCodeShared), apierr.RateLimited.Message()},
 	))
 }
@@ -288,7 +288,8 @@ func (s *Service) accountOfAddress(ctx context.Context, tx pgx.Tx, t time.Time, 
 // in the profile: anybody could have registered it with their address and a
 // password of their own, and waited. Every session but keep ends (the one
 // that confirms; "" for a sign-in, whose session is not made yet), the
-// password and the number go, and so does every link or code that could
+// password and the number go, with the Telegram account linked through the
+// number, and so does every link or code that could
 // bring one of them back. What was accepted at the consent step and the birth
 // date were somebody's who may not be the owner: they are asked for again
 // (legal.StartOver). The caller holds the account's families and row. It
@@ -306,6 +307,12 @@ func secureForOwner(ctx context.Context, tx pgx.Tx, t time.Time, userID, keep st
 	}
 	if err := q.ConfirmEmailTakeover(ctx, store.ConfirmEmailTakeoverParams{ID: userID, KeepNumber: keepNumber}); err != nil {
 		return 0, fmt.Errorf("confirm the address: %w", err)
+	}
+	if !keepNumber {
+		// A Telegram account linked through the number goes with it.
+		if err := q.UnlinkTelegram(ctx, userID); err != nil {
+			return 0, fmt.Errorf("remove the Telegram account: %w", err)
+		}
 	}
 	if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
 		return 0, fmt.Errorf("delete the user's reset links: %w", err)

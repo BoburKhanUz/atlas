@@ -63,9 +63,12 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// on and the vision AI is not switched off (without it every new check
 	// is refused with AI_UNAVAILABLE).
 	buyingAdvisor := p.Features.BuyingAdvisorOn && !p.Features.VisionAIOff
+	// Signing in through the Telegram bot (TG2): the switches and a bot that
+	// works.
+	telegramSignIn := s.telegramSignInOn(ctx)
 	body.Features = &contract.AppFeatures{
 		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
-		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor,
+		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor, TelegramSignIn: &telegramSignIn,
 	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {

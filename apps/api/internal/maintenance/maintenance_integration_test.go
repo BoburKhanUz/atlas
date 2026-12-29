@@ -811,3 +811,28 @@ func TestTelegramUpdatesOlderThanTwoDaysAreDeleted(t *testing.T) {
 		t.Errorf("updates left: %s", got)
 	}
 }
+
+// An attempt to sign in through the Telegram bot is deleted once its time is
+// over, the time of the step it is at; one that waits is kept.
+func TestExpiredTelegramSignInsAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	past, next := now.Add(-time.Millisecond), now.Add(time.Millisecond)
+	d.exec(`INSERT INTO "TelegramSignIn" (id, "startHash", "secretHash", language, "openUntil", "telegramId", phone, "codeExpiresAt", "provenUntil")
+		SELECT id, sha256(id::bytea), sha256('s'), 'uz', open, 5, CASE WHEN code IS NOT NULL THEN '+998901234567' END, code, proven
+		  FROM (VALUES ('open', $2::timestamp, NULL::timestamp, NULL::timestamp), ('open_over', $3, NULL, NULL),
+			('code', $1, $2, NULL), ('code_over', $2, $3, NULL),
+			('proof', $1, $1, $2), ('proof_over', $2, $2, $3)) AS v (id, open, code, proven)`, past, next, now)
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.ExpiredTelegramSignIns != 3 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "TelegramSignIn"`); got != "code,open,proof" {
+		t.Errorf("attempts left: %s", got)
+	}
+}

@@ -368,6 +368,19 @@ func AdminTelegramBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// AdminTelegramSignInBody is the body of PUT /api/admin/v1/telegram/sign-in.
+func AdminTelegramSignInBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for _, name := range []string{"enabled", "ios"} {
+		v.requiredBoolean(out, name, msgFeatureSwitch)
+	}
+	return v.result(out)
+}
+
 // Messages of the settings' values (Tizim sozlamalari).
 var (
 	msgSettingEmail    = i18n.T("E-mail manzili noto‘g‘ri", "The e-mail address is not valid", "Неверный адрес e-mail")

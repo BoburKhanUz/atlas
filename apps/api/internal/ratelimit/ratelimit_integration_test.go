@@ -428,3 +428,18 @@ func TestARefusalNamesTheLimitsReached(t *testing.T) {
 		t.Errorf("a free limit: %+v", got)
 	}
 }
+
+// A daily rule's bucket is the subject's on the day in Tashkent, and ends
+// with it.
+func TestADailyRuleEndsAtMidnightInTashkent(t *testing.T) {
+	t.Parallel()
+	rule := ratelimit.Rule{Name: "daily", Limit: 1}
+	late := time.Date(2026, 12, 28, 18, 59, 0, 0, time.UTC) // 23:59
+	a, b, next := rule.ForDay(late, "x"), rule.ForDay(late.Add(-20*time.Hour), "x"), rule.ForDay(late.Add(time.Minute), "x")
+	if a.Rule.Window != time.Minute || b.Rule.Window != 20*time.Hour+time.Minute || next.Rule.Window != 24*time.Hour {
+		t.Errorf("windows %s, %s, %s", a.Rule.Window, b.Rule.Window, next.Rule.Window)
+	}
+	if a.Subject != b.Subject || a.Subject == next.Subject || a.Subject == rule.ForDay(late, "y").Subject {
+		t.Errorf("subjects %q, %q, %q", a.Subject, b.Subject, next.Subject)
+	}
+}

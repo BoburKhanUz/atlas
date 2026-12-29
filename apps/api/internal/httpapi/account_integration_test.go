@@ -31,6 +31,7 @@ import (
 	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/mail"
+	"lookly/internal/telegram"
 )
 
 // outdatedVersion is older than the minimum version that still counts.
@@ -1634,6 +1635,9 @@ func (brokenQueue) AnalysePurchaseCheckTx(context.Context, pgx.Tx, string) error
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) AnswerStylistTx(context.Context, pgx.Tx, string) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) TelegramSignInTx(context.Context, pgx.Tx, string, telegram.Step) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) PickOutfitTx(context.Context, pgx.Tx, string) error {

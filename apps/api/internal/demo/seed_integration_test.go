@@ -414,9 +414,15 @@ func TestResetReplacesTheWardrobeAndRemovesTheEarlierFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The reviewer's Telegram signs in to the account.
+	w.text(`INSERT INTO "TelegramAccount" ("telegramId", "userId") SELECT 7, id FROM "User" RETURNING "userId"`)
+
 	out, err := w.seed(otherAccount, twoItems, true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if n := w.count(`SELECT count(*) FROM "TelegramAccount"`); n != 0 {
+		t.Error("the reviewer's Telegram still signs in")
 	}
 	if out.Created || out.UserID != first.UserID || out.Removed != 3 || out.Items != 2 || out.SessionsEnded != 1 {
 		t.Errorf("outcome %+v", out)

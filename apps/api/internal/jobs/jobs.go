@@ -207,6 +207,11 @@ var periodic = []periodicJob{
 		// for the first's lock on a message and then leaves it, ended.
 		return AbandonedAnswersArgs{}, &river.InsertOpts{MaxAttempts: abandonedAnswersMaxAttempts}
 	}},
+	{TelegramCheckInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: two checks at once ask twice and keep
+		// the same answer.
+		return TelegramCheckArgs{}, &river.InsertOpts{Queue: TelegramQueue, MaxAttempts: telegramCheckMaxAttempts}
+	}},
 }
 
 // Scheduled are the jobs NewClient runs on a schedule, with their
@@ -254,6 +259,9 @@ type Workers struct {
 	// of the choice's budget).
 	Picks       OutfitPicks
 	PickTimeout time.Duration
+	// Telegram sends the bot's messages of the sign-ins and checks its
+	// webhook (TG2).
+	Telegram TelegramMessenger
 }
 
 // OutfitPicks make the stylist's choices among generated outfits
@@ -319,10 +327,16 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &outfitPickWorker{picks: w.Picks, timeout: w.PickTimeout}); err != nil {
 		return nil, err
 	}
+	if err := river.AddWorkerSafely(workers, &telegramSignInWorker{messenger: w.Telegram, log: log}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &telegramCheckWorker{messenger: w.Telegram}); err != nil {
+		return nil, err
+	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}, TelegramQueue: {MaxWorkers: TelegramWorkers}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})

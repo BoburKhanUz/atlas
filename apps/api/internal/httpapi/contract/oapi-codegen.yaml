@@ -158,3 +158,8 @@ output-options:
     - getAdminTelegramWebhook
     - makeAdminTelegramTestLink
     - sendAdminTelegramTestMessage
+    - putAdminTelegramSignIn
+    - startTelegramSignIn
+    - verifyTelegramSignIn
+    - requestTelegramSmsCode
+    - verifyTelegramSmsCode

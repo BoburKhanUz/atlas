@@ -44,7 +44,7 @@ const (
 // The SMS limits. Every request for a code that passes validation counts,
 // for sign-in and linking together; a send that definitely failed
 // (sms.ErrNotSent) is given back, one whose outcome is unknown is not.
-// The daily limits' windows end at Tashkent midnight (see dayHit).
+// The daily limits' windows end at Tashkent midnight (ratelimit.Rule.ForDay).
 var (
 	SMSPerNumberResend = ratelimit.Rule{Name: "sms:number:resend", Limit: 1, Window: PhoneCodeResend}
 	SMSPerNumberDay    = ratelimit.Rule{Name: "sms:number:day", Limit: 5}
@@ -146,16 +146,6 @@ func newCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
-// dayHit is one attempt under a daily rule: the bucket is the subject's on
-// the Tashkent date of now, and its window ends at the next Tashkent
-// midnight, so Retry-After says when the day ends.
-func dayHit(r ratelimit.Rule, now time.Time, subject string) ratelimit.Hit {
-	wall := platform.TashkentWall(now)
-	midnight := wall.Truncate(24 * time.Hour).Add(24 * time.Hour)
-	r.Window = midnight.Sub(wall)
-	return r.For(wall.Format("2006-01-02") + "|" + subject)
-}
-
 // takeSMSLimits counts a request for a code to phone against the limits,
 // together (takeSteps); a refused request is counted nowhere, and its answer
 // names the limit reached. It returns the hits to give back if the send
@@ -165,13 +155,13 @@ func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]
 	if err != nil {
 		return nil, fmt.Errorf("read the database clock: %w", err)
 	}
-	client := dayHit(SMSSharedDay, now, "all")
+	client := SMSSharedDay.ForDay(now, "all")
 	if c.HasAddr {
-		client = dayHit(SMSPerAddressDay, now, ratelimit.AddressSubject(c.Addr))
+		client = SMSPerAddressDay.ForDay(now, ratelimit.AddressSubject(c.Addr))
 	}
 	return s.takeSteps(ctx, []limitStep{
 		{SMSPerNumberResend.For(phone), msgResendTooSoon},
-		{dayHit(SMSPerNumberDay, now, phone), msgNumberDayUsed},
+		{SMSPerNumberDay.ForDay(now, phone), msgNumberDayUsed},
 		{client, msgAddressDayUsed},
 	})
 }
@@ -273,10 +263,22 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessi
 		return CodeSent{}, fmt.Errorf("store the code: %w", err)
 	}
 
+	err = s.sendCode(ctx, purpose, phone, code, hits, func(ctx context.Context) error {
+		return store.New(s.pool).DeleteUnsentPhoneCode(ctx, store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash})
+	})
+	if err != nil {
+		return CodeSent{}, err
+	}
+	return CodeSent{Phone: phone, ExpiresIn: PhoneCodeTTL, ResendAfter: PhoneCodeResend}, nil
+}
+
+// sendCode sends a stored code to phone, counted by hits. One that was
+// definitely not sent is removed (forget) and given back.
+func (s *Service) sendCode(ctx context.Context, purpose, phone, code string, hits []ratelimit.Hit, forget func(context.Context) error) error {
 	// Sent in the request, bounded, and not cut short by a client that
 	// stops waiting: what the answer says matches what was sent.
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), smsSendTimeout)
-	err = s.sms.Send(sendCtx, phone, sms.CodeText(code))
+	err := s.sms.Send(sendCtx, phone, sms.CodeText(code))
 	cancel()
 	if err != nil {
 		outcome := "unknown"
@@ -284,7 +286,7 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessi
 			// Definitely not sent (refused, or never reached): no code is
 			// left behind and nothing stays counted.
 			outcome = "not sent"
-			if derr := store.New(s.pool).DeleteUnsentPhoneCode(context.WithoutCancel(ctx), store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash}); derr != nil {
+			if derr := forget(context.WithoutCancel(ctx)); derr != nil {
 				s.log.WarnContext(ctx, "sms: the unsent code could not be removed", "err", derr.Error())
 			}
 			s.giveBack(ctx, hits)
@@ -293,10 +295,10 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessi
 		// the limits stay counted, or a slow provider would make SMS free
 		// of them (B9 review). The user is told nothing was confirmed.
 		s.log.WarnContext(ctx, "sms: the code could not be sent", "purpose", purpose, "phone", platform.MaskPhone(phone), "outcome", outcome, "err", err.Error())
-		return CodeSent{}, apierr.New(apierr.SmsUnavailable)
+		return apierr.New(apierr.SmsUnavailable)
 	}
 	s.log.InfoContext(ctx, "sms: code sent", "purpose", purpose, "phone", platform.MaskPhone(phone))
-	return CodeSent{Phone: phone, ExpiresIn: PhoneCodeTTL, ResendAfter: PhoneCodeResend}, nil
+	return nil
 }
 
 // codeOutcome is what a try on a code came to, decided inside the code's
@@ -448,19 +450,9 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("look up the number's account: %w", err)
 		}
-		number := phone
-		user = session.User{ID: platform.NewID(), Phone: &number}
-		if err := q.CreatePhoneUser(ctx, store.CreatePhoneUserParams{ID: user.ID, Phone: phone}); err != nil {
-			return fmt.Errorf("create the user: %w", err)
-		}
-		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
-			return fmt.Errorf("create the profile: %w", err)
-		}
-		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(language))}); err != nil {
-			return fmt.Errorf("create the preferences: %w", err)
-		}
-		created = true
-		return nil
+		user, err = createPhoneAccount(ctx, q, phone, language)
+		created = err == nil
+		return err
 	}
 	// A session-protocol transaction, as linking's: bounded lock waits,
 	// and a store too busy is SESSION_BUSY.
@@ -496,6 +488,22 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 		return session.User{}, session.Issued{}, false, err
 	}
 	return user, issued, created, nil
+}
+
+// createPhoneAccount makes the account of a new number: its profile and
+// preferences, no e-mail, no password and no consent yet.
+func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, language i18n.Lang) (session.User, error) {
+	user := session.User{ID: platform.NewID(), Phone: &phone}
+	if err := q.CreatePhoneUser(ctx, store.CreatePhoneUserParams{ID: user.ID, Phone: phone}); err != nil {
+		return session.User{}, fmt.Errorf("create the user: %w", err)
+	}
+	if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+		return session.User{}, fmt.Errorf("create the profile: %w", err)
+	}
+	if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(language))}); err != nil {
+		return session.User{}, fmt.Errorf("create the preferences: %w", err)
+	}
+	return user, nil
 }
 
 // VerifyLink links phone to the user's account with the code sent to it,
@@ -556,6 +564,10 @@ func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code
 		}
 		if taken, err = q.PhoneTakenByOther(ctx, store.PhoneTakenByOtherParams{Phone: phone, UserID: userID}); err != nil || taken {
 			return err // taken: the code stays used up
+		}
+		// A linked Telegram account stands on the number it was linked with.
+		if err := q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone}); err != nil {
+			return fmt.Errorf("remove the Telegram account: %w", err)
 		}
 		if err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID}); err != nil {
 			return fmt.Errorf("link the number: %w", err)

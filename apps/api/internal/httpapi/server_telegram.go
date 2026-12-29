@@ -107,6 +107,20 @@ func (s *Server) DisconnectAdminTelegram(ctx context.Context, request contract.D
 	return contract.DisconnectAdminTelegram200JSONResponse(adminTelegramOf(state)), nil
 }
 
+// PutAdminTelegramSignIn saves the switches of signing in through the bot
+// (as above).
+func (s *Server) PutAdminTelegramSignIn(ctx context.Context, request contract.PutAdminTelegramSignInRequestObject) (contract.PutAdminTelegramSignInResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	state, err := s.s.AdminTelegram.SetSignIn(ctx, who, request.Body.Enabled, request.Body.Ios)
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminTelegramSignIn200JSONResponse(adminTelegramOf(state)), nil
+}
+
 // GetAdminTelegramWebhook is how Telegram sees the webhook now.
 func (s *Server) GetAdminTelegramWebhook(ctx context.Context, _ contract.GetAdminTelegramWebhookRequestObject) (contract.GetAdminTelegramWebhookResponseObject, error) {
 	who, err := s.adminSignedIn(ctx)
@@ -149,7 +163,9 @@ func (s *Server) SendAdminTelegramTestMessage(ctx context.Context, _ contract.Se
 }
 
 func adminTelegramOf(state admin.TelegramState) contract.AdminTelegram {
-	out := contract.AdminTelegram{Available: state.Available, Bot: nullable.NewNullNullable[contract.AdminTelegramBot]()}
+	out := contract.AdminTelegram{Available: state.Available, Bot: nullable.NewNullNullable[contract.AdminTelegramBot](), SignIn: contract.AdminTelegramSignIn{
+		Enabled: state.SignIn.Enabled, Ios: state.SignIn.IOS, Working: state.SignIn.Working, LinkedAccounts: state.SignIn.LinkedAccounts,
+	}}
 	if b := state.Bot; b != nil {
 		out.Bot = nullable.NewNullableWithValue(contract.AdminTelegramBot{
 			Username: b.Username, Name: b.Name, ConnectedAt: b.ConnectedAt.UTC(),

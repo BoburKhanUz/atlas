@@ -65,6 +65,7 @@ func TestLink(username, code string) string {
 // Limiter counts attempts (ratelimit.Limiter).
 type Limiter interface {
 	Take(ctx context.Context, hits ...ratelimit.Hit) (ratelimit.Decision, error)
+	Refund(ctx context.Context, hits ...ratelimit.Hit) error
 }
 
 // Webhook handles the bot's updates.
@@ -73,22 +74,29 @@ type Webhook struct {
 	limiter Limiter
 	site    string
 	support func(context.Context) (string, error)
-	log     *slog.Logger
+	// signInOn: signing in to the app through the bot is switched on.
+	signInOn func(context.Context) bool
+	queue    SignInQueue
+	log      *slog.Logger
 }
 
 // WebhookConfig is what a Webhook needs. Site is the site's public origin
-// and Support the support contact the bot names ("" for none).
+// and Support the support contact the bot names ("" for none). SignInOn says
+// whether signing in through the bot is switched on, and Queue takes the
+// messages of a sign-in.
 type WebhookConfig struct {
-	Pool    *pgxpool.Pool
-	Limiter Limiter
-	Site    string
-	Support func(context.Context) (string, error)
-	Log     *slog.Logger
+	Pool     *pgxpool.Pool
+	Limiter  Limiter
+	Site     string
+	Support  func(context.Context) (string, error)
+	SignInOn func(context.Context) bool
+	Queue    SignInQueue
+	Log      *slog.Logger
 }
 
 // NewWebhook is a Webhook.
 func NewWebhook(cfg WebhookConfig) *Webhook {
-	return &Webhook{pool: cfg.Pool, limiter: cfg.Limiter, site: cfg.Site, support: cfg.Support, log: cfg.Log}
+	return &Webhook{pool: cfg.Pool, limiter: cfg.Limiter, site: cfg.Site, support: cfg.Support, signInOn: cfg.SignInOn, queue: cfg.Queue, log: cfg.Log}
 }
 
 // The parts of an update the bot reads.
@@ -99,9 +107,11 @@ type (
 		Member  *memberChange `json:"my_chat_member"`
 	}
 	incoming struct {
-		From *user  `json:"from"`
-		Chat chat   `json:"chat"`
-		Text string `json:"text"`
+		From    *user    `json:"from"`
+		Chat    chat     `json:"chat"`
+		Text    string   `json:"text"`
+		Contact *contact `json:"contact"`
+		passedOn
 	}
 	memberChange struct {
 		Chat chat `json:"chat"`
@@ -141,6 +151,19 @@ func (w *Webhook) Check(ctx context.Context, secret string) (botID int64, err er
 	return bot.BotId, nil
 }
 
+// Works says whether a bot is connected whose webhook worked when Telegram
+// was last asked (AskWebhook).
+func (w *Webhook) Works(ctx context.Context) (bool, error) {
+	bot, err := store.New(w.pool).TelegramBot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the bot: %w", err)
+	}
+	return bot.WebhookWorks, nil
+}
+
 // Handle handles one update of the bot (Check). reply is the call Telegram
 // is to make in answer, written in the webhook's own answer (so nothing
 // here needs the token), or nil. An update handled before gives nothing;
@@ -161,12 +184,21 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 		}
 		answer = decision.Allowed
 	}
-	var text i18n.Text
+	var (
+		text   i18n.Text
+		signIn *signInMessage
+		said   answered
+	)
 	if answer {
 		// Read before the transaction, on a connection of its own.
 		if text, err = w.hello(ctx); err != nil {
 			return nil, err
 		}
+		if signIn, err = w.signIn(ctx, u.Message); err != nil {
+			return nil, err
+		}
+		// What was counted for a code is given back unless the code is sent.
+		defer func() { w.giveBack(ctx, signIn, err) }()
 	}
 	err = pgx.BeginTxFunc(ctx, w.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -187,6 +219,14 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 				text, err = linkTestChat(ctx, q, botID, u.Message, code)
 				return err
 			}
+			if signIn != nil {
+				var known bool
+				if said, known, err = w.take(ctx, tx, signIn); err != nil || !known {
+					return err
+				}
+				// Nothing said here: a job says it.
+				text, answer = said.text, said.text != i18n.Text{}
+			}
 		case u.Member != nil && (u.Member.New.Status == "kicked" || u.Member.New.Status == "left"):
 			// The user blocked the bot: a test message would not arrive.
 			if _, err := q.ClearTelegramTestChat(ctx, store.ClearTelegramTestChatParams{BotID: botID, ChatID: &u.Member.Chat.ID}); err != nil {
@@ -198,7 +238,14 @@ func (w *Webhook) Handle(ctx context.Context, botID int64, body []byte) (reply a
 	if err != nil || !answer {
 		return nil, err
 	}
-	call := message(u.Message.Chat.ID, text.In(languageOf(u.Message.From.Language)))
+	lang := said.lang
+	if lang == "" {
+		lang = languageOf(u.Message.From.Language)
+	}
+	call := message(u.Message.Chat.ID, text.In(lang))
+	if said.keyboard != nil {
+		call["reply_markup"] = said.keyboard(lang)
+	}
 	call["method"] = "sendMessage"
 	return call, nil
 }

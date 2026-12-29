@@ -104,3 +104,25 @@ func TestTheBuyingAdvisorIsOffUnlessTurnedOn(t *testing.T) {
 		}
 	}
 }
+
+// Sign-in through the Telegram bot (TG2) is off unless stored as "true"; the
+// iPhones have a switch of their own.
+func TestTheTelegramSignInSwitchesAreOffUnlessTurnedOn(t *testing.T) {
+	t.Parallel()
+	for key, want := range map[string]appsettings.Features{
+		appsettings.KeyFeatureTelegramSignIn: {TelegramSignInOn: true}, appsettings.KeyFeatureTelegramSignInIOS: {TelegramSignInIOSOn: true},
+	} {
+		if got := appsettings.PolicyFrom(map[string]string{key: "true"}).Features; got != want {
+			t.Errorf("%s stored as true: %+v", key, got)
+		}
+		for _, v := range []string{"false", "yes", "1", "TRUE"} {
+			p := appsettings.PolicyFrom(map[string]string{key: v})
+			if p.Features != (appsettings.Features{}) {
+				t.Errorf("%s %q: %+v", key, v, p.Features)
+			}
+			if invalid := slices.Contains(p.Invalid, key); invalid == (v == "false") {
+				t.Errorf("%s %q: named invalid %v", key, v, invalid)
+			}
+		}
+	}
+}

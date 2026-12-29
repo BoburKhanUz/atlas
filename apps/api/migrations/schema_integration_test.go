@@ -783,6 +783,44 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."EmailCode_link_key"`:                       `CREATE UNIQUE INDEX "EmailCode_link_key" ON public."EmailCode" USING btree ("userId") WHERE (purpose = 'link'::text)`,
 		`index public."EmailCode_purpose_email_key"`:              `CREATE UNIQUE INDEX "EmailCode_purpose_email_key" ON public."EmailCode" USING btree (purpose, email) WHERE (purpose <> 'link'::text)`,
 	})
+	// 00028_telegram_sign_in: the Telegram accounts linked, the attempts, and
+	// whether the bot works (TG2, docs/plan/TG-telegram-bot.md).
+	maps.Copy(want, map[string]string{
+		`column public."TelegramAccount"."linkedAt"`:                             `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."TelegramAccount"."telegramId"`:                           `bigint not null`,
+		`column public."TelegramAccount"."userId"`:                               `text not null`,
+		`column public."TelegramBot"."webhookWorks"`:                             `boolean not null default false`,
+		`column public."TelegramSignIn"."codeExpiresAt"`:                         `timestamp(3) without time zone`,
+		`column public."TelegramSignIn"."openUntil"`:                             `timestamp(3) without time zone not null`,
+		`column public."TelegramSignIn"."provenUntil"`:                           `timestamp(3) without time zone`,
+		`column public."TelegramSignIn"."secretHash"`:                            `bytea not null`,
+		`column public."TelegramSignIn"."smsAttempts"`:                           `integer not null default 0`,
+		`column public."TelegramSignIn"."smsCodeHash"`:                           `text`,
+		`column public."TelegramSignIn"."smsExpiresAt"`:                          `timestamp(3) without time zone`,
+		`column public."TelegramSignIn"."startHash"`:                             `bytea not null`,
+		`column public."TelegramSignIn"."telegramId"`:                            `bigint`,
+		`column public."TelegramSignIn".attempts`:                                `integer not null default 0`,
+		`column public."TelegramSignIn".id`:                                      `text not null`,
+		`column public."TelegramSignIn".language`:                                `text not null`,
+		`column public."TelegramSignIn".phone`:                                   `text`,
+		`constraint public."TelegramAccount"."TelegramAccount_pkey"`:             `PRIMARY KEY ("telegramId")`,
+		`constraint public."TelegramAccount"."TelegramAccount_telegramId_check"`: `CHECK (("telegramId" > 0))`,
+		`constraint public."TelegramAccount"."TelegramAccount_userId_fkey"`:      `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."TelegramSignIn"."TelegramSignIn_hashes_check"`:       `CHECK (((octet_length("startHash") = 32) AND (octet_length("secretHash") = 32)))`,
+		`constraint public."TelegramSignIn"."TelegramSignIn_language_check"`:     `CHECK ((language = ANY (ARRAY['uz'::text, 'en'::text, 'ru'::text])))`,
+		`constraint public."TelegramSignIn"."TelegramSignIn_phone_check"`:        `CHECK ((phone ~ '^\+998[0-9]{9}$'::text))`,
+		`constraint public."TelegramSignIn"."TelegramSignIn_pkey"`:               `PRIMARY KEY (id)`,
+		`constraint public."TelegramSignIn"."TelegramSignIn_steps_check"`:        `CHECK ((((phone IS NULL) OR ("codeExpiresAt" IS NOT NULL)) AND (("codeExpiresAt" IS NULL) OR ("telegramId" IS NOT NULL)) AND (("provenUntil" IS NULL) OR (phone IS NOT NULL)) AND (("smsCodeHash" IS NULL) OR ("provenUntil" IS NOT NULL)) AND (("smsCodeHash" IS NULL) = ("smsExpiresAt" IS NULL))))`,
+		`index public."TelegramAccount_pkey"`:                                    `CREATE UNIQUE INDEX "TelegramAccount_pkey" ON public."TelegramAccount" USING btree ("telegramId")`,
+		`index public."TelegramAccount_userId_key"`:                              `CREATE UNIQUE INDEX "TelegramAccount_userId_key" ON public."TelegramAccount" USING btree ("userId")`,
+		`index public."TelegramSignIn_pkey"`:                                     `CREATE UNIQUE INDEX "TelegramSignIn_pkey" ON public."TelegramSignIn" USING btree (id)`,
+		`index public."TelegramSignIn_startHash_key"`:                            `CREATE UNIQUE INDEX "TelegramSignIn_startHash_key" ON public."TelegramSignIn" USING btree ("startHash")`,
+		`index public."TelegramSignIn_telegramId_idx"`:                           `CREATE INDEX "TelegramSignIn_telegramId_idx" ON public."TelegramSignIn" USING btree ("telegramId")`,
+		`rows public."TelegramAccount"`:                                          `0`,
+		`rows public."TelegramSignIn"`:                                           `0`,
+		`table public."TelegramAccount"`:                                         `r`,
+		`table public."TelegramSignIn"`:                                          `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2404,5 +2442,81 @@ func TestTheEndedAcceptancesMigrationKeepsTheRecords(t *testing.T) {
 	}
 	if _, err := p.UpTo(ctx, 27); err != nil {
 		t.Fatalf("migrate up to 27 again: %v", err)
+	}
+}
+
+// 00028 adds the links and the attempts of the sign-in through the Telegram
+// bot (TG2). A Telegram account signs in one user and a user has one; an
+// attempt's steps follow each other. A server from before the migration
+// keeps connecting its bot, which counts as not checked yet.
+func TestTheTelegramSignInMigrationKeepsOneLinkAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 27)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	const bot = `INSERT INTO "TelegramBot" (id, "botId", username, name, token, "webhookSecretHash", "webhookSecret") VALUES (1, 42, 'lookly_bot', 'Lookly', 'v1.a.b', sha256('s'), 'v1.c.d')`
+	exec(bot)
+	exec(`INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u1', '+998901234567', now()), ('u2', '+998901234568', now())`)
+	if _, err := p.UpTo(ctx, 28); err != nil {
+		t.Fatalf("migrate up to 28: %v", err)
+	}
+	works := func(when string) {
+		t.Helper()
+		var works bool
+		if err := pool.QueryRow(ctx, `SELECT "webhookWorks" FROM "TelegramBot"`).Scan(&works); err != nil || works {
+			t.Errorf("%s: works %v, %v", when, works, err)
+		}
+	}
+	works("a bot connected before")
+	exec(`DELETE FROM "TelegramBot"`)
+	exec(bot) // as the server before this one writes it
+	works("a bot connected by an older server")
+
+	exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000001, 'u1')`)
+	const attempt = `INSERT INTO "TelegramSignIn" (id, "startHash", "secretHash", language, "openUntil"`
+	exec(attempt + `) VALUES ('a1', sha256('1'), sha256('s'), 'uz', now())`)
+	set := func(what string) string { return `UPDATE "TelegramSignIn" SET ` + what }
+	for name, sql := range map[string]string{
+		"a Telegram account of two users":   `INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000001, 'u2')`,
+		"a user with two Telegram accounts": `INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000002, 'u1')`,
+		"a link of nobody":                  `INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000002, 'u3')`,
+		"a chat that is no person's":        `INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (-5, 'u2')`,
+		"two attempts of one link":          attempt + `) VALUES ('a2', sha256('1'), sha256('s'), 'uz', now())`,
+		"a secret that is no hash":          attempt + `) VALUES ('a2', sha256('2'), 'secret', 'uz', now())`,
+		"another language":                  attempt + `) VALUES ('a2', sha256('2'), sha256('s'), 'de', now())`,
+		"a code nobody asked for":           set(`"codeExpiresAt" = now()`),
+		"a number before its code":          set(`"telegramId" = 5, phone = '+998901234567'`),
+		"a foreign number":                  set(`"telegramId" = 5, "codeExpiresAt" = now(), phone = '+77011234567'`),
+		"a proof of no number":              set(`"telegramId" = 5, "codeExpiresAt" = now(), "provenUntil" = now()`),
+		"an SMS code before the bot's":      set(`"telegramId" = 5, "codeExpiresAt" = now(), phone = '+998901234567', "smsCodeHash" = 'h', "smsExpiresAt" = now()`),
+		"an SMS code with no end":           set(`"telegramId" = 5, "codeExpiresAt" = now(), phone = '+998901234567', "provenUntil" = now(), "smsCodeHash" = 'h'`),
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	exec(set(`"telegramId" = 5, "codeExpiresAt" = now(), phone = '+998901234567', "provenUntil" = now(), "smsCodeHash" = 'h', "smsExpiresAt" = now()`))
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	var links int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "TelegramAccount"`).Scan(&links); err != nil || links != 0 {
+		t.Errorf("%d links after the user is gone, %v", links, err)
+	}
+
+	exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES (7000000001, 'u2')`)
+	if _, err := p.DownTo(ctx, 27); err != nil {
+		t.Fatalf("roll back to 27: %v", err)
+	}
+	exec(`DELETE FROM "TelegramBot"; DELETE FROM "User"`) // the test's own rows
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 27)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 28); err != nil {
+		t.Fatalf("migrate up to 28 again: %v", err)
 	}
 }

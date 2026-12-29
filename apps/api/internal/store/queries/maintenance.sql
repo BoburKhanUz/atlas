@@ -100,6 +100,14 @@ DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME 
 -- every report goes with its account.
 DELETE FROM "AiReport" WHERE "reviewedAt" < (atlas_now() - interval '1 year') AT TIME ZONE 'UTC';
 
+-- name: DeleteExpiredTelegramSignIns :execrows
+-- Attempts to sign in through the bot that were left to expire (TG2): the
+-- number shared and the Telegram id go with them. One in use is skipped. No
+-- index: the table holds about an hour of attempts.
+DELETE FROM "TelegramSignIn" WHERE id IN (
+    SELECT id FROM "TelegramSignIn" WHERE coalesce("provenUntil", "codeExpiresAt", "openUntil") <= atlas_now()
+     FOR UPDATE SKIP LOCKED);
+
 -- name: DeleteOldTelegramUpdates :execrows
 -- The numbers of the updates of the Telegram bot after two days: Telegram
 -- keeps an update it could not deliver for one, so none comes again later.

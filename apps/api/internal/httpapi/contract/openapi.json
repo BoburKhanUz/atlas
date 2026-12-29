@@ -6904,9 +6904,10 @@
               "storage_sweep",
               "ai_budget_check",
               "wardrobe_remove_rejected_uploads",
-              "stylist_end_abandoned_answers"
+              "stylist_end_abandoned_answers",
+              "telegram_webhook_check"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), and the question to Telegram whether the bot's webhook works (telegram_webhook_check)."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -11115,11 +11116,62 @@
               }
             ],
             "description": "null while no bot is connected."
+          },
+          "signIn": {
+            "$ref": "#/components/schemas/AdminTelegramSignIn"
           }
         },
         "required": [
           "available",
-          "bot"
+          "bot",
+          "signIn"
+        ]
+      },
+      "AdminTelegramSignIn": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Signing in to the app through the bot (docs/plan/TG-telegram-bot.md, TG2 design).",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The switch. The app offers the sign-in while it is on, a bot is connected and its webhook works."
+          },
+          "ios": {
+            "type": "boolean",
+            "description": "The iPhones' own switch: they are offered it only while both are on."
+          },
+          "working": {
+            "type": "boolean",
+            "description": "Whether the bot's webhook worked when Telegram was last asked (every five minutes); false while no bot is connected."
+          },
+          "linkedAccounts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many accounts have a Telegram account linked."
+          }
+        },
+        "required": [
+          "enabled",
+          "ios",
+          "working",
+          "linkedAccounts"
+        ]
+      },
+      "AdminTelegramSignInRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The switches of signing in through the bot.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ios": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "ios"
         ]
       },
       "AdminTelegramConnectRequest": {
@@ -12275,6 +12327,44 @@
             "required": [
               "is_disabled"
             ]
+          },
+          "reply_markup": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The button that shares the person's own number, or remove_keyboard to take it away.",
+            "properties": {
+              "keyboard": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "request_contact": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "request_contact"
+                    ]
+                  }
+                }
+              },
+              "resize_keyboard": {
+                "type": "boolean"
+              },
+              "one_time_keyboard": {
+                "type": "boolean"
+              },
+              "remove_keyboard": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -14679,6 +14769,144 @@
               }
             },
             "description": "Disconnected: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Disconnect the Telegram bot",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/telegram/sign-in": {
+      "put": {
+        "description": "Turns signing in through the bot on or off, on iPhones apart. Turning a switch on is refused with 409 while no bot is connected; turning off always works. A replaced or disconnected bot leaves the switches as they are; without a bot they have no effect. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each switch that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "operationId": "putAdminTelegramSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTelegramSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTelegram"
+                }
+              }
+            },
+            "description": "Saved: the state as it now is"
           },
           "400": {
             "content": {
