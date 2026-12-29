@@ -329,6 +329,11 @@ SMS sign-in on the newer one, at worst once without need.
 
 ### The app (built 2026-12-29 on `claude/telegram-sign-in-app`)
 
+- **Approved by the owner** (2026-12-29), from pictures of four
+  screens: the number screen with the button, the e-mail screen with it (SMS off), the bot's
+  code step, and the explanation of the one SMS. Their look and wording stay as pictured. Not
+  shown to the owner: Telegram as the only way in, a wrong code, the SMS code step, and a number
+  with an account while SMS is off.
 - **The button** "Telegram orqali kirish" stands on the first sign-in screen, whichever that is:
   under "yoki" on the number, or on the address while SMS is off. While Telegram is the only way
   in, a screen of its own (`/telegram`) offers only it; the closed screen is for no way at all.
