@@ -51,36 +51,41 @@ void main() {
       expect((await ProfileRepository(d.client).get()).email, mine);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
-    test(
-      'an address never confirmed: its first code takes the number off and asks for the consent step again; the '
-      'session stays',
-      () async {
-        final d = await registered();
-        final phone = '+99890${(DateTime.now().microsecondsSinceEpoch % 10000000).toString().padLeft(7, '0')}';
-        await inTestDatabase(
-          'UPDATE "User" SET "emailVerifiedAt" = NULL, "phone" = \'$phone\' WHERE "id" = \'${d.stored!.user.id}\'',
-        );
-        final before = await ProfileRepository(d.client).get();
-        expect(before.emailUnconfirmed, isTrue);
-        expect(before.phone, phone);
+    for (final (what, replaced) in [
+      ('its own address confirmed takes the number off', false),
+      ('another address in its place leaves the number', true),
+    ]) {
+      test(
+        'an address never confirmed: $what; both ask for the consent step again and keep the session',
+        () async {
+          final d = await registered();
+          final phone = '+99890${(DateTime.now().microsecondsSinceEpoch % 10000000).toString().padLeft(7, '0')}';
+          await inTestDatabase(
+            'UPDATE "User" SET "emailVerifiedAt" = NULL, "phone" = \'$phone\' WHERE "id" = \'${d.stored!.user.id}\'',
+          );
+          final before = await ProfileRepository(d.client).get();
+          expect(before.emailUnconfirmed, isTrue);
+          expect(before.phone, phone);
 
-        final link = ContactLinkRepository(d.client);
-        await link.verify(ContactChannel.email, before.email!, await d.codeFor(before.email!, link.requestCode));
-        await expectLater(ProfileRepository(d.client).get(), _refused(ApiErrorCode.consentRequired));
-        final legal = LegalRepository(d.client);
-        final standing = await legal.standing();
-        expect(standing.consentRequired, isTrue);
-        expect(standing.age, AgeStatus.missing);
-        await legal.accept(version: (await legal.get()).version, birthDate: DateTime(1998, 3, 15));
+          final link = ContactLinkRepository(d.client);
+          final email = replaced ? freshEmail() : before.email!;
+          await link.verify(ContactChannel.email, email, await d.codeFor(email, link.requestCode));
+          await expectLater(ProfileRepository(d.client).get(), _refused(ApiErrorCode.consentRequired));
+          final legal = LegalRepository(d.client);
+          final standing = await legal.standing();
+          expect(standing.consentRequired, isTrue);
+          expect(standing.age, AgeStatus.missing);
+          await legal.accept(version: (await legal.get()).version, birthDate: DateTime(1998, 3, 15));
 
-        final after = await ProfileRepository(d.client).get();
-        expect(after.email, before.email);
-        expect(after.emailVerified, isTrue);
-        expect(after.phone, isNull);
-        expect(d.session.state, isA<Authenticated>());
-      },
-      skip: databaseSkip,
-      timeout: const Timeout(Duration(minutes: 3)),
-    );
+          final after = await ProfileRepository(d.client).get();
+          expect(after.email, email);
+          expect(after.emailVerified, isTrue);
+          expect(after.phone, replaced ? phone : null);
+          expect(d.session.state, isA<Authenticated>());
+        },
+        skip: databaseSkip,
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+    }
   });
 }

@@ -199,9 +199,8 @@ in the app.
 - **The first confirmation secures the account** (above). When the account has a number, the screen
   says before the code is asked for that the number will be taken off and can be linked again, while
   the address typed is the account's own; another address in its place leaves the number, so the
-  notice goes. After either the next request
-  answers `CONSENT_REQUIRED`: the app shows "Yana bir qadam", keeps the session, opens Home after it
-  and reads the user's data again.
+  notice goes. After either, the next request answers `CONSENT_REQUIRED`: the app shows "Yana bir
+  qadam", keeps the session, opens Home after it and reads the user's data again.
 - A number or an address of another account is refused on the code step, which says so, with
   the way back to change it. Nothing can be unlinked.
 
