@@ -23,7 +23,8 @@ type AddLinkedNoticeParams struct {
 
 // The bot's messages to the linked users (docs/plan/TG-telegram-bot.md, "TG3
 // design"; migration 00029): what is due is found in the rows that already
-// exist, kept once per user and key, then sent (internal/notices).
+// exist, kept once per user and key, then sent (internal/notices). Nothing
+// is looked for of a Telegram account the bot cannot write to.
 // A word to the Telegram account that was just linked.
 func (q *Queries) AddLinkedNotice(ctx context.Context, arg AddLinkedNoticeParams) error {
 	_, err := q.db.Exec(ctx, addLinkedNotice, arg.UserID, arg.Key)
@@ -83,11 +84,11 @@ SELECT done."userId", 'analysis', 'analysis:' || (extract(epoch FROM max(done.at
        jsonb_build_object('at', max(done.at), 'added', count(*) FILTER (WHERE done.added), 'failed', count(*) FILTER (WHERE NOT done.added)),
        atlas_now() + interval '1 hour'
   FROM (SELECT w."userId", w."createdAt" AS at, true AS added FROM "WardrobeItem" w
-          JOIN "TelegramAccount" a ON a."userId" = w."userId" AND a."garmentAnalysis"
+          JOIN "TelegramAccount" a ON a."userId" = w."userId" AND a."garmentAnalysis" AND a."blockedAt" IS NULL
          WHERE w."analyzedAt" = w."createdAt" AND w."createdAt" > atlas_now() - interval '1 hour'
         UNION ALL
         SELECT u."userId", u."updatedAt", false FROM "WardrobeUpload" u
-          JOIN "TelegramAccount" a ON a."userId" = u."userId" AND a."garmentAnalysis"
+          JOIN "TelegramAccount" a ON a."userId" = u."userId" AND a."garmentAnalysis" AND a."blockedAt" IS NULL
          WHERE u.state <> 'analysing' AND u."updatedAt" > atlas_now() - interval '1 hour') done
   JOIN "TelegramAccount" t ON t."userId" = done."userId"
  WHERE done.at > t."linkedAt"
@@ -115,7 +116,7 @@ INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT t."userId", 'morning', 'morning:' || to_char(today.day, 'YYYY-MM-DD'), jsonb_build_object('at', today.day),
        today.day + make_interval(mins => t."morningMinute" + 90) - interval '5 hours'
   FROM "TelegramAccount" t, (SELECT date_trunc('day', atlas_now() + interval '5 hours') AS day, atlas_now() + interval '5 hours' AS wall) today
- WHERE t."morningOutfit" AND today.wall >= today.day + make_interval(mins => t."morningMinute")
+ WHERE t."morningOutfit" AND t."blockedAt" IS NULL AND today.wall >= today.day + make_interval(mins => t."morningMinute")
    AND today.wall < today.day + make_interval(mins => t."morningMinute" + 90)
 ON CONFLICT ("userId", key) DO NOTHING
 `
@@ -138,7 +139,7 @@ SELECT e."userId", 'payment', 'payment:' || e.id, jsonb_build_object('at', s."en
   JOIN "TelegramAccount" t ON t."userId" = e."userId"
  WHERE e.paid AND s.environment = 'production' AND s.state = 'active'
    AND e.at > (atlas_now() - interval '6 hours') AT TIME ZONE 'UTC' AND e.at AT TIME ZONE 'UTC' > t."linkedAt"
-   AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC' AND t.premium
+   AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC' AND t.premium AND t."blockedAt" IS NULL
 ON CONFLICT ("userId", key) DO NOTHING
 `
 
@@ -160,7 +161,7 @@ SELECT s."userId", 'premium_end', 'premium-end:' || extract(epoch FROM max(s."en
        jsonb_build_object('at', max(s."endsAt") AT TIME ZONE 'UTC'),
        least(atlas_now() + interval '1 day', max(s."endsAt") AT TIME ZONE 'UTC')
   FROM "Subscription" s JOIN "TelegramAccount" t ON t."userId" = s."userId"
- WHERE s.state = 'active' AND s.environment = 'production' AND t.premium AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC'
+ WHERE s.state = 'active' AND s.environment = 'production' AND t.premium AND t."blockedAt" IS NULL AND s."endsAt" > atlas_now() AT TIME ZONE 'UTC'
  GROUP BY s."userId"
 HAVING max(s."endsAt") <= (atlas_now() + interval '3 days') AT TIME ZONE 'UTC' AND NOT bool_or(s."autoRenew" OR coalesce(s."storeState" = 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD', false))
 ON CONFLICT ("userId", key) DO NOTHING
@@ -181,7 +182,7 @@ const collectSignInNotices = `-- name: CollectSignInNotices :execrows
 INSERT INTO "TelegramNotice" ("userId", kind, key, data, "expiresAt")
 SELECT f."userId", 'sign_in', 'sign-in:' || f.id, jsonb_build_object('at', f."createdAt"), f."createdAt" + interval '1 hour'
   FROM "SessionFamily" f JOIN "TelegramAccount" t ON t."userId" = f."userId" JOIN "User" u ON u.id = f."userId"
- WHERE f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > t."linkedAt" AND t."newSignIn"
+ WHERE f."createdAt" > atlas_now() - interval '1 hour' AND f."createdAt" > t."linkedAt" AND t."newSignIn" AND t."blockedAt" IS NULL
    FOR KEY SHARE OF u SKIP LOCKED
 ON CONFLICT ("userId", key) DO NOTHING
 `
@@ -237,19 +238,26 @@ func (q *Queries) DueTelegramNotices(ctx context.Context, rowLimit int32) ([]int
 	return items, nil
 }
 
-const endTelegramNotices = `-- name: EndTelegramNotices :execrows
-UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now(), "telegramId" = NULL
- WHERE (state = 'waiting' AND "expiresAt" <= atlas_now()) OR (state = 'sending' AND "dueAt" <= atlas_now() - interval '2 minutes')
+const endTelegramNotices = `-- name: EndTelegramNotices :one
+WITH ended AS (
+    UPDATE "TelegramNotice" SET state = CASE state WHEN 'waiting' THEN 'dropped' ELSE 'unsure' END, "endedAt" = atlas_now(), "telegramId" = NULL
+     WHERE (state = 'waiting' AND "expiresAt" <= atlas_now()) OR (state = 'sending' AND "dueAt" <= atlas_now() - interval '2 minutes')
+    RETURNING state)
+SELECT count(*) FILTER (WHERE state = 'dropped') AS dropped, count(*) FILTER (WHERE state = 'unsure') AS unsure FROM ended
 `
+
+type EndTelegramNoticesRow struct {
+	Dropped int64
+	Unsure  int64
+}
 
 // What came too late is dropped. A message whose worker went away while it
 // was sent may have arrived: it is not sent again.
-func (q *Queries) EndTelegramNotices(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, endTelegramNotices)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) EndTelegramNotices(ctx context.Context) (EndTelegramNoticesRow, error) {
+	row := q.db.QueryRow(ctx, endTelegramNotices)
+	var i EndTelegramNoticesRow
+	err := row.Scan(&i.Dropped, &i.Unsure)
+	return i, err
 }
 
 const finishTelegramNotice = `-- name: FinishTelegramNotice :exec
@@ -346,7 +354,7 @@ SELECT n."userId", n.kind, n.data, coalesce(p.language, 'uz')::text AS language,
   FROM "TelegramNotice" n
   LEFT JOIN "TelegramAccount" t ON t."userId" = n."userId"
   LEFT JOIN "UserPreferences" p ON p."userId" = n."userId"
- WHERE n.id = $1 AND n.state = 'waiting' AND (n."telegramId" IS NOT NULL OR t."userId" IS NOT NULL)
+ WHERE n.id = $1 AND n.state = 'waiting' AND (n."telegramId" IS NOT NULL OR (t."userId" IS NOT NULL AND t."blockedAt" IS NULL))
 `
 
 type TelegramNoticeToSendRow struct {

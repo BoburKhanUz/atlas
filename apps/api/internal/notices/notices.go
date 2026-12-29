@@ -14,7 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -46,9 +46,13 @@ const (
 	// afterwards bounds keeping how a message ended, which does not stop
 	// when the run does.
 	afterwards = 10 * time.Second
-	// weatherSubject is whose count the weather questions of the morning
-	// outfits are taken from: no user's own.
-	weatherSubject = "telegram-morning"
+	// weatherSubject and a city's id are whose count the weather questions of
+	// the morning outfits are taken from: no user's own, and no other city's.
+	weatherSubject = "telegram-morning:"
+	// weatherPause is how long a city's weather is not asked for after a
+	// failure. An outage then costs a city at most 12 of its 30 questions an
+	// hour, and all 13 cities about half of the 300 everyone shares.
+	weatherPause = 5 * time.Minute
 )
 
 // Outlets opens the bot's way to its users (*telegram.Messenger).
@@ -68,13 +72,34 @@ type Config struct {
 	Weather  func(ctx context.Context, userID string, lat, lon float64) (weather.Report, error)
 	Morning  func(ctx context.Context, userID string, day time.Time, w *weather.Current) ([]engine.Item, error)
 	Log      *slog.Logger
+	// Now is the clock of the pause after a failure of the weather; nil: the
+	// system's.
+	Now func() time.Time
 }
 
 // Service sends the messages (the worker's side).
-type Service struct{ Config }
+type Service struct {
+	Config
+	skies map[string]*sky // by the city's id
+}
+
+// sky is a city's weather: whether it is asked for.
+type sky struct {
+	mu    sync.Mutex
+	until time.Time // not before then, after a failure
+}
 
 // New is a Service.
-func New(c Config) *Service { return &Service{c} }
+func New(c Config) *Service {
+	if c.Now == nil {
+		c.Now = time.Now
+	}
+	s := &Service{Config: c, skies: map[string]*sky{}}
+	for _, city := range weather.Cities {
+		s.skies[city.ID] = &sky{}
+	}
+	return s
+}
 
 // Run finds what is due and sends it, unless another run is at it.
 func (s *Service) Run(ctx context.Context) error {
@@ -101,8 +126,14 @@ func (s *Service) Run(ctx context.Context) error {
 
 func (s *Service) run(ctx context.Context) error {
 	q := store.New(s.Pool)
-	if _, err := q.EndTelegramNotices(ctx); err != nil {
+	ended, err := q.EndTelegramNotices(ctx)
+	if err != nil {
 		return fmt.Errorf("notices: end the late ones: %w", err)
+	}
+	if ended.Dropped+ended.Unsure > 0 {
+		// Many: more were due than a run lets out (about 1,100 a minute), or
+		// Telegram took none for a while.
+		s.Log.WarnContext(ctx, "telegram: notifications came too late, or their answer never came", "dropped", ended.Dropped, "unsure", ended.Unsure)
 	}
 	if !s.On(ctx) {
 		return nil
@@ -141,7 +172,61 @@ func (s *Service) run(ctx context.Context) error {
 }
 
 // errStop ends a run: nothing more can be sent in it.
-var errStop = errors.New("notices: nothing more can be sent now")
+var errStop = errors.New("nothing more can be sent now")
+
+// errStuck: a message Telegram did not take could not be put back, so it is
+// not tried again.
+var errStuck = errors.New("a message that was not taken could not be put back")
+
+// outcome counts how a run's messages went, so that the log has a line for
+// each kind of failure and not for each message.
+type outcome struct {
+	mu      sync.Mutex
+	sent    int
+	stopped error
+	failed  map[string]*failure
+}
+
+type failure struct {
+	count int
+	first int64 // a notice's id
+}
+
+func (o *outcome) add(id int64, ok bool, err error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if ok {
+		o.sent++
+	}
+	if errors.Is(err, errStop) && o.stopped == nil {
+		o.stopped = err
+	}
+	if err == nil || (errors.Is(err, errStop) && !errors.Is(err, errStuck)) {
+		return
+	}
+	f := o.failed[err.Error()]
+	if f == nil {
+		f = &failure{first: id}
+		o.failed[err.Error()] = f
+	}
+	f.count++
+}
+
+func (o *outcome) log(ctx context.Context, log *slog.Logger, due int) {
+	failed := 0
+	for text, f := range o.failed {
+		failed += f.count
+		log.WarnContext(ctx, "telegram: notifications could not be sent", "count", f.count, "noticeId", f.first, "err", text)
+	}
+	if o.stopped != nil {
+		attrs := []any{"err", o.stopped.Error()}
+		if later := (*telegram.LaterError)(nil); errors.As(o.stopped, &later) {
+			attrs = append(attrs, "for", later.After.String())
+		}
+		log.WarnContext(ctx, "telegram: the notifications stopped", attrs...)
+	}
+	log.InfoContext(ctx, "telegram: notifications", "due", due, "sent", o.sent, "failed", failed)
+}
 
 // sendAll sends the messages in their order, one a Pace, until RunTime is
 // over or Telegram takes no more. One that fails does not stop the others.
@@ -150,7 +235,7 @@ func (s *Service) sendAll(ctx context.Context, outlet *telegram.Outlet, due []in
 	defer stop()
 	pace := time.NewTicker(Pace)
 	defer pace.Stop()
-	var sent, failed atomic.Int64
+	result := outcome{failed: map[string]*failure{}}
 	var g errgroup.Group
 	g.SetLimit(senders)
 	for _, id := range due {
@@ -159,61 +244,52 @@ func (s *Service) sendAll(ctx context.Context, outlet *telegram.Outlet, due []in
 		}
 		g.Go(func() error {
 			ok, err := s.send(picking, outlet, id, pace.C)
-			switch {
-			case errors.Is(err, errStop):
+			if errors.Is(err, errStop) {
 				stop()
-			case err != nil && picking.Err() == nil:
-				failed.Add(1)
-				s.Log.WarnContext(ctx, "telegram: a notification could not be sent", "noticeId", id, "err", err.Error())
-			case ok:
-				sent.Add(1)
 			}
+			result.add(id, ok, err)
 			return nil
 		})
 	}
 	_ = g.Wait() // no sender returns an error
-	s.Log.InfoContext(ctx, "telegram: notifications", "due", len(due), "sent", sent.Load(), "failed", failed.Load())
+	result.log(ctx, s.Log, len(due))
 	return nil
 }
 
-// send sends one message, unless there is no reason to any more; ok: it
-// arrived.
+// send sends one message, unless there is no reason to any more or the run
+// ends before it is claimed; ok: it arrived.
 func (s *Service) send(ctx context.Context, outlet *telegram.Outlet, id int64, pace <-chan time.Time) (ok bool, err error) {
-	q := store.New(s.Pool)
-	n, err := q.TelegramNoticeToSend(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		// Unlinked meanwhile, or the account is deleted.
-		return false, q.DropTelegramNotice(ctx, id)
-	} else if err != nil {
-		return false, fmt.Errorf("read: %w", err)
+	text, err := s.prepare(ctx, id)
+	if ctx.Err() != nil {
+		return false, nil // the run is over: it waits for the next one
 	}
-	text, err := s.text(ctx, n)
 	if err != nil {
-		return false, err // it waits for the next run, until it is too late
+		return false, err // so it does, until it is too late
 	}
+	q := store.New(s.Pool)
 	if text == "" {
 		return false, q.DropTelegramNotice(ctx, id)
 	}
 	select {
 	case <-pace:
 	case <-ctx.Done():
-		return false, ctx.Err()
 	}
+	if ctx.Err() != nil {
+		return false, nil
+	}
+	// From here on the run's end stops nothing: a claim that was cut off could
+	// have been made, and then nobody would send the message.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*afterwards)
+	defer cancel()
 	to, err := q.ClaimTelegramNotice(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, q.DropTelegramNotice(ctx, id)
 	} else if err != nil {
 		return false, fmt.Errorf("claim: %w", err)
 	}
-	// From here on the run's end stops nothing: the message is on its way.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*afterwards)
-	defer cancel()
 	err = outlet.Send(ctx, to.TelegramId, text)
 	finish := func(state string) error {
 		return errors.Join(err, q.FinishTelegramNotice(ctx, store.FinishTelegramNoticeParams{ID: id, State: state}))
-	}
-	again := func(after time.Duration) error {
-		return q.ReturnTelegramNotice(ctx, store.ReturnTelegramNoticeParams{ID: id, Seconds: after.Seconds()})
 	}
 	var later *telegram.LaterError
 	switch {
@@ -224,15 +300,45 @@ func (s *Service) send(ctx context.Context, outlet *telegram.Outlet, id int64, p
 		err = q.MarkTelegramBlocked(ctx, store.MarkTelegramBlockedParams{TelegramID: to.TelegramId, NotStarted: errors.Is(err, telegram.ErrNotStarted)})
 		return false, finish("dropped")
 	case errors.As(err, &later):
-		return false, errors.Join(errStop, again(later.After))
+		return false, errors.Join(errStop, err, putBack(ctx, q, id, later.After))
 	case errors.Is(err, telegram.ErrToken):
-		return false, errors.Join(errStop, again(0))
+		return false, errors.Join(errStop, err, putBack(ctx, q, id, 0))
 	case errors.Is(err, telegram.ErrNotTaken):
-		return false, errors.Join(err, again(time.Minute<<min(to.Tries-1, 4)))
+		return false, errors.Join(err, putBack(ctx, q, id, time.Minute<<min(to.Tries-1, 4)))
 	case errors.Is(err, telegram.ErrRefused):
 		return false, finish("dropped")
 	}
 	return false, finish("unsure")
+}
+
+// prepare is the text of a notice; "": it is not sent.
+func (s *Service) prepare(ctx context.Context, id int64) (string, error) {
+	n, err := store.New(s.Pool).TelegramNoticeToSend(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil // unlinked or blocked meanwhile, or the account is deleted
+	} else if err != nil {
+		return "", fmt.Errorf("read: %w", err)
+	}
+	return s.text(ctx, n)
+}
+
+// putBack has a message that Telegram did not take wait again. Tried more
+// than once: a message left as it is would count as maybe sent, and be lost.
+func putBack(ctx context.Context, q *store.Queries, id int64, after time.Duration) error {
+	var err error
+	for try := range 3 {
+		if try > 0 {
+			select {
+			case <-time.After(time.Duration(try) * 500 * time.Millisecond):
+			case <-ctx.Done():
+				return errors.Join(errStuck, err)
+			}
+		}
+		if err = q.ReturnTelegramNotice(ctx, store.ReturnTelegramNoticeParams{ID: id, Seconds: after.Seconds()}); err == nil {
+			return nil
+		}
+	}
+	return errors.Join(errStuck, err)
 }
 
 // facts are what a notice keeps: At is the time it is about (UTC).
@@ -300,6 +406,25 @@ func (s *Service) premiumEnd(ctx context.Context, userID string, end time.Time, 
 	return textPremiumEnd.Format(clock(end)).In(lang), nil
 }
 
+// weatherOf is the weather in a city now; nil when it is not known.
+func (s *Service) weatherOf(ctx context.Context, city weather.City) *weather.Current {
+	sky := s.skies[city.ID]
+	sky.mu.Lock()
+	defer sky.mu.Unlock()
+	if s.Now().Before(sky.until) {
+		return nil
+	}
+	report, err := s.Weather(ctx, weatherSubject+city.ID, city.Lat, city.Lon)
+	if err == nil {
+		return &report.Current
+	}
+	if ctx.Err() == nil {
+		sky.until = s.Now().Add(weatherPause)
+		s.Log.WarnContext(ctx, "telegram: the morning outfits go without the weather for a while", "city", city.ID, "for", weatherPause.String(), "err", err.Error())
+	}
+	return nil
+}
+
 // morning is the outfit of the day; nothing when none can be made of the
 // wardrobe. Without the weather it goes without it.
 func (s *Service) morning(ctx context.Context, n store.TelegramNoticeToSendRow, day time.Time, lang i18n.Lang) (string, error) {
@@ -310,14 +435,9 @@ func (s *Service) morning(ctx context.Context, n store.TelegramNoticeToSendRow, 
 	if !ok {
 		return "", fmt.Errorf("the city %q is not known", *n.MorningCity)
 	}
-	var now *weather.Current
-	switch report, err := s.Weather(ctx, weatherSubject, city.Lat, city.Lon); {
-	case err == nil:
-		now = &report.Current
-	case ctx.Err() != nil:
+	now := s.weatherOf(ctx, city)
+	if ctx.Err() != nil {
 		return "", ctx.Err()
-	default:
-		s.Log.InfoContext(ctx, "telegram: a morning outfit is made without the weather", "err", err.Error())
 	}
 	items, err := s.Morning(ctx, n.UserId, day, now)
 	if err != nil || len(items) == 0 {

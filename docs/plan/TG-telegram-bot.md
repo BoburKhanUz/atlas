@@ -513,7 +513,15 @@ that says the message was not taken (429, a connection never made) puts it back 
 When the answer is lost nobody knows, and it is **not** sent again: a message lost now and then is
 better than one that comes twice. So is one whose worker died in between.
 
-**Pace.** One run at a time in the whole system (an advisory lock), 25 a second; the codes of the
+A run that ends finishes what it has claimed; a message that Telegram did not take, but that the
+database could not put back, is tried again three times before it is given up.
+
+**Pace.** One run at a time in the whole system (an advisory lock), 25 a second for 45 seconds of each
+minute: about 1,100 messages a minute, so about 100,000 in the 90 minutes a morning outfit is good for.
+With more users than that at one half hour the last ones get none; the log then says how many came
+too late (WARN, `dropped`), and the pace or the hours have to be spread. The log also says, once a run and
+not for each message, why messages did not go or why the run stopped. The panel calls the job down
+after five minutes without a good run, not after one that failed; the codes of the
 sign-in are apart and leave room under Telegram's 30. On 429 the run stops and no other starts before
 `"sendAfter"`, kept with the bot.
 
@@ -527,7 +535,9 @@ sent** that day; the page in the app should say what is needed.
 
 **The city.** The app kept it only on the phone. For this the server stores the id of one of the
 app's 13 cities, never a position, and only while the morning outfit was chosen. All who chose a
-city share its cached weather, and none of a user's own limits is used.
+city share its cached weather, and none of a user's own limits is used: each city has its own 30 questions
+an hour. After a failure it is not asked for five minutes, so an outage neither uses them up nor
+those of the app's users; the outfits go without weather meanwhile.
 
 **The texts** are in the account's language and end with where to switch them off. None has a name, an
 address, a number, a photo, a device's name (whoever signs in writes it) or a word from the stylist.
@@ -540,7 +550,8 @@ address, a number, a photo, a device's name (whoever signs in writes it) or a wo
 - `TelegramNotice`: user, kind, key, small facts (dates and counts), state, deadlines. No text. The
   Telegram id only of one that lost its link, until the message is over. Deleted a week after that.
 - `TelegramBot."sendAfter"`.
-- `SubscriptionEvent`: `paid` and `charge`; an index on `at`, and one on `SessionFamily."createdAt"`.
+- `SubscriptionEvent`: `paid` and `charge`; an index on `at`, one on `SessionFamily."createdAt"`, and one on
+  `WardrobeUpload."updatedAt"` of the analyses that ended.
 
 ### Limits
 
@@ -574,7 +585,7 @@ sign in as TG2's do. But it does not know `"byNumber"`: at an account's first e-
 keeps a profile's link when it keeps the number. That narrow case is accepted, since the Deploy workflow
 does not go back past a migration. Migrating down removes the settings, the blocks and the notices;
 the links stay. A code to link that waits on the queue `telegram_link`, which a TG2 worker does not
-work, is not sent; its attempt has expired when a TG3 worker finds it. That queue is also why no code is
+work, is not sent (the monitor then reports a job that waits; delete it); its attempt has expired when a TG3 worker finds it. That queue is also why no code is
 lost while TG3 goes out and the old worker still runs: the new one sends it.
 
 **While the server runs.** The migration, up and down, takes the tables it changes all at once or none,
