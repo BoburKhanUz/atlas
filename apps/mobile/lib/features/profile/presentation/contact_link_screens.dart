@@ -72,11 +72,20 @@ class ContactLinkScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     _leaveWhenEnded(context, ref, channel);
-    // What the first confirmation of an address takes away is said before a
-    // code is asked for.
-    final takesPhone =
-        channel == ContactChannel.email &&
-        ref.watch(profileProvider.select((s) => (s.profile?.emailUnconfirmed ?? false) && s.profile?.phone != null));
+    // Confirming the account's own address for the first time takes the
+    // number off it, which is said before a code is asked for; another
+    // address in its place leaves the number.
+    final takesPhone = switch (channel) {
+      ContactChannel.phone => null,
+      ContactChannel.email => ref.watch(
+        profileProvider.select(
+          (s) => switch (s.profile) {
+            final p? when p.emailUnconfirmed && p.phone != null => channel.normalized(p.email!),
+            _ => null,
+          },
+        ),
+      ),
+    };
     // Read once: the title and the filled-in address stay as they were when
     // the screen opened, also after the profile learned of the change.
     final profile = ref.read(profileProvider).profile;
@@ -102,9 +111,14 @@ class ContactLinkScreen extends ConsumerWidget {
       title: title,
       subtitle: subtitle,
       initial: confirming ? profile?.email : null,
-      notice: takesPhone
-          ? AuthNotice(key: const Key('email.takesPhone'), message: l.emailConfirmTakesPhone, tone: AuthNoticeTone.info)
-          : null,
+      notice: takesPhone == null
+          ? null
+          : AuthNotice(
+              key: const Key('email.takesPhone'),
+              message: l.emailConfirmTakesPhone,
+              tone: AuthNoticeTone.info,
+            ),
+      noticeWhen: takesPhone == null ? null : (typed) => typed == takesPhone,
       onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileSignInMethods),
       onCodeStep: () => context.push(code),
     );

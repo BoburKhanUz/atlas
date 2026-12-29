@@ -72,6 +72,11 @@ ProviderContainer appRun(Device d) {
 }
 
 void main() {
+  // The chat stops polling with the app in the background (WidgetsBinding);
+  // the test binding's fake HTTP client is not wanted here.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
   group('real backend: stylist', skip: backendSkip, () {
     test('new conversation → the message is stored at once; the worker stores the (mock) answer after it', () async {
       final d = await registered();

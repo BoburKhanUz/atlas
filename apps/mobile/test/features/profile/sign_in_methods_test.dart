@@ -138,12 +138,14 @@ class _App {
     b.handlers.putIfAbsent(
       P.emailLinkVerify,
       () => (r) {
-        // The first confirmation of an address secures the account.
+        // The account's first confirmed address secures it; its own address
+        // also takes the number off, another one in its place does not.
+        final confirmed = body(r)['email'] as String?;
         if (this.email != null && this.verified == false) {
-          this.phone = null;
+          if (confirmed == this.email) this.phone = null;
           consentDue = true;
         }
-        this.email = body(r)['email'] as String?;
+        this.email = confirmed;
         this.verified = true;
         return JsonReply(200, {'email': this.email});
       },
@@ -639,24 +641,38 @@ void main() {
         'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. '
         'Keyin uni qayta ulashingiz mumkin.';
 
-    for (final (action, title, typed) in [
-      ('confirm', 'Emailni tasdiqlash', own),
-      ('change', 'Emailni o‘zgartirish', ''),
-    ]) {
-      testWidgets('"$action": the address field, and the number that goes is said before a code is asked for', (
-        tester,
-      ) async {
-        final t = _App(tester);
-        await t.start(phone: '+998935550011', email: own, verified: false);
-        await t.openFromProfile();
-        await t.app.open(_key('signInMethods.email.$action'));
-        expect(t.path, AtlasRoutes.profileEmail);
-        expect(find.text(title), findsOneWidget);
-        expect(tester.widget<TextFormField>(_key('email.address')).controller!.text, typed);
-        expect(find.descendant(of: _key('email.takesPhone'), matching: find.text(takesPhone)), findsOneWidget);
-        expect(t.app.h.backend.calls(P.emailLinkCode), 0);
-      });
-    }
+    testWidgets('"Tasdiqlash": the address filled in, and the number that goes said before a code is asked for; '
+        'another address typed keeps the number, so nothing is said', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.confirm'));
+      expect(t.path, AtlasRoutes.profileEmail);
+      expect(find.text('Emailni tasdiqlash'), findsOneWidget);
+      expect(tester.widget<TextFormField>(_key('email.address')).controller!.text, own);
+      expect(find.descendant(of: _key('email.takesPhone'), matching: find.text(takesPhone)), findsOneWidget);
+      expect(t.app.h.backend.calls(P.emailLinkCode), 0);
+
+      for (final (typed, said) in [('b$own', false), ('', false), (' A@Test.local ', true)]) {
+        await tester.enterText(_key('email.address'), typed);
+        await tester.pump();
+        expect(_key('email.takesPhone'), said ? findsOneWidget : findsNothing, reason: '"$typed"');
+      }
+    });
+
+    testWidgets('"O‘zgartirish": nothing said for another address, only when its own is typed again', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.change'));
+      expect(find.text('Emailni o‘zgartirish'), findsOneWidget);
+      expect(tester.widget<TextFormField>(_key('email.address')).controller!.text, isEmpty);
+      for (final (typed, said) in [('', false), (email.typed, false), (own, true), (email.typed, false)]) {
+        await tester.enterText(_key('email.address'), typed);
+        await tester.pump();
+        expect(_key('email.takesPhone'), said ? findsOneWidget : findsNothing, reason: '"$typed"');
+      }
+    });
 
     testWidgets('nothing to say without a number, nor for a confirmed address', (tester) async {
       final t = _App(tester);
@@ -672,7 +688,28 @@ void main() {
       expect(_key('email.takesPhone'), findsNothing);
     });
 
-    testWidgets('confirmed with a number: "Yana bir qadam" asks again, the session stays, and the profile then shows '
+    /// After the right code: "Yana bir qadam" passed, Home, and from there
+    /// "Kirish usullari" again, all in the same session.
+    Future<void> passConsentStep(_App t) async {
+      expect(t.path, AtlasRoutes.consent);
+      expect(find.text('Yana bir qadam'), findsOneWidget);
+      expect(find.text(email.done), findsOneWidget, reason: 'the confirmation itself is told');
+      await t.app.tap(find.descendant(of: _key('consent.accepted'), matching: find.byType(Checkbox)));
+      await t.app.tap(_key('consent.birthDate'));
+      await turnTo15March1998(t.tester);
+      await t.app.tap(_key('birthDate.done'));
+      await t.app.open(_key('consent.accept'));
+      expect(t.path, AtlasRoutes.home);
+      expect(t.app.h.session.state, isA<Authenticated>());
+      expect(t.app.h.backend.calls(P.refresh), 0);
+      t.app.router.go(AtlasRoutes.profile);
+      await t.app.settle();
+      await t.openFromProfile();
+      expect(_key('signInMethods.email.unconfirmed'), findsNothing);
+      expect(_key('signInMethods.email.confirm'), findsNothing);
+    }
+
+    testWidgets('its own address confirmed: "Yana bir qadam" asks again, the session stays, and the profile then shows '
         'the address without the number', (tester) async {
       final t = _App(tester);
       await t.start(phone: '+998935550011', email: own, verified: false);
@@ -683,26 +720,25 @@ void main() {
       await t.sendCode('275093');
       expect(jsonDecode(t.app.h.backend.to(email.verifyPath).single.bodyText), {'email': own, 'code': '275093'});
 
-      expect(t.path, AtlasRoutes.consent);
-      expect(find.text('Yana bir qadam'), findsOneWidget);
-      expect(find.text(email.done), findsOneWidget, reason: 'the confirmation itself is told');
-      await t.app.tap(find.descendant(of: _key('consent.accepted'), matching: find.byType(Checkbox)));
-      await t.app.tap(_key('consent.birthDate'));
-      await turnTo15March1998(tester);
-      await t.app.tap(_key('birthDate.done'));
-      await t.app.open(_key('consent.accept'));
-      expect(t.path, AtlasRoutes.home);
-      expect(t.app.h.session.state, isA<Authenticated>());
-      expect(t.app.h.backend.calls(P.refresh), 0);
-
-      t.app.router.go(AtlasRoutes.profile);
-      await t.app.settle();
-      await t.openFromProfile();
+      await passConsentStep(t);
       expect(t.value(_email), own);
-      expect(_key('signInMethods.email.unconfirmed'), findsNothing);
-      expect(_key('signInMethods.email.confirm'), findsNothing);
       expect(t.value(_phone), 'Ulanmagan');
       expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+    });
+
+    testWidgets('another address in its place: "Yana bir qadam" too, and the number stays', (tester) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.openStep(_email);
+      await t.askCode(email);
+      await t.sendCode('275093');
+      expect(jsonDecode(t.app.h.backend.to(email.verifyPath).single.bodyText), {'email': email.sent, 'code': '275093'});
+
+      await passConsentStep(t);
+      expect(t.value(_email), email.shown);
+      expect(t.value(_phone), '+998 93 555 00 11');
+      expect(t.inCard(_phone, 'O‘zgartirish'), findsOneWidget);
     });
   });
 }

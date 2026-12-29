@@ -33,8 +33,9 @@ class ContactEntryParts {
 /// Lookly logo, the channel's picture, [title], [subtitle]; the profile's
 /// "Kirish usullari"); [layout] lays it out instead (the sign-in, to its
 /// mockup). [notice] shows while the flow has no message of its own (why the
-/// user is signed out, R3); [initial] is typed already (an address to
-/// confirm).
+/// user is signed out, R3), and with [noticeWhen] only while that says yes to
+/// the number or address typed, as it would be sent (null while it cannot be);
+/// [initial] is typed already (an address to confirm).
 class ContactEntryView extends ConsumerStatefulWidget {
   const ContactEntryView({
     super.key,
@@ -44,6 +45,7 @@ class ContactEntryView extends ConsumerStatefulWidget {
     this.subtitle = '',
     this.onBack,
     this.notice,
+    this.noticeWhen,
     this.initial,
     this.layout,
   }) : assert(layout != null || title != '', 'the default layout needs a title');
@@ -54,6 +56,7 @@ class ContactEntryView extends ConsumerStatefulWidget {
   final VoidCallback onCodeStep;
   final VoidCallback? onBack;
   final Widget? notice;
+  final bool Function(String? contact)? noticeWhen;
   final String? initial;
   final Widget Function(BuildContext context, ContactEntryParts parts)? layout;
 
@@ -65,6 +68,7 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
   final _form = GlobalKey<FormState>();
   late final ContactChannel _channel = ref.read(widget.flow.notifier).channel;
   late final TextEditingController _typed;
+  late bool _noticeFits;
 
   @override
   void initState() {
@@ -77,6 +81,20 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
         ContactChannel.email => contact,
       },
     );
+    _noticeFits = _fits();
+    _typed.addListener(_onTyped);
+  }
+
+  bool _fits() => widget.noticeWhen?.call(_channel.normalized(_typed.text)) ?? true;
+
+  void _onTyped() {
+    if (_fits() != _noticeFits) setState(() => _noticeFits = !_noticeFits);
+  }
+
+  @override
+  void didUpdateWidget(ContactEntryView old) {
+    super.didUpdateWidget(old);
+    _noticeFits = _fits();
   }
 
   @override
@@ -121,7 +139,7 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
     // sign-in, why the user is signed out); the "may still arrive" note
     // belongs to the code step, which opens with it.
     final notice = error == null
-        ? widget.notice
+        ? (_noticeFits ? widget.notice : null)
         : AuthNotice(
             key: Key('$keys.error'),
             message: error,

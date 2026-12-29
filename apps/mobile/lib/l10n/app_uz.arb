@@ -611,7 +611,7 @@
   "profileConfirmEmail": "Emailni tasdiqlash",
   "emailConfirmTakesPhone": "Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.",
   "@emailConfirmTakesPhone": {
-    "description": "Above the e-mail field in the profile, before the code is asked for: the account has a phone number and its address was never confirmed."
+    "description": "Above the e-mail field in the profile, before the code is asked for: the account has a phone number, and the address typed is its own, never confirmed."
   },
   "signInMethodsTitle": "Kirish usullari",
   "signInMethodsIntro": "Lookly’ga ulangan raqam yoki email bilan kirasiz.",

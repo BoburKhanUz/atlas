@@ -2529,7 +2529,7 @@ abstract class AppLocalizations {
   /// **'Emailni tasdiqlash'**
   String get profileConfirmEmail;
 
-  /// Above the e-mail field in the profile, before the code is asked for: the account has a phone number and its address was never confirmed.
+  /// Above the e-mail field in the profile, before the code is asked for: the account has a phone number, and the address typed is its own, never confirmed.
   ///
   /// In uz, this message translates to:
   /// **'Xavfsizlik uchun email tasdiqlanganda telefon raqami hisobdan olib tashlanadi. Keyin uni qayta ulashingiz mumkin.'**
