@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -245,6 +246,15 @@ func TestASuperAdminConnectsTheTelegramBot(t *testing.T) {
 		t.Errorf("the audit entry: %+v", r)
 	}
 	p.noSecrets()
+
+	// The log is served with the bot as the entry's target (the answer is
+	// checked against the contract).
+	log := p.adminAuditPage(p.token, url.Values{"action": {admin.ActionTelegramConnected}})
+	p.is(log, http.StatusOK, "")
+	entries, _ := log.body["entries"].([]any)
+	if len(entries) != 1 || jsonOf(t, entries[0].(map[string]any)["target"]) != `{"id":"111111111","label":"@Lookly_Test_bot","type":"telegram_bot"}` {
+		t.Errorf("the log: %s", log.raw)
+	}
 }
 
 func TestABotIsNotConnectedWhenAnythingIsWrong(t *testing.T) {
@@ -589,7 +599,7 @@ func TestTheWebhookTakesTelegramsUpdatesOnly(t *testing.T) {
 	}
 	silent("the same update", hello)
 	// In the user's language, and the support's Telegram once there is one.
-	p.exec(`INSERT INTO "AppSetting" (key, value) VALUES ('support.telegram', '"lookly_help"')`)
+	p.exec(`INSERT INTO "AppSetting" (key, value) VALUES ('support.telegram', 'lookly_help')`)
 	if got := p.update(secret, privateMessage(2, 77, "nima gap?", "en-GB")); !strings.HasSuffix(got.body["text"].(string), "About the app: https://lookly.example\nQuestions: @lookly_help") {
 		t.Errorf("in English: %s", got.raw)
 	}

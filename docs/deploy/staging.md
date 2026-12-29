@@ -104,6 +104,9 @@ Set `ATLAS_DOMAIN` to the host name only (no `https://`) and `LOOKLY_ENV` to `st
 
 Password reset e-mail: fill in the `SMTP_*` values and `MAIL_FROM` of any SMTP provider, then set `MAIL_TRANSPORT=smtp`. With `MAIL_TRANSPORT=disabled` (the template's value) the rest works and "forgot password" says reset is unavailable. The links point to `https://<ATLAS_DOMAIN>/reset-password`. Check it once after the start: request a reset for your own account; a failed send shows in the log as `password reset request failed` with the reason, for example `unable to verify the first certificate` or an authentication error (the user still sees the neutral answer).
 
+The Telegram bot (`docs/plan/TG-telegram-bot.md`, "Connecting the bot") is connected in the
+admin panel, not here. Staging needs a bot of its own: a bot sends its updates to one server.
+
 SMS sign-in codes (B9, `docs/plan/B9.md`): off by default, twice over. With
 `LOOKLY_SMS_PROVIDER` empty (the template's value) the server has no SMS provider and
 the four phone routes answer `FEATURE_DISABLED` whatever the admin panel says; with a

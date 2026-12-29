@@ -35,6 +35,9 @@ const go = {
   MAIL_OUTBOX_DIR,
   COOKIE_SECURE: '0', // plain http
   WEATHER_PROVIDER: 'mock',
+  // The Telegram bot talks to a stand-in (e2e/telegram-fake.mjs), which calls no one: the specs send its updates.
+  LOOKLY_TELEGRAM_API_URL: `http://127.0.0.1:${PORT + 40}`,
+  PUBLIC_BASE_URL: `http://127.0.0.1:${PORT}`,
   ...PINNED_AI_ENV,
 }
 
@@ -61,6 +64,7 @@ export default defineConfig({
       env: { ...PINNED_AI_ENV, HOSTNAME: '127.0.0.1', PORT: String(PORT + 10), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', LOOKLY_API_INTERNAL_URL: `http://127.0.0.1:${PORT + 20}` },
       ...quiet,
     },
+    { command: 'node e2e/telegram-fake.mjs', url: `http://127.0.0.1:${PORT + 40}/state`, timeout: 30_000, env: { TELEGRAM_PORT: String(PORT + 40) }, ...quiet },
     { command: `"${BINARY}" serve`, url: `http://127.0.0.1:${PORT + 20}/api/health`, timeout: 60_000, env: { ...go, LOOKLY_HTTP_ADDR: `127.0.0.1:${PORT + 20}` }, ...quiet },
     { command: 'node e2e/go-worker.mjs', url: `http://127.0.0.1:${PORT + 30}/`, timeout: 60_000, env: { ...go, GO_BINARY: BINARY, WORKER_PORT: String(PORT + 30) }, ...quiet },
     {

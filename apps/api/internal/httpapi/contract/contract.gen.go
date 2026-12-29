@@ -602,9 +602,10 @@ func (e AdminAuditListPageSize) Valid() bool {
 
 // Defines values for AdminAuditTargetType.
 const (
-	AdminAuditTargetTypeAdmin   AdminAuditTargetType = "admin"
-	AdminAuditTargetTypeSetting AdminAuditTargetType = "setting"
-	AdminAuditTargetTypeUser    AdminAuditTargetType = "user"
+	AdminAuditTargetTypeAdmin       AdminAuditTargetType = "admin"
+	AdminAuditTargetTypeSetting     AdminAuditTargetType = "setting"
+	AdminAuditTargetTypeTelegramBot AdminAuditTargetType = "telegram_bot"
+	AdminAuditTargetTypeUser        AdminAuditTargetType = "user"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditTargetType enum.
@@ -613,6 +614,8 @@ func (e AdminAuditTargetType) Valid() bool {
 	case AdminAuditTargetTypeAdmin:
 		return true
 	case AdminAuditTargetTypeSetting:
+		return true
+	case AdminAuditTargetTypeTelegramBot:
 		return true
 	case AdminAuditTargetTypeUser:
 		return true
@@ -4840,7 +4843,7 @@ type AdminAuditList struct {
 // AdminAuditListPageSize defines model for AdminAuditList.PageSize.
 type AdminAuditListPageSize int
 
-// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.
+// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, a setting's key, or the bot's name), so it reads after the target is gone.
 type AdminAuditTarget struct {
 	Id    nullable.Nullable[string] `json:"id"`
 	Label nullable.Nullable[string] `json:"label"`

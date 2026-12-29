@@ -23,7 +23,8 @@
 // (dropAdminApi). So are the website's billing (`/api/v1/billing/...`) and
 // the payment providers' and stores' callbacks (`/api/v1/payments/...`, B11):
 // the app sells only through its store and must not know of the website's
-// prices or payment pages (dropWebOnlyApi).
+// prices or payment pages. And so is Telegram's own call
+// (`/api/v1/telegram/...`, ADR 0026) (dropWebOnlyApi).
 //
 // The input file is never modified; the output is written deterministically
 // (same input → byte-identical output).
@@ -80,10 +81,14 @@ List<String> relaxNonStringConst(Object? node, [String pointer = '']) {
     _dropPaths(spec, (p) => p.startsWith('/api/admin/'), tag: 'admin');
 
 /// The website's billing (`/api/v1/billing/...`) and the payment providers'
-/// and stores' callbacks (`/api/v1/payments/...`, B11) are not the app's:
-/// left out as the admin API is. Returns what was removed.
+/// and stores' callbacks (`/api/v1/payments/...`, B11) and Telegram's call
+/// (`/api/v1/telegram/...`, ADR 0026) are not the app's: left out as the
+/// admin API is. Returns what was removed.
 ({List<String> paths, List<String> schemas, List<String> securitySchemes}) dropWebOnlyApi(Map<String, Object?> spec) =>
-    _dropPaths(spec, (p) => p.startsWith('/api/v1/billing/') || p.startsWith('/api/v1/payments/'));
+    _dropPaths(
+      spec,
+      (p) => p.startsWith('/api/v1/billing/') || p.startsWith('/api/v1/payments/') || p.startsWith('/api/v1/telegram/'),
+    );
 
 /// Removes the paths [drop] selects, the schemas only they use and the
 /// security schemes only they use, and the [tag] when it is given.
@@ -176,7 +181,7 @@ void main(List<String> args) {
     '${dropped.securitySchemes.length} security scheme(s)',
   );
   stdout.writeln(
-    "the website's billing and the payment callbacks left out: ${webOnly.paths.length} path(s), "
+    "the website's billing, the payment callbacks and Telegram's call left out: ${webOnly.paths.length} path(s), "
     '${webOnly.schemas.length} schema(s), ${webOnly.securitySchemes.length} security scheme(s)',
   );
   stdout.writeln('format: binary added at ${changed.length} schema(s):');

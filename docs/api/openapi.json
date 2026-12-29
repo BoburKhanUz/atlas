@@ -854,14 +854,15 @@
       "AdminAuditTarget": {
         "type": "object",
         "additionalProperties": false,
-        "description": "What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.",
+        "description": "What the action was about; label is copied in when the entry is written (an e-mail, a setting's key, or the bot's name), so it reads after the target is gone.",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "user",
               "admin",
-              "setting"
+              "setting",
+              "telegram_bot"
             ]
           },
           "id": {

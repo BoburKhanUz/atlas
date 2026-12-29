@@ -58,6 +58,12 @@ The e-mail code at registration (B9, `docs/plan/B9-email.md`) needs mail
 switch, which is off until turned on. In development the codes arrive in the mail
 outbox like any other message.
 
+The Telegram bot (`docs/plan/TG-telegram-bot.md`, ADR 0026) is connected in the admin
+panel and needs a `PUBLIC_BASE_URL` that Telegram can reach (https). Tests and
+development never call Telegram: `LOOKLY_TELEGRAM_API_URL` points the server at a
+stand-in (`apps/web/e2e/telegram-fake.mjs` is one) and is refused in staging and
+production.
+
 AI content reports (R4, `docs/plan/R4.md`: a user reports an AI text or the colour
 profile, admins review it in "Shikoyatlar") need no configuration and call no AI. They
 live in `AiReport`, which `migrate` creates. A user may make 10 new reports an hour and

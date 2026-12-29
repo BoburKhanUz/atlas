@@ -1,6 +1,8 @@
 # TG: The Lookly Telegram bot — sign-in, notifications, managed from the admin panel
 
-Status: **plan, waiting for the owner's decisions** (2026-12-29). No code is written.
+Status: **approved by the owner** (2026-12-29, "Reja maqul moslab chiq endi", then "bot
+ochilgan tayyor" and "Kodini tayyor qil"). TG1 is built on the branch `claude/telegram-bot`
+(started at `81346d0b`, ADR 0026); not merged, not deployed. TG2–TG4 are not started.
 Builds on: `B9.md` (codes, phone accounts), `M8.md` and `R3.md` (the app's sign-in screens),
 `B8.md` and `W3.md` (admin settings), `A1-adults-and-consents.md` (18+, consent records; must
 be merged first), ADR 0014 (the morning reminder), ADR 0021 (the owner's monitoring alerts).
@@ -26,7 +28,8 @@ gives Lookly the push channel it does not have (ADR 0014).
 4. The page shows: the bot, connected or not, the last update received, the last error, how
    many users linked it, how many blocked it. The token is never shown again, only replaced.
 5. Switches, all off at first: "Telegram orqali kirish", "Bildirishnomalar", and one for
-   each kind of notification.
+   each kind of notification. Each switch, and the numbers of users who linked or blocked
+   the bot, come with the slice that gives them something to switch or count (TG2, TG3).
 6. "Sinov xabari", "Tokenni almashtirish", "Uzish" (removes the webhook and the token; links
    are kept, so the same bot can come back). Each action is in the audit log, without the token.
 
@@ -94,10 +97,10 @@ has a way to stop them.
 - **Package `internal/telegram`**: the Bot API client, the webhook, the texts. Plain HTTPS, no
   new dependency. `accounts` gains the Telegram proof beside the SMS code; `River` jobs send.
 - **The token is stored in the database, sealed** with AES-256-GCM under a key derived from the
-  server's session key, as the admins' authenticator secrets are (`internal/admin/secret.go`),
+  server's session key, as the admins' authenticator secrets are (`internal/sealing`),
   with its own derivation label. A database backup alone does not give it. This is an
   exception to "secrets live only in the server's environment", made because the owner is to
-  manage the bot without touching the server: it needs an ADR.
+  manage the bot without touching the server: ADR 0026.
 - **The Bot API puts the token in the URL.** Go's HTTP errors print the URL, so the client
   removes it from every error and log line; a test proves it.
 - **Webhook** `POST /api/v1/telegram/webhook`, checked with a random secret in Telegram's
@@ -123,9 +126,10 @@ has a way to stop them.
    and uses Telegram only to deliver a code, but Apple may see it differently. The switch can
    stay off on iOS alone until the review is passed.
 3. **Telegram may be unavailable.** SMS and e-mail stay; Telegram is never the only way.
-4. **Telegram's documents could not be opened from the working session** (network rules); the
-   facts here come from search extracts of `core.telegram.org`. The webhook header, the contact
-   rules and the limits are read in full before TG1 starts.
+4. **Telegram's documents** cannot be opened from the working session (network rules); the
+   webhook's header, the contact rules and the limits were read in the source code Telegram
+   publishes for its Bot API server. A real bot has not been called: that is the owner's
+   live check.
 
 ## Alternatives considered
 
@@ -141,7 +145,7 @@ has a way to stop them.
 
 | Slice | What | Proof |
 |---|---|---|
-| TG1 | ADR, the sealed token, the admin tab, connect, test message, disconnect, webhook | integration tests with a fake Telegram, browser tests, "the token is in no log" |
+| TG1 | ADR, the sealed token, the admin tab, connect, test message, disconnect, webhook, and a bot that answers `/start` and `/help` | integration tests with a fake Telegram, browser tests, "the token is in no log" |
 | TG2 | Sign-in: server and app, off until switched on | code rules, foreign contact, stolen link, known number, blocked, under 18; screens approved by the owner from pictures |
 | TG3 | The profile page, linking, service notifications, the morning outfit | job tests, unlink, block, account deletion, three languages |
 | TG4 | News from the admin panel with its own consent | only consenting users, pace, stop, audit |
@@ -150,8 +154,24 @@ Each slice passes the security gate (`lookly-security`). A live check with the s
 needs the owner: they create it in BotFather and enter the token in the panel themselves,
 never in the chat.
 
-## Decisions for the owner
+## Decisions of the owner (2026-12-29)
 
-1. Sign-in through the bot with a code (recommended), or the official Telegram login.
-2. An SMS proof once when a known number arrives from a new Telegram account (recommended).
-3. The order: TG1 → TG2 → TG3 → TG4 (recommended), or notifications before sign-in.
+1. Sign-in through the bot with a code, as described here (the plan approved as written).
+2. An SMS proof once when a known number arrives from a new Telegram account.
+3. The order TG1 → TG2 → TG3 → TG4.
+4. After this plan the owner also decided on **one sign-in window**: the number or the e-mail
+   is typed, a code comes, a known one signs in and a new one is asked only what is needed;
+   no passwords; the settings get "Kirish usullari", where each way in is linked. It is built
+   between TG1 and TG2, and TG2's Telegram button belongs to that window.
+
+## Connecting the bot (the owner, once per server, after TG1 is deployed there)
+
+1. In Telegram's BotFather: `/newbot` if the bot does not exist yet; copy the token.
+2. In the panel: Tizim sozlamalari → Telegram bot → "Botni ulash". Type the bot's name, paste
+   the token, type the authenticator's code. "Ulangan" and "Ishlayapti" should appear.
+3. "Sinov chatini ulash" → "Botni ochish" → "Boshlash" in Telegram, then "Sinov xabari
+   yuborish". The message should arrive in Telegram.
+4. The token is given to nobody else and never typed into a chat. If it was seen by someone:
+   BotFather → `/revoke`, then "Tokenni almashtirish" with the new one.
+
+Staging and production need two different bots.

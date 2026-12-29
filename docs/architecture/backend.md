@@ -926,6 +926,15 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   `ai.Allowed` (the cache's `VisionAIAllowed`, `OutfitAIAllowed`) and, when it says no,
   use their non-AI path with the reason `admin_disabled`. `GET /api/v1/app/version`
   sends `features`. `AdminSettings.features` also shows the server's own AI switches.
+- **Telegram bot** (`admin.Telegram` and `internal/telegram`, TG1, ADR 0026,
+  `docs/plan/TG-telegram-bot.md`): `/api/admin/v1/telegram` shows the bot and connects
+  (`PUT`), `/disconnect` removes it (both Super Admin with a new authenticator code; 30 an
+  hour per admin), `/webhook` asks Telegram how it delivers, `/test-link` and
+  `/test-message` try the bot in the admin's own chat. The token is sealed in the one row of
+  `TelegramBot`. A failure at Telegram is `TELEGRAM_UNAVAILABLE` (503). Telegram posts
+  updates to `/api/v1/telegram/webhook`, which has no session: the secret in its header is
+  the proof. It is exempt from the app's version and maintenance gates. Each update's number
+  is kept in `TelegramUpdate` for two days, so a repeat does nothing.
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who
