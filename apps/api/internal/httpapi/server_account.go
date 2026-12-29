@@ -70,7 +70,7 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	onBirthDate := func(message i18n.Text) error {
 		return apierr.Validation(message, apierr.Detail{Path: "birthDate", Message: message})
 	}
-	switch err := s.s.Legal.Accept(ctx, id.UserID, accepted); {
+	switch err := s.s.Legal.Accept(ctx, s.held(id), id.UserID, accepted); {
 	case errors.Is(err, legal.ErrNoUser):
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
@@ -156,7 +156,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		language := string(*l)
 		change.Preferences.Language = &language
 	}
-	view, err := s.s.Profile.Update(ctx, id.UserID, change)
+	view, err := s.s.Profile.Update(ctx, s.held(id), id.UserID, change)
 	if errors.Is(err, profile.ErrNoUser) {
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
@@ -400,7 +400,7 @@ func (s *Server) DeleteAccount(ctx context.Context, _ contract.DeleteAccountRequ
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	if err := s.s.Accounts.DeleteAccount(ctx, id.UserID); err != nil {
+	if err := s.s.Accounts.DeleteAccount(ctx, id.UserID, id.SessionID); err != nil {
 		return nil, err
 	}
 	return contract.DeleteAccount200JSONResponse{Ok: true}, nil

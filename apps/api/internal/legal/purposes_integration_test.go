@@ -44,9 +44,9 @@ func allowed(t *testing.T, s *legal.Service, user string) bool {
 	return ok
 }
 
-func accept(t *testing.T, s *legal.Service, user string) {
+func accept(t *testing.T, pool *pgxpool.Pool, user string) {
 	t.Helper()
-	if err := s.Accept(context.Background(), user, legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
+	if err := legal.NewService(pool).Accept(context.Background(), within(pool), user, legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -64,11 +64,11 @@ func TestEachConsentStandsAlone(t *testing.T) {
 	web := legal.Channel{Via: legal.ViaWeb}
 
 	// Not before the consent step.
-	if _, err := s.Grant(ctx, "u1", legal.AIProcessing, android); !errors.Is(err, legal.ErrStepDue) {
+	if _, err := s.Grant(ctx, within(pool), "u1", legal.AIProcessing, android); !errors.Is(err, legal.ErrStepDue) {
 		t.Fatalf("before the consent step: %v, want ErrStepDue", err)
 	}
-	accept(t, s, "u1")
-	accept(t, s, "u2")
+	accept(t, pool, "u1")
+	accept(t, pool, "u2")
 	list, err := s.Consents(ctx, "u1")
 	if err != nil || len(list) != len(legal.Kinds) || len(inForceKinds(list)) != 0 || list[0].Version != nil || list[0].GrantedAt != nil {
 		t.Fatalf("after accepting the texts: %+v, %v; want none given", list, err)
@@ -78,7 +78,7 @@ func TestEachConsentStandsAlone(t *testing.T) {
 		if allowed(t, s, "u1") {
 			t.Errorf("the AI is allowed before %s is given", kind)
 		}
-		if list, err = s.Grant(ctx, "u1", kind, android); err != nil {
+		if list, err = s.Grant(ctx, within(pool), "u1", kind, android); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,13 +91,13 @@ func TestEachConsentStandsAlone(t *testing.T) {
 
 	// Either one withdrawn stops the AI and leaves the other.
 	for _, kind := range legal.Kinds {
-		if list, err = s.Withdraw(ctx, "u1", kind, web); err != nil {
+		if list, err = s.Withdraw(ctx, within(pool), "u1", kind, web); err != nil {
 			t.Fatal(err)
 		}
 		if got := inForceKinds(list); len(got) != len(legal.Kinds)-1 || slices.Contains(got, kind) || allowed(t, s, "u1") {
 			t.Errorf("%s withdrawn: in force %v, allowed %v", kind, got, allowed(t, s, "u1"))
 		}
-		if _, err = s.Grant(ctx, "u1", kind, android); err != nil {
+		if _, err = s.Grant(ctx, within(pool), "u1", kind, android); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -116,18 +116,18 @@ func TestARepeatedConsentChangeRecordsNothing(t *testing.T) {
 	pool := database(t)
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	ctx := context.Background()
 	via := legal.Channel{Via: legal.ViaIOS}
 	// Withdrawing what was never given is no error and leaves no record.
-	if _, err := s.Withdraw(ctx, "u1", legal.CrossBorder, via); err != nil {
+	if _, err := s.Withdraw(ctx, within(pool), "u1", legal.CrossBorder, via); err != nil {
 		t.Fatal(err)
 	}
 	// Eight at once give one consent.
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if _, err := s.Grant(ctx, "u1", legal.AIProcessing, via); err != nil {
+			if _, err := s.Grant(ctx, within(pool), "u1", legal.AIProcessing, via); err != nil {
 				t.Error(err)
 			}
 		})
@@ -137,7 +137,7 @@ func TestARepeatedConsentChangeRecordsNothing(t *testing.T) {
 		t.Errorf("%d records, want 1", n)
 	}
 	for range 2 {
-		if _, err := s.Withdraw(ctx, "u1", legal.AIProcessing, via); err != nil {
+		if _, err := s.Withdraw(ctx, within(pool), "u1", legal.AIProcessing, via); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,8 +145,10 @@ func TestARepeatedConsentChangeRecordsNothing(t *testing.T) {
 		t.Errorf("%d withdrawn records, want 1", n)
 	}
 	for _, do := range []func() ([]legal.Consent, error){
-		func() ([]legal.Consent, error) { return s.Grant(ctx, "nobody", legal.AIProcessing, via) },
-		func() ([]legal.Consent, error) { return s.Withdraw(ctx, "nobody", legal.AIProcessing, via) },
+		func() ([]legal.Consent, error) { return s.Grant(ctx, within(pool), "nobody", legal.AIProcessing, via) },
+		func() ([]legal.Consent, error) {
+			return s.Withdraw(ctx, within(pool), "nobody", legal.AIProcessing, via)
+		},
 	} {
 		if _, err := do(); !errors.Is(err, legal.ErrNoUser) {
 			t.Errorf("an account that is gone: %v, want ErrNoUser", err)
@@ -161,7 +163,7 @@ func TestAConsentToOutdatedTexts(t *testing.T) {
 	pool := database(t)
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	for i, kind := range legal.Kinds {
 		exec(t, pool, `INSERT INTO "UserConsent" ("id","userId","kind","version","grantedAt","grantedVia") VALUES ($1, 'u1', $2, '2020-01-01.1', now() - interval '1 year', 'web')`, string(rune('a'+i)), string(kind))
 	}
@@ -170,7 +172,7 @@ func TestAConsentToOutdatedTexts(t *testing.T) {
 	if err != nil || len(inForceKinds(list)) != 0 || list[0].Version == nil || *list[0].Version != "2020-01-01.1" || list[0].WithdrawnAt != nil || allowed(t, s, "u1") {
 		t.Fatalf("outdated consents: %+v, %v, allowed %v", list, err, allowed(t, s, "u1"))
 	}
-	if _, err := s.Grant(ctx, "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb}); err != nil {
+	if _, err := s.Grant(ctx, within(pool), "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb}); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM "UserConsent" WHERE "id" = 'a' AND "replacedAt" IS NOT NULL AND "withdrawnAt" IS NULL`); n != 1 {
@@ -189,9 +191,9 @@ func TestTheAIIsForAdultsThatAreNotBlocked(t *testing.T) {
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
 	s.SetClock(func() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) })
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	for _, kind := range legal.Kinds {
-		if _, err := s.Grant(context.Background(), "u1", kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
+		if _, err := s.Grant(context.Background(), within(pool), "u1", kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -249,7 +251,7 @@ func TestTheConsentStepAsksForTheBirthDate(t *testing.T) {
 			exec(t, pool, `UPDATE "User" SET "birthDate" = $1::text::date`, c.stored)
 			s := legal.NewService(pool)
 			s.SetClock(func() time.Time { return now })
-			err := s.Accept(context.Background(), "u1", legal.Acceptance{
+			err := s.Accept(context.Background(), within(pool), "u1", legal.Acceptance{
 				Version: legal.Version, Box: legal.Box{AgeConfirmed: true}, BirthDate: c.given,
 				Consents: legal.Given{AIProcessing: true, Channel: legal.Channel{Via: legal.ViaWeb}},
 			})
@@ -290,7 +292,7 @@ func TestAnAcceptedAccountOfAMinorIsHeld(t *testing.T) {
 	pool := database(t)
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	exec(t, pool, `UPDATE "User" SET "birthDate" = '2010-03-01'`)
 	for _, c := range []struct {
 		now  time.Time
@@ -314,7 +316,7 @@ func TestAWithdrawalIsNeverDatedBeforeTheConsentItEnds(t *testing.T) {
 	pool := database(t)
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	ctx := context.Background()
 	first, err := pool.Begin(ctx)
 	if err != nil {
@@ -326,7 +328,7 @@ func TestAWithdrawalIsNeverDatedBeforeTheConsentItEnds(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := s.Withdraw(ctx, "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
+		_, err := s.Withdraw(ctx, within(pool), "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
 		done <- err
 	}()
 	for deadline := time.Now().Add(10 * time.Second); count(t, pool, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0; {
@@ -358,10 +360,10 @@ func TestTheConsentsAreDatedByTheDatabaseClock(t *testing.T) {
 	dbtest.InstallTestClock(t, pool)
 	addUser(t, pool, "u1")
 	s := legal.NewService(pool)
-	accept(t, s, "u1")
+	accept(t, pool, "u1")
 	at := time.Date(2027, 3, 1, 10, 0, 0, 0, time.UTC)
 	dbtest.SetClock(t, pool, at)
-	list, err := s.Grant(context.Background(), "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
+	list, err := s.Grant(context.Background(), within(pool), "u1", legal.AIProcessing, legal.Channel{Via: legal.ViaWeb})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,9 +386,9 @@ func TestTheAIIsDecidedOnOneSnapshot(t *testing.T) {
 	t.Parallel()
 	pool := database(t)
 	addUser(t, pool, "u1")
-	accept(t, legal.NewService(pool), "u1")
+	accept(t, pool, "u1")
 	for _, kind := range legal.Kinds {
-		if _, err := legal.NewService(pool).Grant(context.Background(), "u1", kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
+		if _, err := legal.NewService(pool).Grant(context.Background(), within(pool), "u1", kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -430,9 +432,9 @@ func TestStartingOverAsksForEverythingAgain(t *testing.T) {
 		}
 	}
 	for _, user := range []string{"u1", "u2"} {
-		accept(t, s, user)
+		accept(t, pool, user)
 		for _, kind := range legal.Kinds {
-			if _, err := s.Grant(ctx, user, kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
+			if _, err := s.Grant(ctx, within(pool), user, kind, legal.Channel{Via: legal.ViaWeb}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -452,7 +454,7 @@ func TestStartingOverAsksForEverythingAgain(t *testing.T) {
 		t.Errorf("%d withdrawn consents, want %d", n, len(legal.Kinds))
 	}
 
-	if err := s.Accept(ctx, "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}, BirthDate: day(1988, 1, 2)}); err != nil {
+	if err := s.Accept(ctx, within(pool), "u1", legal.Acceptance{Version: legal.Version, Box: legal.Box{AgeConfirmed: true}, BirthDate: day(1988, 1, 2)}); err != nil {
 		t.Fatal(err)
 	}
 	stands("u1", legal.Standing{Age: legal.AgeOK})

@@ -64,8 +64,9 @@ step again and links their number again in the profile ("a number linked before 
 it again").
 
 Requests that were let in before and finish after are refused: the gate reads the session before
-the request's body, so linking a number or an address, and asking for a link code, check under the
-session's lock that it has not ended (401).
+the request's body, so linking a number or an address, asking for a link code, the consent step,
+giving or withdrawing a consent, changing the profile and deleting the account check under the
+session's lock that it has not ended (401). Content writes do not (`docs/architecture/sessions.md`).
 
 A blocked account is not changed by this: its owner is told it is blocked.
 

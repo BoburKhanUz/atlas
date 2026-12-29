@@ -685,6 +685,27 @@ func HoldSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (stri
 	return id, nil
 }
 
+// Held runs a change of a signed-in request in one transaction that holds the
+// request's session (HoldSession): the change happens only while the session
+// stands. UNAUTHORIZED when it has ended, SESSION_BUSY as InTransaction.
+type Held func(ctx context.Context, change func(tx pgx.Tx) error) error
+
+// Held is the Held of a session of the user's.
+func (s *Service) Held(sessionID, userID string) Held {
+	return func(ctx context.Context, change func(tx pgx.Tx) error) error {
+		err := s.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+			if _, err := HoldSession(ctx, tx, sessionID, userID); err != nil {
+				return err
+			}
+			return change(tx)
+		})
+		if errors.Is(err, ErrSessionEnded) {
+			return apierr.New(apierr.Unauthorized)
+		}
+		return err
+	}
+}
+
 // revokeFamily revokes a family whose lock the caller holds, stamps every
 // live session in it and clears its successor ciphertexts.
 func revokeFamily(ctx context.Context, q *store.Queries, familyID string, t time.Time, reason string) error {

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/platform"
+	"lookly/internal/session"
 	"lookly/internal/store"
 )
 
@@ -102,11 +103,12 @@ type Acceptance struct {
 
 // Accept records what the user gave at the consent step, all or none: the
 // birth date of an account without one, the acceptance of the texts and the
-// consents given with it. A repeat records nothing. The user's row is locked
-// meanwhile, so two requests at once record one of each. ErrNoUser,
+// consents given with it. A repeat records nothing. It happens only while the
+// request's session stands (held), and the user's row is locked meanwhile, so
+// two requests at once record one of each. ErrNoUser,
 // ErrBirthDateMissing, ErrBirthDateDiffers, ErrUnderAge.
-func (s *Service) Accept(ctx context.Context, userID string, a Acceptance) error {
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+func (s *Service) Accept(ctx context.Context, held session.Held, userID string, a Acceptance) error {
+	err := held(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := lockUser(ctx, q, userID); err != nil {
 			return err

@@ -18952,7 +18952,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -18962,6 +18962,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -19240,7 +19241,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -19250,6 +19251,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -20818,7 +20820,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -20828,6 +20830,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -24494,6 +24497,7 @@
             "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -24845,6 +24849,7 @@
             "x-error-codes": [
               "FEATURE_DISABLED",
               "SMS_UNAVAILABLE",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
@@ -25189,6 +25194,7 @@
             "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {

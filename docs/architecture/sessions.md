@@ -109,6 +109,19 @@ all the account's families and refuses the same way. So does the use of a link c
 address, because the first confirmation of an account's address ends every other session
 (`email_confirmed`), as the takeover above does.
 
+What an account is held to by its owner's word does the same (`session.Held`): the consent
+step, giving and withdrawing a consent, and every change of the profile (the birth date is one).
+Otherwise whoever had the account before its owner could finish a consent step held open since
+before the takeover, with their own birth date. These now wait for a refresh of the same
+session, and can answer `SESSION_BUSY`, which the app repeats by itself. The account deletion
+locks all the families as before and then checks the caller's; an account that is already gone
+stays `NOT_FOUND`, which the app reads as deleted.
+
+Writes of content (wardrobe, outfits, the calendar, the stylist, purchase checks, the colour
+profile, reports) do not ask again: they give no access to the account and decide nothing for
+its owner, so a request already let in may add or change an item, and a lock on the session for
+each of them would make uploads and AI calls wait for refreshes.
+
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to
 the account, the phone link code among them. Linking a phone number (B9,

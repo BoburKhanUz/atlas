@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/platform"
+	"lookly/internal/session"
 	"lookly/internal/store"
 )
 
@@ -111,8 +112,8 @@ func consentsIn(ctx context.Context, q *store.Queries, userID string) ([]Consent
 // Grant records the user's consent of the kind to the current texts (the
 // version the caller checked) and lists the consents after it. One already
 // given to them is left as it is. ErrNoUser; ErrStepDue.
-func (s *Service) Grant(ctx context.Context, userID string, kind Kind, via Channel) ([]Consent, error) {
-	return s.change(ctx, userID, "give a consent", func(q *store.Queries) error {
+func (s *Service) Grant(ctx context.Context, held session.Held, userID string, kind Kind, via Channel) ([]Consent, error) {
+	return change(ctx, held, userID, "give a consent", func(q *store.Queries) error {
 		row, err := q.AccountStanding(ctx, store.AccountStandingParams{UserID: userID, Limit: ConsentsRead})
 		if err != nil {
 			return err
@@ -126,18 +127,19 @@ func (s *Service) Grant(ctx context.Context, userID string, kind Kind, via Chann
 
 // Withdraw ends the user's consent of the kind, when there is one, and lists
 // the consents after it. ErrNoUser.
-func (s *Service) Withdraw(ctx context.Context, userID string, kind Kind, via Channel) ([]Consent, error) {
-	return s.change(ctx, userID, "withdraw a consent", func(q *store.Queries) error {
+func (s *Service) Withdraw(ctx context.Context, held session.Held, userID string, kind Kind, via Channel) ([]Consent, error) {
+	return change(ctx, held, userID, "withdraw a consent", func(q *store.Queries) error {
 		return q.WithdrawOpenConsent(ctx, store.WithdrawOpenConsentParams{
 			UserID: userID, Kind: string(kind), Via: string(via.Via), AppVersion: via.version(),
 		})
 	})
 }
 
-// change runs one change of the user's consents in a transaction that holds
-// the user's row, so two at once go one after the other.
-func (s *Service) change(ctx context.Context, userID, what string, do func(*store.Queries) error) (after []Consent, err error) {
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+// change runs one change of the user's consents while the request's session
+// stands, in a transaction that holds the user's row, so two at once go one
+// after the other.
+func change(ctx context.Context, held session.Held, userID, what string, do func(*store.Queries) error) (after []Consent, err error) {
+	err = held(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := lockUser(ctx, q, userID); err != nil {
 			return err

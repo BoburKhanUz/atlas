@@ -70,9 +70,9 @@ func (s *Server) ChangeConsent(ctx context.Context, request contract.ChangeConse
 		if err := s.takeGrants(ctx, id.UserID, 1); err != nil {
 			return nil, err
 		}
-		consents, err = s.s.Legal.Grant(ctx, id.UserID, kind, via)
+		consents, err = s.s.Legal.Grant(ctx, s.held(id), id.UserID, kind, via)
 	} else {
-		consents, err = s.s.Legal.Withdraw(ctx, id.UserID, kind, via)
+		consents, err = s.s.Legal.Withdraw(ctx, s.held(id), id.UserID, kind, via)
 	}
 	switch {
 	case errors.Is(err, legal.ErrNoUser):
@@ -85,6 +85,10 @@ func (s *Server) ChangeConsent(ctx context.Context, request contract.ChangeConse
 	}
 	return consentsResponse{consentsBody(consents)}, nil
 }
+
+// held runs a signed-in request's change only while its session stands: the
+// gate read the session before the body, which can arrive much later.
+func (s *Server) held(id Identity) session.Held { return s.s.Sessions.Held(id.SessionID, id.UserID) }
 
 // consentChannel is the channel a consent came through, as the request names
 // it: the website, or the app with its platform and version. What it says is

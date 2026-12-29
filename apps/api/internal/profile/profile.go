@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/platform"
+	"lookly/internal/session"
 	"lookly/internal/store"
 )
 
@@ -137,13 +138,13 @@ func (s *Service) Get(ctx context.Context, userID string) (View, error) {
 	return load(ctx, store.New(s.pool), userID)
 }
 
-// Update applies a change in one transaction, all of it or none, and
-// returns the profile after it. A section that is present moves its row's
+// Update applies a change in one transaction, all of it or none and only
+// while the request's session stands (held), and returns the profile after it. A section that is present moves its row's
 // updatedAt and creates the row when the user has none. ErrNoUser when the
 // account is gone.
-func (s *Service) Update(ctx context.Context, userID string, c Change) (View, error) {
+func (s *Service) Update(ctx context.Context, held session.Held, userID string, c Change) (View, error) {
 	var view View
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err := held(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		// The account's changes go one at a time, and not while it is
 		// being deleted.

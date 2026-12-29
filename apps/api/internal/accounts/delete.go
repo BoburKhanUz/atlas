@@ -26,9 +26,23 @@ var errNoSuchUser = errors.New("accounts: no such user")
 //   - deletes the user's row; the schema's cascades remove the rest.
 //
 // The user's sessions are among what is removed: every token of the account
-// stops working with the commit.
-func (s *Service) DeleteAccount(ctx context.Context, userID string) error {
-	return s.DeleteAccountChecked(ctx, userID, nil)
+// stops working with the commit. sessionID is the caller's session: one that
+// ended since the gate let the request in deletes nothing (UNAUTHORIZED),
+// unless the account is gone already, which stays NOT_FOUND: the app reads
+// that as deleted.
+func (s *Service) DeleteAccount(ctx context.Context, userID, sessionID string) error {
+	return s.DeleteAccountChecked(ctx, userID, func(ctx context.Context, tx pgx.Tx, _ time.Time) error {
+		_, ended := holdCaller(ctx, tx, sessionID, userID)
+		if ended == nil {
+			return nil
+		}
+		if _, err := store.New(tx).LockUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return errNoSuchUser
+		} else if err != nil {
+			return fmt.Errorf("look up the user: %w", err)
+		}
+		return ended
+	})
 }
 
 // DeleteAccountChecked is DeleteAccount with a check (an admin's deletion,
