@@ -75,20 +75,27 @@ func (a *api) liveFamilies(id string) int {
 // with a birth date of their own.
 func (a *api) onlyTheOwner(id string, owner answer) {
 	a.t.Helper()
+	a.onlyThisSession(id, owner.text("accessToken"), "")
+}
+
+// onlyThisSession is onlyTheOwner for a session made before, and an account
+// that has kept the number phone ("" for none).
+func (a *api) onlyThisSession(id, bearer, phone string) {
+	a.t.Helper()
 	if n := a.liveFamilies(id); n != 1 {
 		a.t.Errorf("%d live sessions, want the owner's only", n)
 	}
-	a.is(a.me(call{bearer: owner.text("accessToken"), mobile: true}), http.StatusOK, "")
+	a.is(a.me(call{bearer: bearer, mobile: true}), http.StatusOK, "")
 	if a.passwordHash(id) != "" || !a.emailConfirmed(id) {
 		a.t.Error("a password is left, or the address is not confirmed")
 	}
-	if phone := query[string](a, `SELECT coalesce(phone, '') FROM "User" WHERE id = $1`, id); phone != "" {
-		a.t.Errorf("the number %s is left", phone)
+	if got := query[string](a, `SELECT coalesce(phone, '') FROM "User" WHERE id = $1`, id); got != phone {
+		a.t.Errorf("the account's number is %q, want %q", got, phone)
 	}
 	if n := query[int](a, `SELECT ((SELECT count(*) FROM "PasswordResetToken" WHERE "userId" = $1) + (SELECT count(*) FROM "EmailCode" WHERE "userId" = $1) + (SELECT count(*) FROM "PhoneCode" WHERE "userId" = $1))::int`, id); n != 0 {
 		a.t.Errorf("%d reset links and codes are left", n)
 	}
-	a.atTheConsentStep(id, owner.text("accessToken"))
+	a.atTheConsentStep(id, bearer)
 }
 
 // atTheConsentStep checks that the account must pass the consent step again:
@@ -561,8 +568,9 @@ func TestAnAccountConfirmedWhileTheSignInWaitedKeepsWhatItHas(t *testing.T) {
 // The first confirmation in the profile secures the account as the sign-in
 // does. The thief registered the address and linked their number; the owner
 // came back by a password reset, which confirms nothing, and confirms the
-// address, or another one, in the profile. The owner's session stays; the
-// thief's number opens the account no more.
+// address in the profile. The owner's session stays; the thief's number opens
+// the account no more. A code sent to another address says nothing about the
+// registered one, so then the number stays, and everything else goes as well.
 func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 	t.Parallel()
 	for name, another := range map[string]bool{"the account's address": false, "another address": true} {
@@ -593,7 +601,11 @@ func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 			if stored := query[string](a, `SELECT email FROM "User" WHERE id = $1`, id); stored != address {
 				t.Errorf("the address is %q", stored)
 			}
-			a.onlyTheOwner(id, answer{body: map[string]any{"accessToken": owner}})
+			kept, opens := "", http.StatusCreated
+			if another {
+				kept, opens = testPhone, http.StatusOK
+			}
+			a.onlyThisSession(id, owner, kept)
 			a.keepsTheRecords(id)
 			a.is(a.me(call{bearer: byPhone.text("accessToken"), mobile: true}), http.StatusUnauthorized, apierr.Unauthorized)
 			if r := a.revokeReason(a.familyOf(byPhone.text("refreshToken"))); r != "email_confirmed" {
@@ -604,18 +616,53 @@ func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 			}
 			a.is(a.do(resetWith(link, nextPassword)), http.StatusBadRequest, apierr.ResetTokenInvalid)
 			a.afterResend()
-			if again := a.phoneSignIn(sms, testPhone); again.status != http.StatusCreated || userOf(again)["id"] == id {
-				t.Errorf("the thief's number: %d %s", again.status, again.raw)
+			if again := a.phoneSignIn(sms, testPhone); again.status != opens || (userOf(again)["id"] == id) != another {
+				t.Errorf("the number that was linked before: %d %s", again.status, again.raw)
 			}
 
-			// The number is linked again, after the consent step.
+			// A number of the owner's is linked, after the consent step; it
+			// takes the place of one that stayed.
 			a.consented(mobileSession{accessToken: owner})
 			a.afterResend()
 			a.is(a.confirmLink(owner, secondTestNumber, a.askLinkCode(sms, owner, secondTestNumber)), http.StatusOK, "")
+			if n := query[int](a, `SELECT count(*)::int FROM "User" WHERE id = $1 AND phone = $2`, id, secondTestNumber); n != 1 {
+				t.Error("the owner's number is not the account's")
+			}
 			if logs := a.logs(); strings.Contains(logs, "@test.local") || !strings.Contains(logs, "confirmed for the first time") {
 				t.Errorf("the logs:\n%s", logs)
 			}
 		})
+	}
+}
+
+// Somebody who knows the password signs in to an account whose address was
+// never confirmed and confirms an address of their own. The owner's sessions
+// end and the password goes, but the owner still gets back into the same
+// account with their number.
+func TestTheOwnersNumberSurvivesAnotherAddressBeingConfirmed(t *testing.T) {
+	t.Parallel()
+	a, sms := phoneAPI(t, apiOptions{})
+	owner := a.mobileRegister(nil)
+	id := a.userID(owner.email)
+	a.is(a.confirmLink(owner.accessToken, testPhone, a.askLinkCode(sms, owner.accessToken, testPhone)), http.StatusOK, "")
+	stranger := a.mobileLoginWith(owner.email, password)
+	const theirs = "begona@test.local"
+	a.is(a.confirmEmail(stranger, theirs, a.emailLinkCode(stranger, theirs)), http.StatusOK, "")
+	a.is(a.me(call{bearer: owner.accessToken, mobile: true}), http.StatusUnauthorized, apierr.Unauthorized)
+
+	a.afterResend()
+	back := a.phoneSignIn(sms, testPhone)
+	a.is(back, http.StatusOK, "")
+	if userOf(back)["id"] != id {
+		t.Errorf("the owner is in another account: %s", back.raw)
+	}
+	// And puts their own address back, which ends the stranger's way in.
+	mine := a.consented(mobileSession{accessToken: back.text("accessToken")})
+	a.is(a.confirmEmail(mine.accessToken, owner.email, a.emailLinkCode(mine.accessToken, owner.email)), http.StatusOK, "")
+	fresh := a.verifyEmail(theirs, a.emailCode(theirs))
+	a.is(fresh, http.StatusCreated, "")
+	if userOf(fresh)["id"] == id {
+		t.Error("the stranger's address still opens the account")
 	}
 }
 

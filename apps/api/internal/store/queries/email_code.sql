@@ -135,10 +135,13 @@ SELECT "id", "email", "phone", "name", "blockedAt", ("emailVerifiedAt" IS NOT NU
   FROM "User" WHERE "id" = $1 FOR UPDATE;
 
 -- name: ConfirmEmailTakeover :exec
--- The address's owner signed in to an account whose address nobody had
--- confirmed: whoever made it may not have been them, so what else could
--- sign in to it goes (docs/architecture/sessions.md).
-UPDATE "User" SET "emailVerifiedAt" = atlas_now(), "passwordHash" = NULL, "phone" = NULL, "updatedAt" = atlas_now() WHERE "id" = $1;
+-- The first confirmation of an account's address, by a sign-in or in the
+-- profile: whoever made the account may not have been the one who confirms,
+-- so what else could sign in to it goes (docs/architecture/sessions.md); the
+-- number stays when another address than the registered one is confirmed.
+UPDATE "User" SET "emailVerifiedAt" = atlas_now(), "passwordHash" = NULL, "updatedAt" = atlas_now(),
+       "phone" = CASE WHEN sqlc.arg(keep_number)::boolean THEN "phone" END
+ WHERE "id" = sqlc.arg(id);
 
 -- name: CreateEmailUser :exec
 -- An account made by e-mail sign-in: a confirmed address, no password, no

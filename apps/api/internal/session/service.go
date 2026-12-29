@@ -88,8 +88,9 @@ const (
 	// (B9): the other devices' families end, the caller's stays.
 	ReasonPasswordChange = "password_change"
 	// ReasonEmailConfirmed: the owner of the account's address confirmed it
-	// for the first time by signing in with an e-mailed code (AU): whoever
-	// was signed in before may not have been them.
+	// for the first time with an e-mailed code, by signing in or in the
+	// profile (AU): whoever was signed in before may not have been them. A
+	// confirmation in the profile keeps the session that made it.
 	ReasonEmailConfirmed = "email_confirmed"
 )
 

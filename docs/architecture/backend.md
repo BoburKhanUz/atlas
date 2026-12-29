@@ -394,7 +394,8 @@ recorded answer those rules change, and adds vectors for the new rules.
   - an account whose address was never confirmed may have been registered by somebody else.
     The first confirmation, by a sign-in or in the profile, makes it the address owner's
     alone (`secureForOwner`): every session (but the one that confirms in the profile), the
-    password, the number and every reset link and unused code go, and the consent step starts
+    password, the number (it stays when another address than the registered one is
+    confirmed) and every reset link and unused code go, and the consent step starts
     over (`legal.StartOver`: the acceptance gets `endedAt`, the AI consents are withdrawn as
     `server`, an adult's birth date is cleared; the records stay). The rest of
     the account stays. Requests of the other person that were let in before and finish

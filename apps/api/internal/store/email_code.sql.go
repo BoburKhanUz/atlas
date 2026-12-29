@@ -97,14 +97,22 @@ func (q *Queries) ClearUnsentEmailCode(ctx context.Context, arg ClearUnsentEmail
 }
 
 const confirmEmailTakeover = `-- name: ConfirmEmailTakeover :exec
-UPDATE "User" SET "emailVerifiedAt" = atlas_now(), "passwordHash" = NULL, "phone" = NULL, "updatedAt" = atlas_now() WHERE "id" = $1
+UPDATE "User" SET "emailVerifiedAt" = atlas_now(), "passwordHash" = NULL, "updatedAt" = atlas_now(),
+       "phone" = CASE WHEN $1::boolean THEN "phone" END
+ WHERE "id" = $2
 `
 
-// The address's owner signed in to an account whose address nobody had
-// confirmed: whoever made it may not have been them, so what else could
-// sign in to it goes (docs/architecture/sessions.md).
-func (q *Queries) ConfirmEmailTakeover(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, confirmEmailTakeover, id)
+type ConfirmEmailTakeoverParams struct {
+	KeepNumber bool
+	ID         string
+}
+
+// The first confirmation of an account's address, by a sign-in or in the
+// profile: whoever made the account may not have been the one who confirms,
+// so what else could sign in to it goes (docs/architecture/sessions.md); the
+// number stays when another address than the registered one is confirmed.
+func (q *Queries) ConfirmEmailTakeover(ctx context.Context, arg ConfirmEmailTakeoverParams) error {
+	_, err := q.db.Exec(ctx, confirmEmailTakeover, arg.KeepNumber, arg.ID)
 	return err
 }
 

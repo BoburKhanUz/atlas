@@ -47,7 +47,10 @@ secures the account for whoever confirms it, in one transaction:
   profile keeps the session that made it);
 - the password and the phone number are removed, and the reset links and codes and the unused link
   codes are deleted. A password reset confirms nothing, so without this a number that somebody
-  else linked would open the account for good;
+  else linked would open the account for good. The number stays when the address confirmed is not
+  the one the account was registered with: a code sent to another mailbox proves nothing about the
+  registered one, and whoever knows the password could otherwise lock the owner out of a number
+  they had proven by SMS;
 - the consent step starts over, because the person who accepted the texts, gave the AI consents
   and typed the birth date may not be the owner: the acceptance ends, the AI consents are
   withdrawn, and the birth date is cleared. The records of what was accepted and given stay
@@ -61,8 +64,7 @@ has to help.
 
 The rest of the account (name, wardrobe) stays: it may be the address owner's own, made before
 addresses were checked. Such an owner is signed out on their other devices, passes the consent
-step again and links their number again in the profile ("a number linked before is taken off; link
-it again").
+step again and, where the number was removed, links it again in the profile.
 
 Requests that were let in before and finish after are refused: the gate reads the session before
 the request's body, so linking a number or an address, asking for a link code, the consent step,
@@ -70,6 +72,16 @@ giving or withdrawing a consent, changing the profile and deleting the account c
 session's lock that it has not ended (401). Content writes do not (`docs/architecture/sessions.md`).
 
 A blocked account is not changed by this: its owner is told it is blocked.
+
+What remains, and is accepted, when an address other than the registered one is confirmed:
+
+- **An account without a number.** Whoever knows the password of an account whose address was never
+  confirmed can confirm an address of their own. The account is then theirs: the owner has neither
+  the password nor the address, and only support can help. The password already gave them
+  everything in it; an owner who has signed in with a code once is not exposed to this.
+- **A number somebody else linked.** If the owner, instead of the registered address, confirms
+  another one, a number that a stranger had linked stays and still signs in. It is shown under
+  "Kirish usullari", and linking a number of their own replaces it.
 
 ### Linking an address (signed in)
 
@@ -79,9 +91,10 @@ A blocked account is not changed by this: its owner is told it is blocked.
 - **`POST /api/v1/profile/email/verify`** `{email, code}` → 200 `{email}`. It links the address or
   replaces the one there, and marks it confirmed. Sessions, the number and the password stay, as
   when a number is linked. The exception is an account whose address was never confirmed: this is
-  its first confirmation, of the same address or of another, and secures it (above). An account
-  that had no address (made by an SMS code) keeps everything. When an address is replaced, reset links and codes mailed to the earlier
-  one stop working.
+  its first confirmation, of the same address or of another, and secures it (above; with another
+  address the number stays). An account that had no address (made by an SMS code) keeps
+  everything. When an address is replaced, reset links and codes mailed to the earlier one stop
+  working.
 - **An address of another account** is `CONFLICT`, told only after the right code. Its owner can
   still sign in to that account with a code sent to the same address.
 - **`GET /api/v1/profile`** says whether the address is confirmed: `user.emailVerified` is true
@@ -128,8 +141,9 @@ What a stranger can still do, and why it is accepted:
 - With several network addresses they can use up a mailbox's 30 codes, and its owner cannot sign
   in by e-mail until midnight. A session that is open is not touched, and a linked number still
   signs in. No limit at all would let anybody flood the mailbox.
-- By asking again and again they can hold the 60 seconds between codes, for at most 10 codes from
-  one address.
+- Each code they are sent holds the 60 seconds between codes for the owner too: at most 10 times a
+  day from one network address, 30 in all. A request that is refused holds nothing: all limits
+  are taken together or not at all.
 - Whoever types five wrong codes ends a live code of somebody else; the owner asks for another.
   The wrong-code limit (30 an hour from one address) bounds it.
 - SMS has the same shape, with 5 codes a day per number (`B9.md`): a stranger can use those up from
