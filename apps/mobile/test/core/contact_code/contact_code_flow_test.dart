@@ -28,6 +28,14 @@ class _ScriptedFlow extends ContactCodeFlow {
   static final sent = <String>[];
   static final checked = <String>[];
 
+  /// Failures the feature deals with itself.
+  static bool Function(ApiFailure failure) taken = (_) => false;
+
+  @override
+  Future<bool> takes(ApiFailure failure) async => taken(failure);
+
+  Future<CodeRequestOutcome> askShared() => requestShared();
+
   @override
   Future<ContactCodeSent> sendCode(String contact) {
     sent.add(contact);
@@ -98,6 +106,7 @@ void main() {
         now = DateTime.utc(2026, 12, 8, 10);
         _ScriptedFlow.send = (p) async => ContactCodeSent(contact: p, resendAfter: const Duration(seconds: 60));
         _ScriptedFlow.check = (_, _) async => true;
+        _ScriptedFlow.taken = (_) => false;
         _ScriptedFlow.sent.clear();
         _ScriptedFlow.checked.clear();
         c = ProviderContainer(
@@ -407,6 +416,48 @@ void main() {
           expect(_ScriptedFlow.sent, [x.sent]);
           expect(state().codeEnded, isFalse);
         });
+      });
+
+      group('a contact only the server knows', () {
+        test('asked for without one; the answer names it; not asked again while it counts down', () async {
+          _ScriptedFlow.send = (_) async => ContactCodeSent(contact: x.sent, resendAfter: const Duration(seconds: 60));
+          expect(await flow().askShared(), CodeRequestOutcome.sent);
+          expect(_ScriptedFlow.sent, ['']);
+          expect(state().step, ContactCodeStep.enterCode);
+          expect(state().contact, x.sent);
+          expect(await flow().askShared(), CodeRequestOutcome.sent);
+          expect(_ScriptedFlow.sent, hasLength(1), reason: 'the code sent still counts down');
+          now = now.add(const Duration(seconds: 60));
+          await flow().askShared();
+          expect(_ScriptedFlow.sent, ['', x.sent]);
+        });
+
+        test('no answer: the code step without it; the next answer names it', () async {
+          _ScriptedFlow.send = (_) async => throw const ApiUnreachableFailure(mayHaveArrived: true);
+          expect(await flow().askShared(), CodeRequestOutcome.mayArrive);
+          expect(state().contact, isEmpty);
+          expect(state().step, ContactCodeStep.enterCode);
+          now = now.add(const Duration(seconds: 60));
+          _ScriptedFlow.send = (_) async => ContactCodeSent(contact: x.sent, resendAfter: const Duration(seconds: 60));
+          await flow().resend();
+          expect(state().contact, x.sent);
+        });
+      });
+
+      test('a failure the feature deals with is not told here, on sending and on checking', () async {
+        await flow().request(x.typed);
+        _ScriptedFlow.taken = (f) => f is ApiHttpFailure && f.code == ApiErrorCode.featureDisabled;
+        _ScriptedFlow.check = (_, _) async => throw _http(ApiErrorCode.featureDisabled, status: 503);
+        await flow().verify('123456');
+        expect(state().busy, isFalse);
+        expect(state().error, isNull);
+        expect(state().switchedOff, isFalse);
+        now = now.add(const Duration(seconds: 60));
+        _ScriptedFlow.send = (_) async => throw _http(ApiErrorCode.featureDisabled, status: 503);
+        await flow().resend();
+        expect(state().busy, isFalse);
+        expect(state().error, isNull);
+        expect(state().switchedOff, isFalse);
       });
 
       if (x.channel == ContactChannel.phone) {

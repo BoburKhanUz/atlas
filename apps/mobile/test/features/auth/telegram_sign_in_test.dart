@@ -519,6 +519,10 @@ void main() {
       await _askSms(app, reply: JsonReply(429, errorBody('RATE_LIMITED'), headers: {'retry-after': '45'}));
       expect(find.text('Juda ko‘p urinish. 45 soniyadan so‘ng qayta urinib ko‘ring.'), findsOneWidget);
       expect(find.text(_proofLine), findsOneWidget);
+      await _askSms(app, reply: JsonReply(503, errorBody('SESSION_BUSY')));
+      expect(find.byKey(const Key('telegram.smsCode')), findsOneWidget, reason: 'nothing was sent');
+      expect(find.byType(CodeBoxes), findsNothing);
+      expect(_attempt(app), isNotNull);
       await _askSms(app);
       expect(find.byType(CodeBoxes), findsOneWidget);
     });

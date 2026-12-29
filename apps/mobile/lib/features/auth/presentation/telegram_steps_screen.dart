@@ -157,6 +157,8 @@ class _Steps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // The circle grows with the number in it.
+    final circle = MediaQuery.textScalerOf(context).scale(26);
     return Column(
       children: [
         for (final (i, step) in steps.indexed)
@@ -167,8 +169,8 @@ class _Steps extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                    padding: const EdgeInsets.all(AtlasSpacing.xxs / 2),
+                    width: circle,
+                    height: circle,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: context.palette.accentSoft, shape: BoxShape.circle),
                     child: Text(
