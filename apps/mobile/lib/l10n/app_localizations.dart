@@ -5748,7 +5748,7 @@ abstract class AppLocalizations {
   /// No description provided for @telegramUnlinkBody.
   ///
   /// In uz, this message translates to:
-  /// **'Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.'**
+  /// **'Bot sizga bildirishnoma yubormay qo‘yadi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.'**
   String get telegramUnlinkBody;
 
   /// No description provided for @telegramUnlinked.

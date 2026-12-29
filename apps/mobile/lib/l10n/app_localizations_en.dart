@@ -3153,7 +3153,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'The bot sends one last message saying it is unlinked, and no notifications after that. This Telegram can no longer sign in to your account. You can link it again later.';
+      'The bot stops sending you notifications. This Telegram can no longer sign in to your account. You can link it again later.';
 
   @override
   String get telegramUnlinked => 'Telegram is unlinked.';

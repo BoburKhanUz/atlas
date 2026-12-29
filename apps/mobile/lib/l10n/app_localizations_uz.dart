@@ -3058,7 +3058,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.';
+      'Bot sizga bildirishnoma yubormay qo‘yadi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.';
 
   @override
   String get telegramUnlinked => 'Telegram uzildi.';

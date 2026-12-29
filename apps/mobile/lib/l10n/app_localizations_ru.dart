@@ -3234,7 +3234,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get telegramUnlinkBody =>
-      'Бот пришлёт последнее сообщение о том, что Telegram отвязан, и больше не будет присылать уведомления. Войти в аккаунт через этот Telegram будет нельзя. Позже его можно привязать снова.';
+      'Бот перестанет присылать уведомления. Войти в аккаунт через этот Telegram будет нельзя. Позже его можно привязать снова.';
 
   @override
   String get telegramUnlinked => 'Telegram отвязан.';

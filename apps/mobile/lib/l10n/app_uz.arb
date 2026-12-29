@@ -1756,7 +1756,7 @@
   },
   "telegramUnlink": "Uzish",
   "telegramUnlinkTitle": "Telegram uzilsinmi?",
-  "telegramUnlinkBody": "Bot Telegram uzilgani haqida oxirgi xabarni yuboradi, keyin bildirishnoma yubormaydi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.",
+  "telegramUnlinkBody": "Bot sizga bildirishnoma yubormay qo‘yadi. Bu Telegram orqali hisobingizga kirib bo‘lmaydi. Keyin qayta ulashingiz mumkin.",
   "telegramUnlinked": "Telegram uzildi.",
   "telegramOnlySignIn": "Hozir uzib bo‘lmaydi: hisobingizga kirishning boshqa yo‘li yo‘q. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
   "@telegramOnlySignIn": {
