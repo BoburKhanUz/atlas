@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_policy/app_policy.dart';
 import '../core/app_policy/feature_recheck.dart';
+import '../core/app_policy/sign_in_ways_recheck.dart';
 import '../core/contact_code/contact_channel.dart';
 import '../core/language/app_language_controller.dart';
 import '../core/language/providers.dart';
@@ -234,7 +235,7 @@ GoRouter buildRouter({
     ])
       GoRoute(
         path: path,
-        builder: (_, _) => SignInScreen(channel: channel),
+        builder: (_, _) => SignInWaysRecheck(child: SignInScreen(channel: channel)),
         routes: [
           GoRoute(
             path: 'code',
@@ -267,7 +268,10 @@ GoRouter buildRouter({
     // The Premium offer (B11): opened from a Premium-only refusal or the
     // profile, a modal page over the tab it came from.
     atlasFullScreenRoute(path: AtlasRoutes.premium, modal: true, builder: (_, _) => const PaywallScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileSignInMethods, builder: (_, _) => const SignInMethodsScreen()),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profileSignInMethods,
+      builder: (_, _) => const SignInWaysRecheck(child: SignInMethodsScreen()),
+    ),
     for (final (link, code, channel) in const [
       (AtlasRoutes.profilePhone, AtlasRoutes.profilePhoneCode, ContactChannel.phone),
       (AtlasRoutes.profileEmail, AtlasRoutes.profileEmailCode, ContactChannel.email),

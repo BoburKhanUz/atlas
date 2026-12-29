@@ -110,6 +110,7 @@ class PhoneNumberField extends StatelessWidget {
             onFieldSubmitted: (_) => onSubmitted(),
             style: number,
             decoration: InputDecoration(
+              errorMaxLines: 3,
               contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: _vertical),
               hintText: example,
               hintStyle: number?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w500),

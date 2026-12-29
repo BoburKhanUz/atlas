@@ -49,7 +49,7 @@ final class SessionExpired extends AuthState {
   String toString() => 'SessionExpired($reason)';
 }
 
-/// Login or registration in progress.
+/// A sign-in in progress.
 final class Authenticating extends AuthState {
   const Authenticating();
   @override

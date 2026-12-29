@@ -17,5 +17,8 @@ final appPolicyRepositoryProvider = Provider<AppPolicyRepository>(
 /// The sections switched on (P1.4); see [FeatureSwitches].
 final featureSwitchesProvider = NotifierProvider<FeatureSwitches, AppFeatures>(FeatureSwitches.new);
 
+/// Whether the server has said what is on; see [FeatureCheck].
+final featureCheckProvider = NotifierProvider<FeatureCheck, FeatureCheckState>(FeatureCheck.new);
+
 /// The clock behind [FeatureSwitches.recheckEvery]; tests replace it.
 final featureSwitchesClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

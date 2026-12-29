@@ -50,6 +50,7 @@ class EmailAddressField extends StatelessWidget {
         onFieldSubmitted: (_) => onSubmitted(),
         style: style,
         decoration: InputDecoration(
+          errorMaxLines: 3,
           contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 14),
           // The example is shown whole on a narrow phone with large text too.
           hint: FittedBox(

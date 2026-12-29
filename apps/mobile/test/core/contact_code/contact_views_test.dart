@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/contact_code/contact_code_flow.dart';
 import 'package:atlas_mobile/core/contact_code/contact_entry_view.dart';
 import 'package:atlas_mobile/core/design/theme.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/l10n/l10n.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
@@ -71,7 +72,13 @@ void main() {
     _ScriptedFlow.checked.clear();
   });
 
-  Future<void> pump(WidgetTester tester, Widget view, {Size size = const Size(390, 844), double text = 1}) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget view, {
+    Size size = const Size(390, 844),
+    double text = 1,
+    Locale? locale,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -81,7 +88,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          locale: testLocale,
+          locale: locale ?? testLocale,
           localizationsDelegates: testLocalizationsDelegates,
           supportedLocales: testSupportedLocales,
           theme: AtlasTheme.light(),
@@ -392,7 +399,7 @@ void main() {
     });
 
     testWidgets('no answer in time: a code was asked for, not sent; it can still be typed', (tester) async {
-      _ScriptedFlow.send = (_) async => throw const TimeoutFailure('receive');
+      _ScriptedFlow.send = (_) async => throw const TimeoutFailure('receive', mayHaveArrived: true);
       await pump(tester, emailCodeView());
       await emailCodeSent(tester);
       expect(
@@ -450,8 +457,8 @@ void main() {
     ('e-mail', emailView),
     ('e-mailed code', emailCodeView),
   ]) {
-    testWidgets('the $name step fits a 320×568 phone at the 1.6 text cap without overflow', (tester) async {
-      await pump(tester, view(), size: const Size(320, 568), text: 1.6);
+    testWidgets('the $name step fits a 320×568 phone at the 2.0 text cap without overflow', (tester) async {
+      await pump(tester, view(), size: const Size(320, 568), text: 2);
       if (name == 'code') await codeSent(tester);
       if (name == 'e-mailed code') {
         await emailCodeSent(tester, email: 'gulnoraxon.abdurahmonova1990@example-company.uz');
@@ -461,10 +468,38 @@ void main() {
     });
   }
 
-  testWidgets('on a 320×568 phone at the 1.6 text cap the whole number shows in the field, and the hint', (
+  for (final language in AppLocalizations.supportedLocales) {
+    for (final width in [320.0, 360.0]) {
+      for (final (name, view, field, typed) in [
+        ('phone', phoneView, 'phone.number', ['', '90 1']),
+        ('e-mail', emailView, 'email.address', ['', 'ali@test']),
+      ]) {
+        testWidgets('${language.languageCode}, $width wide, text 2.0: what is wrong with the $name is said whole', (
+          tester,
+        ) async {
+          AppStrings.use(language);
+          addTearDown(() => AppStrings.use(testLocale));
+          await pump(tester, view(), size: Size(width, 800), text: 2, locale: language);
+          final key = field.split('.').first;
+          for (final value in typed) {
+            await tester.enterText(find.byKey(Key(field)), value);
+            await tester.ensureVisible(find.byKey(Key('$key.submit')));
+            await tester.tap(find.byKey(Key('$key.submit')));
+            await tester.pump(const Duration(seconds: 1));
+            final channel = key == 'phone' ? ContactChannel.phone : ContactChannel.email;
+            final error = tester.renderObject<RenderParagraph>(find.text(channel.problemWith(value)!));
+            expect(error.didExceedMaxLines, isFalse, reason: channel.problemWith(value));
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  testWidgets('on a 320×568 phone at the 2.0 text cap the whole number shows in the field, and the hint', (
     tester,
   ) async {
-    await pump(tester, phoneView(), size: const Size(320, 568), text: 1.6);
+    await pump(tester, phoneView(), size: const Size(320, 568), text: 2);
     // The hint (one line, cut with an ellipsis when it does not fit).
     final hint = tester.renderObject<RenderParagraph>(find.text('90 123 45 67'));
     expect(hint.size.width, greaterThanOrEqualTo(hint.getMaxIntrinsicWidth(double.infinity) - 0.5));

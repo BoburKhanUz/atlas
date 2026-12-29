@@ -34,9 +34,10 @@ class ProfileData {
   /// AU, which does not say.
   final bool? emailVerified;
 
-  /// An address nobody ever confirmed. Its first confirmation, of the same
-  /// address or of another, secures the account: the server then takes the
-  /// phone number off it and asks for the consent step again.
+  /// An address nobody ever confirmed. The account's first confirmed address
+  /// secures it: the server asks for the consent step again, and takes the
+  /// phone number off when that address is this one. Another in its place
+  /// leaves the number.
   bool get emailUnconfirmed => email != null && emailVerified == false;
 
   /// The linked number (`+998` and 9 digits), null when none.

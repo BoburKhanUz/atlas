@@ -19,7 +19,7 @@ final _sections = {
 };
 
 /// Onboarding (the owner's mockup `design/m5-onboarding.png`) with the app's
-/// real font, on a common phone and a small one, at text 1.0 and the cap of
+/// real font, on a common phone and a small one, at text 1.0 and
 /// 1.6: every step's header, title, cards and choices whole, each choice a
 /// 48 pt target inside the screen, the main button always on screen above
 /// the home indicator.

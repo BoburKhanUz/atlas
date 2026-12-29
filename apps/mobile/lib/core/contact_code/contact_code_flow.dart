@@ -241,11 +241,11 @@ abstract class ContactCodeFlow extends Notifier<ContactCodeState> {
   }
 
   /// What to tell the user when [f] leaves it unknown whether a code is on
-  /// its way: the SMS provider did not say, or the request went out and no
-  /// answer came in time. Null when no code was sent.
+  /// its way: the SMS provider did not say, or the request may have gone out
+  /// and its answer was lost. Null when no code was sent.
   static String? _mayHaveLeft(ApiFailure f) => switch (f) {
     ApiHttpFailure(code: ApiErrorCode.smsUnavailable) => AppStrings.current.smsMayArrive,
-    TimeoutFailure(phase: 'receive') => AppStrings.current.codeMayArrive,
+    ApiFailure(mayHaveArrived: true) => AppStrings.current.codeMayArrive,
     _ => null,
   };
 

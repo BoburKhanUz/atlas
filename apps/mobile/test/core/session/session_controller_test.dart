@@ -313,6 +313,19 @@ void main() {
       expect(h.kv.stored?.refreshToken, refresh(1), reason: 'tokens kept');
     }, timeout: const Timeout(Duration(seconds: 90)));
 
+    for (final expired in [true, false]) {
+      test('the refresh\'s lost answer is not the request\'s own: nothing of it can have arrived '
+          '(${expired ? 'refreshed before it was sent' : 'refused with 401 first'})', () async {
+        final h = SessionHarness(stored: pair(1));
+        await h.session.restore();
+        if (expired) h.advance(const Duration(minutes: 16));
+        h.backend.script(P.refresh, [TransportFailure(DioExceptionType.receiveTimeout)]);
+        h.backend.script(P.me, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
+        expect(await h.tryMe(), isA<TimeoutFailure>().having((f) => f.mayHaveArrived, 'mayHaveArrived', isFalse));
+        expect(h.backend.calls(P.me), expired ? 0 : 1);
+      });
+    }
+
     test('storage failure while saving the new pair: old pair kept, request fails, not signed out', () async {
       final h = SessionHarness(stored: pair(1));
       await h.session.restore();

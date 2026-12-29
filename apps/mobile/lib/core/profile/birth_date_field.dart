@@ -152,7 +152,7 @@ class BirthDateField extends ConsumerWidget {
 }
 
 /// Asks whether [date] is right before it is held against the user (a slip
-/// of a wheel would close registration for a day). It does not say why it
+/// of a wheel would close the sign-up for a day). It does not say why it
 /// asks. True: the date is theirs.
 Future<bool> confirmBirthDate(BuildContext context, DateTime date) async =>
     await showDialog<bool>(

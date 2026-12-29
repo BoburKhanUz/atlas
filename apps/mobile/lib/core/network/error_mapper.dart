@@ -15,9 +15,9 @@ abstract final class ApiErrorMapper {
     if (e.error is ApiFailure) return e.error! as ApiFailure;
     return switch (e.type) {
       DioExceptionType.connectionTimeout => const TimeoutFailure('connect'),
-      DioExceptionType.sendTimeout => const TimeoutFailure('send'),
-      DioExceptionType.receiveTimeout => const TimeoutFailure('receive'),
-      DioExceptionType.transformTimeout => const TimeoutFailure('transform'),
+      DioExceptionType.sendTimeout => const TimeoutFailure('send', mayHaveArrived: true),
+      DioExceptionType.receiveTimeout => const TimeoutFailure('receive', mayHaveArrived: true),
+      DioExceptionType.transformTimeout => const TimeoutFailure('transform', mayHaveArrived: true),
       DioExceptionType.badCertificate => const InsecureConnectionFailure(),
       DioExceptionType.cancel => const CancelledFailure(),
       DioExceptionType.badResponse => fromResponse(e.response),
@@ -36,10 +36,30 @@ abstract final class ApiErrorMapper {
       final status = response.statusCode ?? 0;
       return status >= 400
           ? fromResponse(response)
-          : UnexpectedResponseFailure(statusCode: status, reason: 'response does not match the contract');
+          : UnexpectedResponseFailure(
+              statusCode: status,
+              reason: 'response does not match the contract',
+              mayHaveArrived: carriedOutOrPassedOn(status),
+            );
     }
-    return deviceHasNetwork ? const ApiUnreachableFailure() : const NoNetworkFailure();
+    // Dio's adapter: a connection that never opened is a `connectionError`
+    // with a SocketException. One that broke afterwards is an HttpException
+    // (closed before the answer's header), or comes as `unknown` (reset or
+    // broken while sending or waiting).
+    final arrived = cause is HttpException || (e.type == DioExceptionType.unknown && cause is SocketException);
+    return deviceHasNetwork
+        ? ApiUnreachableFailure(mayHaveArrived: arrived)
+        : NoNetworkFailure(mayHaveArrived: arrived);
   }
+
+  /// Whether a request may have been carried out though its answer, with
+  /// [status], is not the API's own: a success nobody can read was, and a
+  /// gateway that got no answer (502, 504) may have passed the request on.
+  static bool carriedOutOrPassedOn(int? status) => switch (status) {
+    502 || 504 => true,
+    final s? => s >= 200 && s < 300,
+    null => false,
+  };
 
   /// Maps an error response (status ≥ 400) using the documented
   /// `ErrorResponse` body `{ error, code, requestId?, details? }`.
@@ -49,7 +69,11 @@ abstract final class ApiErrorMapper {
     final body = _decodeBody(response.data);
     final retryAfter = parseRetryAfter(response.headers.value('retry-after'));
     if (body == null || body['code'] is! String || body['error'] is! String) {
-      return UnexpectedResponseFailure(statusCode: status, reason: 'body is not an ErrorResponse');
+      return UnexpectedResponseFailure(
+        statusCode: status,
+        reason: 'body is not an ErrorResponse',
+        mayHaveArrived: carriedOutOrPassedOn(status),
+      );
     }
     final rawCode = body['code']! as String;
     final details = body['details'];

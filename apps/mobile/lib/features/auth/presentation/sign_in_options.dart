@@ -41,7 +41,9 @@ class SignInOrDivider extends StatelessWidget {
 class SignInLegalLine extends StatefulWidget {
   const SignInLegalLine({super.key, required this.onOpen});
 
-  final ValueChanged<LegalDocumentKind> onOpen;
+  /// Null while the links do nothing: a code is being asked for, and its
+  /// answer would close the document under the reader.
+  final ValueChanged<LegalDocumentKind>? onOpen;
 
   @override
   State<SignInLegalLine> createState() => _SignInLegalLineState();
@@ -49,7 +51,7 @@ class SignInLegalLine extends StatefulWidget {
 
 class _SignInLegalLineState extends State<SignInLegalLine> {
   late final _taps = {
-    for (final kind in LegalDocumentKind.values) kind: TapGestureRecognizer()..onTap = () => widget.onOpen(kind),
+    for (final kind in LegalDocumentKind.values) kind: TapGestureRecognizer()..onTap = () => widget.onOpen?.call(kind),
   };
 
   @override
@@ -65,7 +67,7 @@ class _SignInLegalLineState extends State<SignInLegalLine> {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.signInQuiet, fontSize: 12.75);
     TextSpan link(LegalDocumentKind kind) => TextSpan(
       text: kind.link,
-      recognizer: _taps[kind],
+      recognizer: widget.onOpen == null ? null : _taps[kind],
       style: style?.copyWith(
         color: context.palette.accent,
         fontWeight: FontWeight.w600,

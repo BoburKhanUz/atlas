@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/contact_code/contact_code_flow.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
@@ -79,6 +80,7 @@ class SignInApp {
       overrides: [
         ...appOverrides(h, realUpdateCheck: true, consentRequired: consentRequired),
         contactCodeClockProvider.overrideWithValue(() => clock),
+        featureSwitchesClockProvider.overrideWithValue(() => clock),
         linkLauncherProvider.overrideWithValue((link) async {
           opened.add(link);
           return true;

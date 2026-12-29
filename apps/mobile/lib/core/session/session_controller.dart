@@ -529,7 +529,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   ApiFailure? failureFor(EpisodeResult result) => switch (result) {
     EpisodeRecovered() => null,
     EpisodeLoginRequired(:final reason) => SessionEndedFailure(reason),
-    EpisodeBusy(:final failure) || EpisodeOffline(:final failure) => failure,
+    // The refresh failed, not the request itself.
+    EpisodeBusy(:final failure) || EpisodeOffline(:final failure) => failure.unsent,
     EpisodeStorageFailure() => const SecureStorageFailure('write'),
   };
 

@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
+import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +90,9 @@ const _methods = <_Method>[
   ),
 ];
 
+final _failed = JsonReply(500, errorBody('INTERNAL'));
+FakeReply _known() => JsonReply(200, versionJson());
+
 class _App {
   _App(this.tester) : app = ProfileApp(tester);
   final WidgetTester tester;
@@ -98,16 +103,30 @@ class _App {
   String? email;
   bool? verified;
 
+  /// The clock of the version check's throttle.
+  DateTime now = DateTime.utc(2026, 12, 29, 10);
+
   /// The server asks for the consent step (the birth date and the texts):
   /// everything of the account's is refused until it is passed.
   bool consentDue = false;
 
-  Future<void> start({bool sms = true, bool? mail = true, String? phone, String? email, bool? verified}) async {
+  Future<void> start({
+    bool sms = true,
+    bool? mail = true,
+    String? phone,
+    String? email,
+    bool? verified,
+    List<FakeReply>? versionAnswers,
+  }) async {
     this.phone = phone;
     this.email = email;
     this.verified = verified;
     final b = app.h.backend;
-    b.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: sms, emailOn: mail));
+    if (versionAnswers != null) {
+      b.script(versionPath, versionAnswers);
+    } else {
+      b.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: sms, emailOn: mail));
+    }
     b.handlers[P.profile] = (_) => consentDue
         ? JsonReply(403, errorBody('CONSENT_REQUIRED'))
         : JsonReply(200, profileJson(email: this.email, emailVerified: this.verified, phone: this.phone));
@@ -153,8 +172,22 @@ class _App {
     await app.start(
       realUpdateCheck: true,
       consentRequired: null,
-      overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))],
+      overrides: [
+        birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4)),
+        featureSwitchesClockProvider.overrideWithValue(() => now),
+      ],
     );
+  }
+
+  /// The server has carried out the linking of [m]'s contact.
+  void linked(_Method m) {
+    switch (m.channel) {
+      case _phone:
+        phone = m.sent;
+      case _email:
+        email = m.sent;
+        verified = true;
+    }
   }
 
   /// Starts with [m]'s contact [value] (none by default) and the other one
@@ -172,6 +205,21 @@ class _App {
     await tester.pump();
     await app.open(_key('profile.signInMethods'));
     expect(path, AtlasRoutes.profileSignInMethods);
+  }
+
+  /// The app goes to the background and comes back to the front.
+  Future<void> comeBack() async {
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await app.settle();
   }
 
   /// Where the user is: the top page (a pushed page does not change the URI).
@@ -276,6 +324,110 @@ void main() {
     });
   });
 
+  group('which codes can be sent is asked again', () {
+    testWidgets('the start check failed: asked when the page opens, and the actions are there', (tester) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local', versionAnswers: [_failed, _known()]);
+      final before = t.app.h.backend.calls(versionPath);
+      await t.openFromProfile();
+      expect(t.app.h.backend.calls(versionPath), before + 1);
+      expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+      expect(t.inCard(_email, 'O‘zgartirish'), findsOneWidget);
+    });
+
+    testWidgets('still no answer: said so with a retry, not cards without actions; the retry brings them', (
+      tester,
+    ) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local', versionAnswers: [_failed, _failed, _known()]);
+      await t.openFromProfile();
+      expect(_key('signInMethods.error'), findsOneWidget);
+      expect(_key('signInMethods.phone'), findsNothing);
+      expect(_key('signInMethods.email'), findsNothing);
+      final before = t.app.h.backend.calls(versionPath);
+      await t.app.open(find.text('Qayta urinish'));
+      expect(t.app.h.backend.calls(versionPath), before + 1, reason: 'the user asked: not held back');
+      expect(_key('signInMethods.error'), findsNothing);
+      expect(t.value(_email), 'a@test.local');
+      expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+    });
+
+    testWidgets('while it is being asked: loading, not cards without actions', (tester) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local', versionAnswers: [_failed, _known()]);
+      final gate = t.app.h.backend.gates[versionPath] = Gate();
+      await t.openFromProfile();
+      expect(_key('signInMethods.loading'), findsOneWidget);
+      expect(_key('signInMethods.phone'), findsNothing);
+      gate.open();
+      await t.app.settle();
+      expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+    });
+
+    testWidgets('switched off for a while (one FEATURE_DISABLED): asked again when the app comes back and when the '
+        'page is opened again, at most every 30 s', (tester) async {
+      final t = _App(tester);
+      final b = t.app.h.backend;
+      await t.start(email: 'a@test.local');
+      b.handlers[P.phoneLinkCode] = (_) => JsonReply(503, errorBody('FEATURE_DISABLED'));
+      await t.openFromProfile();
+      await t.openStep(_phone);
+      final before = b.calls(versionPath);
+      await t.askCode(_methods.first);
+      expect(t.path, AtlasRoutes.profileSignInMethods);
+      expect(_key('signInMethods.phone.change'), findsNothing);
+      await t.comeBack();
+      expect(b.calls(versionPath), before, reason: 'it was refused a moment ago');
+
+      // The server says it is still off; coming back again and again asks once.
+      b.handlers[versionPath] = (_) => JsonReply(200, versionJson(smsOn: false));
+      t.now = t.now.add(const Duration(seconds: 31));
+      await t.comeBack();
+      await t.comeBack();
+      await t.comeBack();
+      expect(b.calls(versionPath), before + 1);
+      expect(_key('signInMethods.phone.change'), findsNothing);
+      await tester.pump(const Duration(minutes: 5));
+      expect(b.calls(versionPath), before + 1, reason: 'no polling');
+
+      b.handlers[versionPath] = (_) => JsonReply(200, versionJson());
+      t.now = t.now.add(const Duration(seconds: 31));
+      await t.app.open(_key('signInMethods.back'));
+      await t.openFromProfile();
+      expect(b.calls(versionPath), before + 2);
+      expect(_key('signInMethods.phone.change'), findsOneWidget);
+      // Both are on: nothing more to ask.
+      t.now = t.now.add(const Duration(minutes: 1));
+      await t.comeBack();
+      expect(b.calls(versionPath), before + 2);
+    });
+
+    testWidgets('both are on: a failed check of something else is not told here', (tester) async {
+      final t = _App(tester);
+      await t.start(email: 'a@test.local');
+      await t.openFromProfile();
+      t.app.container.read(featureCheckProvider.notifier).failed(const NoNetworkFailure());
+      await t.app.settle();
+      expect(_key('refreshFailed'), findsNothing);
+      expect(_key('signInMethods.phone.change'), findsOneWidget);
+    });
+
+    testWidgets('known, one way off, and the new ask fails: the cards stay, with a retry above them', (tester) async {
+      final t = _App(tester);
+      await t.start(sms: false, email: 'a@test.local');
+      t.now = t.now.add(const Duration(minutes: 1));
+      t.app.h.backend.handlers[versionPath] = (_) => _failed;
+      await t.openFromProfile();
+      expect(t.value(_email), 'a@test.local');
+      expect(_key('signInMethods.email.change'), findsOneWidget);
+      expect(_key('refreshFailed'), findsOneWidget);
+      t.app.h.backend.handlers[versionPath] = (_) => _known();
+      await t.app.open(_key('refreshFailed.retry'));
+      expect(_key('refreshFailed'), findsNothing);
+      expect(_key('signInMethods.phone.change'), findsOneWidget);
+    });
+  });
+
   for (final m in _methods) {
     group('the ${m.channel.name}', () {
       for (final (old, what, title) in [(null, 'linked', m.linkTitle), (m.oldOne, 'changed', m.changeTitle)]) {
@@ -333,7 +485,7 @@ void main() {
         tester,
       ) async {
         final t = _App(tester);
-        const own = 'Bu hisobingizga allaqachon bog‘langan.';
+        const own = 'Bu hisobingizga allaqachon ulangan.';
         t.app.h.backend.handlers[m.askPath] = (_) => JsonReply(
           400,
           errorBody(
@@ -396,12 +548,12 @@ void main() {
           expect(_key('signInMethods.${m.channel.name}.change'), findsNothing);
         });
 
-        testWidgets('the $step step fits a 320×568 phone at the 1.6 text cap; targets ≥ 48', (tester) async {
+        testWidgets('the $step step fits a 320×568 phone at the 2.0 text cap; targets ≥ 48', (tester) async {
           tester.view.physicalSize = const Size(320 * 3, 568 * 3);
           tester.view.devicePixelRatio = 3;
           tester.view.padding = const FakeViewPadding(top: 20 * 3);
           tester.view.viewPadding = const FakeViewPadding(top: 20 * 3);
-          tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final t = _App(tester);
@@ -486,6 +638,71 @@ void main() {
         expect(find.text(m.done), findsOneWidget);
       });
 
+      for (final (what, kept) in [('kept', true), ('not kept', false)]) {
+        testWidgets('the answer to the right code is lost and the server has $what it: the page shows what it has', (
+          tester,
+        ) async {
+          final t = _App(tester);
+          await t.openMethods(m, value: m.oldOne);
+          await t.openStep(m.channel);
+          await t.askCode(m);
+          t.app.h.backend.handlers[m.verifyPath] = (_) {
+            if (kept) t.linked(m);
+            return TransportFailure(DioExceptionType.receiveTimeout);
+          };
+          final reads = t.app.h.backend.calls(P.profile);
+          await t.sendCode('275093');
+          expect(t.app.h.backend.calls(P.profile), reads + 1);
+          expect(t.app.h.backend.calls(m.verifyPath), 1);
+          if (kept) {
+            expect(t.path, AtlasRoutes.profileSignInMethods);
+            expect(find.text(m.done), findsOneWidget);
+            expect(t.value(m.channel), m.shown);
+          } else {
+            expect(t.path, m.codeRoute);
+            expect(find.text('Server javobi kechikdi. Qayta urinib ko‘ring.'), findsOneWidget);
+            expect(find.text(m.done), findsNothing);
+          }
+        });
+      }
+
+      testWidgets('the answer is lost and the profile cannot be read either: said so; the page reads it again', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        await t.openMethods(m, value: m.oldOne);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        final reads = t.app.h.backend.handlers[P.profile]!;
+        t.app.h.backend.handlers[m.verifyPath] = (_) {
+          t.linked(m);
+          return JsonReply(500, errorBody('INTERNAL'));
+        };
+        t.app.h.backend.handlers[P.profile] = (_) => JsonReply(500, errorBody('INTERNAL'));
+        await t.sendCode('275093');
+        expect(t.path, m.codeRoute);
+        expect(_key('code.error'), findsOneWidget);
+        expect(find.text(m.done), findsNothing);
+        t.app.h.backend.handlers[P.profile] = reads;
+        t.app.router.go(AtlasRoutes.profile);
+        await t.app.settle();
+        await tester.pump(const Duration(seconds: 1));
+        await t.openFromProfile();
+        if (_key('signInMethods.error').evaluate().isNotEmpty) await t.app.open(find.text('Qayta urinish'));
+        expect(t.value(m.channel), m.shown);
+      });
+
+      testWidgets('a refusal says what happened: the profile is not read for it', (tester) async {
+        final t = _App(tester);
+        await t.openMethods(m);
+        await t.openStep(m.channel);
+        await t.askCode(m);
+        t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(400, errorBody(m.wrong, error: 'Kod noto‘g‘ri.'));
+        final reads = t.app.h.backend.calls(P.profile);
+        await t.sendCode('000000');
+        expect(t.app.h.backend.calls(P.profile), reads);
+      });
+
       testWidgets('its steps share the sign-in\'s look: the logo and the chevron on one row, its picture, a 40 pt '
           'title, the 56 pt pill', (tester) async {
         useRoomyPhone(tester);
@@ -565,7 +782,7 @@ void main() {
     await t.sendCode('275093');
     expect(t.path, m.codeRoute);
     expect(
-      find.descendant(of: _key('code.error'), matching: find.text('Bu telefon raqami boshqa hisobga bog‘langan.')),
+      find.descendant(of: _key('code.error'), matching: find.text('Bu telefon raqami boshqa hisobga ulangan.')),
       findsOneWidget,
     );
     expect(find.text(m.done), findsNothing);
@@ -577,7 +794,7 @@ void main() {
       'changed', (tester) async {
     final m = _methods.last;
     final t = _App(tester);
-    const message = 'Bu email boshqa hisobga bog‘langan.';
+    const message = 'Bu email boshqa hisobga ulangan.';
     t.app.h.backend.handlers[m.verifyPath] = (_) => JsonReply(409, errorBody('CONFLICT', error: message));
     await t.openMethods(m);
     await t.openStep(m.channel);
@@ -690,10 +907,10 @@ void main() {
 
     /// After the right code: "Yana bir qadam" passed, Home, and from there
     /// "Kirish usullari" again, all in the same session.
-    Future<void> passConsentStep(_App t) async {
+    Future<void> passConsentStep(_App t, {bool told = true}) async {
       expect(t.path, AtlasRoutes.consent);
       expect(find.text('Yana bir qadam'), findsOneWidget);
-      expect(find.text(email.done), findsOneWidget, reason: 'the confirmation itself is told');
+      if (told) expect(find.text(email.done), findsOneWidget, reason: 'the confirmation itself is told');
       await t.app.tap(find.descendant(of: _key('consent.accepted'), matching: find.byType(Checkbox)));
       await t.app.tap(_key('consent.birthDate'));
       await turnTo15March1998(t.tester);
@@ -724,6 +941,25 @@ void main() {
       expect(t.value(_email), own);
       expect(t.value(_phone), 'Ulanmagan');
       expect(t.inCard(_phone, 'Ulash'), findsOneWidget);
+    });
+
+    testWidgets('its own address confirmed but the answer lost: "Yana bir qadam" asks again all the same', (
+      tester,
+    ) async {
+      final t = _App(tester);
+      await t.start(phone: '+998935550011', email: own, verified: false);
+      await t.openFromProfile();
+      await t.app.open(_key('signInMethods.email.confirm'));
+      await t.app.open(_key('email.submit'));
+      final confirm = t.app.h.backend.handlers[email.verifyPath]!;
+      t.app.h.backend.handlers[email.verifyPath] = (r) {
+        confirm(r);
+        return TransportFailure(DioExceptionType.receiveTimeout);
+      };
+      await t.sendCode('275093');
+      await passConsentStep(t, told: false);
+      expect(t.value(_email), own);
+      expect(t.value(_phone), 'Ulanmagan');
     });
 
     testWidgets('another address in its place: "Yana bir qadam" too, and the number stays', (tester) async {

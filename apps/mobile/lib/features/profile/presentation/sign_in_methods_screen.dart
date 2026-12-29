@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +23,8 @@ import '../providers.dart';
 /// "Kirish usullari" in the profile (docs/plan/AU-one-sign-in.md): the phone
 /// number and the e-mail address the account signs in with, each with what
 /// can be done about it: link one, change it, or confirm an address never
-/// confirmed. An action shows only while the server can send that code. A
+/// confirmed. An action shows only while the server can send that code; until
+/// it has said so, the page says that instead of showing the cards. A
 /// method cannot be taken away, so an account never loses its way in.
 class SignInMethodsScreen extends ConsumerWidget {
   const SignInMethodsScreen({super.key});
@@ -29,8 +32,17 @@ class SignInMethodsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(profileProvider);
-    final retry = ref.read(profileProvider.notifier).refresh;
     final features = ref.watch(featureSwitchesProvider);
+    final check = ref.watch(featureCheckProvider);
+    void askAgain() => unawaited(ref.read(featureSwitchesProvider.notifier).recheck(signIn: true, now: true));
+    // Until the server has said which codes it can send, the cards would
+    // have no actions and no reason why.
+    final failure = s.profile == null ? s.failure : check.failure;
+    void retry() {
+      if (s.profile == null) unawaited(ref.read(profileProvider.notifier).refresh());
+      if (!check.known) askAgain();
+    }
+
     final l = context.l10n;
     return Scaffold(
       backgroundColor: context.palette.background,
@@ -47,7 +59,7 @@ class SignInMethodsScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: switch (s.profile) {
-                  final p? => FadedEdges(
+                  final p? when check.known => FadedEdges(
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(
                         AtlasSpacing.screen,
@@ -56,6 +68,8 @@ class SignInMethodsScreen extends ConsumerWidget {
                         AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
                       ),
                       children: [
+                        if (check.failure case final f? when !(features.smsSignIn && features.emailSignIn))
+                          RefreshFailedBanner(message: f.userMessage, onRetry: askAgain),
                         Text(
                           l.signInMethodsIntro,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
@@ -82,13 +96,13 @@ class SignInMethodsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  null when s.failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
-                  null when s.failure != null => ErrorStateView(
+                  _ when failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
+                  _ when failure != null => ErrorStateView(
                     key: const Key('signInMethods.error'),
-                    message: s.failure!.userMessage,
+                    message: failure.userMessage,
                     onRetry: retry,
                   ),
-                  null => const LoadingView(key: Key('signInMethods.loading')),
+                  _ => const LoadingView(key: Key('signInMethods.loading')),
                 },
               ),
             ],

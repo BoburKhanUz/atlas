@@ -206,7 +206,7 @@ void main() {
         test(
           'no answer in time: a code may have left, so the code step opens with a note; a new one in 60 s',
           () async {
-            _ScriptedFlow.send = (_) async => throw const TimeoutFailure('receive');
+            _ScriptedFlow.send = (_) async => throw const TimeoutFailure('receive', mayHaveArrived: true);
             expect(await flow().request(x.typed), CodeRequestOutcome.mayArrive);
             expect(state().step, ContactCodeStep.enterCode);
             expect(state().contact, x.sent);
@@ -220,6 +220,20 @@ void main() {
             expect(state().note, isNull);
           },
         );
+
+        for (final f in const [
+          NoNetworkFailure(mayHaveArrived: true),
+          ApiUnreachableFailure(mayHaveArrived: true),
+          TimeoutFailure('send', mayHaveArrived: true),
+          UnexpectedResponseFailure(statusCode: 502, reason: 'html', mayHaveArrived: true),
+        ]) {
+          test('lost after it went out (${f.describe()}): the code step opens, a code may still arrive', () async {
+            _ScriptedFlow.send = (_) async => throw f;
+            expect(await flow().request(x.typed), CodeRequestOutcome.mayArrive);
+            expect(state().step, ContactCodeStep.enterCode);
+            expect(state().note, _late);
+          });
+        }
 
         test('no connection in time: nothing was sent, and the first step says so', () async {
           _ScriptedFlow.send = (_) async => throw const TimeoutFailure('connect');

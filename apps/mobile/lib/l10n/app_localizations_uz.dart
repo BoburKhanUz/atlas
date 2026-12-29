@@ -664,7 +664,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get errorPhoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.';
 
   @override
-  String get errorPhoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.';
+  String get errorPhoneInUse => 'Bu telefon raqami boshqa hisobga ulangan.';
 
   @override
   String get errorSmsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';

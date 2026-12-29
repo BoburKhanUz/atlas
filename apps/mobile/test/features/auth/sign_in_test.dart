@@ -36,6 +36,21 @@ const _email = ContactChannel.email;
 
 Finder _key(String k) => find.byKey(Key(k));
 
+/// The app goes to the background and comes back to the front.
+Future<void> _comeBack(SignInApp app) async {
+  for (final s in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    app.tester.binding.handleAppLifecycleStateChanged(s);
+  }
+  await app.transition();
+}
+
 /// What differs between the two ways to sign in; the tests of the shared
 /// behaviour run for both.
 typedef _Way = ({
@@ -302,8 +317,59 @@ void main() {
     });
   });
 
+  testWidgets(
+    'a way switched off for a while: the other one\'s screen asks again when the app comes back, at most every '
+    '30 s, and offers it once it is on',
+    (tester) async {
+      final app = SignInApp(tester);
+      await app.start();
+      await app.askCode(_phone, reply: JsonReply(503, errorBody('FEATURE_DISABLED')));
+      await app.transition();
+      expect(app.path, AtlasRoutes.emailSignIn);
+      expect(_key('email.toPhone'), findsNothing);
+      final before = app.h.backend.calls(versionPath);
+      await _comeBack(app);
+      expect(app.h.backend.calls(versionPath), before);
+      app.clock = app.clock.add(const Duration(seconds: 31));
+      await _comeBack(app);
+      await _comeBack(app);
+      expect(app.h.backend.calls(versionPath), before + 1);
+      expect(app.path, AtlasRoutes.emailSignIn, reason: 'the user is not moved');
+      await app.tapAndGo(_key('email.toPhone'));
+      expect(app.path, AtlasRoutes.phoneSignIn);
+      app.clock = app.clock.add(const Duration(minutes: 1));
+      await _comeBack(app);
+      expect(app.h.backend.calls(versionPath), before + 1, reason: 'both are on');
+    },
+  );
+
   for (final w in _ways) {
     group('by ${w.channel.name}: asking for a code', () {
+      testWidgets('while it is asked for the legal links do nothing, so the answer cannot close what is being read; '
+          'they work again after a refusal', (tester) async {
+        final app = SignInApp(tester);
+        await app.start();
+        await app.open(w.channel);
+        final gate = app.h.backend.gates[w.ask] = Gate();
+        app.h.backend.script(w.ask, [JsonReply(500, errorBody('INTERNAL'))]);
+        await tester.enterText(
+          _key(w.channel == _phone ? 'phone.number' : 'email.address'),
+          w.channel == _phone ? '901234567' : 'ali@test.local',
+        );
+        await tester.tap(_key('${w.channel.name}.submit'));
+        await tester.pump();
+        await tester.ensureVisible(_key('${w.channel.name}.legal'));
+        await tester.tapOnText(find.textRange.ofSubstring('Foydalanish shartlari'));
+        await app.transition();
+        expect(find.byType(LegalDocumentScreen), findsNothing);
+        gate.open();
+        await app.transition();
+        await tester.ensureVisible(_key('${w.channel.name}.legal'));
+        await tester.tapOnText(find.textRange.ofSubstring('Foydalanish shartlari'));
+        await app.transition();
+        expect(find.byType(LegalDocumentScreen), findsOneWidget);
+      });
+
       testWidgets('it is asked for in its one form, unsigned; the code screen opens', (tester) async {
         final app = SignInApp(tester);
         await app.start();
@@ -794,17 +860,7 @@ void main() {
       final app = closedApp(tester);
       await app.start(smsOn: false, emailOn: false, expectAt: AtlasRoutes.signInClosed);
       app.h.backend.script(versionPath, [JsonReply(200, versionJson())]);
-      for (final s in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(s);
-      }
-      await app.transition();
+      await _comeBack(app);
       expect(app.path, AtlasRoutes.phoneSignIn);
     });
 

@@ -4,9 +4,9 @@ import '../network/api_failure.dart';
 import 'providers.dart';
 
 /// The version of the current privacy policy and terms of use: the one a
-/// user accepts (at registration or on the consent screen). It is the
-/// version of the texts behind the screen's links; texts that failed to load
-/// are loaded again first. Throws what the load threw.
+/// user accepts on the consent screen. It is the version of the texts behind
+/// the screen's links; texts that failed to load are loaded again first.
+/// Throws what the load threw.
 Future<String> currentLegalVersion(Ref ref) async {
   if (ref.read(legalDocumentsProvider).hasError) ref.invalidate(legalDocumentsProvider);
   return (await ref.read(legalDocumentsProvider.future)).version;

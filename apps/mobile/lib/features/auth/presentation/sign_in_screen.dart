@@ -190,7 +190,7 @@ class _Page extends StatelessWidget {
                             constraints: const BoxConstraints(maxWidth: 250),
                             child: SignInLegalLine(
                               key: Key('$keys.legal'),
-                              onOpen: (kind) => context.push(AtlasRoutes.legal(kind)),
+                              onOpen: parts.busy ? null : (kind) => context.push(AtlasRoutes.legal(kind)),
                             ),
                           ),
                         ),

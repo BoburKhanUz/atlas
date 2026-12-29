@@ -133,6 +133,8 @@ void main() {
     (390.0, 844.0, 47.0, 34.0, 1.6),
     (320.0, 568.0, 20.0, 0.0, 1.0),
     (320.0, 568.0, 20.0, 0.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 2.0),
+    (360.0, 740.0, 24.0, 16.0, 2.0),
   ]) {
     testWidgets('$w×$h at text $scale: nothing cut, targets ≥ 48 pt, the end reachable', (tester) async {
       tester.view.physicalSize = Size(w * 3, h * 3);
@@ -181,7 +183,7 @@ void main() {
       if (w == 390 && scale == 1.0) {
         expect(numberSize, 20, reason: 'room enough: the mockup\'s size, not shrunk');
       }
-      if (w == 320 && scale == 1.6) expect(numberSize, lessThan(20), reason: 'shrunk to stay whole');
+      if (w == 320 && scale > 1) expect(numberSize, lessThan(20), reason: 'shrunk to stay whole');
       // Only the number shrinks: an error under the field keeps the phone's text size.
       await tester.enterText(find.byKey(const Key('phone.number')), '90 12');
       await app.tapAndGo(find.byKey(const Key('phone.submit')));

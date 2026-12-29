@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
@@ -91,7 +92,7 @@ void main() {
     for (final (code, status, text) in [
       ('PHONE_CODE_INVALID', 400, 'Kod noto‘g‘ri. Qayta urinib ko‘ring.'),
       ('PHONE_CODE_EXPIRED', 400, 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.'),
-      ('PHONE_IN_USE', 409, 'Bu telefon raqami boshqa hisobga bog‘langan.'),
+      ('PHONE_IN_USE', 409, 'Bu telefon raqami boshqa hisobga ulangan.'),
       ('SMS_UNAVAILABLE', 503, 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.'),
     ]) {
       final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
@@ -345,6 +346,88 @@ void main() {
         expect(f, isA<TimeoutFailure>(), reason: '$t');
         expect(f.retryable, isTrue);
       }
+    });
+
+    test('whether the request may have arrived: only when it was lost after it went out', () {
+      const closed = HttpException('Connection closed before full header was received');
+      const reset = SocketException('Connection reset by peer');
+      const refused = SocketException('Connection refused');
+      for (final (type, cause, arrived) in [
+        (DioExceptionType.connectionTimeout, null, false),
+        (DioExceptionType.sendTimeout, null, true),
+        (DioExceptionType.receiveTimeout, null, true),
+        (DioExceptionType.connectionError, refused, false), // Dio: while connecting
+        (DioExceptionType.connectionError, closed, true),
+        (DioExceptionType.unknown, reset, true), // Dio: while sending or waiting for the answer
+        (DioExceptionType.unknown, closed, true),
+        (DioExceptionType.badCertificate, null, false),
+        (DioExceptionType.cancel, null, false),
+      ]) {
+        for (final online in [true, false]) {
+          final f = ApiErrorMapper.fromDio(ex(type, cause), deviceHasNetwork: online);
+          expect(f.mayHaveArrived, arrived, reason: '$type $cause online=$online');
+          expect(f.unsent.mayHaveArrived, isFalse);
+          expect(f.unsent.userMessage, f.userMessage);
+          expect(f.unsent.runtimeType, f.runtimeType);
+        }
+      }
+    });
+
+    // Real sockets: what Dio's own adapter throws, which the table above rests on.
+    for (final (what, answer, arrived) in [
+      ('closed without an answer', (Socket s) => s.destroy(), true),
+      (
+        'closed in the middle of the header',
+        (Socket s) => s
+          ..write('HTTP/1.1 20')
+          ..destroy(),
+        true,
+      ),
+      (
+        'reset',
+        (Socket s) {
+          // SO_LINGER 0: the close is sent as a reset.
+          s.setRawOption(RawSocketOption(RawSocketOption.levelSocket, 13, Uint8List(8)..[0] = 1));
+          s.destroy();
+        },
+        true,
+      ),
+      ('nobody listens', null, false),
+    ]) {
+      test('a real connection: $what', () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final port = server.port;
+        if (answer == null) {
+          await server.close();
+        } else {
+          addTearDown(server.close);
+          server.listen((s) => s.listen((_) => answer(s), onError: (_) {}));
+        }
+        final dio = Dio();
+        addTearDown(dio.close);
+        try {
+          await dio.post<Object?>('http://127.0.0.1:$port/', data: {'a': 1});
+          fail('answered');
+        } on DioException catch (e) {
+          final f = ApiErrorMapper.fromDio(e, deviceHasNetwork: true);
+          expect(f, isA<ApiUnreachableFailure>());
+          expect(f.mayHaveArrived, arrived, reason: '${e.type} ${e.error}');
+        }
+      }, testOn: 'linux');
+    }
+
+    test('an answer that is not the API\'s: a gateway that got none (502, 504) or a success nobody can read may have '
+        'passed the request on; a refusal did not', () {
+      for (final (status, arrived) in [(200, true), (502, true), (504, true), (503, false), (404, false)]) {
+        final f = ApiErrorMapper.fromResponse(_resp(status, '<html>Bad Gateway</html>'));
+        expect(f, isA<UnexpectedResponseFailure>());
+        expect(f.mayHaveArrived, arrived, reason: '$status');
+      }
+      expect(
+        ApiErrorMapper.fromResponse(_resp(502, '{"error":"x","code":"INTERNAL"}')).mayHaveArrived,
+        isFalse,
+        reason: 'the API\'s own answer says what happened',
+      );
     });
 
     test('connection error with the device offline → NoNetworkFailure', () {

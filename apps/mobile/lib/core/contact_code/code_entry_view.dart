@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -93,9 +95,11 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
     return PopScope(
       canPop: !busy,
       // A system back leaves the code step too: what was said about the code
-      // does not follow the user to the first step.
+      // does not follow the user to the first step. Not at once: a redirect
+      // (the session ended, a consent is due) takes the page away while the
+      // tree is being built, when a provider cannot change.
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) flow.changeContact();
+        if (didPop) scheduleMicrotask(flow.changeContact);
       },
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('code.logo'), onBack: busy ? null : _changeContact),

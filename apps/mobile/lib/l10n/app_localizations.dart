@@ -1392,7 +1392,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorPhoneInUse.
   ///
   /// In uz, this message translates to:
-  /// **'Bu telefon raqami boshqa hisobga bog‘langan.'**
+  /// **'Bu telefon raqami boshqa hisobga ulangan.'**
   String get errorPhoneInUse;
 
   /// No description provided for @errorSmsUnavailable.
