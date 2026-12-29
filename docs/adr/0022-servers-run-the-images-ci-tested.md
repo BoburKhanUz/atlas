@@ -187,6 +187,8 @@ wrong GitHub environment changes nothing on the other server.
   - The images carry no build attestation. Signed in CI and checked on the server, it would
     let the server refuse images CI did not build, and take most of a stolen key's worth.
 - Backups must work: a server whose `LOOKLY_BACKUP_*` settings are empty cannot deploy.
+  One exception since 2026-12-29 (owner decision): a staging server with
+  `LOOKLY_BACKUPS=off` deploys without a backup; production refuses the setting.
 - An artifact lives 30 days, and GitHub re-runs a CI run only in that time: later a commit
   needs a new push (a new commit) to be deployed.
 - A server set up before this decision has no recorded release, so its first deployment with

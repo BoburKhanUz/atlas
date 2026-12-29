@@ -201,6 +201,11 @@ check "... starts, stops and builds nothing" fails grep -E '^docker compose .*(u
 check "... says that the version from before still runs" says "The version from before still runs at https://lookly.example.com, unchanged"
 check "... that the first Deploy has no release to roll back to" says "it has no release to roll back to"
 check "... and speaks neither of a server without Lookly nor of a first admin" fails grep -E 'not deployed on it yet|first Super Admin|does not run' "$tmp/out"
+check "... and that it makes a backup first" says "That first Deploy makes a backup before it migrates, but it has no release"
+echo LOOKLY_BACKUPS=off >>"$s/opt/lookly/deploy/server.env"
+check "the same with LOOKLY_BACKUPS=off" setup /opt/lookly 'n\n'
+check "... promises no backup" says "That first Deploy makes NO backup before it migrates (LOOKLY_BACKUPS=off), and it has no release"
+check "... and speaks of no nightly one" fails grep -E 'nightly backup|Daily backup timer' "$tmp/out"
 server "$B"
 check "where nothing runs yet" setup /opt/lookly 'n\n'
 check "... it says how to start Lookly and make the first admin" says "creates the first Super Admin"

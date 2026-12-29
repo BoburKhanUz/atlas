@@ -269,7 +269,7 @@ At once, in this order, on the server (production: `--env production`, and [`pro
   3. `sudo git pull && sudo deploy/setup-server.sh <domain>` (answer `n` at the key question). The running version is left as it is, and the script says so;
   4. run Deploy **the same day**: from the `git pull` until that deployment, `deploy/compose.sh` and the nightly backup look for images that only the deployment brings.
 
-  This first deployment has no release to roll back to: the version from before was built on the server and is in no list. If it goes wrong, the way out is a fix in a new commit; the backup from before its migrations is there as well.
+  This first deployment has no release to roll back to: the version from before was built on the server and is in no list. If it goes wrong, the way out is a fix in a new commit; the backup from before its migrations is there as well (not with `LOOKLY_BACKUPS=off`: then nothing brings the old data back).
 - **A failed or interrupted deployment:** the run's log says what runs now and what to do (on the server: `sudo cat /var/lib/lookly/deploy.log`). Nothing is rolled back by itself. After a passing cause, run Deploy again.
 
 Tests: `deploy/remote-deploy-test.sh` (CI's ops job: requests, sudo's rule, hostile archives, the order of the steps, refusals, cleanup), `deploy/setup-server-test.sh` (the ops job: a new key alone, another branch, the setup after a rollback and over an older version, with fakes for Docker, SSH and the network), `deploy/github-deploy-test.sh` (the workflow's steps) and `deploy/rollback-test.sh` (CI's docker job: real images and a real database, a migration, a refused rollback, rollbacks, the restore). No server has run this version of the command yet.
