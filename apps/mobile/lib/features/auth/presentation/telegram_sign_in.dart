@@ -85,34 +85,50 @@ class TelegramSignIn extends Notifier<TelegramSignInState> {
   /// held then is no longer of interest.
   bool _touched = false;
 
+  /// Counts [discard]s: a [start] that finds another count when its answer
+  /// comes was given up meanwhile.
+  int _discards = 0;
+
   @override
   TelegramSignInState build() {
-    ref.listen(authStateProvider, (_, auth) {
-      if (auth.hasSession) discard();
+    ref.listen(authStateProvider.select((auth) => auth.hasSession), (_, hasSession) {
+      if (hasSession) discard();
     });
-    ref.listen(featureSwitchesProvider.select((f) => f.telegramSignIn), (was, on) {
-      if (was == true && !on) discard();
-    });
+    // Off until the first answer of the server says otherwise, so an attempt
+    // restored before that answer waits for it.
+    void switchesRead() {
+      if (_switchedOff) discard();
+    }
+
+    ref.listen(featureCheckProvider.select((check) => check.known), (_, _) => switchesRead());
+    ref.listen(featureSwitchesProvider.select((f) => f.telegramSignIn), (_, _) => switchesRead());
     _restored = Future.microtask(_restore);
     return const TelegramSignInState();
   }
 
   DateTime _now() => ref.read(contactCodeClockProvider)();
 
+  bool get _hasSession => ref.read(authStateProvider).hasSession;
+
+  /// The server said that Telegram sign-in is off.
+  bool get _switchedOff => ref.read(featureCheckProvider).known && !ref.read(featureSwitchesProvider).telegramSignIn;
+
   Future<void> _restore() async {
     final attempt = await _store.read(_now());
     if (attempt == null || !ref.mounted || _touched) return;
-    if (ref.read(authStateProvider).hasSession) return discard();
+    if (_hasSession) return discard();
     state = TelegramSignInState(attempt: attempt, step: attempt.step);
   }
 
   void _keep(TelegramAttempt attempt) => unawaited(_store.save(attempt));
 
-  /// Ends the attempt. What the page shows stays until it is left.
+  /// Ends the attempt, and one that is being asked for. What the page shows
+  /// stays until it is left.
   void discard() {
     _touched = true;
+    _discards++;
     unawaited(_store.remove());
-    if (state.attempt == null) return;
+    if (state.attempt == null && !state.starting) return;
     state = TelegramSignInState(step: state.step, busy: state.busy, error: state.error, blocked: state.blocked);
   }
 
@@ -127,42 +143,56 @@ class TelegramSignIn extends Notifier<TelegramSignInState> {
   /// The number has an account and no SMS code can be sent.
   void notLinked() => _end(TelegramStep.notLinked);
 
-  /// The time of the attempt passed while the app was open.
-  void checkDeadline() {
+  /// The time of the attempt passed while the app was open. Not looked at
+  /// while the server is asked about it, for the SMS proof too ([proofBusy]):
+  /// its answer comes first.
+  void checkDeadline({required bool proofBusy}) {
     final attempt = state.attempt;
-    if (attempt != null && !state.busy && !attempt.deadline.isAfter(_now())) over();
+    if (attempt != null && !state.busy && !proofBusy && !attempt.deadline.isAfter(_now())) over();
   }
 
   /// How long the attempt still lasts; null when there is none.
   Duration? timeLeft() => state.attempt?.deadline.difference(_now());
 
-  /// Asks the server for a new attempt, in place of an earlier one. Null when
-  /// it started ([open] is next), otherwise why it did not. When Telegram
-  /// sign-in is off, the feature switches say so from then on.
-  Future<String?> start() async {
-    if (state.starting) return null;
+  /// Asks the server for a new attempt, in place of an earlier one. When it
+  /// started, [open] is next; when it did not, `error` says why, if there is
+  /// anything to say: not when another call is still asking, nor when the
+  /// attempt was given up or someone signed in before the answer came. When
+  /// Telegram sign-in is off, the feature switches say so from then on.
+  Future<({bool started, String? error})> start() async {
+    ({bool started, String? error}) not([String? why]) => (started: false, error: why);
+    if (state.starting) return not();
     discard();
+    final discards = _discards;
+    bool givenUp() => !ref.mounted || _discards != discards;
     state = TelegramSignInState(step: state.step, starting: true);
     try {
       final attempt = await ref
           .read(telegramSignInRepositoryProvider)
           .start(language: ref.read(currentLanguageProvider).value.name, now: _now);
+      if (givenUp()) return not(_whyGivenUp());
       // Before Telegram comes to the front: the phone may end the app then.
       await _store.save(attempt);
-      if (ref.mounted) state = TelegramSignInState(attempt: attempt, step: attempt.step);
-      return null;
+      // Given up during that: its removal came after the write.
+      if (givenUp()) return not(_whyGivenUp());
+      state = TelegramSignInState(attempt: attempt, step: attempt.step);
+      return (started: true, error: null);
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('Telegram sign-in not started: ${_described(f)}');
-      if (!ref.mounted) return f.userMessage;
+      if (givenUp()) return not(_whyGivenUp());
       state = TelegramSignInState(step: state.step);
       if (_codeOf(f) == ApiErrorCode.featureDisabled) {
         ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.telegramSignIn);
-        return AppStrings.current.telegramSwitchedOff;
+        return not(AppStrings.current.telegramSwitchedOff);
       }
-      return f.tooManyTriesMessage ?? f.userMessage;
+      return not(f.tooManyTriesMessage ?? f.userMessage);
     }
   }
+
+  /// What to tell the user about a start that was given up: only that Telegram
+  /// sign-in went off, as they asked for it and did nothing else.
+  String? _whyGivenUp() => ref.mounted && !_hasSession && _switchedOff ? AppStrings.current.telegramSwitchedOff : null;
 
   /// Opens the attempt in Telegram, or in the browser when the phone has no
   /// Telegram; the same link every time.

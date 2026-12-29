@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,8 +27,9 @@ import 'telegram_start.dart';
 /// attempt is at ([TelegramStep]). Back leads out to the first sign-in screen
 /// and ends the attempt, except from the SMS code, which leads to its
 /// explanation. The attempt's time is watched here: when it passes, on the
-/// screen or while the app was away, the page says to start again. Signed in,
-/// the router leaves.
+/// screen or while the app was away, the page says to start again. A step that
+/// takes the place of another is announced to a screen reader, as no page
+/// opened. Signed in, the router leaves.
 class TelegramStepsScreen extends ConsumerStatefulWidget {
   const TelegramStepsScreen({super.key});
 
@@ -55,10 +57,28 @@ class _TelegramStepsScreenState extends ConsumerState<TelegramStepsScreen> {
 
   void _watchDeadline() {
     if (!mounted) return;
-    final telegram = ref.read(telegramSignInProvider.notifier)..checkDeadline();
+    final proofBusy = _isProof(ref.read(telegramSignInProvider).step) && ref.read(telegramProofFlowProvider).busy;
+    final telegram = ref.read(telegramSignInProvider.notifier)..checkDeadline(proofBusy: proofBusy);
     _deadline?.cancel();
-    // A code is being checked past the deadline: looked at again once it was.
+    // A code is checked or sent past the deadline: looked at again after it.
     if (telegram.timeLeft() case final left? when left > Duration.zero) _deadline = Timer(left, _watchDeadline);
+  }
+
+  static bool _isProof(TelegramStep? step) => step == TelegramStep.proof || step == TelegramStep.smsCode;
+
+  /// Reads out the title of the [step] now shown.
+  void _announce(TelegramStep? step) {
+    final l = context.l10n;
+    final title = switch (step) {
+      TelegramStep.code => l.telegramCodeTitle,
+      TelegramStep.proof => l.telegramProofTitle,
+      TelegramStep.smsCode => l.codeTitle,
+      TelegramStep.notLinked => l.telegramNotLinkedTitle,
+      TelegramStep.over => l.telegramEndedTitle,
+      null => null,
+    };
+    if (title == null) return;
+    unawaited(SemanticsService.sendAnnouncement(View.of(context), title, Directionality.of(context)));
   }
 
   void _leave() {
@@ -70,11 +90,10 @@ class _TelegramStepsScreenState extends ConsumerState<TelegramStepsScreen> {
   Widget build(BuildContext context) {
     leaveWhenTelegramSwitchedOff(context, ref);
     ref.listen(telegramSignInProvider.select((s) => (s.attempt?.deadline, s.busy)), (_, _) => _watchDeadline());
+    ref.listen(telegramSignInProvider.select((s) => s.step), (_, step) => _announce(step));
     final s = ref.watch(telegramSignInProvider);
-    final proof = switch (s.step) {
-      TelegramStep.proof || TelegramStep.smsCode => ref.watch(telegramProofFlowProvider),
-      _ => null,
-    };
+    final proof = _isProof(s.step) ? ref.watch(telegramProofFlowProvider) : null;
+    if (proof != null) ref.listen(telegramProofFlowProvider.select((p) => p.busy), (_, _) => _watchDeadline());
     // Back from the SMS code of an attempt that ended (a blocked account)
     // leads out: its explanation has nothing more to ask for.
     final toProof = s.step == TelegramStep.smsCode && s.attempt != null;
@@ -98,6 +117,8 @@ class _TelegramStepsScreenState extends ConsumerState<TelegramStepsScreen> {
           submitLabel: context.l10n.authSignIn,
           onChangeContact: back,
           changeable: false,
+          // A blocked account ended it: only the notice is left to read.
+          enabled: s.attempt != null,
         ),
         TelegramStep.notLinked => _NotLinked(onBack: back),
         TelegramStep.over || null => _Over(onBack: busy ? null : back),
@@ -117,8 +138,6 @@ class _CodeStep extends ConsumerWidget {
     final s = ref.watch(telegramSignInProvider);
     final telegram = ref.read(telegramSignInProvider.notifier);
     final going = s.attempt != null;
-          // A blocked account ended it: only the notice is left to read.
-          enabled: s.attempt != null,
     final l = context.l10n;
     return CodeStepView(
       picture: const AuthIllustration.glyph(LucideGlyph.send, pictureKey: Key('code.illustration')),

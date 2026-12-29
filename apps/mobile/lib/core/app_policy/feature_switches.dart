@@ -53,12 +53,13 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   void apply(AppFeatures features) {
     final now = _now();
     _learnedAt = _askedAt ?? now;
-    ref.read(featureCheckProvider.notifier).answered();
     var next = features;
     for (final MapEntry(key: feature, value: at) in _refusedAt.entries) {
       if (_within(now, at)) next = next.without(feature);
     }
     if (next != state) state = next;
+    // Last: whoever learns of an answer finds it in the switches.
+    ref.read(featureCheckProvider.notifier).answered();
   }
 
   /// Less than [recheckEvery] after [then]. A device clock set back before

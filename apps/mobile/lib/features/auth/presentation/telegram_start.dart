@@ -41,12 +41,13 @@ class _TelegramStartState extends ConsumerState<TelegramStart> {
     // The keyboard of the number or the address would send it meanwhile.
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
-    final error = await telegram.start();
+    final (:started, :error) = await telegram.start();
     if (!mounted) return;
-    if (error == null) {
+    if (started) {
       if (!widget.again) context.go(AtlasRoutes.telegramSignInCode);
       return unawaited(telegram.open());
     }
+    if (error == null) return;
     if (ref.read(featureSwitchesProvider).telegramSignIn) return setState(() => _error = error);
     // Switched off: under "yoki" this button goes, so it is said below the
     // page; a page of Telegram's own is left, and says it itself.
