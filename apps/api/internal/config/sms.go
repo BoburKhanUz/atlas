@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -27,6 +28,10 @@ const (
 // SMS is the SMS configuration (B9, docs/plan/B9.md).
 type SMS struct {
 	Provider SMSProvider
+	// PerDay is how many codes the whole server sends in a Tashkent day,
+	// for every client and purpose together (LOOKLY_SMS_PER_DAY): what the
+	// SMS of one day can cost at most.
+	PerDay int
 	// Fake.
 	OutboxDir string
 	// Eskiz: the cabinet's e-mail and password, and the approved sender
@@ -47,8 +52,8 @@ func (s SMS) Enabled() bool {
 
 // String keeps the credentials out of fmt output.
 func (s SMS) String() string {
-	return fmt.Sprintf("SMS{Provider:%s OutboxDir:%s EskizCredentials:%s EskizFrom:%s OnlineGroupKey:%s OnlineGroupBaseURL:%s}",
-		s.provider(), s.OutboxDir, setOrNot(s.EskizPassword), s.EskizFrom, setOrNot(s.OnlineGroupAPIKey), s.OnlineGroupBaseURL)
+	return fmt.Sprintf("SMS{Provider:%s PerDay:%d OutboxDir:%s EskizCredentials:%s EskizFrom:%s OnlineGroupKey:%s OnlineGroupBaseURL:%s}",
+		s.provider(), s.PerDay, s.OutboxDir, setOrNot(s.EskizPassword), s.EskizFrom, setOrNot(s.OnlineGroupAPIKey), s.OnlineGroupBaseURL)
 }
 
 // GoString keeps the credentials out of %#v.
@@ -57,7 +62,7 @@ func (s SMS) GoString() string { return s.String() }
 // LogValue keeps the credentials out of logs.
 func (s SMS) LogValue() slog.Value {
 	return slog.GroupValue(
-		slog.String("provider", s.provider()), slog.String("outboxDir", s.OutboxDir),
+		slog.String("provider", s.provider()), slog.Int("perDay", s.PerDay), slog.String("outboxDir", s.OutboxDir),
 		slog.String("eskizCredentials", setOrNot(s.EskizPassword)), slog.String("eskizFrom", s.EskizFrom),
 		slog.String("onlinegroupKey", setOrNot(s.OnlineGroupAPIKey)), slog.String("onlinegroupBaseURL", s.OnlineGroupBaseURL),
 	)
@@ -69,6 +74,12 @@ func (s SMS) provider() string {
 	}
 	return string(s.Provider)
 }
+
+// The server's codes by SMS a day: the default, and the most that may be set.
+const (
+	defaultSMSPerDay = 1000
+	maxSMSPerDay     = 1_000_000
+)
 
 const defaultSMSOutboxDir = "./storage/sms-outbox"
 
@@ -88,6 +99,19 @@ var headerToken = regexp.MustCompile(`^[\x21-\x7e]+$`)
 // loadSMS reads the SMS settings. value returns a trimmed variable and
 // whether it is set and not empty; raw returns it untouched.
 func loadSMS(env Env, value func(string) (string, bool), raw func(string) (string, bool), fail func(variable, format string, args ...any)) SMS {
+	s := loadSMSProvider(env, value, raw, fail)
+	s.PerDay = defaultSMSPerDay
+	if v, ok := value("LOOKLY_SMS_PER_DAY"); ok {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxSMSPerDay {
+			fail("LOOKLY_SMS_PER_DAY", "must be a whole number from 1 to %d", maxSMSPerDay)
+		}
+		s.PerDay = n
+	}
+	return s
+}
+
+func loadSMSProvider(env Env, value func(string) (string, bool), raw func(string) (string, bool), fail func(variable, format string, args ...any)) SMS {
 	provider, set := value("LOOKLY_SMS_PROVIDER")
 	if !set {
 		return SMS{}

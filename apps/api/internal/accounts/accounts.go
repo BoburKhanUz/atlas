@@ -100,6 +100,9 @@ type Config struct {
 	// SMS sends the phone sign-in codes (B9); nil when the server has no
 	// provider, and phone sign-in is then unavailable.
 	SMS SMSSender
+	// SMSPerDay is how many codes the whole server sends by SMS in a
+	// Tashkent day (config.SMS.PerDay); none are sent at zero.
+	SMSPerDay int
 	// CodeSecret is the server's signing secret: the key of the codes'
 	// hashes is derived from it, and that of the Telegram bot's codes.
 	CodeSecret []byte
@@ -116,6 +119,7 @@ type Service struct {
 	queue       Queue
 	mailEnabled bool
 	sms         SMSSender
+	smsDay      ratelimit.Rule
 	codeKey     []byte
 	telegramKey telegram.SignInKey
 
@@ -130,6 +134,7 @@ func New(c Config) *Service {
 	s := &Service{
 		pool: c.Pool, sessions: c.Sessions, limiter: c.Limiter, consent: c.Consent, hasher: c.Hasher, log: c.Log,
 		queue: c.Queue, mailEnabled: c.MailEnabled, sms: c.SMS, codeKey: codeKeyFrom(c.CodeSecret),
+		smsDay:      ratelimit.Rule{Name: "sms:server:day", Limit: c.SMSPerDay},
 		telegramKey: telegram.NewSignInKey(c.CodeSecret),
 	}
 	go s.decoys() // short and bounded: two hashes, then it ends

@@ -57,6 +57,7 @@ x-lookly-env: &lookly-env
   LOOKLY_SMS_ESKIZ_FROM: ${LOOKLY_SMS_ESKIZ_FROM:-}
   LOOKLY_SMS_ONLINEGROUP_API_KEY: ${LOOKLY_SMS_ONLINEGROUP_API_KEY:-}
   LOOKLY_SMS_ONLINEGROUP_BASE_URL: ${LOOKLY_SMS_ONLINEGROUP_BASE_URL:-}
+  LOOKLY_SMS_PER_DAY: ${LOOKLY_SMS_PER_DAY:-}
   WEATHER_PROVIDER: ${WEATHER_PROVIDER:-open-meteo}
   # The oldest mobile app version served (x.y.z); unset: every version.
   # An older app is sent to its "update the app" screen (docs/plan/M7.md).

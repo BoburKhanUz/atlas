@@ -52,6 +52,11 @@ var (
 	// SMSSharedDay applies when the client's address is not known (no
 	// trusted proxy): one bucket for everybody (B2's rule).
 	SMSSharedDay = ratelimit.Rule{Name: "sms:shared:day", Limit: 200}
+	// Every code by SMS also counts against the whole server's day
+	// (Service.smsDay, LOOKLY_SMS_PER_DAY), for every client and purpose:
+	// what a day's SMS can cost at most, however many numbers and addresses
+	// ask. smsDayNoted holds each of the log's two lines to one a day.
+	smsDayNoted = ratelimit.Rule{Name: "sms:server:day:noted", Limit: 1}
 
 	// PhoneVerifyPerAddress bounds wrong codes per client address (an IPv6
 	// address by its /64), sign-in and linking together (B9 review): a try
@@ -73,6 +78,9 @@ var (
 	msgAddressDayUsed = i18n.T("Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring.",
 		"Too many codes have been requested today. Please try again tomorrow.",
 		"Сегодня запрошено слишком много кодов. Попробуйте завтра.")
+	msgServerDayUsed = i18n.T("Bugun SMS orqali kod yuborib bo‘lmaydi. Ertaga qayta urinib ko‘ring.",
+		"No more codes can be sent by SMS today. Please try again tomorrow.",
+		"Сегодня отправить код по SMS больше нельзя. Попробуйте завтра.")
 	msgFiveWrongTries = i18n.T("Kod 5 marta noto‘g‘ri kiritildi. Yangi kod so‘rang.",
 		"The code was entered incorrectly 5 times. Please request a new code.",
 		"Код введён неверно 5 раз. Запросите новый код.")
@@ -151,8 +159,8 @@ func newCode() (string, error) {
 
 // takeSMSLimits counts a request for a code to phone against the limits,
 // together (takeSteps); a refused request is counted nowhere, and its answer
-// names the limit reached. It returns the hits to give back if the send
-// fails.
+// names the limit reached: the whole server's day last. It returns the hits
+// to give back if the send fails.
 func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]ratelimit.Hit, error) {
 	now, err := store.New(s.pool).PhoneClock(ctx)
 	if err != nil {
@@ -162,11 +170,34 @@ func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]
 	if c.HasAddr {
 		client = SMSPerAddressDay.ForDay(now, ratelimit.AddressSubject(c.Addr))
 	}
-	return s.takeSteps(ctx, []limitStep{
+	hits, counts, err := s.takeCounted(ctx, []limitStep{
 		{SMSPerNumberResend.For(phone), msgResendTooSoon},
 		{SMSPerNumberDay.ForDay(now, phone), msgNumberDayUsed},
 		{client, msgAddressDayUsed},
+		{s.smsDay.ForDay(now, "all"), msgServerDayUsed},
 	})
+	if err != nil {
+		return nil, err
+	}
+	s.noteSMSDay(ctx, now, counts[len(counts)-1])
+	return hits, nil
+}
+
+// noteSMSDay logs, once a Tashkent day each, that the server's codes by SMS
+// are near their ceiling (80 percent) and that they reached it: past it
+// nobody can sign in by SMS until the day ends.
+func (s *Service) noteSMSDay(ctx context.Context, now time.Time, sent int) {
+	state := "near"
+	switch {
+	case sent >= s.smsDay.Limit:
+		state = "reached"
+	case sent*100 < s.smsDay.Limit*80:
+		return
+	}
+	first, err := s.limiter.Take(context.WithoutCancel(ctx), smsDayNoted.ForDay(now, state))
+	if err != nil || first.Allowed { // not known: said again rather than never
+		s.log.WarnContext(ctx, "sms.day_ceiling", "state", state, "sent", sent, "limit", s.smsDay.Limit)
+	}
 }
 
 // limitStep is one limit of a request, with the message of its refusal.
@@ -182,21 +213,28 @@ type limitStep struct {
 // even until it could give it back. It returns the hits taken, for the
 // caller to give back if the request then fails.
 func (s *Service) takeSteps(ctx context.Context, steps []limitStep) ([]ratelimit.Hit, error) {
+	hits, _, err := s.takeCounted(ctx, steps)
+	return hits, err
+}
+
+// takeCounted is takeSteps that also returns the count of each limit, with
+// this request.
+func (s *Service) takeCounted(ctx context.Context, steps []limitStep) ([]ratelimit.Hit, []int, error) {
 	hits := make([]ratelimit.Hit, len(steps))
 	for i, step := range steps {
 		hits[i] = step.hit
 	}
 	decision, err := s.limiter.Take(ctx, hits...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !decision.Allowed {
 		first := decision.Refused[0]
 		e := apierr.With(apierr.RateLimited, steps[first.Hit].message)
 		e.RetryAfter = first.RetryAfter
-		return nil, e
+		return nil, nil, e
 	}
-	return hits, nil
+	return hits, decision.Counts, nil
 }
 
 func (s *Service) giveBack(ctx context.Context, hits []ratelimit.Hit) {

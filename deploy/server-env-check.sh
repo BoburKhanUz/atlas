@@ -6,8 +6,9 @@
 #   line and no COMPOSE_* setting (deploy/stack.sh); LOOKLY_ENV is staging or
 #   production; a backup destination that is set ends in /<LOOKLY_ENV> (each
 #   environment its own bucket and path); a backup lock period that is set is
-#   at least 7 days (owner decision, 2026-12-25); a memory limit that is set
-#   (LOOKLY_MEM_*) is a size.
+#   at least 7 days (owner decision, 2026-12-25); a daily SMS ceiling
+#   that is set is 1 to 1000000; a memory limit that is set (LOOKLY_MEM_*) is
+#   a size.
 #   Production also needs its backups and alerts: the two age public keys, the
 #   backup bucket's address and token, the backup's ping address, the Telegram
 #   bot and chat (owner decision D4) and the monitor's ping address.
@@ -65,6 +66,11 @@ lock_days=$(setting LOOKLY_BACKUP_LOCK_DAYS)
 if [ -n "$lock_days" ]; then
   matches "$lock_days" '[7-9]|[1-9][0-9]{1,2}' ||
     problem "LOOKLY_BACKUP_LOCK_DAYS must be the days of the backup bucket's lock rule, from 7 to 999 (docs/deploy/backups.md)"
+fi
+sms_per_day=$(setting LOOKLY_SMS_PER_DAY)
+if [ -n "$sms_per_day" ]; then
+  matches "$sms_per_day" '[1-9][0-9]{0,5}|1000000' ||
+    problem "LOOKLY_SMS_PER_DAY must be a whole number from 1 to 1000000 (docs/deploy/staging.md)"
 fi
 
 if [ "$env" = production ]; then

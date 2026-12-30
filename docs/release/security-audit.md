@@ -128,6 +128,9 @@ request, so that raising one is decided from real use (owner, "Ha").
   - SMS codes: 20 a day per address, 5 a day per number. The server sits behind Caddy,
     which tells it each client's address (`TRUSTED_PROXIES`); the shared limit of 200 a
     day for everybody applies only when no address is known, so not in the deployment.
+    The whole server also sends at most `LOOKLY_SMS_PER_DAY` codes a day (1000 unless
+    set), which bounds the cost; once reached, SMS sign-in waits for everybody until
+    Tashkent midnight.
   - Registration: 10 an hour per address, counting every attempt.
   - Password sign-in: 50 failed attempts in 15 minutes per address.
   A busy shared address could reach one of these, and then people behind it wait (until
