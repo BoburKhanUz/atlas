@@ -11387,7 +11387,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
+            "description": "Why the Premium is ended (for example, the Click, Payme or PayX refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
           }
         }
       },
@@ -32421,7 +32421,7 @@
     },
     "/api/admin/v1/users/{id}/subscription/end": {
       "post": {
-        "description": "A Super Admin ends the user's website-paid Premium now (a Click or Payme refund made outside the system): every Click or Payme grant that gives Premium now or later is taken back (event revoked). A store subscription is refunded through its store and is not touched. CONFLICT when the user holds no website-paid Premium. Audited (user.premium_ended) with the reason. Counts with block, unblock and delete against the 30 an hour per admin.",
+        "description": "A Super Admin ends the user's website-paid Premium now (a Click, Payme or PayX refund made outside the system): every Click, Payme or PayX grant that gives Premium now or later is taken back (event revoked). A store subscription is refunded through its store and is not touched. CONFLICT when the user holds no website-paid Premium. Audited (user.premium_ended) with the reason. Counts with block, unblock and delete against the 30 an hour per admin.",
         "operationId": "endAdminUserPremium",
         "parameters": [
           {

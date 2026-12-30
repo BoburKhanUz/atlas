@@ -93,7 +93,7 @@ type Services struct {
 	AdminAccounts *admin.Accounts
 	// Subscriptions keeps the users' Premium (B11); Stores verifies the
 	// app stores' purchases and notifications; Payments takes the
-	// website's Click and Payme payments.
+	// website's Click, Payme and PayX payments.
 	Subscriptions *subscriptions.Service
 	Stores        *stores.Service
 	Payments      *payments.Service

@@ -1,7 +1,8 @@
 # SP: The SMS service, connected and switched in the admin panel
 
 Status: asked for by the owner on 2026-12-30 ("Admin panelda sozlanadigan qil yoqish
-ochirishni"); built on `claude/sms-in-panel` from `6cd6ec4c`; not in `main`, not deployed.
+ochirishni"); built from `6cd6ec4c`; in `main` since 2026-12-30
+(pull request 24), deployed the same day, the test SMS and a phone sign-in confirmed by the owner.
 Builds on: `B9.md` (codes by SMS, the onlinegroup gateway), `TG-telegram-bot.md` and ADR 0026
 (a service connected in the panel, its secret sealed), `W3.md` (Tizim sozlamalari).
 

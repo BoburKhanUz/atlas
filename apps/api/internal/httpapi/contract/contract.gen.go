@@ -5335,7 +5335,7 @@ type AdminDeleteUserRequest struct {
 
 // AdminEndPremiumRequest defines model for AdminEndPremiumRequest.
 type AdminEndPremiumRequest struct {
-	// Reason Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log.
+	// Reason Why the Premium is ended (for example, the Click, Payme or PayX refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log.
 	Reason string `json:"reason"`
 }
 

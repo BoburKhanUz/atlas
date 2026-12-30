@@ -26,7 +26,7 @@ var (
 	msgAccountID     = i18n.T("Foydalanuvchi ID’si noto‘g‘ri.", "The user ID is not valid.", "Неверный ID пользователя.")
 	msgAccountTwice  = i18n.T("Bu hisob ro‘yxatda bor.", "This account is already on the list.", "Этот аккаунт уже есть в списке.")
 	msgPlan          = i18n.T("Tarifni tanlang: oylik yoki yillik.", "Choose a plan: monthly or yearly.", "Выберите тариф: месячный или годовой.")
-	msgProvider      = i18n.T("To‘lov usulini tanlang: Click yoki Payme.", "Choose a payment method: Click or Payme.", "Выберите способ оплаты: Click или Payme.")
+	msgProvider      = i18n.T("To‘lov usulini tanlang: Click, Payme yoki PayX.", "Choose a payment method: Click, Payme or PayX.", "Выберите способ оплаты: Click, Payme или PayX.")
 	msgPrice         = i18n.T("Narx 1 000 dan 10 000 000 so‘mgacha butun so‘m bo‘lsin.",
 		"The price must be a whole number of so‘m from 1 000 to 10 000 000.",
 		"Цена должна быть целым числом сумов от 1 000 до 10 000 000.")

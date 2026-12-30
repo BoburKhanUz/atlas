@@ -122,7 +122,8 @@ before listening. Values that hold credentials are never printed.
 | `LOOKLY_CLICK_SERVICE_ID`, `LOOKLY_CLICK_MERCHANT_ID`, `LOOKLY_CLICK_SECRET_KEY` | none | Click, the website's payment way (B11, `docs/plan/B11.md`): the service id and merchant id (digits) and the secret key of the Click cabinet, all three or none (a part stops the server). The key signs and checks `sign_string`; used as given, never printed or logged. Unset, Click is not offered and its callbacks are refused. Staging refuses all of them: Click has no test checkout, and staging takes no real money (owner decision, 2026-12-25) |
 | `LOOKLY_CLICK_CHECKOUT_URL` | `https://my.click.uz/services/pay` | Click's payment page the buyer is sent to: an origin (the path `/services/pay` is added); https only (plain http only for a test server on this machine). Production refuses any other value than `https://my.click.uz/services/pay` (P0-E, `docs/deploy/production.md`) |
 | `LOOKLY_PAYME_MERCHANT_ID`, `LOOKLY_PAYME_KEY` | none | Payme (B11): the merchant id (24 hexadecimal characters) and the cabinet's key, both or none. The key checks the Merchant API's Basic authorization; never printed or logged. Unset, Payme is not offered and its calls are refused |
-| `LOOKLY_PAYME_CHECKOUT_URL` | `https://checkout.paycom.uz` | Payme's checkout origin; https only. Staging needs Payme's test checkout (`https://checkout.test.paycom.uz` or `https://test.paycom.uz`) and refuses any other, and Payme keys without one (owner decision, 2026-12-25: staging takes no real money). Production refuses any other origin than `https://checkout.paycom.uz` (a test checkout takes no real money; P0-E, `docs/deploy/production.md`) |
+| `LOOKLY_PAYME_CHECKOUT_URL` | `https://checkout.paycom.uz` | Payme's checkout origin; https only. Staging needs Payme's test checkout (`https://checkout.test.paycom.uz` or `https://test.paycom.uz`) and refuses any other, and Payme keys without one (owner decision, 2026-12-25: staging takes no real money); unset there, keys connected in the admin panel use `https://checkout.test.paycom.uz`. Production refuses any other origin than `https://checkout.paycom.uz` (a test checkout takes no real money; P0-E, `docs/deploy/production.md`) |
+| `LOOKLY_PAYX_API_URL` | `https://backend.payx.uz` | PayX's API (PX), whose keys come only from the admin panel; a stand-in for development and tests, refused in staging and production |
 | `LOOKLY_GOOGLE_PLAY_PACKAGE` | `uz.lookly.app` | the app's id on Google Play, which purchases must name |
 | `LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`, `LOOKLY_GOOGLE_RTDN_AUDIENCE`, `LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT` | none | Google Play (B11), all three or none: the path of the service account's JSON key file that may call the Play Developer API (read at start; its contents never printed), the audience the Pub/Sub push subscription puts in its OIDC token (the push address), and the e-mail of the service account the push signs as. Unset, Google Play purchases answer `PAYMENT_UNAVAILABLE` and the notifications are refused. What Google says of the purchase decides, never the app: a licence tester's test purchase is taken only from a test account (ADR 0023), on every server; a real purchase is refused on staging |
 | `LOOKLY_APPLE_BUNDLE_ID` | `uz.lookly.app` | the app's bundle id, which signed transactions must name |
@@ -1054,6 +1055,13 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   the proof. It is exempt from the app's version and maintenance gates. Each update's number
   is kept in `TelegramUpdate` for two days, so a repeat does nothing. `/sign-in` turns the
   sign-in through the bot on and off, `/notifications` its notifications (TG3).
+- **Payment ways** (`admin.PaymentKeys` and `internal/payments`, PX, ADR 0027,
+  `docs/plan/PX-payment-keys.md`): `PUT /api/admin/v1/payments/keys/{click,payme,payx}` connects
+  a way with its cabinet's keys and `/disconnect` removes them (Super Admin with a new
+  authenticator code, 30 an hour); `GET /payments` says how each is connected. The keys are
+  sealed in `PaymentKeys` and read for every payment; they stand in front of the settings'.
+  PayX posts to `/api/v1/payments/payx`, signed; the server then asks PayX itself. The worker's
+  `payx_check` asks every minute about invoices still open.
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who

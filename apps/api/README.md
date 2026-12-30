@@ -67,6 +67,11 @@ development never call Telegram: `LOOKLY_TELEGRAM_API_URL` points the server at 
 stand-in (`apps/web/e2e/telegram-fake.mjs` is one) and is refused in staging and
 production.
 
+Click, Payme and PayX are connected in the admin panel (`docs/plan/PX-payment-keys.md`,
+ADR 0027) or, Click and Payme, by the settings; PayX needs a `PUBLIC_BASE_URL` it can reach.
+Tests and development never call PayX: `LOOKLY_PAYX_API_URL` points the server at a stand-in
+(`apps/web/e2e/payx-fake.mjs` is one) and is refused in staging and production.
+
 AI content reports (R4, `docs/plan/R4.md`: a user reports an AI text or the colour
 profile, admins review it in "Shikoyatlar") need no configuration and call no AI. They
 live in `AiReport`, which `migrate` creates. A user may make 10 new reports an hour and

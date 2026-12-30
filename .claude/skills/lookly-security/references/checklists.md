@@ -62,13 +62,15 @@ Answer each item yes/no for the areas a change touches. A "no" is a finding.
 
 ## Payments and subscriptions
 
-Code: `apps/api/internal/payments` (website orders, Click, Payme), `internal/stores` (Google
+Code: `apps/api/internal/payments` (website orders, Click, Payme, PayX, the keys), `internal/stores` (Google
 Play, App Store, their notifications), `internal/subscriptions` (grants, state, trial,
 restore), `internal/config/payments.go`, `internal/httpapi/server_payments.go` and
-`server_subscriptions.go`. Rules: ADR 0018 and 0019, `docs/plan/B11.md`.
+`server_subscriptions.go`. Rules: ADR 0018, 0019 and 0027, `docs/plan/B11.md`,
+`docs/plan/PX-payment-keys.md`.
 
-- [ ] Every callback and notification is authenticated before any state changes: Click's signature and service id, Payme's `Authorization` key, compared in constant time (`crypto/subtle`); Apple's signed payload verified to Apple Root CA - G3; Google's push token checked for issuer, audience and service account (`stores/pushauth.go`). A provider whose keys are missing refuses every call.
+- [ ] Every callback and notification is authenticated before any state changes: Click's signature and service id, Payme's `Authorization` key, PayX's signature and time (and then PayX itself is asked), compared in constant time (`crypto/subtle`); Apple's signed payload verified to Apple Root CA - G3; Google's push token checked for issuer, audience and service account (`stores/pushauth.go`). A provider whose keys are missing refuses every call.
 - [ ] The amount and the order are checked against the stored order (integer tiyin) before a payment is accepted; an order of another provider, a cancelled or expired order, or a wrong amount is refused.
+- [ ] The payment ways' keys typed in the panel are sealed, in no answer, log, error or audit entry, changed only by a Super Admin with a fresh code, and kept to the kind of money the server takes (`internal/payments/keys.go`, `internal/admin/payment_keys.go`); keys that cannot be opened close the way.
 - [ ] A repeated or concurrent callback for the same payment gives Premium once: the order and the provider's transaction are locked in the callback's transaction, the provider's transaction id is unique, and a test sends the same callback twice at once and counts one grant.
 - [ ] Callbacks out of order end in the right state: a refund before or after the purchase, a replayed older store transaction, a notification after a refund (Premium comes back only with a new period that ends after the refunded one); each order is tested.
 - [ ] The payment record and the Premium change are written in one database transaction (`payments.inTx`, `pay`, `refund`; the stores' grant through `subscriptions`): no path marks an order paid without its grant, or grants without the record.
