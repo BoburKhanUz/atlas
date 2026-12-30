@@ -19,7 +19,7 @@ const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=uz.lookly.app
 const APP_STORE = 'https://apps.apple.com/uz/app/lookly/id6740000000'
 const LONG_LINK = `${GOOGLE_PLAY}&referrer=utm_source%3Dlookly_landing_page_with_a_very_long_campaign_name_that_has_no_spaces`
 const BUDGET_INVALID = 'Byudjet 1 dan 100 000 gacha butun son (dollar) bo‘lsin'
-const TABS = ['Tezkor boshqaruv', 'Mobil ilova', 'Qo‘llab-quvvatlash', 'AI byudjeti', 'Telegram bot']
+const TABS = ['Tezkor boshqaruv', 'Mobil ilova', 'Qo‘llab-quvvatlash', 'AI byudjeti', 'Telegram bot', 'SMS xizmati']
 const isPut = (r: Request, group: string) => r.method() === 'PUT' && new URL(r.url()).pathname === `/api/admin/v1/settings/${group}`
 
 const region = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true })
@@ -57,7 +57,7 @@ async function openSettings(page: Page, label: string): Promise<TestAdmin> {
 test.describe('admin settings', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('the menu with the payments item (B11) and with "Chiqish"; five tabs, moved between by the arrow keys; each holds the saved values', async ({ page }) => {
+  test('the menu with the payments item (B11) and with "Chiqish"; six tabs, moved between by the arrow keys; each holds the saved values', async ({ page }) => {
     await openSettings(page, 'settings-menu')
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim sozlamalari' })).toHaveAttribute('aria-current', 'page')
@@ -86,11 +86,11 @@ test.describe('admin settings', () => {
     await expect(tab(page, 'Mobil ilova')).toHaveAttribute('aria-selected', 'true')
     await expect(page).toHaveURL(/\/admin\/settings#mobile-app$/)
     await page.keyboard.press('End')
-    await expect(tab(page, 'Telegram bot')).toBeFocused()
+    await expect(tab(page, 'SMS xizmati')).toBeFocused()
     await page.keyboard.press('ArrowRight')
     await expect(tab(page, 'Tezkor boshqaruv')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('ArrowLeft')
-    await expect(tab(page, 'Telegram bot')).toHaveAttribute('aria-selected', 'true')
+    await expect(tab(page, 'SMS xizmati')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Home')
     await expect(tab(page, 'Tezkor boshqaruv')).toBeFocused()
 

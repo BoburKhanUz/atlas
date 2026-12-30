@@ -77,6 +77,9 @@ type Services struct {
 	AdminInsights *admin.InsightsService
 	// AdminSettings changes the settings' values (Tizim sozlamalari).
 	AdminSettings *admin.SettingsService
+	// AdminSMS connects and manages the SMS gateway
+	// (docs/plan/SP-sms-panel.md).
+	AdminSMS *admin.SMS
 	// AdminTelegram connects and manages the Telegram bot; Telegram takes
 	// the bot's updates (docs/plan/TG-telegram-bot.md).
 	AdminTelegram *admin.Telegram

@@ -17,10 +17,11 @@ import { FormDone, FormError, PrimaryButton } from './ui'
  * the e-mail code on, since older apps cannot register with it, and so does the buying advisor, every check being a
  * paid AI analysis. The server's own AI switch, whether the server has an SMS provider, and whether it can
  * send mail, is shown beside its switch: the feature works only when both are on. The e-mail code cannot be turned on
- * while the server cannot send mail. An Admin sees the values only.
+ * while the server cannot send mail. An Admin sees the values only. `only`: the switches drawn, when not all
+ * (the SMS tab draws SMS sign-in's own).
  */
 
-export function FeatureSwitches({ features, editable, onSaved }: { features: AdminFeatureSettings; editable: boolean; onSaved: (parts: Partial<AdminSettings>) => void }) {
+export function FeatureSwitches({ features, editable, onSaved, only = FEATURES }: { features: AdminFeatureSettings; editable: boolean; onSaved: (parts: Partial<AdminSettings>) => void; only?: readonly FeatureKey[] }) {
   const t = useTranslations('admin.settings')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +58,7 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
   if (!editable) {
     return (
       <dl className="flex flex-col">
-        {FEATURES.map((k) => (
+        {only.map((k) => (
           <Row key={k} label={t(`feature.${k}`)}>
             {features[k] ? t('on') : t('off')}
             {serverOff(k) && <span className="block text-sm font-normal text-muted-foreground">{serverOff(k)}</span>}
@@ -69,7 +70,7 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col divide-y divide-border/70">
-        {FEATURES.map((k) => (
+        {only.map((k) => (
           <div key={k} className="py-2 first:pt-0">
             <Switch
               label={t(`feature.${k}`)}

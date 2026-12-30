@@ -52,6 +52,9 @@ SMS sign-in (B9, `docs/plan/B9.md`) needs an SMS provider and the admin panel's
 `LOOKLY_SMS_PROVIDER=fake`: each code is written as a JSON file to
 `LOOKLY_SMS_OUTBOX_DIR` (default `./storage/sms-outbox`) and nothing is sent.
 `eskiz` and `onlinegroup` send real SMS; never use them in tests.
+A gateway connected in the admin panel (`docs/plan/SP-sms-panel.md`) comes before this
+setting; tests point it at a stand-in with `LOOKLY_SMS_ONLINEGROUP_BASE_URL`
+(`apps/web/e2e/sms-fake.mjs` is one).
 
 The e-mail code at registration (B9, `docs/plan/B9-email.md`) needs mail
 (`MAIL_TRANSPORT` not `disabled`) and the admin panel's "Emailni kod bilan tasdiqlash"

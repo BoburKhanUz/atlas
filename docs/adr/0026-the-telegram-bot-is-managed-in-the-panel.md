@@ -1,7 +1,7 @@
 # 0026. The Telegram bot is managed in the admin panel, its token sealed in the database
 
 - Status: accepted
-- Date: 2026-12-29
+- Date: 2026-12-29; extended to the SMS gateway's key on 2026-12-30 (below)
 - Decided by: the owner (the bot, and that it is connected and managed from the settings:
   "sozlamalardan bot usernamesi hamda token kiritaman ulansan boshqarib bolsin"; the plan
   approved with "Reja maqul"); the engineer (the rest)
@@ -60,6 +60,17 @@ print the address.
   arrive when the server or its database is down.
 - Telegram's servers are abroad: what is sent there needs the lawyer's view before the
   sign-in or notifications are switched on. This record claims no compliance.
+
+## Extended to the SMS gateway (2026-12-30)
+
+The owner asked for the SMS service to be set and switched in the panel too
+("Admin panelda sozlanadigan qil yoqish ochirishni"; `docs/plan/SP-sms-panel.md`). Its key
+follows this record: typed by a Super Admin with a new code, sealed under a label of its own in
+the one row of `SmsGateway`, and in no answer, log line or audit entry. It is the second and
+last exception to "secrets live only in the server's environment"; another needs a decision of
+its own. The gateway's address is not settable in the panel, so a stolen session cannot have
+the key or the codes sent elsewhere. A setting of the server's environment still works while no
+gateway is connected.
 
 ## Alternatives considered
 

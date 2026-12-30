@@ -107,9 +107,15 @@ E-mail (sign-in codes and password reset): fill in the `SMTP_*` values and `MAIL
 The Telegram bot (`docs/plan/TG-telegram-bot.md`, "Connecting the bot") is connected in the
 admin panel, not here. Staging needs a bot of its own: a bot sends its updates to one server.
 
-SMS sign-in codes (B9, `docs/plan/B9.md`): off by default, twice over. With
+SMS sign-in codes (B9, `docs/plan/B9.md`) go through the owner's gateway once a Super Admin
+connects it in Tizim sozlamalari → "SMS xizmati" (`docs/plan/SP-sms-panel.md`): the key, the
+daily limit, a test SMS and the switch are there, and nothing of it is set here. What
+follows is the other way, for a server without a gateway connected in the panel; one
+connected there comes first.
+
+It is off by default, twice over. With
 `LOOKLY_SMS_PROVIDER` empty (the template's value) the server has no SMS provider and
-the four phone routes answer `FEATURE_DISABLED` whatever the admin panel says; with a
+the four phone routes answer `FEATURE_DISABLED` whatever the switch says; with a
 provider set, phone sign-in still stays off until a Super Admin turns on "SMS orqali
 kirish" in Tizim sozlamalari. On staging use `LOOKLY_SMS_PROVIDER=fake`: nothing is
 sent, each code is written to a file in the API container's `/data/sms-outbox`
@@ -119,8 +125,8 @@ image has no shell, so copy the files out to read a code, for example
 afterwards (each file holds a code that signs in). `fake` is refused in production.
 Real SMS go through Eskiz (`LOOKLY_SMS_PROVIDER=eskiz`) with `LOOKLY_SMS_ESKIZ_EMAIL`,
 `LOOKLY_SMS_ESKIZ_PASSWORD` (a secret: only in `deploy/server.env`) and
-`LOOKLY_SMS_ESKIZ_FROM`; every SMS is paid, the text must first be registered as a
-template in the Eskiz cabinet, and a live send needs the owner's approval with a cost
+`LOOKLY_SMS_ESKIZ_FROM`; every SMS is paid, the text (and that of the panel's
+test SMS, `sms.TestText`) must first be registered as a template in the Eskiz cabinet, and a live send needs the owner's approval with a cost
 cap. Or they go through the owner's gateway (`LOOKLY_SMS_PROVIDER=onlinegroup`) with
 `LOOKLY_SMS_ONLINEGROUP_API_KEY` (a secret: the `sk_...` key shown once when the app is
 made in the gateway's cabinet, with the `sms:send` scope; only in `deploy/server.env`)
@@ -268,7 +274,7 @@ At once, in this order, on the server (production: `--env production`, and [`pro
 1. **Remove the key and end its connections**, which waits for nothing: `sudo rm /var/lib/lookly-deploy/.ssh/authorized_keys`, then `sudo pkill -u lookly-deploy`. A deployment that is already running goes on without the key. See whether there is one: `pgrep -af 'lookly-deploy run'` prints nothing when there is none. If there is one, and GitHub > Actions > Deploy shows the same run, started by you, let it end (`sudo tail -f /var/lib/lookly/deploy.log`). If there is one that nobody on your side started, or you are not sure, stop it before its images can start: `sudo pkill -f 'lookly-deploy run'`, then stop every container of Lookly on this server, one that makes a backup or migrates among them (`sudo docker ps --format '{{.Names}}'` shows them, `sudo docker stop <names>` stops them). The run ends only after the command it is in, which can still start a container: repeat both until `pgrep` prints nothing and no container of Lookly is left. Lookly is then down, and nobody reads its data; go on at step 3. Then make the new key, which is refused while a deployment runs: `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key <domain>`, and put the two new secrets into the GitHub environment.
 2. **Look at what ran:** `sudo cat /var/lib/lookly/releases` (each start with its time, commit and the three images' ids). Every line must be a run you know from GitHub > Actions > Deploy. Then compare the images that run now, `sudo docker ps --no-trunc --format '{{.Names}} {{.Image}}'` and `sudo docker image inspect -f '{{.Id}}' lookly-api:<commit> lookly-web:<commit> lookly-backup:<commit>`, with the ones CI built: download the artifact `images-<commit>` of that commit's CI run on another computer, `docker load` it there and print the same ids. (Docker's two image stores name an image differently: compare on a computer with the same Docker version.)
 3. **A start you do not know, or an id that differs:** take it as a break-in. Users' data was open to somebody: tell the owner first. Stop the app (`sudo deploy/compose.sh stop api worker web`), keep `/var/lib/lookly` and the containers' logs as evidence, and set up a new server with a checked backup from before rather than clean this one.
-4. **Change every secret in `deploy/server.env`**, even when nothing was found: the database password, `JWT_SECRET`, `MEDIA_SIGNING_SECRET`, `SESSION_ENC_KEY`, the OpenAI key, the mail and SMS keys, the photo and backup buckets' tokens, the alert bot's token and the ping addresses ([`production.md`](production.md) shows how for each). The token of the bot connected in the panel is in the database, sealed under `SESSION_ENC_KEY`: send `/revoke` to BotFather, then Tizim sozlamalari → Telegram bot → "Uzish" and "Botni ulash" with the new token (that, unlike "Tokenni almashtirish", makes a new webhook secret too).
+4. **Change every secret in `deploy/server.env`**, even when nothing was found: the database password, `JWT_SECRET`, `MEDIA_SIGNING_SECRET`, `SESSION_ENC_KEY`, the OpenAI key, the mail and SMS keys, the photo and backup buckets' tokens, the alert bot's token and the ping addresses ([`production.md`](production.md) shows how for each). The token of the bot connected in the panel is in the database, sealed under `SESSION_ENC_KEY`: send `/revoke` to BotFather, then Tizim sozlamalari → Telegram bot → "Uzish" and "Botni ulash" with the new token (that, unlike "Tokenni almashtirish", makes a new webhook secret too). The key of the SMS gateway connected in the panel is there as well: delete it in the gateway's cabinet, make a new one, then Tizim sozlamalari → SMS xizmati → "Kalitni almashtirish".
 5. **Retire** every release you do not know (above), then push a new commit and deploy it: its images come from CI again.
 
 - **A new key** (the old one stops working): `cd /opt/lookly && sudo deploy/setup-server.sh --rotate-deploy-key <domain>` makes the key alone (no update, no restart, and nothing else installed; it shows the two secrets again). Or, as before, `cd /opt/lookly && sudo deploy/setup-server.sh <domain>` again (it updates the system and applies the settings; answer `n` at the admin question), answer `y` at the key question, then replace `DEPLOY_SSH_KEY` in the environment.

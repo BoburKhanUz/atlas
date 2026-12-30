@@ -230,3 +230,16 @@ func TestPrintingTheConfigNeverShowsTheOnlineGroupKey(t *testing.T) {
 		t.Errorf("eskiz config: %s", s)
 	}
 }
+
+// The gateway connected in the admin panel is reached at the same address
+// setting, whatever provider the server names.
+func TestTheGatewaysAddressIsReadWithoutAProvider(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(with(map[string]string{"LOOKLY_SMS_ONLINEGROUP_BASE_URL": "https://sms-staging.onlinegroup.uz"})))
+	if err != nil || c.SMS.Enabled() || c.SMS.OnlineGroupBaseURL != "https://sms-staging.onlinegroup.uz" {
+		t.Errorf("%v, %v", c.SMS, err)
+	}
+	if _, err := config.Load(env(with(map[string]string{"LOOKLY_SMS_ONLINEGROUP_BASE_URL": "http://sms.onlinegroup.uz"}))); err == nil || !strings.Contains(err.Error(), "LOOKLY_SMS_ONLINEGROUP_BASE_URL: must use https") {
+		t.Errorf("plain http: %v", err)
+	}
+}

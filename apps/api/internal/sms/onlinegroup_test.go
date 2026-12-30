@@ -295,3 +295,14 @@ func TestOnlineGroupRefusalsNameTheStatus(t *testing.T) {
 		}
 	}
 }
+
+// Only a refusal of the key is told as one.
+func TestOnlineGroupTellsARefusedKey(t *testing.T) {
+	t.Parallel()
+	for status, want := range map[int]bool{http.StatusUnauthorized: true, http.StatusForbidden: true, http.StatusUnprocessableEntity: false, http.StatusTooManyRequests: false} {
+		err := newOnlineGroup(t, &ogFake{}, answerWith(status, "")).Send(context.Background(), phone, sms.TestText)
+		if errors.Is(err, sms.ErrOnlineGroupKey) != want || !errors.Is(err, sms.ErrOnlineGroupRefused) || !errors.Is(err, sms.ErrNotSent) {
+			t.Errorf("%d: %v", status, err)
+		}
+	}
+}

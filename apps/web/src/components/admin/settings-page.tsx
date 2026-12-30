@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Bot, Headset, Smartphone, ToggleRight, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react'
+import { Bot, Headset, MessageSquare, Smartphone, ToggleRight, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
 import { maintenanceConfirmation, offeredVersion, PLATFORM_NAMES, platformConfirmation } from '@/lib/admin/app-policy'
 import { settingLabel } from '@/lib/admin/audit'
@@ -30,23 +30,24 @@ import { Dialog } from './dialog'
 import { FeatureSwitches } from './feature-switches'
 import { NotSet, Row, Select, Switch, TextArea } from './settings-fields'
 import { AdminPage, useAdmin } from './shell'
+import { SmsGateway } from './sms-gateway'
 import { TelegramBot } from './telegram-bot'
 import { Card, Field, FormError, LoadError, Pill, PrimaryButton, Skeleton, type PillTone } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
- * Tizim sozlamalari (docs/plan/W3.md): five tabs, and one save bar for every edit on them, always shown to a Super
+ * Tizim sozlamalari (docs/plan/W3.md): six tabs, and one save bar for every edit on them, always shown to a Super
  * Admin ("Saqlash" is off until something is changed). Edits are kept per field
  * while the admin moves between tabs; "Saqlash" sends each changed group with its own PUT (the server checks and
  * audits each value: B8.md, P0-app-policy.md), the groups refused tried again after the others (saveInRounds). The
  * feature switches apply at once (feature-switches.tsx), and so does everything about the Telegram bot
- * (telegram-bot.tsx). An Admin sees the values only.
+ * (telegram-bot.tsx) and the SMS service (sms-gateway.tsx). An Admin sees the values only.
  */
 
-const TABS = ['quick', 'mobile-app', 'support', 'ai-budget', 'telegram-bot'] as const
+const TABS = ['quick', 'mobile-app', 'support', 'ai-budget', 'telegram-bot', 'sms'] as const
 type Tab = (typeof TABS)[number]
 /** The address's part (#...) to the tab: the old card anchors still open the tab that holds them. */
-const TAB_OF_HASH: Record<string, Tab> = { quick: 'quick', maintenance: 'quick', features: 'quick', 'mobile-app': 'mobile-app', stores: 'mobile-app', support: 'support', 'ai-budget': 'ai-budget', 'telegram-bot': 'telegram-bot' }
+const TAB_OF_HASH: Record<string, Tab> = { quick: 'quick', maintenance: 'quick', features: 'quick', 'mobile-app': 'mobile-app', stores: 'mobile-app', support: 'support', 'ai-budget': 'ai-budget', 'telegram-bot': 'telegram-bot', sms: 'sms' }
 
 const STATUS_TONE: Record<ReleaseStatus, PillTone> = { not_released: 'muted', in_review: 'warning', rolling_out: 'primary', released: 'success' }
 const MAINTENANCE_TONE: Record<MaintenanceState, PillTone> = { off: 'muted', scheduled: 'warning', active: 'danger', ended: 'muted' }
@@ -84,6 +85,8 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
   // The bot's tab asks the server, and the server Telegram: only once the tab is opened.
   const [botSeen, setBotSeen] = useState(false)
   if (tab === 'telegram-bot' && !botSeen) setBotSeen(true)
+  const [smsSeen, setSmsSeen] = useState(false)
+  if (tab === 'sms' && !smsSeen) setSmsSeen(true)
   const [edits, setEdits] = useState<Edits>({})
   const [errors, setErrors] = useState<Partial<Record<PartKey, string>>>({})
   const [busy, setBusy] = useState(false)
@@ -266,6 +269,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
             {id === 'support' && <SupportTab ctx={ctx} />}
             {id === 'ai-budget' && <BudgetTab ctx={ctx} />}
             {id === 'telegram-bot' && botSeen && <TelegramBot editable={editable} sms={smsWorks(settings.features)} />}
+            {id === 'sms' && smsSeen && <SmsGateway features={settings.features} editable={editable} onSaved={onSaved} />}
           </fieldset>
         </div>
       ))}
@@ -303,7 +307,7 @@ type Ctx = {
   changed: (g: Group, field: string) => boolean
 }
 
-const TAB_ICONS: Record<Tab, LucideIcon> = { quick: ToggleRight, 'mobile-app': Smartphone, support: Headset, 'ai-budget': Wallet, 'telegram-bot': Bot }
+const TAB_ICONS: Record<Tab, LucideIcon> = { quick: ToggleRight, 'mobile-app': Smartphone, support: Headset, 'ai-budget': Wallet, 'telegram-bot': Bot, sms: MessageSquare }
 
 function Tabs({ tab, choose, dirtyTabs }: { tab: Tab; choose: (t: Tab) => void; dirtyTabs: Set<Tab> }) {
   const t = useTranslations('admin.settings')
@@ -336,7 +340,7 @@ function Tabs({ tab, choose, dirtyTabs }: { tab: Tab; choose: (t: Tab) => void; 
             tabIndex={selected ? 0 : -1}
             onClick={() => choose(id)}
             className={cn(
-              'inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-2 text-center text-[14px] font-semibold leading-tight outline-none sm:px-4 sm:text-[15px] xl:shrink-0 transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40',
+              'inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-2 text-center text-[14px] font-semibold leading-tight outline-none sm:px-4 sm:text-[15px] xl:shrink-0 xl:px-2.5 2xl:px-4 transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40',
               selected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary',
             )}
           >

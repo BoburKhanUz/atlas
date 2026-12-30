@@ -1,9 +1,8 @@
 # AU: One sign-in for everybody — a phone number or an e-mail address, and a code
 
-Status: **approved by the owner** (2026-12-29). The server part is built on the branch
-`claude/one-sign-in` (started at `41ab5b46`); not merged, not deployed. The app's part
-("App" below) is built on `claude/one-sign-in-app`, from it; not merged, not seen by the owner,
-not run on a device.
+Status: **approved by the owner** (2026-12-29). The server part and the app's part
+("App" below) are in `main` since 2026-12-29 (pull request 16), deployed 2026-12-30; not run
+on a device yet.
 Builds on: `B9.md` (codes, phone accounts), `B9-email.md` (the e-mail codes, whose request,
 job and limits are reused), `B10.md` (languages), `A1-adults-and-consents.md` (18+ and the
 consent step). `TG-telegram-bot.md`'s TG2 adds Telegram to the same screen later.

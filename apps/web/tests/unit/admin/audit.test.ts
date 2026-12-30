@@ -41,6 +41,12 @@ describe('an audit entry’s details', () => {
     expect(auditDetails('telegram.connected', { replaced: '@old_bot' })).toEqual(['Oldingi bot: @old_bot'])
     expect(auditDetails('telegram.connected', {})).toEqual([])
   })
+  it('the SMS service: the daily limit, and the number a test SMS went to', () => {
+    expect(auditDetails('sms.connected', { perDay: 50 })).toEqual(['Kunlik chegara: 50'])
+    expect(auditDetails('sms.limit_changed', { perDay: 200, oldPerDay: 50 })).toEqual(['Kunlik chegara: 200', 'Oldingisi: 50'])
+    expect(auditDetails('sms.test_message_sent', { phone: '+99890*****67' })).toEqual(['Raqam: +99890*****67'])
+    expect(auditDetails('sms.test_message_sent', { phone: '+99890*****67', outcome: 'unknown' })).toEqual(['Raqam: +99890*****67', 'Natijasi noma’lum: SMS borgan bo‘lishi mumkin'])
+  })
   it('nothing recorded: nothing shown; a key the panel does not know yet: as sent', () => {
     expect(auditDetails('admin.signed_in', {})).toEqual([])
     expect(auditDetails('user.deleted', { files: 3, mode: 'purge' })).toEqual(['files: 3', 'mode: purge'])

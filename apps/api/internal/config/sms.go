@@ -78,7 +78,8 @@ func (s SMS) provider() string {
 // The server's codes by SMS a day: the default, and the most that may be set.
 const (
 	defaultSMSPerDay = 1000
-	maxSMSPerDay     = 1_000_000
+	// MaxSMSPerDay is the most LOOKLY_SMS_PER_DAY, and the panel's limit, can be.
+	MaxSMSPerDay = 1_000_000
 )
 
 const defaultSMSOutboxDir = "./storage/sms-outbox"
@@ -103,10 +104,19 @@ func loadSMS(env Env, value func(string) (string, bool), raw func(string) (strin
 	s.PerDay = defaultSMSPerDay
 	if v, ok := value("LOOKLY_SMS_PER_DAY"); ok {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > maxSMSPerDay {
-			fail("LOOKLY_SMS_PER_DAY", "must be a whole number from 1 to %d", maxSMSPerDay)
+		if err != nil || n < 1 || n > MaxSMSPerDay {
+			fail("LOOKLY_SMS_PER_DAY", "must be a whole number from 1 to %d", MaxSMSPerDay)
 		}
 		s.PerDay = n
+	}
+	// Whatever the provider: the gateway connected in the admin panel is
+	// reached here too (docs/plan/SP-sms-panel.md).
+	if v, ok := value("LOOKLY_SMS_ONLINEGROUP_BASE_URL"); ok {
+		if origin, err := parseServiceOrigin(v, env, defaultOnlineGroupBaseURL); err != nil {
+			fail("LOOKLY_SMS_ONLINEGROUP_BASE_URL", "%v", err)
+		} else {
+			s.OnlineGroupBaseURL = origin
+		}
 	}
 	return s
 }
@@ -161,13 +171,6 @@ func loadSMSProvider(env Env, value func(string) (string, bool), raw func(string
 			fail("LOOKLY_SMS_ONLINEGROUP_API_KEY", "must be the API key exactly as the onlinegroup cabinet showed it (sk_...): no white space, only ASCII characters")
 		default:
 			s.OnlineGroupAPIKey = v
-		}
-		if v, ok := value("LOOKLY_SMS_ONLINEGROUP_BASE_URL"); ok {
-			if origin, err := parseServiceOrigin(v, env, defaultOnlineGroupBaseURL); err != nil {
-				fail("LOOKLY_SMS_ONLINEGROUP_BASE_URL", "%v", err)
-			} else {
-				s.OnlineGroupBaseURL = origin
-			}
 		}
 		return s
 	default:

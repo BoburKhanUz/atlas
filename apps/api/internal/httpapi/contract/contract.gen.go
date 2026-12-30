@@ -482,6 +482,10 @@ const (
 	AiReportOpened          AdminAuditAction = "ai_report.opened"
 	AiReportReviewed        AdminAuditAction = "ai_report.reviewed"
 	SettingChanged          AdminAuditAction = "setting.changed"
+	SmsConnected            AdminAuditAction = "sms.connected"
+	SmsDisconnected         AdminAuditAction = "sms.disconnected"
+	SmsLimitChanged         AdminAuditAction = "sms.limit_changed"
+	SmsTestMessageSent      AdminAuditAction = "sms.test_message_sent"
 	SubscriptionsListed     AdminAuditAction = "subscriptions.listed"
 	TelegramConnected       AdminAuditAction = "telegram.connected"
 	TelegramDisconnected    AdminAuditAction = "telegram.disconnected"
@@ -533,6 +537,14 @@ func (e AdminAuditAction) Valid() bool {
 	case AiReportReviewed:
 		return true
 	case SettingChanged:
+		return true
+	case SmsConnected:
+		return true
+	case SmsDisconnected:
+		return true
+	case SmsLimitChanged:
+		return true
+	case SmsTestMessageSent:
 		return true
 	case SubscriptionsListed:
 		return true
@@ -604,6 +616,7 @@ func (e AdminAuditListPageSize) Valid() bool {
 const (
 	AdminAuditTargetTypeAdmin       AdminAuditTargetType = "admin"
 	AdminAuditTargetTypeSetting     AdminAuditTargetType = "setting"
+	AdminAuditTargetTypeSmsGateway  AdminAuditTargetType = "sms_gateway"
 	AdminAuditTargetTypeTelegramBot AdminAuditTargetType = "telegram_bot"
 	AdminAuditTargetTypeUser        AdminAuditTargetType = "user"
 )
@@ -614,6 +627,8 @@ func (e AdminAuditTargetType) Valid() bool {
 	case AdminAuditTargetTypeAdmin:
 		return true
 	case AdminAuditTargetTypeSetting:
+		return true
+	case AdminAuditTargetTypeSmsGateway:
 		return true
 	case AdminAuditTargetTypeTelegramBot:
 		return true
@@ -960,6 +975,27 @@ func (e AdminSignInStepStep) Valid() bool {
 	case Code:
 		return true
 	case Enrol:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSmsSource.
+const (
+	AdminSmsSourceNone   AdminSmsSource = "none"
+	AdminSmsSourcePanel  AdminSmsSource = "panel"
+	AdminSmsSourceServer AdminSmsSource = "server"
+)
+
+// Valid indicates whether the value is a known member of the AdminSmsSource enum.
+func (e AdminSmsSource) Valid() bool {
+	switch e {
+	case AdminSmsSourceNone:
+		return true
+	case AdminSmsSourcePanel:
+		return true
+	case AdminSmsSourceServer:
 		return true
 	default:
 		return false
@@ -5254,7 +5290,7 @@ type AdminFeatureSettings struct {
 	// ServerMail The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only.
 	ServerMail bool `json:"serverMail"`
 
-	// ServerSms The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only.
+	// ServerSms The server can send SMS: a gateway is connected in the admin panel (GET /api/admin/v1/sms) or the server's settings name a provider; without one the phone sign-in stays off whatever the switch says. Read only.
 	ServerSms bool `json:"serverSms"`
 
 	// SmsSignIn SMS orqali kirish: off by default; off refuses the phone sign-in and the linking of a number (FEATURE_DISABLED) and the app hides them.
@@ -5706,6 +5742,46 @@ type AdminSignInStep struct {
 
 // AdminSignInStepStep defines model for AdminSignInStep.Step.
 type AdminSignInStepStep string
+
+// AdminSms What sends the SMS (docs/plan/SP-sms-panel.md). The gateway's key is never in an answer.
+type AdminSms struct {
+	// ConnectedAt When the gateway was connected here; null unless source is panel.
+	ConnectedAt nullable.Nullable[time.Time] `json:"connectedAt"`
+
+	// PerDay The most SMS the whole server sends in a Tashkent day; null while nothing sends them.
+	PerDay nullable.Nullable[int] `json:"perDay"`
+
+	// Ready Whether an SMS can be sent. false with panel: the key was sealed with a key the server no longer has, and must be entered again.
+	Ready bool `json:"ready"`
+
+	// Source panel: the gateway connected here; server: the provider of the server's own settings, used while none is connected here; none: nothing sends SMS.
+	Source AdminSmsSource `json:"source"`
+}
+
+// AdminSmsSource panel: the gateway connected here; server: the provider of the server's own settings, used while none is connected here; none: nothing sends SMS.
+type AdminSmsSource string
+
+// AdminSmsCodeRequest A confirmation with the authenticator.
+type AdminSmsCodeRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the gateway. A code works once.
+	Code string `json:"code"`
+}
+
+// AdminSmsConnectRequest The SMS gateway's key and the most SMS a day.
+type AdminSmsConnectRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change the gateway. A code works once.
+	Code string `json:"code"`
+
+	// Key The API key of the gateway's cabinet (sk_...). Left out: the gateway connected keeps its own and only the limit changes. Stored sealed; never given back, logged or audited.
+	Key    *string `json:"key,omitempty"`
+	PerDay int     `json:"perDay"`
+}
+
+// AdminSmsTestRequest Where the test SMS goes.
+type AdminSmsTestRequest struct {
+	// Phone An Uzbek mobile number.
+	Phone string `json:"phone"`
+}
 
 // AdminStatusJob A scheduled job: ok when it last succeeded within twice its interval, or 5 minutes if that is longer; unknown with no success while the worker just started; else down.
 type AdminStatusJob struct {
@@ -6307,7 +6383,7 @@ type AppFeatures struct {
 	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 	EmailVerification *bool `json:"emailVerification,omitempty"`
 
-	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
+	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server can send SMS). Absent (older servers): off.
 	SmsSignIn *bool `json:"smsSignIn,omitempty"`
 
 	// Stylist The stylist chat takes new messages.
@@ -8683,6 +8759,15 @@ type PutAdminStoreSettingsJSONRequestBody = AdminStoreSettingsRequest
 // PutAdminSupportSettingsJSONRequestBody defines body for PutAdminSupportSettings for application/json ContentType.
 type PutAdminSupportSettingsJSONRequestBody = AdminSupportSettingsRequest
 
+// PutAdminSmsJSONRequestBody defines body for PutAdminSms for application/json ContentType.
+type PutAdminSmsJSONRequestBody = AdminSmsConnectRequest
+
+// DisconnectAdminSmsJSONRequestBody defines body for DisconnectAdminSms for application/json ContentType.
+type DisconnectAdminSmsJSONRequestBody = AdminSmsCodeRequest
+
+// SendAdminSmsTestMessageJSONRequestBody defines body for SendAdminSmsTestMessage for application/json ContentType.
+type SendAdminSmsTestMessageJSONRequestBody = AdminSmsTestRequest
+
 // PutAdminTelegramJSONRequestBody defines body for PutAdminTelegram for application/json ContentType.
 type PutAdminTelegramJSONRequestBody = AdminTelegramConnectRequest
 
@@ -9193,6 +9278,18 @@ type ServerInterface interface {
 	// PutAdminSupportSettings Save the support contacts
 	// (PUT /api/admin/v1/settings/support)
 	PutAdminSupportSettings(w http.ResponseWriter, r *http.Request)
+	// GetAdminSms What sends the SMS
+	// (GET /api/admin/v1/sms)
+	GetAdminSms(w http.ResponseWriter, r *http.Request)
+	// PutAdminSms Connect the SMS gateway
+	// (PUT /api/admin/v1/sms)
+	PutAdminSms(w http.ResponseWriter, r *http.Request)
+	// DisconnectAdminSms Disconnect the SMS gateway
+	// (POST /api/admin/v1/sms/disconnect)
+	DisconnectAdminSms(w http.ResponseWriter, r *http.Request)
+	// SendAdminSmsTestMessage Send a test SMS
+	// (POST /api/admin/v1/sms/test-message)
+	SendAdminSmsTestMessage(w http.ResponseWriter, r *http.Request)
 	// GetAdminStatus The system status
 	// (GET /api/admin/v1/status)
 	GetAdminStatus(w http.ResponseWriter, r *http.Request)
@@ -10339,6 +10436,62 @@ func (siw *ServerInterfaceWrapper) PutAdminSupportSettings(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutAdminSupportSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminSms operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminSms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminSms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminSms operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminSms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminSms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectAdminSms operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectAdminSms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectAdminSms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendAdminSmsTestMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendAdminSmsTestMessage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendAdminSmsTestMessage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12870,6 +13023,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/outfits", wrapper.GetAdminOutfitStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/settings", wrapper.GetAdminSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/ai-budget", wrapper.PutAdminAiBudgetSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/sms", wrapper.GetAdminSms)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/sms", wrapper.PutAdminSms)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/sms/disconnect", wrapper.DisconnectAdminSms)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/sms/test-message", wrapper.SendAdminSmsTestMessage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.GetAdminTelegram)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/telegram", wrapper.PutAdminTelegram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/telegram/disconnect", wrapper.DisconnectAdminTelegram)
@@ -16689,6 +16846,459 @@ func (response PutAdminSupportSettings500JSONResponse) VisitPutAdminSupportSetti
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSmsRequestObject struct {
+}
+
+type GetAdminSmsResponseObject interface {
+	VisitGetAdminSmsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminSms200JSONResponse AdminSms
+
+func (response GetAdminSms200JSONResponse) VisitGetAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSms401JSONResponse ErrorResponse
+
+func (response GetAdminSms401JSONResponse) VisitGetAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSms500JSONResponse ErrorResponse
+
+func (response GetAdminSms500JSONResponse) VisitGetAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSmsRequestObject struct {
+	Body *PutAdminSmsJSONRequestBody
+}
+
+type PutAdminSmsResponseObject interface {
+	VisitPutAdminSmsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminSms200JSONResponse AdminSms
+
+func (response PutAdminSms200JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms400JSONResponse ErrorResponse
+
+func (response PutAdminSms400JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms401JSONResponse ErrorResponse
+
+func (response PutAdminSms401JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms403JSONResponse ErrorResponse
+
+func (response PutAdminSms403JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms409JSONResponse ErrorResponse
+
+func (response PutAdminSms409JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms413JSONResponse ErrorResponse
+
+func (response PutAdminSms413JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminSms429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminSms429ResponseHeaders
+}
+
+func (response PutAdminSms429JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSms500JSONResponse ErrorResponse
+
+func (response PutAdminSms500JSONResponse) VisitPutAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSmsRequestObject struct {
+	Body *DisconnectAdminSmsJSONRequestBody
+}
+
+type DisconnectAdminSmsResponseObject interface {
+	VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error
+}
+
+type DisconnectAdminSms200JSONResponse AdminSms
+
+func (response DisconnectAdminSms200JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms400JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms400JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms401JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms401JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms403JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms403JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms409JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms409JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms413JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms413JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DisconnectAdminSms429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DisconnectAdminSms429ResponseHeaders
+}
+
+func (response DisconnectAdminSms429JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminSms500JSONResponse ErrorResponse
+
+func (response DisconnectAdminSms500JSONResponse) VisitDisconnectAdminSmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessageRequestObject struct {
+	Body *SendAdminSmsTestMessageJSONRequestBody
+}
+
+type SendAdminSmsTestMessageResponseObject interface {
+	VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error
+}
+
+type SendAdminSmsTestMessage200JSONResponse OkResponse
+
+func (response SendAdminSmsTestMessage200JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage400JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage400JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage401JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage401JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage403JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage403JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage409JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage409JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage413JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage413JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendAdminSmsTestMessage429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendAdminSmsTestMessage429ResponseHeaders
+}
+
+func (response SendAdminSmsTestMessage429JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage500JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage500JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendAdminSmsTestMessage503JSONResponse ErrorResponse
+
+func (response SendAdminSmsTestMessage503JSONResponse) VisitSendAdminSmsTestMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -30806,6 +31416,18 @@ type StrictServerInterface interface {
 	// PutAdminSupportSettings Save the support contacts
 	// (PUT /api/admin/v1/settings/support)
 	PutAdminSupportSettings(ctx context.Context, request PutAdminSupportSettingsRequestObject) (PutAdminSupportSettingsResponseObject, error)
+	// GetAdminSms What sends the SMS
+	// (GET /api/admin/v1/sms)
+	GetAdminSms(ctx context.Context, request GetAdminSmsRequestObject) (GetAdminSmsResponseObject, error)
+	// PutAdminSms Connect the SMS gateway
+	// (PUT /api/admin/v1/sms)
+	PutAdminSms(ctx context.Context, request PutAdminSmsRequestObject) (PutAdminSmsResponseObject, error)
+	// DisconnectAdminSms Disconnect the SMS gateway
+	// (POST /api/admin/v1/sms/disconnect)
+	DisconnectAdminSms(ctx context.Context, request DisconnectAdminSmsRequestObject) (DisconnectAdminSmsResponseObject, error)
+	// SendAdminSmsTestMessage Send a test SMS
+	// (POST /api/admin/v1/sms/test-message)
+	SendAdminSmsTestMessage(ctx context.Context, request SendAdminSmsTestMessageRequestObject) (SendAdminSmsTestMessageResponseObject, error)
 	// GetAdminStatus The system status
 	// (GET /api/admin/v1/status)
 	GetAdminStatus(ctx context.Context, request GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error)
@@ -32211,6 +32833,123 @@ func (sh *strictHandler) PutAdminSupportSettings(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutAdminSupportSettingsResponseObject); ok {
 		if err := validResponse.VisitPutAdminSupportSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminSms operation middleware
+func (sh *strictHandler) GetAdminSms(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminSmsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminSms(ctx, request.(GetAdminSmsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminSms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminSmsResponseObject); ok {
+		if err := validResponse.VisitGetAdminSmsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminSms operation middleware
+func (sh *strictHandler) PutAdminSms(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminSmsRequestObject
+
+	var body PutAdminSmsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminSms(ctx, request.(PutAdminSmsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminSms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminSmsResponseObject); ok {
+		if err := validResponse.VisitPutAdminSmsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectAdminSms operation middleware
+func (sh *strictHandler) DisconnectAdminSms(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectAdminSmsRequestObject
+
+	var body DisconnectAdminSmsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisconnectAdminSms(ctx, request.(DisconnectAdminSmsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectAdminSms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectAdminSmsResponseObject); ok {
+		if err := validResponse.VisitDisconnectAdminSmsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendAdminSmsTestMessage operation middleware
+func (sh *strictHandler) SendAdminSmsTestMessage(w http.ResponseWriter, r *http.Request) {
+	var request SendAdminSmsTestMessageRequestObject
+
+	var body SendAdminSmsTestMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SendAdminSmsTestMessage(ctx, request.(SendAdminSmsTestMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendAdminSmsTestMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendAdminSmsTestMessageResponseObject); ok {
+		if err := validResponse.VisitSendAdminSmsTestMessageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

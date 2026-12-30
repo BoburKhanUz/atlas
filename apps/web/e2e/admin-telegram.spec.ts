@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { nextCode, signedInSuperAdmin, wrongCode } from './admin-helpers'
+import { accessible, nextCode, signedInSuperAdmin, wrongCode } from './admin-helpers'
 import { registerViaApi, uniqueUser } from './helpers'
 
 // Tizim sozlamalari → Telegram bot (docs/plan/TG-telegram-bot.md, TG1), against a stand-in for Telegram
@@ -14,7 +13,6 @@ type State = { webhook: { url: string; secret_token: string } | null; sent: { ch
 
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const fact = (page: Page, region: string, term: string) => card(page, region).locator('dl > div', { has: page.getByRole('term').filter({ hasText: term }) }).getByRole('definition')
-const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
 
 test.describe.configure({ mode: 'serial' })
 

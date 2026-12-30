@@ -53,7 +53,7 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	body.Maintenance = &maintenance
 	// SMS sign-in (B9) is offered only when the switch is on and the
 	// server can send.
-	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
+	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable(ctx)
 	// E-mail sign-in (AU) has no switch: it is there when the server can
 	// send mail.
 	emailSignIn := s.s.Accounts.MailEnabled()

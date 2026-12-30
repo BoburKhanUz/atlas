@@ -81,7 +81,7 @@ export type AuditEntry = {
   at: string
   actor: { kind: 'admin' | 'command' | 'server' | 'unknown'; id: string | null; name: string | null; email: string }
   action: AuditAction
-  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot'; id: string | null; label: string | null } | null
+  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot' | 'sms_gateway'; id: string | null; label: string | null } | null
   details: Record<string, unknown>
   ip: string | null
 }
@@ -405,3 +405,9 @@ export type AdminTelegramWebhook = {
 }
 
 export type AdminTelegramTestLink = { url: string }
+
+/**
+ * What sends the SMS (docs/plan/SP-sms-panel.md): the gateway connected in the panel, or the provider of the server's
+ * own settings; its key is in no answer.
+ */
+export type AdminSms = { source: 'none' | 'panel' | 'server'; ready: boolean; perDay: number | null; connectedAt: string | null }

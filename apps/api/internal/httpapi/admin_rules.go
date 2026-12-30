@@ -13,6 +13,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/config"
 	"lookly/internal/i18n"
 )
 
@@ -365,6 +366,36 @@ func AdminTelegramBody(raw []byte) ([]byte, *apierr.Error) {
 	out.Username = strings.TrimPrefix(out.Username, "@")
 	out.Token, _ = v.text("token", textRule{typeMessage: admin.MsgTelegramToken, trim: true, checks: []check{minLength(1, admin.MsgTelegramToken), maxLength(200, admin.MsgTelegramToken)}})
 	out.Code, _ = v.text("code", adminCodeRule)
+	return v.result(out)
+}
+
+// AdminSmsBody is the body of PUT /api/admin/v1/sms: the gateway's key (left
+// out to keep the one there), the most SMS a day and the authenticator's
+// code. Whether the key is one is the service's check.
+func AdminSmsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if key := v.optionalText("key", textRule{optional: true, typeMessage: admin.MsgSMSKey, trim: true, checks: []check{minLength(1, admin.MsgSMSKey), maxLength(200, admin.MsgSMSKey)}}); key != nil {
+		out["key"] = *key
+	}
+	v.requiredWhole(out, "perDay", 1, config.MaxSMSPerDay, 1, admin.MsgSMSPerDay)
+	out["code"], _ = v.text("code", adminCodeRule)
+	return v.result(out)
+}
+
+// AdminSmsTestBody is the body of POST /api/admin/v1/sms/test-message.
+func AdminSmsTestBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Phone string `json:"phone"`
+	}
+	out.Phone = v.phone()
 	return v.result(out)
 }
 
