@@ -923,7 +923,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
 - **Client error reports** (`clienterrors.Service`, `POST /api/v1/client-errors`, no
   session): 1 to 10 reports per request, each one `client error` line in the log at
   level ERROR, its texts scrubbed (e-mail addresses, Bearer values, JWTs, URL queries,
-  long opaque values; ids in the route as `:id`) and redacted again as the Next.js log
+  long opaque values, Uzbek phone numbers with or without +998; ids in the route as `:id`) and redacted again as the Next.js log
   did; each report is also stored without its stack in `ClientError` for the admin
   panel's error statistics (P1.3, `clienterrors.Records`; a failed write is logged and
   the request still succeeds), deleted after 90 days by the cleanup. Limits: 30
