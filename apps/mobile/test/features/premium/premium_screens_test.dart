@@ -103,25 +103,28 @@ void main() {
   group('the paywall to a free user', () {
     testWidgets('what Premium gives, from the server; the store\'s prices; the trial; restore', (tester) async {
       final app = await _paywall(tester);
-      expect(find.text('Lookly Premium'), findsWidgets);
+      expect(find.text('7 kun bepul,\nkeyin o‘zingiz qaror qilasiz'), findsOneWidget);
       for (final k in ['colorProfile', 'wardrobeInsights', 'unlimitedWardrobe']) {
         expect(_key('paywall.feature.$k'), findsOneWidget, reason: k);
       }
       expect(_key('paywall.feature.calendar'), findsNothing, reason: 'not Premium-only on this server');
-      expect(find.text('Premium’siz 10 tagacha kiyim'), findsOneWidget);
-      expect(find.text('Kuniga 50 ta, Premium’siz 10 ta'), findsWidgets);
+      expect(find.text('Bepulda 10 tagacha kiyim'), findsOneWidget);
+      expect(find.text('Kuniga 50 ta stilist xabari'), findsOneWidget);
+      expect(find.text('Bepulda 10 ta'), findsWidgets);
       expect(find.textContaining('tarif'), findsNothing, reason: 'GLOSSARY: Bepul, Obuna; never tarif');
       expect(_key('paywall.limit.colorAnalysis'), findsNothing, reason: 'the same on both plans');
       expect(_key('paywall.state'), findsNothing);
 
       await _scrollTo(tester, _key('paywall.plan.monthly'));
-      expect(find.text('49 000 so‘m / oy'), findsOneWidget);
-      expect(find.text('399 000 so‘m / yil'), findsOneWidget);
+      expect(find.text('49 000 so‘m'), findsOneWidget);
+      expect(find.text('har oy'), findsOneWidget);
+      expect(find.text('399 000 so‘m'), findsOneWidget);
+      expect(find.text('har yil'), findsOneWidget);
       expect(tester.getSemantics(_key('paywall.plan.yearly')), isSemantics(isSelected: true, isButton: true));
       expect(tester.getSemantics(_key('paywall.plan.monthly')), isSemantics(isSelected: false));
 
       await _scrollTo(tester, _key('paywall.trial'));
-      expect(find.text('7 kun bepul sinab ko‘ring'), findsOneWidget);
+      expect(find.text('7 kun bepul sinab ko‘rish'), findsOneWidget);
       await _scrollTo(tester, _key('paywall.finePrint'));
       expect(find.textContaining('Google Play'), findsWidgets);
       expect(find.textContaining('App Store'), findsNothing);
@@ -268,7 +271,7 @@ void main() {
       app.h.billing.offersFailure = null;
       await _tap(app, _key('paywall.pricesRetry'));
       await _scrollTo(tester, _key('paywall.plan.monthly'));
-      expect(find.text('49 000 so‘m / oy'), findsOneWidget);
+      expect(find.text('49 000 so‘m'), findsOneWidget);
     });
 
     testWidgets('the iPhone: the App Store\'s terms', (tester) async {
@@ -394,16 +397,15 @@ void main() {
       (json['subscription']! as Map<String, Object?>)['trialDays'] = 14;
       await _paywall(tester, subscription: json);
       await _scrollTo(tester, _key('paywall.trial'));
-      expect(find.text('Bepul sinab ko‘ring'), findsOneWidget);
+      expect(find.text('Bepul sinab ko‘rish'), findsOneWidget);
     });
   });
 
   group('payments switched off while the user holds Premium', () {
-    testWidgets('the profile shows it with its end date; no restore', (tester) async {
+    testWidgets('the profile shows it with its end date', (tester) async {
       await _open(tester, subscription: _paidWhileOff());
       expect(_key('profile.premium'), findsOneWidget);
       expect(find.descendant(of: _key('profile.premium.open'), matching: find.text('5-noyabrgacha')), findsOneWidget);
-      expect(_key('profile.premium.restore'), findsNothing, reason: 'the server takes no purchase now');
     });
 
     testWidgets('the paywall shows it with its end date; nothing is sold', (tester) async {
@@ -503,7 +505,9 @@ void main() {
   });
 
   group('the profile', () {
-    testWidgets('payments on: the plan, the paywall, and restore with its result', (tester) async {
+    testWidgets('payments on: the trial it offers, the paywall, and the day it runs to after a restore', (
+      tester,
+    ) async {
       final app = await _open(tester, subscription: subscriptionJson(payments: true));
       await app.reveal(_key('profile.premium.open'));
       await tester.pump(const Duration(seconds: 1));
@@ -512,21 +516,33 @@ void main() {
       app.router.pop();
       await tester.pump(const Duration(seconds: 1));
       await app.settle();
-      expect(find.descendant(of: _key('profile.premium.open'), matching: find.text('Bepul')), findsOneWidget);
+      expect(
+        find.descendant(of: _key('profile.premium.open'), matching: find.text('7 kun bepul sinab ko‘ring')),
+        findsOneWidget,
+      );
       app.h.billing.restoreResult = [storePurchase(StorePurchaseStatus.restored)];
       app.h.backend.script(P.restorePurchases, [
         JsonReply(200, {...premiumJson(), 'restored': 1, 'skipped': 0}),
       ]);
-      await app.reveal(_key('profile.premium.restore'));
+      await app.reveal(_key('profile.premium.open'));
+      await tester.pump(const Duration(seconds: 1));
       await app.settle();
-      expect(find.text('Xaridlar tiklandi: Premium yoqildi.'), findsOneWidget);
+      await _tap(app, _key('paywall.restore'));
+      await _scrollTo(tester, _key('paywall.outcome'));
+      expect(_outcome(tester), contains('Xaridlar tiklandi: Premium yoqildi.'));
+      app.router.pop();
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
       expect(find.descendant(of: _key('profile.premium.open'), matching: find.text('5-noyabrgacha')), findsOneWidget);
     });
 
-    testWidgets('no store on the phone: the plan without restore', (tester) async {
-      await _open(tester, subscription: subscriptionJson(payments: true), platform: null);
-      expect(_key('profile.premium'), findsOneWidget);
-      expect(_key('profile.premium.restore'), findsNothing);
+    testWidgets('no store on the phone: the row stays, the paywall has no restore', (tester) async {
+      final app = await _open(tester, subscription: subscriptionJson(payments: true), platform: null);
+      await app.reveal(_key('profile.premium.open'));
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(_key('paywall.restore'), findsNothing);
     });
   });
 
@@ -624,9 +640,9 @@ void main() {
       app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson(payments: true))]);
       await app.open();
       app.h.backend.handlers[P.calendarDay('2026-12-10')] = (r) => JsonReply(403, errorBody('PREMIUM_REQUIRED'));
-      await app.tap(_key('outfitDetail.wornToday'));
+      await app.tap(_key('outfit.wearToday'));
       expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
-      await tester.tap(_key('outfitDetail.premium'));
+      await tester.tap(_key('outfit.wearToday.premium'));
       await tester.pump(const Duration(seconds: 1));
       await app.settle();
       expect(find.byType(PaywallScreen), findsOneWidget);
@@ -652,7 +668,7 @@ void main() {
               ),
       );
       app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC'), photo('IMG_3.HEIC')];
-      await app.tap(find.byKey(const Key('wardrobe.add')));
+      await app.tap(find.byKey(const Key('shell.addItem')));
       await app.tap(find.byKey(const Key('add.gallery')));
       await tester.pump(const Duration(seconds: 1));
       await app.settle();

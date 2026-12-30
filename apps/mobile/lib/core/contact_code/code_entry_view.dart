@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
-import '../widgets/auth_illustration.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/resend_code_link.dart';
 import 'code_step_view.dart';
@@ -10,8 +9,7 @@ import 'contact_channel.dart';
 import 'contact_code_flow.dart';
 
 /// The code step of a [ContactCodeFlow], in the shared look ([CodeStepView]):
-/// the mockup's chat bubble (an envelope for an e-mailed code), the number or
-/// the address the code went to in bold, "Kodni qayta yuborish" with its
+/// the number or the address the code went to in bold, "Kodni qayta yuborish" with its
 /// countdown, [submitLabel], and "Raqamni o‘zgartirish" or "Emailni
 /// o‘zgartirish", which leads back as the chevron does ([onChangeContact]);
 /// not with [changeable] false (a number the user did not type here). With
@@ -40,17 +38,9 @@ class CodeEntryView extends ConsumerWidget {
     final s = ref.watch(flow);
     final channel = notifier.channel;
     final l = context.l10n;
-    final (picture, title, sent, requested, codeLabel, changeLabel) = switch (channel) {
-      ContactChannel.phone => (
-        AuthIllustration.smsBubble,
-        l.codeTitle,
-        l.codeSent,
-        l.codeRequested,
-        l.codeSmsLabel,
-        l.codeChangeNumber,
-      ),
+    final (title, sent, requested, codeLabel, changeLabel) = switch (channel) {
+      ContactChannel.phone => (l.codeTitle, l.codeSent, l.codeRequested, l.codeSmsLabel, l.codeChangeNumber),
       ContactChannel.email => (
-        AuthIllustration.envelope,
         l.emailCodeTitle,
         l.emailCodeSent,
         l.emailCodeRequested,
@@ -65,7 +55,6 @@ class CodeEntryView extends ConsumerWidget {
 
     final contact = s.contact ?? '';
     return CodeStepView(
-      picture: AuthIllustration(picture, pictureKey: const Key('code.illustration')),
       title: title,
       subtitleSpan: contact.isEmpty
           ? TextSpan(text: l.codeRequestedShared)
@@ -97,7 +86,8 @@ class CodeEntryView extends ConsumerWidget {
       // What was said about the code does not follow the user to the first
       // step.
       onPopped: notifier.changeContact,
-      after: ResendCodeLink(
+      quietStays: true,
+      quiet: ResendCodeLink(
         key: const Key('code.resend'),
         resendAt: s.resendAt,
         now: ref.read(contactCodeClockProvider),

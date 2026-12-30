@@ -12,7 +12,7 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/atlas_brand.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/form_scaffold.dart';
-import '../../../core/widgets/lookly_block_button.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import 'sign_in_options.dart';
 
@@ -25,29 +25,21 @@ String firstSignInRoute(AppFeatures features) => switch (features) {
   _ => AtlasRoutes.signInClosed,
 };
 
-/// The layout of every first step of the sign-in (the owner's mockup
-/// `design/m8-phone-sign-in.jpg`): on one even lilac-white page, the Lookly
-/// logo, a [picture], the [title] and the [line] under it, the way itself
-/// ([body]), then "yoki" and the [others] while there are any, and the legal
+/// The layout of every first step of the sign-in (owner's canvas,
+/// 2026-12-30): the Lookly logo, the garments, the [title] and the [line]
+/// under it, the way itself ([body]) with the [others] below, and the legal
 /// line. [keys] starts the widget keys.
 class SignInPage extends StatelessWidget {
   const SignInPage({
     super.key,
     required this.keys,
-    required this.picture,
-    required this.title,
     required this.line,
     required this.body,
     required this.others,
     required this.busy,
   });
 
-  /// A short screen or large text: a smaller picture.
-  static bool compact(BuildContext context) => AuthFormScaffold.compact(context);
-
   final String keys;
-  final Widget picture;
-  final String title;
   final String line;
   final List<Widget> body;
 
@@ -61,75 +53,49 @@ class SignInPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final compact = SignInPage.compact(context);
+    final compact = AuthFormScaffold.compact(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AtlasTheme.overlayOf(context.palette),
       child: Scaffold(
-        backgroundColor: context.palette.signInGround,
-        // The backdrop fills the screen, however short the page is.
-        body: SizedBox.expand(
-          child: DecoratedBox(
-            key: Key('$keys.backdrop'),
-            decoration: BoxDecoration(color: context.palette.signInGround),
-            child: SafeArea(
-              bottom: false,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  AtlasSpacing.screen,
-                  AtlasSpacing.xxs,
-                  AtlasSpacing.screen,
-                  AtlasSpacing.lg + bottom,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(child: AtlasLogo(size: compact ? 30 : 33)),
-                        SizedBox(height: compact ? AtlasSpacing.sm : AtlasSpacing.md + 2),
-                        Center(child: picture),
-                        // The mockup sets the title close under the picture.
-                        const SizedBox(height: AtlasSpacing.xxs - 2),
-                        FittedTitle(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: text.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: context.palette.textPrimary,
-                            fontSize: 27,
-                            letterSpacing: -0.6,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: AtlasSpacing.xs),
-                        Text(
-                          line,
-                          textAlign: TextAlign.center,
-                          style: text.bodyLarge?.copyWith(color: context.palette.signInQuiet, fontSize: 15),
-                        ),
-                        const SizedBox(height: AtlasSpacing.lg),
-                        ...body,
-                        if (others.isNotEmpty) const SignInOrDivider(inset: AtlasSpacing.xl),
-                        for (final (i, other) in others.indexed) ...[
-                          if (i > 0) const SizedBox(height: AtlasSpacing.sm),
-                          other,
-                        ],
-                        const SizedBox(height: AtlasSpacing.sm),
-                        // Narrower than the buttons, so it breaks as in the mockup.
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 250),
-                            child: SignInLegalLine(
-                              key: Key('$keys.legal'),
-                              onOpen: busy ? null : (kind) => context.push(AtlasRoutes.legal(kind)),
-                            ),
-                          ),
-                        ),
-                      ],
+        backgroundColor: context.palette.background,
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AtlasSpacing.screen,
+              compact ? AtlasSpacing.md : 40,
+              AtlasSpacing.screen,
+              AtlasSpacing.lg + bottom,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AtlasLogo(size: compact ? 36 : 44),
                     ),
-                  ),
+                    const SizedBox(height: 20),
+                    SignInGarments(key: Key('$keys.garments'), height: compact ? 150 : 236),
+                    const SizedBox(height: 20),
+                    FittedTitle(
+                      context.l10n.signInTitle,
+                      style: text.headlineMedium?.copyWith(fontSize: 26, letterSpacing: -0.52, height: 1.2),
+                    ),
+                    const SizedBox(height: AtlasSpacing.xxs),
+                    Text(line, style: text.bodyMedium?.copyWith(fontSize: 15, height: 1.45)),
+                    const SizedBox(height: 20),
+                    ...body,
+                    for (final other in others) ...[const SizedBox(height: 10), other],
+                    const SizedBox(height: 20),
+                    SignInLegalLine(
+                      key: Key('$keys.legal'),
+                      onOpen: busy ? null : (kind) => context.push(AtlasRoutes.legal(kind)),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -140,9 +106,37 @@ class SignInPage extends StatelessWidget {
   }
 }
 
+/// A jacket, a dress and a shoe on the light garment ground: what Lookly is
+/// about. Decorative.
+class SignInGarments extends StatelessWidget {
+  const SignInGarments({super.key, required this.height});
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = height / 236;
+    Widget garment(String name, double high) =>
+        Image.asset('assets/illustrations/sign_in_$name.webp', height: high * k, filterQuality: FilterQuality.medium);
+    return ExcludeSemantics(
+      child: Container(
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: context.palette.cutout, borderRadius: BorderRadius.circular(28)),
+        child: Stack(
+          children: [
+            Positioned(left: 14, top: 22 * k, child: garment('jacket', 170)),
+            Positioned(right: 16, top: 26 * k, child: garment('dress', 186)),
+            Positioned(left: 98 * k, bottom: 14 * k, child: garment('shoe', 56)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// "Telefon raqam bilan kirish" ([to] the number) or "Email bilan kirish" (to
-/// the address) under "yoki".
-LooklyBlockButton signInOtherWay(
+/// the address).
+LooklyPillButton signInOtherWay(
   BuildContext context, {
   required Key key,
   required ContactChannel to,
@@ -152,11 +146,13 @@ LooklyBlockButton signInOtherWay(
     ContactChannel.phone => (context.l10n.loginWithPhone, LucideGlyph.phone, AtlasRoutes.phoneSignIn),
     ContactChannel.email => (context.l10n.phoneWithEmail, LucideGlyph.mail, AtlasRoutes.emailSignIn),
   };
-  return LooklyBlockButton(
+  return LooklyPillButton(
     key: key,
     label: label,
     glyph: glyph,
-    outlined: true,
+    filled: false,
+    accentGlyph: true,
+    expand: true,
     onPressed: enabled ? () => context.go(route) : null,
   );
 }

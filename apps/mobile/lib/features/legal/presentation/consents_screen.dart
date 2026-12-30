@@ -74,63 +74,60 @@ class _ConsentsScreenState extends ConsumerState<ConsentsScreen> {
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: context.l10n.consentsTitle,
-                backKey: const Key('consents.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: switch (s) {
-                  AiConsentsState(:final consents?) => FadedEdges(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AtlasSpacing.screen,
-                        AtlasSpacing.lg,
-                        AtlasSpacing.screen,
-                        AtlasSpacing.xl + bottom,
-                      ),
-                      children: [
-                        Text(
-                          context.l10n.consentsIntro,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                        ),
-                        const SizedBox(height: AtlasSpacing.md),
-                        for (final purpose in ConsentPurpose.values) ...[
-                          _ConsentCard(
-                            purpose: purpose,
-                            record: consents.of(purpose),
-                            onChanged: s.changing ? null : (give) => change(purpose, give: give),
-                          ),
-                          const SizedBox(height: AtlasCards.gap),
-                        ],
-                        LooklyCard(
-                          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                          child: LooklySettingsRow(
-                            key: const Key('consents.privacy'),
-                            glyph: LucideGlyph.shield,
-                            label: LegalDocumentKind.privacy.label,
-                            onTap: () => context.push(AtlasRoutes.legal(LegalDocumentKind.privacy)),
-                          ),
-                        ),
-                      ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: context.l10n.consentsTitle,
+              backKey: const Key('consents.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: switch (s) {
+                AiConsentsState(:final consents?) => FadedEdges(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AtlasSpacing.screen,
+                      AtlasSpacing.lg,
+                      AtlasSpacing.screen,
+                      AtlasSpacing.xl + bottom,
                     ),
+                    children: [
+                      Text(
+                        context.l10n.consentsIntro,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
+                      ),
+                      const SizedBox(height: AtlasSpacing.md),
+                      for (final purpose in ConsentPurpose.values) ...[
+                        _ConsentCard(
+                          purpose: purpose,
+                          record: consents.of(purpose),
+                          onChanged: s.changing ? null : (give) => change(purpose, give: give),
+                        ),
+                        const SizedBox(height: AtlasCards.gap),
+                      ],
+                      LooklyCard(
+                        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                        child: LooklySettingsRow(
+                          key: const Key('consents.privacy'),
+                          glyph: LucideGlyph.shield,
+                          label: LegalDocumentKind.privacy.label,
+                          onTap: () => context.push(AtlasRoutes.legal(LegalDocumentKind.privacy)),
+                        ),
+                      ),
+                    ],
                   ),
-                  AiConsentsState(:final failure?) => ErrorStateView(
-                    key: const Key('consents.error'),
-                    message: failure.userMessage,
-                    onRetry: c.refresh,
-                  ),
-                  _ => const LoadingView(key: Key('consents.loading')),
-                },
-              ),
-            ],
-          ),
+                ),
+                AiConsentsState(:final failure?) => ErrorStateView(
+                  key: const Key('consents.error'),
+                  message: failure.userMessage,
+                  onRetry: c.refresh,
+                ),
+                _ => const LoadingView(key: Key('consents.loading')),
+              },
+            ),
+          ],
         ),
       ),
     );

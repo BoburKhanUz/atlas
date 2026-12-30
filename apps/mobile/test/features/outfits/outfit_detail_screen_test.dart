@@ -12,6 +12,7 @@ import 'package:atlas_mobile/core/share/share_sheet.dart';
 import 'package:atlas_mobile/core/widgets/lookly_confirm_dialog.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/outfit_composition.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart' show MediaFetcher;
 import 'package:atlas_mobile/features/outfits/data/outfit_share_picture.dart';
@@ -37,7 +38,7 @@ import 'outfit_fixtures.dart';
 
 const _path = '${P.outfits}/o1';
 
-/// The four garments of the owner's mockup (`design/m5-outfit-detail.png`):
+/// Four garments, one of each place:
 /// (wardrobe item id, saved role, category, subcategory, colours).
 const _garments = [
   ('coat1', 'outerwear', 'outerwear', 'coat', ['gray']),
@@ -177,8 +178,23 @@ class DetailApp {
     }
   }
 
-  Future<void> tap(Finder f) async {
+  /// An action of the "…" menu.
+  Future<void> choose(String action) async {
+    await tap(_key('outfitDetail.more'));
+    await tap(_key('outfitDetail.$action'));
+  }
+
+  /// Scrolls the page down until [f] is built (its list is lazy) and seen.
+  Future<void> reveal(Finder f) async {
+    if (f.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).last);
+    }
     await tester.ensureVisible(f);
+    await tester.pump();
+  }
+
+  Future<void> tap(Finder f) async {
+    await reveal(f);
     await tester.pump();
     await tester.tap(f);
     await settle();
@@ -235,70 +251,68 @@ extension on DetailApp {
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('the mockup\'s parts: header, title, chips, the clothes, why it fits, the save pill', (tester) async {
+  testWidgets('the canvas\'s parts: the outfit as one picture, its name, what it is for, why it fits, the clothes', (
+    tester,
+  ) async {
     final app = DetailApp(tester);
     await app.open();
     expect(find.byType(OutfitDetailScreen), findsOneWidget);
-    expect(find.text('Obraz'), findsOneWidget, reason: 'the centred title');
     expect(tester.widget<RoundIconButton>(_key('outfitDetail.back')).glyph, LucideGlyph.chevronLeft);
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).glyph, LucideGlyph.pencil);
-    final delete = tester.widget<RoundIconButton>(_key('outfitDetail.delete'));
-    expect(delete.glyph, LucideGlyph.trash);
-    expect(delete.color, AtlasColors.error);
+    final save = tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave'));
+    expect((save.glyph, save.label), (LucideGlyph.bookmarkFilled, 'Saqlanganlardan olish'));
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).glyph, LucideGlyph.share);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.more')).glyph, LucideGlyph.ellipsis);
 
+    final picture = tester.widget<OutfitComposition>(find.byType(OutfitComposition));
+    expect(picture.pieces.map((p) => p.place), [
+      OutfitPlace.outerwear,
+      OutfitPlace.top,
+      OutfitPlace.bottom,
+      OutfitPlace.shoes,
+    ]);
     expect(find.text('Juma kuni ofis'), findsOneWidget);
-    expect(find.text('Ish'), findsOneWidget);
-    expect(find.text('+8° · Bulutli'), findsOneWidget, reason: 'signed, as everywhere (M5.21.1)');
-    expect(find.text('Moslik 86%'), findsOneWidget);
-    expect(find.text('Kiyimlar'), findsOneWidget);
-    for (final (name, line) in [
-      ('Palto', 'Ustki kiyim · Kulrang'),
-      ('Trikotaj', 'Ustki qism · Bej'),
-      ('Klassik shim', 'Pastki qism · To‘q ko‘k'),
-      ('Botinka', 'Poyabzal · Qora'),
-    ]) {
-      expect(find.text(name), findsOneWidget, reason: name);
-      expect(find.text(line), findsOneWidget, reason: line);
-    }
-    await tester.scrollUntilVisible(find.text('Nega mos?'), 200, scrollable: find.byType(Scrollable).last);
-    expect(find.text('Nega mos?'), findsOneWidget);
+    expect(tester.widget<Text>(_key('outfitDetail.about')).data, 'Ish uchun, 8°, bulutli');
     for (final r in ['Ob-havoga mos', 'Ranglar uyg‘un', 'Ish uchun mos']) {
       expect(find.text(r), findsOneWidget, reason: r);
     }
+    await app.reveal(_key('outfitDetail.item.shoes1'));
     expect(find.textContaining('Bugun salqin'), findsOneWidget);
-    final save = tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave'));
-    expect(save.label, 'Saqlanganlardan olish');
-    expect(save.filled, isFalse, reason: 'the white secondary pill');
-    expect(save.glyph, LucideGlyph.bookmarkMinus);
+    for (final name in ['Palto', 'Trikotaj', 'Klassik shim', 'Botinka']) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    expect(find.descendant(of: _key('outfit.wearToday'), matching: find.text('Bugun kiydim')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the chips follow the occasion and leave out what is unknown', (tester) async {
+  testWidgets('what is unknown is left out of the line under the name', (tester) async {
     final app = DetailApp(tester)..detail = () => outfitJson(occasion: null, score: null, weather: const {});
     await app.open();
-    expect(find.byKey(const Key('outfitDetail.chip.occasion')), findsNothing);
-    expect(find.byKey(const Key('outfitDetail.chip.weather')), findsNothing);
-    expect(find.byKey(const Key('outfitDetail.chip.score')), findsNothing);
-    expect(find.textContaining('Moslik'), findsNothing);
+    expect(_key('outfitDetail.about'), findsNothing);
   });
 
-  test('each occasion has its own Lucide icon', () {
-    expect(
-      {
-        for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other', 'unknown'])
-          o: OutfitLabels.occasionGlyph(o),
-      },
-      {
-        'work': LucideGlyph.briefcase,
-        'wedding': LucideGlyph.gem,
-        'date': LucideGlyph.heart,
-        'travel': LucideGlyph.plane,
-        'casual': LucideGlyph.shirt,
-        'other': LucideGlyph.calendar,
-        'unknown': LucideGlyph.calendar,
-      },
-    );
-  });
+  testWidgets(
+    'the "…" menu: like, dislike, rename and delete; a like is sent once, said, and shown when opened again',
+    (tester) async {
+      final app = DetailApp(tester);
+      await app.open();
+      app.h.backend.handlers['$_path/feedback'] = (r) => JsonReply(201, feedbackJson('o1', 'liked'));
+      await app.tap(_key('outfitDetail.more'));
+      for (final k in ['like', 'dislike', 'rename', 'delete']) {
+        expect(_key('outfitDetail.$k'), findsOneWidget, reason: k);
+        expect(tester.getSize(_key('outfitDetail.$k')).height, greaterThanOrEqualTo(48), reason: k);
+      }
+      expect(_key('outfitDetail.why.report'), findsNothing, reason: 'the engine wrote the explanation');
+      final semantics = tester.ensureSemantics();
+      expect(tester.getSemantics(_key('outfitDetail.like')), isSemantics(isSelected: false));
+      await app.tap(_key('outfitDetail.like'));
+      expect(jsonDecode(app.h.backend.to('$_path/feedback').single.bodyText), {'feedback': 'liked'});
+      expect(find.byType(SnackBar), findsOneWidget);
+      await app.tap(_key('outfitDetail.more'));
+      expect(tester.getSemantics(_key('outfitDetail.like')), isSemantics(isSelected: true));
+      expect(tester.getSemantics(_key('outfitDetail.dislike')), isSemantics(isSelected: false));
+      semantics.dispose();
+    },
+  );
 
   test('each weather condition has its own Lucide icon', () {
     expect(
@@ -320,17 +334,15 @@ void main() {
     );
   });
 
-  testWidgets('no reasons and no explanation: no "Nega mos?" card', (tester) async {
+  testWidgets('no reasons and no explanation: no lines with a tick', (tester) async {
     final app = DetailApp(tester)..detail = () => outfitJson(reasons: const [], explanation: null);
     await app.open();
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
-    await app.settle();
-    expect(find.text('Botinka'), findsOneWidget, reason: 'scrolled to the end');
-    expect(find.text('Nega mos?'), findsNothing);
+    expect(find.text('Botinka'), findsOneWidget);
     expect(_key('outfitDetail.why'), findsNothing);
+    expect(_key('outfitDetail.reason.0'), findsNothing);
   });
 
-  testWidgets('a garment row opens its page; back reloads the outfit (it may have changed)', (tester) async {
+  testWidgets('a garment opens its page; back reloads the outfit (it may have changed)', (tester) async {
     final app = DetailApp(tester);
     await app.open();
     final before = app.gets;
@@ -348,7 +360,7 @@ void main() {
   ) async {
     final app = DetailApp(tester);
     await app.open();
-    await app.tap(_key('outfitDetail.rename'));
+    await app.choose('rename');
     expect(find.text('Obraz nomi'), findsOneWidget);
     final field = _key('outfitDetail.nameField');
     expect(tester.widget<TextField>(field).controller!.text, 'Juma kuni ofis');
@@ -371,7 +383,7 @@ void main() {
     expect(find.text('Obraz nomi'), findsNothing);
     expect(app.patches, isEmpty);
 
-    await app.tap(_key('outfitDetail.rename'));
+    await app.choose('rename');
     await tester.enterText(field, '  Dushanba  ');
     await app.tap(_key('outfitDetail.nameSave'));
     expect(app.patches, [
@@ -383,7 +395,7 @@ void main() {
   testWidgets('delete asks first in the app\'s question card; "Bekor qilish" keeps the outfit', (tester) async {
     final app = DetailApp(tester);
     await app.open();
-    await app.tap(_key('outfitDetail.delete'));
+    await app.choose('delete');
     final dialog = tester.widget<LooklyConfirmDialog>(find.byType(LooklyConfirmDialog));
     expect(dialog.title, 'Obrazni o‘chirasizmi?');
     expect(dialog.message, 'Kiyimlaringiz garderobda qoladi; faqat shu obraz o‘chadi.');
@@ -393,7 +405,7 @@ void main() {
     expect(app.h.backend.to(_path).where((r) => r.method == 'DELETE'), isEmpty);
     expect(find.byType(OutfitDetailScreen), findsOneWidget);
 
-    await app.tap(_key('outfitDetail.delete'));
+    await app.choose('delete');
     await app.tap(_key('outfitDetail.confirmDelete'));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
@@ -401,16 +413,17 @@ void main() {
     expect(app.h.backend.to(_path).where((r) => r.method == 'DELETE'), hasLength(1));
   });
 
-  testWidgets('while a change is sent: the buttons are off, the save pill spins, back waits', (tester) async {
+  testWidgets('while a change is sent: the buttons are off, the bookmark spins, back waits', (tester) async {
     final app = DetailApp(tester);
     await app.open();
     final gate = Gate();
     app.h.backend.gates[_path] = gate;
+    await app.reveal(_key('outfitDetail.item.top1'));
     await tester.tap(_key('outfitDetail.toggleSave'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).loading, isTrue);
-    for (final k in ['outfitDetail.back', 'outfitDetail.rename', 'outfitDetail.delete', 'outfitDetail.share']) {
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave')).loading, isTrue);
+    for (final k in ['outfitDetail.back', 'outfitDetail.more', 'outfitDetail.share']) {
       expect(tester.widget<RoundIconButton>(_key(k)).onPressed, isNull, reason: k);
     }
     expect(
@@ -424,42 +437,41 @@ void main() {
     expect(app.patches, [
       {'isSaved': false},
     ]);
-    final save = tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave'));
+    final save = tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave'));
     expect(save.loading, isFalse);
     expect(save.label, 'Saqlash');
-    expect(save.glyph, LucideGlyph.bookmarkPlus);
+    expect(save.glyph, LucideGlyph.bookmark);
     expect(tester.widget<RoundIconButton>(_key('outfitDetail.back')).onPressed, isNotNull);
   });
 
-  testWidgets('rename and delete spin while they are sent; nothing else can start', (tester) async {
+  testWidgets('the menu spins while a rename or a delete is sent; nothing else can start', (tester) async {
     final app = DetailApp(tester);
     await app.open();
     final gate = Gate();
     app.h.backend.gates[_path] = gate;
-    await app.tap(_key('outfitDetail.rename'));
+    await app.choose('rename');
     await tester.enterText(_key('outfitDetail.nameField'), 'Dushanba');
     await tester.tap(_key('outfitDetail.nameSave'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).loading, isTrue);
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.delete')).loading, isFalse);
-    expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNull);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.more')).loading, isTrue);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave')).onPressed, isNull);
+    expect(tester.widget<LooklyPillButton>(_key('outfit.wearToday')).onPressed, isNull);
     // System back waits too.
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.byType(OutfitDetailScreen), findsOneWidget);
     gate.open();
     await app.settle();
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).loading, isFalse);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.more')).loading, isFalse);
 
     final hold = Gate();
     app.h.backend.gates[_path] = hold;
-    await app.tap(_key('outfitDetail.delete'));
+    await app.choose('delete');
     await tester.tap(_key('outfitDetail.confirmDelete'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.delete')).loading, isTrue);
-    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).onPressed, isNull);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.more')).loading, isTrue);
     hold.open();
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
@@ -471,7 +483,7 @@ void main() {
   ) async {
     final app = DetailApp(tester)..today = ('o9', false); // another outfit planned for today
     await app.open();
-    final button = _key('outfitDetail.wornToday');
+    final button = _key('outfit.wearToday');
     expect(find.descendant(of: button, matching: find.text('Bugun kiydim')), findsOneWidget);
     await app.tap(button);
     expect(find.descendant(of: button, matching: find.text('Bugun kiyildi')), findsOneWidget);
@@ -500,7 +512,7 @@ void main() {
     final app = DetailApp(tester);
     await app.open();
     app.h.backend.handlers[P.calendarDay('2026-12-10')] = (r) => JsonReply(403, errorBody('PREMIUM_REQUIRED'));
-    final button = _key('outfitDetail.wornToday');
+    final button = _key('outfit.wearToday');
     await app.tap(button);
     expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
     expect(tester.widget<LooklyPillButton>(button).onPressed, isNull, reason: 'another tap would be refused too');
@@ -508,27 +520,49 @@ void main() {
     expect(app.h.backend.to(P.calendarDay('2026-12-10')), hasLength(1));
   });
 
-  testWidgets('already worn today: the page opens on "Bugun kiyildi"; an unsaved outfit has no button', (tester) async {
+  testWidgets('already worn today: the page opens on "Bugun kiyildi"', (tester) async {
     final app = DetailApp(tester)..today = ('o1', true);
     await app.open();
-    expect(find.descendant(of: _key('outfitDetail.wornToday'), matching: find.text('Bugun kiyildi')), findsOneWidget);
-    await app.tap(_key('outfitDetail.toggleSave'));
-    expect(_key('outfitDetail.wornToday'), findsNothing);
+    expect(find.descendant(of: _key('outfit.wearToday'), matching: find.text('Bugun kiyildi')), findsOneWidget);
     expect(app.calendarWrites, isEmpty);
   });
 
-  testWidgets('a page that did not load: back works, rename, delete and save are not shown', (tester) async {
+  testWidgets('"Bugun kiydim" on an outfit that is not saved saves it first; not saved, nothing goes on the calendar', (
+    tester,
+  ) async {
+    var saved = false;
+    final app = DetailApp(tester);
+    app.detail = () => outfitJson(isSaved: saved);
+    await app.open();
+    final reply = app.h.backend.handlers[_path]!;
+    app.h.backend.handlers[_path] = (r) => r.method == 'PATCH' ? JsonReply(500, errorBody('INTERNAL')) : reply(r);
+    await app.tap(_key('outfit.wearToday'));
+    expect(app.calendarWrites, isEmpty);
+    saved = true;
+    app.h.backend.handlers[_path] = reply;
+    await app.tap(_key('outfit.wearToday'));
+    expect(app.patches.last, {'isSaved': true});
+    expect(app.calendarWrites, [
+      [
+        'PUT',
+        {'outfitId': 'o1', 'worn': true},
+      ],
+    ]);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave')).glyph, LucideGlyph.bookmarkFilled);
+  });
+
+  testWidgets('a page that did not load: back works, the actions are not shown', (tester) async {
     final app = DetailApp(tester)..failGet = true;
     await app.open();
     expect(find.text('Qayta urinish'), findsOneWidget);
-    expect(_key('outfitDetail.rename'), findsNothing);
-    expect(_key('outfitDetail.delete'), findsNothing);
+    expect(_key('outfitDetail.more'), findsNothing);
+    expect(_key('outfit.wearToday'), findsNothing);
     expect(_key('outfitDetail.toggleSave'), findsNothing);
     await app.tap(_key('outfitDetail.back'));
     expect(find.byType(OutfitDetailScreen), findsNothing);
   });
 
-  testWidgets('an outfit whose items were all deleted says so in its card', (tester) async {
+  testWidgets('an outfit whose items were all deleted says so', (tester) async {
     final app = DetailApp(tester)
       ..detail = () {
         final j = outfitJson();
@@ -536,6 +570,7 @@ void main() {
         return j;
       };
     await app.open();
+    await app.reveal(_key('outfitDetail.noItems'));
     expect(find.text('Bu obrazdagi kiyimlar garderobdan o‘chirilgan.'), findsOneWidget);
   });
 
@@ -543,26 +578,23 @@ void main() {
     final semantics = tester.ensureSemantics();
     final app = DetailApp(tester)..detail = () => outfitJson(weather: weatherUsedJson(temperature: -4));
     await app.open();
-    expect(find.text('-4° · Bulutli'), findsOne);
-    expect(
-      tester.getSemantics(_key('outfitDetail.chip.weather')),
-      matchesSemantics(label: 'Ob-havo: minus 4 daraja, Bulutli'),
-    );
+    expect(find.text('Ish uchun, -4°, bulutli'), findsOne);
+    expect(tester.getSemantics(_key('outfitDetail.about')).label, 'Ish uchun, minus 4 daraja, bulutli');
     semantics.dispose();
   });
 
   group('Ulashish', () {
-    testWidgets('beside the save pill; a tap shares the picture and the caption', (tester) async {
+    testWidgets('beside the bookmark; a tap shares the picture and the caption', (tester) async {
       final app = DetailApp(tester);
       final (picture, sheet) = app.fakeShare();
       await app.open();
       final share = tester.widget<RoundIconButton>(_key('outfitDetail.share'));
       expect(share.glyph, LucideGlyph.share);
       expect(share.label, 'Ulashish');
-      final pill = tester.getRect(_key('outfitDetail.toggleSave'));
+      final bookmark = tester.getRect(_key('outfitDetail.toggleSave'));
       final button = tester.getRect(_key('outfitDetail.share'));
-      expect(button.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.5), reason: 'one row');
-      expect(button.left, greaterThan(pill.right));
+      expect(button.center.dy, moreOrLessEquals(bookmark.center.dy, epsilon: 0.5), reason: 'one row');
+      expect(button.left, greaterThanOrEqualTo(bookmark.right));
 
       await app.tap(_key('outfitDetail.share'));
       expect(picture.drawn, hasLength(1));
@@ -606,18 +638,17 @@ void main() {
       await tester.pump();
       expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isTrue);
       expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).onPressed, isNull, reason: 'one at a time');
-      for (final k in ['outfitDetail.rename', 'outfitDetail.delete']) {
+      for (final k in ['outfitDetail.more', 'outfitDetail.toggleSave']) {
         expect(tester.widget<RoundIconButton>(_key(k)).onPressed, isNull, reason: k);
       }
-      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNull);
-      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.wornToday')).onPressed, isNull);
+      expect(tester.widget<LooklyPillButton>(_key('outfit.wearToday')).onPressed, isNull);
       expect(tester.widget<RoundIconButton>(_key('outfitDetail.back')).onPressed, isNotNull);
       picture.hold!.complete();
       await app.settle();
       expect(sheet.shared, hasLength(1));
       expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isFalse);
-      expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).onPressed, isNotNull);
-      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNotNull);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.more')).onPressed, isNotNull);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.toggleSave')).onPressed, isNotNull);
 
       // Leaving while it is made shares nothing and breaks nothing.
       picture.hold = Completer<void>();
@@ -731,15 +762,11 @@ void main() {
       expect(find.text('Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.'), findsOneWidget);
     });
 
-    testWidgets('an unsaved outfit shares too (no "Bugun kiydim" above the row)', (tester) async {
+    testWidgets('an unsaved outfit shares too', (tester) async {
       final app = DetailApp(tester);
       final (_, sheet) = app.fakeShare();
       app.detail = () => outfitJson(isSaved: false);
       await app.open();
-      expect(_key('outfitDetail.wornToday'), findsNothing);
-      final pill = tester.getRect(_key('outfitDetail.toggleSave'));
-      final button = tester.getRect(_key('outfitDetail.share'));
-      expect(button.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.5));
       await app.tap(_key('outfitDetail.share'));
       expect(sheet.shared, hasLength(1));
     });
@@ -755,42 +782,25 @@ void main() {
     });
   });
 
-  testWidgets('screen readers: the buttons, the chips and each garment as one button', (tester) async {
+  testWidgets('screen readers: the buttons, the line under the name and each garment as one button', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = DetailApp(tester);
     await app.open();
-    expect(
-      tester.getSemantics(_key('outfitDetail.back')),
-      matchesSemantics(label: 'Orqaga', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
-    );
-    expect(
-      tester.getSemantics(_key('outfitDetail.rename')),
-      matchesSemantics(label: 'Nomlash', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
-    );
-    expect(
-      tester.getSemantics(_key('outfitDetail.delete')),
-      matchesSemantics(label: 'O‘chirish', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
-    );
-    expect(
-      tester.getSemantics(_key('outfitDetail.share')),
-      matchesSemantics(label: 'Ulashish', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
-    );
-    expect(tester.getSemantics(_key('outfitDetail.chip.occasion')), matchesSemantics(label: 'Ish'));
-    expect(
-      tester.getSemantics(_key('outfitDetail.chip.weather')),
-      matchesSemantics(label: 'Ob-havo: 8 daraja, Bulutli'),
-    );
-    expect(tester.getSemantics(_key('outfitDetail.chip.score')), matchesSemantics(label: 'Moslik 86 foiz'));
-    expect(
-      tester.getSemantics(_key('outfitDetail.item.coat1')),
-      matchesSemantics(
-        label: 'Palto, Ustki kiyim, Kulrang',
-        isButton: true,
-        hasEnabledState: true,
-        isEnabled: true,
-        hasTapAction: true,
-      ),
-    );
+    for (final (key, label) in [
+      ('outfitDetail.back', 'Orqaga'),
+      ('outfitDetail.toggleSave', 'Saqlanganlardan olish'),
+      ('outfitDetail.share', 'Ulashish'),
+      ('outfitDetail.more', 'Yana'),
+      ('outfitDetail.item.coat1', 'Palto'),
+    ]) {
+      if (key.contains('item')) await app.reveal(_key(key));
+      expect(
+        tester.getSemantics(_key(key)),
+        matchesSemantics(label: label, isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
+        reason: key,
+      );
+    }
+    expect(tester.getSemantics(_key('outfitDetail.about')).label, 'Ish uchun, 8 daraja, bulutli');
     semantics.dispose();
   });
 
@@ -814,9 +824,7 @@ void main() {
     (320.0, 568.0, 20.0, 0.0, 1.0),
     (320.0, 568.0, 20.0, 0.0, 1.6),
   ]) {
-    testWidgets('$w×$h at text $scale: nothing cut, every target 48 pt and inside, the save pill pinned', (
-      tester,
-    ) async {
+    testWidgets('$w×$h at text $scale: nothing cut, every target 48 pt and inside, the button pinned', (tester) async {
       tester.view.physicalSize = Size(w * 3, h * 3);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
@@ -828,70 +836,40 @@ void main() {
       await app.open();
       expect(tester.takeException(), isNull);
 
-      // The header: three 48 pt buttons in the top row, the title centred.
-      for (final k in ['outfitDetail.back', 'outfitDetail.rename', 'outfitDetail.delete']) {
-        final r = tester.getRect(_key(k));
+      // The header: four 48 pt buttons in the top row.
+      for (final k in ['back', 'toggleSave', 'share', 'more']) {
+        final r = tester.getRect(_key('outfitDetail.$k'));
         expect(r.size, const Size(48, 48), reason: k);
         expect(r.top, greaterThanOrEqualTo(top), reason: k);
         expect(r.left, greaterThanOrEqualTo(0), reason: k);
         expect(r.right, lessThanOrEqualTo(w), reason: k);
       }
-      expect(tester.getRect(find.text('Obraz')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
 
-      // The save pill: on screen without scrolling, above the home indicator.
-      final save = tester.getRect(_key('outfitDetail.toggleSave'));
-      expect(save.height, greaterThanOrEqualTo(48 - 0.01));
-      expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5));
-      expect(save.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
-      expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
-      final share = tester.getRect(_key('outfitDetail.share'));
-      expect(share.size, const Size(48, 48));
-      expect(share.left, greaterThanOrEqualTo(save.right));
-      expect(share.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
-      expect(share.bottom, lessThanOrEqualTo(h - bottom + 0.5));
+      // "Bugun kiydim": on screen without scrolling, above the home indicator.
+      final wear = tester.getRect(_key('outfit.wearToday'));
+      expect(wear.height, greaterThanOrEqualTo(48 - 0.01));
+      expect(wear.bottom, lessThanOrEqualTo(h - bottom + 0.5));
+      expect(wear.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
+      expect(wear.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
 
-      // Every chip and garment row inside the margins; each row a 48 pt
-      // target, scrolled into view above the save pill.
-      for (final k in ['outfitDetail.chip.occasion', 'outfitDetail.chip.weather', 'outfitDetail.chip.score']) {
-        final r = tester.getRect(_key(k));
+      expectWhole(tester, 'top');
+      // The lines why it fits and every garment: inside the margins and,
+      // scrolled to, above the button.
+      for (final k in ['why', for (final (id, _, _, _, _) in _garments) 'item.$id']) {
+        final f = _key('outfitDetail.$k');
+        await tester.scrollUntilVisible(f, 100, scrollable: find.byType(Scrollable).last);
+        await tester.ensureVisible(f);
+        await tester.pump();
+        final r = tester.getRect(f);
         expect(r.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: k);
         expect(r.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5), reason: k);
+        expect(r.bottom, lessThanOrEqualTo(wear.top + 0.5), reason: '$k: not under the button');
+        if (k != 'why') expect(r.height, greaterThanOrEqualTo(48), reason: k);
+        expectWhole(tester, k);
       }
-      expectWhole(tester, 'top');
-      for (final (id, _, _, _, _) in _garments) {
-        final row = _key('outfitDetail.item.$id');
-        await tester.ensureVisible(row);
-        await tester.pump();
-        final r = tester.getRect(row);
-        expect(r.height, greaterThanOrEqualTo(48 - 0.01), reason: id);
-        expect(r.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: id);
-        expect(r.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5), reason: id);
-        expectWhole(tester, id);
-      }
-      await tester.ensureVisible(find.textContaining('Bugun salqin'));
-      await tester.pump();
-      final why = tester.getRect(find.textContaining('Bugun salqin'));
-      expect(
-        why.bottom,
-        lessThanOrEqualTo(tester.getRect(_key('outfitDetail.toggleSave')).top),
-        reason: 'not under the pill',
-      );
-      expectWhole(tester, 'end');
-      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).glyph, LucideGlyph.bookmarkMinus);
-
-      // While saving, the spinner takes the icon's place; the label stays whole.
-      final gate = Gate();
-      app.h.backend.gates[_path] = gate;
-      await tester.tap(_key('outfitDetail.toggleSave'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).loading, isTrue);
-      expectWhole(tester, 'saving');
-      gate.open();
-      await app.settle();
 
       // The rename sheet: whole, its buttons 48 pt and inside the screen.
-      await app.tap(_key('outfitDetail.rename'));
+      await app.choose('rename');
       for (final t in find.descendant(of: find.byType(BottomSheet), matching: find.byType(RichText)).evaluate()) {
         final p = t.renderObject! as RenderParagraph;
         expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}" in the sheet: cut');

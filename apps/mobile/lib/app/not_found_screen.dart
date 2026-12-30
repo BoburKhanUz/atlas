@@ -15,18 +15,15 @@ class NotFoundScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.palette.background,
-    body: DecoratedBox(
-      decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-      child: SizedBox.expand(
-        child: SafeArea(
-          child: EmptyStateView(
-            glyph: LucideGlyph.searchX,
-            title: context.l10n.notFoundTitle,
-            message: context.l10n.notFoundMessage,
-            actionLabel: context.l10n.notFoundHome,
-            actionGlyph: LucideGlyph.house,
-            onAction: () => context.go(AtlasRoutes.home),
-          ),
+    body: SizedBox.expand(
+      child: SafeArea(
+        child: EmptyStateView(
+          glyph: LucideGlyph.searchX,
+          title: context.l10n.notFoundTitle,
+          message: context.l10n.notFoundMessage,
+          actionLabel: context.l10n.notFoundHome,
+          actionGlyph: LucideGlyph.house,
+          onAction: () => context.go(AtlasRoutes.home),
         ),
       ),
     ),

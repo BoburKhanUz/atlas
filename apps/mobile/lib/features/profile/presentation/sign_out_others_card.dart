@@ -103,7 +103,6 @@ class _SignOutOthersCardState extends ConsumerState<SignOutOthersCard> {
           LooklyPillButton(
             tapKey: const Key('signOutOthers'),
             label: l.signOutOthers,
-            large: true,
             expand: true,
             loading: _busy,
             onPressed: _signOut,

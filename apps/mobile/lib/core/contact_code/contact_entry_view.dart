@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../widgets/auth_illustration.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
+import '../widgets/lucide_icon.dart';
 import 'contact_channel.dart';
 import 'contact_code_flow.dart';
 import 'email_address_field.dart';
@@ -25,8 +26,7 @@ class ContactEntryParts {
   final bool busy;
 }
 
-/// The first step: the phone number after `+998 ⌄` (the owner's mockup
-/// `design/m8-phone-sign-in.jpg`) or the e-mail address, as the flow's
+/// The first step: the phone number after `+998` or the e-mail address, as the flow's
 /// channel says, then "Kod olish". When the server sent a code (or may
 /// have), [onCodeStep] opens the code step. By default the step uses the code
 /// step's layout ([AuthFormScaffold]: the back chevron ([onBack]) and the
@@ -125,8 +125,8 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
       ),
     };
     final picture = switch (_channel) {
-      ContactChannel.phone => AuthIllustration.smsBubble,
-      ContactChannel.email => AuthIllustration.envelope,
+      ContactChannel.phone => LucideGlyph.messageCircle,
+      ContactChannel.email => LucideGlyph.mail,
     };
     final keys = _channel.name;
     // On this step a refusal replaces the screen's own notice (on the
@@ -152,7 +152,7 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
               ),
             )
           : AuthFormScaffold(
-              // The code step's look (`design/m8-sms-code-error.jpg`), so the
+              // The code step's look (`design/nl-code-windows.png`), so the
               // two steps read as one flow (the owner's choice, 2026-12-22).
               header: AuthLogoHeader(logoKey: Key('$keys.logo'), onBack: busy ? null : widget.onBack),
               leading: AuthIllustration(picture, pictureKey: Key('$keys.illustration')),
@@ -166,7 +166,6 @@ class _ContactEntryViewState extends ConsumerState<ContactEntryView> {
                 LooklyPillButton(
                   key: Key('$keys.submit'),
                   label: context.l10n.phoneGetCode,
-                  large: true,
                   expand: true,
                   loading: busy,
                   onPressed: submit,

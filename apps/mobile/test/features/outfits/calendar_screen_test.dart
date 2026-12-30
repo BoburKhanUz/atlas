@@ -68,7 +68,10 @@ Future<(SessionHarness, ProviderContainer)> openCalendar(WidgetTester tester, Ca
   );
   c.read(routerProvider).go(AtlasRoutes.outfits);
   await settle(tester);
-  await tester.tap(find.byKey(const Key('outfits.tab.calendar')));
+  final tab = find.byKey(const Key('outfits.tab.calendar'));
+  await tester.ensureVisible(tab); // with large text the tabs scroll sideways
+  await tester.pump();
+  await tester.tap(tab);
   await settle(tester);
   return (h, c);
 }
@@ -115,8 +118,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await openCalendar(tester, CalendarServer(days: {'2026-12-10': ('o1', true), '2026-12-09': ('o2', false)}));
 
-      // The tabs: never below 85 % of their type (two rows when one row
-      // would shrink them more), one size for all, none cut.
+      // The tabs: one size for all, none cut or shrunk (they scroll sideways).
       final sizes = <double?>{};
       for (final t in OutfitsTab.values) {
         final tab = find.byKey(Key('outfits.tab.${t.name}'));
@@ -127,7 +129,7 @@ void main() {
         sizes.add(tester.widget<Text>(find.descendant(of: tab, matching: find.byType(Text))).style?.fontSize);
       }
       expect(sizes, hasLength(1));
-      expect(sizes.single, greaterThanOrEqualTo(15 * 0.85 - 0.01));
+      expect(sizes.single, 14);
 
       // Every day of the month is a target of at least 48 pt, inside the screen.
       for (var d = 1; d <= 31; d++) {

@@ -19,7 +19,7 @@ final mainScreens = <MainScreen>[
   (name: 'item', signedIn: true, open: (a) => a.go(AtlasRoutes.wardrobeItem('top1'))),
   (name: 'outfits', signedIn: true, open: (a) => a.go(AtlasRoutes.outfits)),
   (name: 'outfit', signedIn: true, open: (a) => a.go(AtlasRoutes.outfitDetail('o1'))),
-  (name: 'chat', signedIn: true, open: (a) => a.go(AtlasRoutes.stylistChat('c1'))),
+  (name: 'chat', signedIn: true, open: (a) => a.go(AtlasRoutes.stylist)),
   (
     name: 'calendar',
     signedIn: true,

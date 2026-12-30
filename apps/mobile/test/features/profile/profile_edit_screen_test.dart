@@ -479,7 +479,9 @@ void main() {
         final back = tester.getRect(_key('profileEdit.back'));
         expect(back.height, greaterThanOrEqualTo(48 - 0.01));
         expect(back.top, greaterThanOrEqualTo(top));
-        expect(tester.getRect(find.text('Profilni tahrirlash')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+        final title = tester.getRect(find.text('Profilni tahrirlash'));
+        expect(title.left, greaterThanOrEqualTo(back.right));
+        expect(title.right, lessThanOrEqualTo(w - 16));
 
         final save = tester.getRect(_key('profileEdit.save'));
         expect(save.height, greaterThanOrEqualTo(48 - 0.01));

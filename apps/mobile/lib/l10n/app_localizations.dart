@@ -144,7 +144,7 @@ abstract class AppLocalizations {
   /// No description provided for @languageSettingsTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Ilova tili'**
+  /// **'Til'**
   String get languageSettingsTitle;
 
   /// No description provided for @languagePhoneLanguage.
@@ -1887,12 +1887,6 @@ abstract class AppLocalizations {
   /// **'Suhbat'**
   String get chatTitle;
 
-  /// No description provided for @commonRefresh.
-  ///
-  /// In uz, this message translates to:
-  /// **'Yangilash'**
-  String get commonRefresh;
-
   /// No description provided for @chatRestarted.
   ///
   /// In uz, this message translates to:
@@ -1989,16 +1983,10 @@ abstract class AppLocalizations {
   /// **'Suhbatlar ro‘yxati'**
   String get chatList;
 
-  /// No description provided for @chatNoOccasion.
-  ///
-  /// In uz, this message translates to:
-  /// **'Tadbirsiz'**
-  String get chatNoOccasion;
-
   /// No description provided for @chatHint.
   ///
   /// In uz, this message translates to:
-  /// **'Stilistga yozing…'**
+  /// **'Stilistga yozing'**
   String get chatHint;
 
   /// No description provided for @chatWeatherNote.
@@ -2024,12 +2012,6 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Saqlandi'**
   String get chatSaved;
-
-  /// No description provided for @chatSavedOpen.
-  ///
-  /// In uz, this message translates to:
-  /// **'Saqlandi. Obrazni ochish'**
-  String get chatSavedOpen;
 
   /// No description provided for @chatSaveOutfit.
   ///
@@ -2061,17 +2043,17 @@ abstract class AppLocalizations {
   /// **'Shuni rasmiyroq qilib bering'**
   String get chatReplyFormalMessage;
 
-  /// No description provided for @chatReplyAccessory.
+  /// No description provided for @chatReplyWarmer.
   ///
   /// In uz, this message translates to:
-  /// **'Aksessuar qo‘sh'**
-  String get chatReplyAccessory;
+  /// **'Issiqroq'**
+  String get chatReplyWarmer;
 
-  /// No description provided for @chatReplyAccessoryMessage.
+  /// No description provided for @chatReplyWarmerMessage.
   ///
   /// In uz, this message translates to:
-  /// **'Shu obrazga aksessuar qo‘shing'**
-  String get chatReplyAccessoryMessage;
+  /// **'Shuni issiqroq qilib bering'**
+  String get chatReplyWarmerMessage;
 
   /// No description provided for @batchTitle.
   ///
@@ -2499,12 +2481,6 @@ abstract class AppLocalizations {
   /// **'Garderob statistikasi'**
   String get profileWardrobeStats;
 
-  /// No description provided for @profileStyles.
-  ///
-  /// In uz, this message translates to:
-  /// **'Uslub'**
-  String get profileStyles;
-
   /// No description provided for @profileColors.
   ///
   /// In uz, this message translates to:
@@ -2691,12 +2667,6 @@ abstract class AppLocalizations {
   /// **'Ismingizni kiriting'**
   String get profileEnterName;
 
-  /// No description provided for @profileWithLookly.
-  ///
-  /// In uz, this message translates to:
-  /// **'Lookly bilan {since} beri'**
-  String profileWithLookly(String since);
-
   /// No description provided for @profilePhone.
   ///
   /// In uz, this message translates to:
@@ -2721,35 +2691,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, other{suhbat}}'**
   String profileStatChats(int count);
 
-  /// No description provided for @profileCompletion.
-  ///
-  /// In uz, this message translates to:
-  /// **'Profil {percent}% to‘ldirilgan'**
-  String profileCompletion(int percent);
-
-  /// No description provided for @profileCompletionHint.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.'**
-  String get profileCompletionHint;
-
-  /// No description provided for @profileCompletionHintNoColor.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.'**
-  String get profileCompletionHintNoColor;
-
   /// No description provided for @themeTitle.
   ///
   /// In uz, this message translates to:
   /// **'Mavzu'**
   String get themeTitle;
-
-  /// No description provided for @themeRowSpoken.
-  ///
-  /// In uz, this message translates to:
-  /// **'Mavzu, {value}'**
-  String themeRowSpoken(String value);
 
   /// No description provided for @themeSystem.
   ///
@@ -2769,12 +2715,6 @@ abstract class AppLocalizations {
   /// **'Qorong‘i'**
   String get themeDark;
 
-  /// No description provided for @profileNotChosen.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hali tanlanmagan — tanlash'**
-  String get profileNotChosen;
-
   /// No description provided for @profileDislikes.
   ///
   /// In uz, this message translates to:
@@ -2787,35 +2727,11 @@ abstract class AppLocalizations {
   /// **'Yoqadi'**
   String get profileLikes;
 
-  /// No description provided for @profileSeasonTone.
-  ///
-  /// In uz, this message translates to:
-  /// **'{season} · {undertone} ton'**
-  String profileSeasonTone(String season, String undertone);
-
-  /// No description provided for @profileColorNotYet.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hali aniqlanmagan'**
-  String get profileColorNotYet;
-
-  /// No description provided for @profileColorLoadFailed.
-  ///
-  /// In uz, this message translates to:
-  /// **'Yuklab bo‘lmadi'**
-  String get profileColorLoadFailed;
-
   /// No description provided for @commonLoading.
   ///
   /// In uz, this message translates to:
   /// **'Yuklanmoqda…'**
   String get commonLoading;
-
-  /// No description provided for @profileSuitsLabel.
-  ///
-  /// In uz, this message translates to:
-  /// **'Sizga mos ranglar: {colors}'**
-  String profileSuitsLabel(String colors);
 
   /// No description provided for @profileDeleteAccount.
   ///
@@ -2835,35 +2751,11 @@ abstract class AppLocalizations {
   /// **'Yoqmadi'**
   String get candidateDislike;
 
-  /// No description provided for @candidateOpen.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ochish'**
-  String get candidateOpen;
-
-  /// No description provided for @candidateOpenSaved.
-  ///
-  /// In uz, this message translates to:
-  /// **'Saqlangan obrazni ochish'**
-  String get candidateOpenSaved;
-
-  /// No description provided for @candidateSaveAgain.
-  ///
-  /// In uz, this message translates to:
-  /// **'Qayta saqlash'**
-  String get candidateSaveAgain;
-
   /// No description provided for @commonSave.
   ///
   /// In uz, this message translates to:
   /// **'Saqlash'**
   String get commonSave;
-
-  /// No description provided for @candidateExplanation.
-  ///
-  /// In uz, this message translates to:
-  /// **'Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.'**
-  String get candidateExplanation;
 
   /// No description provided for @candidateVariant.
   ///
@@ -2871,35 +2763,11 @@ abstract class AppLocalizations {
   /// **'{index}-variant'**
   String candidateVariant(int index);
 
-  /// No description provided for @candidateMatchSpoken.
-  ///
-  /// In uz, this message translates to:
-  /// **'moslik {score} foiz'**
-  String candidateMatchSpoken(int score);
-
-  /// No description provided for @candidateMatch.
-  ///
-  /// In uz, this message translates to:
-  /// **'{score}% mos'**
-  String candidateMatch(int score);
-
   /// No description provided for @candidateChosen.
   ///
   /// In uz, this message translates to:
   /// **'Stilist tanlovi'**
   String get candidateChosen;
-
-  /// No description provided for @candidateLess.
-  ///
-  /// In uz, this message translates to:
-  /// **'Qisqaroq'**
-  String get candidateLess;
-
-  /// No description provided for @candidateWhy.
-  ///
-  /// In uz, this message translates to:
-  /// **'Nega aynan shu?'**
-  String get candidateWhy;
 
   /// No description provided for @candidateChecking.
   ///
@@ -2912,6 +2780,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. “Saqlanganlar”ni tekshiring.'**
   String get candidateSaveUnknown;
+
+  /// No description provided for @candidateSaveUnknownShort.
+  ///
+  /// In uz, this message translates to:
+  /// **'Saqlangani noma’lum. “Saqlanganlar”ni tekshiring.'**
+  String get candidateSaveUnknownShort;
 
   /// No description provided for @candidateCheckAgain.
   ///
@@ -2954,12 +2828,6 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.'**
   String get candidateFeedbackDisliked;
-
-  /// No description provided for @candidateSaved.
-  ///
-  /// In uz, this message translates to:
-  /// **'Saqlandi.'**
-  String get candidateSaved;
 
   /// No description provided for @candidateSaveAgainTitle.
   ///
@@ -3177,41 +3045,11 @@ abstract class AppLocalizations {
   /// **'Nomsiz obraz'**
   String get outfitUnnamed;
 
-  /// No description provided for @outfitWeather.
-  ///
-  /// In uz, this message translates to:
-  /// **'Ob-havo: {weather}'**
-  String outfitWeather(String weather);
-
-  /// No description provided for @outfitMatch.
-  ///
-  /// In uz, this message translates to:
-  /// **'Moslik {score}%'**
-  String outfitMatch(int score);
-
-  /// No description provided for @outfitMatchSpoken.
-  ///
-  /// In uz, this message translates to:
-  /// **'Moslik {score} foiz'**
-  String outfitMatchSpoken(int score);
-
-  /// No description provided for @outfitClothes.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kiyimlar'**
-  String get outfitClothes;
-
   /// No description provided for @outfitClothesGone.
   ///
   /// In uz, this message translates to:
   /// **'Bu obrazdagi kiyimlar garderobdan o‘chirilgan.'**
   String get outfitClothesGone;
-
-  /// No description provided for @outfitWhy.
-  ///
-  /// In uz, this message translates to:
-  /// **'Nega mos?'**
-  String get outfitWhy;
 
   /// No description provided for @outfitNameLabel.
   ///
@@ -3615,12 +3453,6 @@ abstract class AppLocalizations {
   /// **'Obrazni ko‘rish'**
   String get homeSeeOutfit;
 
-  /// No description provided for @homeTodayOverline.
-  ///
-  /// In uz, this message translates to:
-  /// **'BUGUNGI OBRAZ'**
-  String get homeTodayOverline;
-
   /// No description provided for @homeWhatToWear.
   ///
   /// In uz, this message translates to:
@@ -3645,35 +3477,17 @@ abstract class AppLocalizations {
   /// **'Eskirgan ma’lumot'**
   String get homeStale;
 
-  /// No description provided for @homeItemsUnit.
-  ///
-  /// In uz, this message translates to:
-  /// **'{count, plural, other{ta kiyim}}'**
-  String homeItemsUnit(int count);
-
   /// No description provided for @homeWardrobeFailed.
   ///
   /// In uz, this message translates to:
   /// **'Garderob yuklanmadi.'**
   String get homeWardrobeFailed;
 
-  /// No description provided for @homeWhereTo.
-  ///
-  /// In uz, this message translates to:
-  /// **'Qayerga borasiz?'**
-  String get homeWhereTo;
-
   /// No description provided for @homeAskStylist.
   ///
   /// In uz, this message translates to:
   /// **'Stilistdan so‘rang'**
   String get homeAskStylist;
-
-  /// No description provided for @homeWhatShouldIWear.
-  ///
-  /// In uz, this message translates to:
-  /// **'Bugun nima kiyay?'**
-  String get homeWhatShouldIWear;
 
   /// No description provided for @weatherDetails.
   ///
@@ -3837,12 +3651,6 @@ abstract class AppLocalizations {
   /// **'Qayerga?'**
   String get outfitsWhere;
 
-  /// No description provided for @outfitsAnyOccasion.
-  ///
-  /// In uz, this message translates to:
-  /// **'Farqi yo‘q'**
-  String get outfitsAnyOccasion;
-
   /// No description provided for @outfitsOffline.
   ///
   /// In uz, this message translates to:
@@ -3872,6 +3680,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Hozircha mos obraz topilmadi.'**
   String get outfitsNoneFound;
+
+  /// No description provided for @outfitsNoneWithItem.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu kiyim bilan obraz chiqmadi'**
+  String get outfitsNoneWithItem;
 
   /// No description provided for @outfitsNoSaved.
   ///
@@ -4647,12 +4461,6 @@ abstract class AppLocalizations {
   /// **'Kiyim surati'**
   String get itemPhoto;
 
-  /// No description provided for @itemAttributes.
-  ///
-  /// In uz, this message translates to:
-  /// **'Xususiyatlar'**
-  String get itemAttributes;
-
   /// No description provided for @itemCorrected.
   ///
   /// In uz, this message translates to:
@@ -4743,29 +4551,11 @@ abstract class AppLocalizations {
   /// **'Stilist'**
   String get stylistTitle;
 
-  /// No description provided for @stylistDescription.
+  /// No description provided for @stylistChats.
   ///
   /// In uz, this message translates to:
-  /// **'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.'**
-  String get stylistDescription;
-
-  /// No description provided for @stylistPersonal.
-  ///
-  /// In uz, this message translates to:
-  /// **'Shaxsiy stilistingiz'**
-  String get stylistPersonal;
-
-  /// No description provided for @stylistDescriptionShort.
-  ///
-  /// In uz, this message translates to:
-  /// **'Garderobingiz va ob-havoni biladi.'**
-  String get stylistDescriptionShort;
-
-  /// The longest word of stylistPersonal: while it fits beside the avatar, the avatar stays beside the words.
-  ///
-  /// In uz, this message translates to:
-  /// **'stilistingiz'**
-  String get stylistLongestWord;
+  /// **'Suhbatlar'**
+  String get stylistChats;
 
   /// No description provided for @stylistTalk.
   ///
@@ -4881,29 +4671,11 @@ abstract class AppLocalizations {
   /// **'Ertalabki eslatma'**
   String get reminderMorning;
 
-  /// No description provided for @reminderTimeLabel.
-  ///
-  /// In uz, this message translates to:
-  /// **'Eslatma vaqti, {time}'**
-  String reminderTimeLabel(String time);
-
-  /// No description provided for @reminderTime.
-  ///
-  /// In uz, this message translates to:
-  /// **'Vaqti'**
-  String get reminderTime;
-
   /// No description provided for @reminderBlocked.
   ///
   /// In uz, this message translates to:
   /// **'Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. Ularni sozlamalarda yoqing.'**
   String get reminderBlocked;
-
-  /// No description provided for @reminderTimeTitle.
-  ///
-  /// In uz, this message translates to:
-  /// **'Eslatma vaqti'**
-  String get reminderTimeTitle;
 
   /// No description provided for @updateVersion.
   ///
@@ -5118,7 +4890,7 @@ abstract class AppLocalizations {
   /// No description provided for @signInTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Lookly’ga kirish'**
+  /// **'Garderobingizdan tayyor obraz'**
   String get signInTitle;
 
   /// No description provided for @errorTitle.
@@ -5253,30 +5025,6 @@ abstract class AppLocalizations {
   /// **'Kod olish'**
   String get phoneGetCode;
 
-  /// No description provided for @phoneCountryCodeLabel.
-  ///
-  /// In uz, this message translates to:
-  /// **'Davlat kodi: +998, O‘zbekiston'**
-  String get phoneCountryCodeLabel;
-
-  /// No description provided for @phoneCountryCode.
-  ///
-  /// In uz, this message translates to:
-  /// **'Davlat kodi'**
-  String get phoneCountryCode;
-
-  /// No description provided for @phoneUzbekistan.
-  ///
-  /// In uz, this message translates to:
-  /// **'O‘zbekiston'**
-  String get phoneUzbekistan;
-
-  /// No description provided for @phoneOnlyUz.
-  ///
-  /// In uz, this message translates to:
-  /// **'Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.'**
-  String get phoneOnlyUz;
-
   /// No description provided for @tipUmbrella.
   ///
   /// In uz, this message translates to:
@@ -5358,7 +5106,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabHome.
   ///
   /// In uz, this message translates to:
-  /// **'Bosh sahifa'**
+  /// **'Asosiy'**
   String get tabHome;
 
   /// No description provided for @phoneLinked.
@@ -5391,12 +5139,6 @@ abstract class AppLocalizations {
   /// **'siz@example.com'**
   String get emailExample;
 
-  /// No description provided for @authOr.
-  ///
-  /// In uz, this message translates to:
-  /// **'yoki'**
-  String get authOr;
-
   /// No description provided for @phoneWithEmail.
   ///
   /// In uz, this message translates to:
@@ -5414,12 +5156,6 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Email noto‘g‘ri ko‘rinishda'**
   String get authEmailInvalid;
-
-  /// No description provided for @weatherStripHint.
-  ///
-  /// In uz, this message translates to:
-  /// **'Shahar yoki joylashuvni o‘zgartirish'**
-  String get weatherStripHint;
 
   /// No description provided for @notFoundTitle.
   ///
@@ -5634,26 +5370,56 @@ abstract class AppLocalizations {
   /// No description provided for @telegramCodeTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Telegramdagi kodni kiriting'**
+  /// **'Telegramdagi kodni yozing'**
   String get telegramCodeTitle;
 
-  /// The first of three steps above the code boxes; the button is Telegram's own.
+  /// No description provided for @telegramCodeLine.
   ///
   /// In uz, this message translates to:
-  /// **'Lookly botini oching va «Start» («Boshlash») tugmasini bosing.'**
-  String get telegramStepOpen;
+  /// **'Lookly boti yuborgan 6 ta raqam.'**
+  String get telegramCodeLine;
 
-  /// The second step; the button's name is the bot's (apps/api/internal/telegram/texts.go).
+  /// No description provided for @telegramCodeLife.
   ///
   /// In uz, this message translates to:
-  /// **'Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.'**
-  String get telegramStepShare;
+  /// **'5 daqiqa amal qiladi'**
+  String get telegramCodeLife;
 
-  /// The third step.
+  /// No description provided for @telegramNoCode.
   ///
   /// In uz, this message translates to:
-  /// **'Bot yuborgan 6 xonali kodni yozing.'**
-  String get telegramStepCode;
+  /// **'Kod kelmadimi?'**
+  String get telegramNoCode;
+
+  /// No description provided for @telegramNoCodeSteps.
+  ///
+  /// In uz, this message translates to:
+  /// **'Botda «Start»ni, so‘rasa «Raqamni ulashish»ni bosing.'**
+  String get telegramNoCodeSteps;
+
+  /// No description provided for @telegramNoCodeLinkStep.
+  ///
+  /// In uz, this message translates to:
+  /// **'Botda «Start»ni bosing.'**
+  String get telegramNoCodeLinkStep;
+
+  /// No description provided for @codePaste.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kodni qo‘yish'**
+  String get codePaste;
+
+  /// No description provided for @codePasteNone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nusxa olingan 6 xonali kod topilmadi.'**
+  String get codePasteNone;
+
+  /// No description provided for @codeChecking.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshirilmoqda…'**
+  String get codeChecking;
 
   /// No description provided for @telegramOpen.
   ///
@@ -5676,19 +5442,19 @@ abstract class AppLocalizations {
   /// No description provided for @telegramEndedTitle.
   ///
   /// In uz, this message translates to:
-  /// **'Qaytadan boshlang'**
+  /// **'Bu kod endi yaroqsiz'**
   String get telegramEndedTitle;
 
   /// The sign-in through Telegram expired, was used, or took five wrong codes; the server does not say which.
   ///
   /// In uz, this message translates to:
-  /// **'Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.'**
+  /// **'Vaqti o‘tgan yoki xato ko‘p yozilgan. Yangi kod olsangiz, davom etasiz.'**
   String get telegramEndedBody;
 
   /// No description provided for @telegramStartAgain.
   ///
   /// In uz, this message translates to:
-  /// **'Yangi kod olish'**
+  /// **'Telegramdan yangi kod olish'**
   String get telegramStartAgain;
 
   /// No description provided for @telegramProofTitle.
@@ -6105,6 +5871,12 @@ abstract class AppLocalizations {
   /// **'Kodni qayta yuborish'**
   String get codeResend;
 
+  /// No description provided for @codeResendIn.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi kod:'**
+  String get codeResendIn;
+
   /// No description provided for @codeEmailLabel.
   ///
   /// In uz, this message translates to:
@@ -6261,12 +6033,6 @@ abstract class AppLocalizations {
   /// **'Obuna har davr oxirida avtomatik yangilanadi.'**
   String get paywallStateRenews;
 
-  /// The heading of the paywall's list of what Premium gives.
-  ///
-  /// In uz, this message translates to:
-  /// **'Premium’da nimalar bor'**
-  String get paywallBenefitsTitle;
-
   /// A Premium-only feature: the colour profile.
   ///
   /// In uz, this message translates to:
@@ -6282,13 +6048,13 @@ abstract class AppLocalizations {
   /// A Premium-only feature: the wardrobe balance with its tips.
   ///
   /// In uz, this message translates to:
-  /// **'Garderob balansi va maslahatlar'**
+  /// **'Garderob balansi'**
   String get premiumFeatureInsights;
 
   /// The line under the wardrobe balance on the paywall.
   ///
   /// In uz, this message translates to:
-  /// **'Garderobingizda nima yetishmasligi'**
+  /// **'Nima yetishmasligini ko‘rsatadi'**
   String get premiumFeatureInsightsHint;
 
   /// A Premium-only feature: no free wardrobe limit.
@@ -6300,7 +6066,7 @@ abstract class AppLocalizations {
   /// The free wardrobe limit under the unlimited wardrobe.
   ///
   /// In uz, this message translates to:
-  /// **'{limit, plural, other{Premium’siz {limit} tagacha kiyim}}'**
+  /// **'{limit, plural, other{Bepulda {limit} tagacha kiyim}}'**
   String premiumFeatureUnlimitedHint(int limit);
 
   /// A Premium-only feature: the outfit calendar.
@@ -6315,48 +6081,6 @@ abstract class AppLocalizations {
   /// **'Kunlar bo‘yicha obrazlarni rejalashtirish'**
   String get premiumFeatureCalendarHint;
 
-  /// An AI kind with a daily limit: the stylist chat.
-  ///
-  /// In uz, this message translates to:
-  /// **'Stilist bilan suhbat'**
-  String get premiumAiStylistChat;
-
-  /// An AI kind with a daily limit: the stylist's choice among the outfits.
-  ///
-  /// In uz, this message translates to:
-  /// **'Stilist tanlovi'**
-  String get premiumAiOutfitChoice;
-
-  /// An AI kind with a daily limit: analysing a garment photo.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kiyim tahlili'**
-  String get premiumAiClothingAnalysis;
-
-  /// An AI kind with a daily limit: the colour analysis of a selfie.
-  ///
-  /// In uz, this message translates to:
-  /// **'Rang tahlili'**
-  String get premiumAiColorAnalysis;
-
-  /// Premium's daily limit of an AI kind.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kuniga {count} ta'**
-  String premiumLimitDaily(int count);
-
-  /// Premium's daily limit of an AI kind against the user's free one.
-  ///
-  /// In uz, this message translates to:
-  /// **'Kuniga {premium} ta, Premium’siz {free} ta'**
-  String premiumLimitCompared(int premium, int free);
-
-  /// The heading over the monthly and yearly subscription periods (GLOSSARY: not plan or tarif).
-  ///
-  /// In uz, this message translates to:
-  /// **'Obuna muddatini tanlang'**
-  String get paywallPlansTitle;
-
   /// The monthly plan.
   ///
   /// In uz, this message translates to:
@@ -6369,18 +6093,6 @@ abstract class AppLocalizations {
   /// **'Yillik'**
   String get paywallPlanYearly;
 
-  /// A monthly plan's price as the store formats it.
-  ///
-  /// In uz, this message translates to:
-  /// **'{price} / oy'**
-  String paywallPerMonth(String price);
-
-  /// A yearly plan's price as the store formats it.
-  ///
-  /// In uz, this message translates to:
-  /// **'{price} / yil'**
-  String paywallPerYear(String price);
-
   /// The paywall's main button: buy the chosen plan in the store.
   ///
   /// In uz, this message translates to:
@@ -6390,13 +6102,13 @@ abstract class AppLocalizations {
   /// Starts the server's free trial (B11).
   ///
   /// In uz, this message translates to:
-  /// **'{days} kun bepul sinab ko‘ring'**
+  /// **'{days} kun bepul sinab ko‘rish'**
   String paywallTrial(int days);
 
   /// Under the trial button.
   ///
   /// In uz, this message translates to:
-  /// **'Bepul sinov uchun to‘lov ma’lumotlari kerak emas.'**
+  /// **'Sinov uchun to‘lov ma’lumotlari kerak emas.'**
   String get paywallTrialNote;
 
   /// Restores the store's purchases on this phone.
@@ -6528,7 +6240,7 @@ abstract class AppLocalizations {
   /// Starts the server's free trial when the app does not know its length in days.
   ///
   /// In uz, this message translates to:
-  /// **'Bepul sinab ko‘ring'**
+  /// **'Bepul sinab ko‘rish'**
   String get paywallTrialPlain;
 
   /// The store charged, but the server refused the purchase because payments were switched off meanwhile (FEATURE_DISABLED); the store's notification applies it.
@@ -6692,6 +6404,240 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Qaytarib olish'**
   String get consentsWithdraw;
+
+  /// No description provided for @homeWearThis.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bugun shuni kiying'**
+  String get homeWearThis;
+
+  /// No description provided for @homeAskStylistAction.
+  ///
+  /// In uz, this message translates to:
+  /// **'Stilistdan so‘rash'**
+  String get homeAskStylistAction;
+
+  /// No description provided for @commonView.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ko‘rish'**
+  String get commonView;
+
+  /// No description provided for @outfitsAnother.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqasi'**
+  String get outfitsAnother;
+
+  /// No description provided for @weatherButtonUnknown.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ob-havo: shahringizni tanlang'**
+  String get weatherButtonUnknown;
+
+  /// Read aloud for the weather button; temperature is tempSpoken.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ob-havo: {place}, {temperature}, {condition}'**
+  String weatherButton(String place, String temperature, String condition);
+
+  /// No description provided for @outfitItemCount.
+  ///
+  /// In uz, this message translates to:
+  /// **'{count, plural, other{{count} ta kiyim}}'**
+  String outfitItemCount(int count);
+
+  /// No description provided for @outfitItemsForToday.
+  ///
+  /// In uz, this message translates to:
+  /// **'{count, plural, other{{count} ta kiyim. Ob-havo va kunga mos.}}'**
+  String outfitItemsForToday(int count);
+
+  /// What an outfit is for, on its page; occasion is an occasion label.
+  ///
+  /// In uz, this message translates to:
+  /// **'{occasion} uchun'**
+  String outfitFor(String occasion);
+
+  /// No description provided for @commonMore.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yana'**
+  String get commonMore;
+
+  /// No description provided for @wardrobeSearch.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim qidirish'**
+  String get wardrobeSearch;
+
+  /// No description provided for @wardrobeSearchClose.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qidiruvni yopish'**
+  String get wardrobeSearchClose;
+
+  /// No description provided for @wardrobeSearchNone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hech narsa topilmadi'**
+  String get wardrobeSearchNone;
+
+  /// No description provided for @wardrobeSearchNoneBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim nomi, rangi yoki mavsumini yozib ko‘ring.'**
+  String get wardrobeSearchNoneBody;
+
+  /// No description provided for @wardrobeSeasonAll.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hamma mavsum'**
+  String get wardrobeSeasonAll;
+
+  /// No description provided for @itemColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rang'**
+  String get itemColor;
+
+  /// No description provided for @itemAllAttributes.
+  ///
+  /// In uz, this message translates to:
+  /// **'Barcha xususiyatlar'**
+  String get itemAllAttributes;
+
+  /// No description provided for @itemMakeOutfit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shu kiyim bilan obraz tuzish'**
+  String get itemMakeOutfit;
+
+  /// The number of garments beside the wardrobe title; shown may end in a plus.
+  ///
+  /// In uz, this message translates to:
+  /// **'{shown} ta'**
+  String wardrobeCountShort(String shown);
+
+  /// day is dateDayMonth.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oxirgi marta {day}da kiyilgan'**
+  String itemLastWorn(String day);
+
+  /// No description provided for @signInPhoneLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish yoki ro‘yxatdan o‘tish uchun raqamingizni yozing.'**
+  String get signInPhoneLine;
+
+  /// No description provided for @signInEmailLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish yoki ro‘yxatdan o‘tish uchun emailingizni yozing.'**
+  String get signInEmailLine;
+
+  /// No description provided for @phoneGetSmsCode.
+  ///
+  /// In uz, this message translates to:
+  /// **'SMS kod olish'**
+  String get phoneGetSmsCode;
+
+  /// No description provided for @profileStyleAndColors.
+  ///
+  /// In uz, this message translates to:
+  /// **'Uslub va ranglar'**
+  String get profileStyleAndColors;
+
+  /// No description provided for @reminderOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'O‘chiq'**
+  String get reminderOff;
+
+  /// No description provided for @premiumTrialOffer.
+  ///
+  /// In uz, this message translates to:
+  /// **'{days} kun bepul sinab ko‘ring'**
+  String premiumTrialOffer(int days);
+
+  /// No description provided for @premiumTrialOfferPlain.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinab ko‘ring'**
+  String get premiumTrialOfferPlain;
+
+  /// No description provided for @paywallTrialTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'{days} kun bepul,\nkeyin o‘zingiz qaror qilasiz'**
+  String paywallTrialTitle(int days);
+
+  /// No description provided for @paywallTrialTitlePlain.
+  ///
+  /// In uz, this message translates to:
+  /// **'Avval bepul,\nkeyin o‘zingiz qaror qilasiz'**
+  String get paywallTrialTitlePlain;
+
+  /// No description provided for @paywallBuyYearly.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yillik obuna bo‘lish'**
+  String get paywallBuyYearly;
+
+  /// No description provided for @paywallBuyMonthly.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oylik obuna bo‘lish'**
+  String get paywallBuyMonthly;
+
+  /// No description provided for @paywallEveryYear.
+  ///
+  /// In uz, this message translates to:
+  /// **'har yil'**
+  String get paywallEveryYear;
+
+  /// No description provided for @paywallEveryMonth.
+  ///
+  /// In uz, this message translates to:
+  /// **'har oy'**
+  String get paywallEveryMonth;
+
+  /// No description provided for @premiumLimitChat.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta stilist xabari'**
+  String premiumLimitChat(int count);
+
+  /// No description provided for @premiumLimitChoice.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta stilist tanlovi'**
+  String premiumLimitChoice(int count);
+
+  /// No description provided for @premiumLimitClothes.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta kiyim tahlili'**
+  String premiumLimitClothes(int count);
+
+  /// No description provided for @premiumLimitColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta rang tahlili'**
+  String premiumLimitColor(int count);
+
+  /// No description provided for @premiumLimitFree.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepulda {count} ta'**
+  String premiumLimitFree(int count);
+
+  /// No description provided for @telegramToSms.
+  ///
+  /// In uz, this message translates to:
+  /// **'SMS kod bilan kirish'**
+  String get telegramToSms;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

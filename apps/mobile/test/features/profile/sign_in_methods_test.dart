@@ -7,6 +7,8 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -237,8 +239,15 @@ class _App {
   }
 
   Future<void> sendCode(String code) async {
+    // The sixth digit sends it; the same code again is sent by its button.
+    final field = tester.widget<TextField>(
+      find.descendant(of: _key('code.field'), matching: find.byType(TextField), matchRoot: true),
+    );
+    if (field.controller!.text == code) return app.open(_key('code.submit'));
     await tester.enterText(_key('code.field'), code);
-    await app.open(_key('code.submit'));
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
   }
 
   Finder inCard(ContactChannel channel, String text) =>
@@ -453,7 +462,6 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(find.text('Tasdiqlash'), findsOneWidget);
 
           await t.sendCode('275093');
           final verify = t.app.h.backend.to(m.verifyPath).single;
@@ -564,7 +572,7 @@ void main() {
           expect(t.path, step == 'code' ? m.codeRoute : m.route);
           expect(tester.takeException(), isNull);
           final keys = step == 'code'
-              ? ['auth.back', 'code.submit', 'code.changeContact']
+              ? ['auth.back', 'code.field', 'code.changeContact']
               : ['auth.back', m.channel == _phone ? 'phone.number' : 'email.address', '${m.channel.name}.submit'];
           for (final key in keys) {
             await tester.ensureVisible(_key(key));
@@ -619,12 +627,11 @@ void main() {
         await t.askCode(m);
         final gate = t.app.h.backend.gates[m.verifyPath] = Gate();
         await tester.enterText(_key('code.field'), '275093');
-        await tester.tap(_key('code.submit'));
         await tester.pump();
         // The back chevron says so too: switched off and dimmed.
-        expect(tester.widget<IconButton>(_key('auth.back')).onPressed, isNull);
+        expect(tester.widget<RoundIconButton>(_key('auth.back')).onPressed, isNull);
         expect(
-          tester.widget<Opacity>(find.ancestor(of: _key('auth.back'), matching: find.byType(Opacity)).first).opacity,
+          tester.widget<Opacity>(find.descendant(of: _key('auth.back'), matching: find.byType(Opacity)).first).opacity,
           0.5,
         );
         await tester.binding.handlePopRoute();
@@ -734,28 +741,24 @@ void main() {
         expect(t.app.h.backend.calls(P.profile), reads);
       });
 
-      testWidgets('its steps share the sign-in\'s look: the logo and the chevron on one row, its picture, a 40 pt '
-          'title, the 56 pt pill', (tester) async {
+      testWidgets('its steps share the sign-in\'s look: the logo and the chevron on one row, its picture, '
+          'the title and the main button', (tester) async {
         useRoomyPhone(tester);
         final t = _App(tester);
         await t.openMethods(m);
         await t.openStep(m.channel);
-        expectAuthLook(tester, pillKey: '${m.channel.name}.submit');
+        expectAuthLook(tester, pillKey: '${m.channel.name}.submit', title: 24);
         final logo = _key('${m.channel.name}.logo');
         final picture = _key('${m.channel.name}.illustration');
         expect((tester.getCenter(_key('auth.back')).dy - tester.getCenter(logo).dy).abs(), lessThan(1));
-        final image = tester.widget<Image>(picture);
-        expect((image.image as AssetImage).assetName, switch (m.channel) {
-          _phone => 'assets/illustrations/sms_bubble.webp',
-          _email => 'assets/illustrations/envelope.webp',
+        final icon = tester.widget<LucideIcon>(find.descendant(of: picture, matching: find.byType(LucideIcon)));
+        expect(icon.glyph, switch (m.channel) {
+          _phone => LucideGlyph.messageCircle,
+          _email => LucideGlyph.mail,
         });
-        expect(image.excludeFromSemantics, isTrue);
         expect(tester.getRect(picture).bottom, lessThan(tester.getRect(find.text(m.linkTitle)).top));
-        // The code step shows the same picture at the same size.
-        final size = tester.getSize(picture);
         await t.askCode(m);
-        expect(tester.getSize(_key('code.illustration')), size);
-        expectAuthLook(tester, pillKey: 'code.submit');
+        expectAuthLook(tester, pillKey: null);
       });
 
       test('the screens close while the code is checked (the session moved the user away): the profile still learns of '

@@ -298,20 +298,17 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       canPop: !saving,
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                LooklyTopBar(
-                  title: context.l10n.profileEditTitle,
-                  backKey: const Key('profileEdit.back'),
-                  onBack: saving ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-                ),
-                Expanded(child: body),
-              ],
-            ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: context.l10n.profileEditTitle,
+                backKey: const Key('profileEdit.back'),
+                onBack: saving ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+              ),
+              Expanded(child: body),
+            ],
           ),
         ),
       ),

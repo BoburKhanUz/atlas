@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
-import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
@@ -87,8 +86,11 @@ void main() {
       await tester.enterText(find.byKey(const Key('email.address')), 'a@test.local');
       await submit('email.submit', () => location(router) == AtlasRoutes.emailSignInCode);
       expect(location(router), AtlasRoutes.emailSignInCode);
-      await tester.enterText(find.byKey(const Key('code.field')), '123456');
-      await submit('code.submit', () => h.session.state is Authenticated);
+      await tester.runAsync(() async {
+        await tester.enterText(find.byKey(const Key('code.field')), '123456');
+        await waitFor(() => h.session.state is Authenticated);
+      });
+      await tester.pumpAndSettle();
       expect(location(router), AtlasRoutes.home);
       expect(find.byType(LooklyTabBar), findsOneWidget);
     });
@@ -180,17 +182,6 @@ void main() {
       expect(find.text('Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.'), findsOneWidget);
       expect(find.textContaining('GoException'), findsNothing, reason: 'no internal error text');
       expect(find.textContaining('Page Not Found'), findsNothing);
-      final haze = find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).gradient == AtlasColors.homeBackdrop,
-      );
-      expect(
-        tester.getSize(haze),
-        tester.view.physicalSize / tester.view.devicePixelRatio,
-        reason: 'the haze fills the screen',
-      );
       await tester.tap(find.text('Bosh sahifaga'));
       await tester.pumpAndSettle();
       expect(location(router), AtlasRoutes.home);

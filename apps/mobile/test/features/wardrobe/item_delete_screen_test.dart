@@ -18,6 +18,7 @@ void main() {
     await app.start();
     await app.tap(find.byKey(const Key('wardrobe.item.a')));
     await tester.pump(const Duration(seconds: 1)); // route transition done
+    await app.tap(find.byKey(const Key('item.more')));
     await app.tap(find.byKey(const Key('item.delete')));
     await app.tap(find.byKey(const Key('item.confirmDelete')));
     return app;
@@ -30,8 +31,8 @@ void main() {
     expect(find.text('Serverda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.'), findsOneWidget);
     expect(find.text('Kiyim o‘chirildi'), findsNothing);
     expect(find.byType(ItemDetailScreen), findsOneWidget);
-    expect(button(tester, 'item.delete').loading, isFalse);
-    expect(button(tester, 'item.delete').onPressed, isNotNull);
+    expect(button(tester, 'item.more').loading, isFalse);
+    expect(button(tester, 'item.more').onPressed, isNotNull);
     expect(button(tester, 'item.edit').onPressed, isNotNull);
   });
 
@@ -44,16 +45,17 @@ void main() {
     expect(find.byKey(const Key('wardrobe.item.b')), findsOneWidget);
   });
 
-  testWidgets('while the delete runs: edit and delete are off, the delete shows it is busy', (tester) async {
+  testWidgets('while the delete runs: edit and "…" are off, "…" shows it is busy', (tester) async {
     final app = App(tester);
     await app.start();
     await app.tap(find.byKey(const Key('wardrobe.item.a')));
     await tester.pump(const Duration(seconds: 1));
     final gate = app.h.backend.gates['${P.wardrobe}/a'] = Gate();
+    await app.tap(find.byKey(const Key('item.more')));
     await app.tap(find.byKey(const Key('item.delete')));
     await app.tap(find.byKey(const Key('item.confirmDelete')));
-    expect(button(tester, 'item.delete').loading, isTrue);
-    expect(button(tester, 'item.delete').onPressed, isNull);
+    expect(button(tester, 'item.more').loading, isTrue);
+    expect(button(tester, 'item.more').onPressed, isNull);
     expect(button(tester, 'item.edit').onPressed, isNull);
     gate.open();
     await app.settle();
@@ -68,6 +70,7 @@ void main() {
     await app.tap(find.byKey(const Key('wardrobe.item.a')));
     await tester.pump(const Duration(seconds: 1));
     final gate = app.h.backend.gates['${P.wardrobe}/a'] = Gate();
+    await app.tap(find.byKey(const Key('item.more')));
     await app.tap(find.byKey(const Key('item.delete')));
     await app.tap(find.byKey(const Key('item.confirmDelete')));
     app.h.backend.gates.remove('${P.wardrobe}/a'); // holds the DELETE only, not the next read
@@ -79,7 +82,7 @@ void main() {
     await app.settle();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ItemDetailScreen), findsOneWidget);
-    expect(button(tester, 'item.delete').loading, isTrue);
+    expect(button(tester, 'item.more').loading, isTrue);
     expect(button(tester, 'item.edit').onPressed, isNull);
     gate.open();
     await app.settle();

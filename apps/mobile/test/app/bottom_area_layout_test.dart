@@ -21,7 +21,7 @@ import '../support/fake_session.dart';
 /// The bottom of the tab pages on a small Android phone with the app's
 /// largest text (360×740, text 1.6): the tab bar and the offline banner
 /// stand on the page's own background, so no page content shows around or
-/// under them, and the Stylist tab's first button is whole and in view.
+/// under them, and the Stylist's message box is whole and above the bar.
 void main() {
   setUpAll(loadAppFonts);
 
@@ -44,6 +44,10 @@ void main() {
     h.backend.handlers[P.conversations] = (_) => JsonReply(
       200,
       content ? conversationsJson([for (var i = 0; i < 9; i++) 'c$i']) : {'conversations': <Object>[]},
+    );
+    h.backend.handlers['${P.conversations}/c0'] = (_) => JsonReply(
+      200,
+      conversationJson('c0', const [('user', 'Bugun nima kiyay?'), ('assistant', 'Oq futbolka va jinsi.')]),
     );
     // Photo links valid for the whole test (no refresh timer left pending).
     h.backend.handlers[P.wardrobe] = (_) => JsonReply(
@@ -79,7 +83,7 @@ void main() {
   Rect background(WidgetTester tester) => tester.getRect(find.byKey(const Key('shell.barBackground')));
 
   testWidgets('the tab bar stands on the page background, from above the bar to the bottom edge', (tester) async {
-    await pump(tester, route: AtlasRoutes.profile);
+    await pump(tester, route: AtlasRoutes.home);
     final box = find.byKey(const Key('shell.barBackground'));
     expect(box, findsOneWidget);
     expect(tester.widget<ColoredBox>(box).color, AtlasColors.background);
@@ -93,7 +97,7 @@ void main() {
   });
 
   testWidgets('offline: the banner stands on the same background, above the tab bar', (tester) async {
-    await pump(tester, route: AtlasRoutes.profile, online: false);
+    await pump(tester, route: AtlasRoutes.home, online: false);
     final banner = find.byKey(const Key('networkBanner'));
     expect(banner, findsOneWidget);
     final rect = tester.getRect(banner);
@@ -103,62 +107,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Stylist, no conversation yet: "Suhbat boshlash" is one line beside its icon, fully above the '
-      'tab bar without scrolling', (tester) async {
-    await pump(tester, route: AtlasRoutes.stylist);
-    final start = find.byKey(const Key('stylist.start'));
-    expect(start, findsOneWidget);
-    final label = find.descendant(of: start, matching: find.text('Suhbat boshlash'));
-    final p = tester.renderObject<RenderParagraph>(label);
-    final lines = p
-        .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 'Suhbat boshlash'.length))
-        .map((b) => b.top.round())
-        .toSet();
-    expect(lines, hasLength(1), reason: 'one line');
-    final button = tester.getRect(start);
-    expect(
-      button.bottom,
-      lessThanOrEqualTo(background(tester).top - AtlasSpacing.md),
-      reason: 'not behind the tab bar, nor in the fade above it',
-    );
-    expect(tester.takeException(), isNull);
-  });
+  for (final (size, content) in const [
+    (Size(360, 740), false),
+    (Size(360, 740), true),
+    (Size(320, 568), false),
+    (Size(320, 568), true),
+  ]) {
+    testWidgets('Stylist, ${content ? 'with conversations' : 'no conversation yet'}, on a ${size.width.toInt()}×'
+        '${size.height.toInt()} phone at text 1.6: the message box and its button are whole, above the tab bar', (
+      tester,
+    ) async {
+      await pump(tester, route: AtlasRoutes.stylist, content: content, size: size);
+      for (final key in ['chat.input', 'chat.send']) {
+        final rect = tester.getRect(find.byKey(Key(key)));
+        expect(rect.top, greaterThanOrEqualTo(24), reason: key);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: key);
+        expect(rect.right, lessThanOrEqualTo(size.width), reason: key);
+        expect(rect.bottom, lessThanOrEqualTo(background(tester).top), reason: '$key: not behind the tab bar');
+      }
+      if (!content) {
+        final suggestion = find.byKey(const Key('chat.suggestion.0'));
+        await tester.ensureVisible(suggestion);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(suggestion.hitTestable(), findsOneWidget, reason: 'can be scrolled to and tapped');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
-  testWidgets('Stylist, no conversation yet, on a 320×568 phone at text 1.6: scrolled to its end, '
-      '"Suhbat boshlash" is whole and above the tab bar', (tester) async {
-    await pump(tester, route: AtlasRoutes.stylist, size: const Size(320, 568));
-    final page = find.byType(CustomScrollView).first;
-    final position = tester
-        .state<ScrollableState>(find.descendant(of: page, matching: find.byType(Scrollable)).first)
-        .position;
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pump(const Duration(milliseconds: 100));
-    final button = tester.getRect(find.byKey(const Key('stylist.start')));
-    expect(button.top, greaterThanOrEqualTo(0));
-    expect(button.bottom, lessThanOrEqualTo(background(tester).top - AtlasSpacing.md));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Stylist with conversations: "Yangi suhbat" has no background band behind it (only Wardrobe has one)', (
-    tester,
-  ) async {
-    await pump(tester, route: AtlasRoutes.stylist, content: true);
-    expect(find.byKey(const Key('stylist.new')), findsOneWidget);
-    expect(find.byKey(const Key('page.fabBackground')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  // Every tab, scrolled to its end, on both phones: no line of the page
-  // reaches into the fade above the bar (nor behind the floating button's
-  // background, where the tab has one).
+  // Every scrolled tab at its end, on both phones: no line of the page
+  // reaches into the fade above the bar.
   for (final (size, scale) in const [(Size(390, 844), 1.0), (Size(360, 740), 1.6)]) {
-    for (final route in [
-      AtlasRoutes.home,
-      AtlasRoutes.wardrobe,
-      AtlasRoutes.outfits,
-      AtlasRoutes.stylist,
-      AtlasRoutes.profile,
-    ]) {
+    for (final route in [AtlasRoutes.home, AtlasRoutes.wardrobe, AtlasRoutes.outfits]) {
       testWidgets('$route at ${size.width.toInt()}×${size.height.toInt()}, text $scale: at the end of the page '
           'all of it is above the tab bar', (tester) async {
         await pump(tester, route: route, content: true, size: size, scale: scale);
@@ -170,8 +150,7 @@ void main() {
           position.jumpTo(position.maxScrollExtent);
           await tester.pump(const Duration(milliseconds: 100));
         }
-        final fab = find.byKey(const Key('page.fabBackground'));
-        final limit = fab.evaluate().isEmpty ? background(tester).top - AtlasSpacing.md : tester.getRect(fab).top;
+        final limit = background(tester).top - AtlasSpacing.md;
         var lines = 0;
         for (final e in find.descendant(of: page, matching: find.byType(RichText)).evaluate()) {
           final box = e.renderObject! as RenderBox;
@@ -182,7 +161,7 @@ void main() {
           expect(
             rect.bottom,
             lessThanOrEqualTo(limit + 0.5),
-            reason: '"${(box as RenderParagraph).text.toPlainText()}" is not behind the bar or the button',
+            reason: '"${(box as RenderParagraph).text.toPlainText()}" is not behind the bar',
           );
         }
         expect(lines, greaterThan(0), reason: 'the page shows something');

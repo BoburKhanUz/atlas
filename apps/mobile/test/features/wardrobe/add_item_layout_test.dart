@@ -84,7 +84,7 @@ void main() {
           overrides: overrides,
           uploadSleep: uploadSleep,
         );
-        await app.tap(find.byKey(const Key('wardrobe.add')));
+        await app.tap(find.byKey(const Key('shell.addItem')));
         await tester.pump(const Duration(seconds: 1)); // route transition done
         await app.settle();
         return app;
@@ -98,7 +98,7 @@ void main() {
         expect(back.top, greaterThanOrEqualTo(top));
         // The title in the middle of the screen, not shortened.
         final title = tester.getRect(find.text('Kiyim qo‘shish'));
-        expect(title.center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+        expect(title.right, lessThanOrEqualTo(w - 16));
         expectWhole(tester, 'choosing');
         // The two sources on screen without scrolling (the illustration gives
         // way on a short screen); with large text on a small phone, the camera.
@@ -315,7 +315,7 @@ void main() {
           r.method == 'POST' ? accepted(n++ == 0 ? 'new-1' : 'new-$n') : JsonReply(200, pageJson(const ['a'])),
     );
     app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC')];
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     await tester.pump(const Duration(seconds: 1)); // route transition done
     await app.settle();
@@ -329,7 +329,7 @@ void main() {
     final app = App(tester);
     await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(const ['a'])));
     app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC'), photo('IMG_3.HEIC')];
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     app.h.backend.gates[P.wardrobe] = Gate();
     await app.tap(find.byKey(const Key('add.gallery')));
     expect(find.byKey(const Key('batch.cancel')), findsOneWidget);
@@ -360,7 +360,7 @@ void main() {
         return accepted('new-1');
       },
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     app.h.backend.gates[P.wardrobe] = Gate();
     await app.tap(find.byKey(const Key('add.upload')));
@@ -409,7 +409,7 @@ void main() {
     await app.start(
       overrides: [backgroundRemoverProvider.overrideWithValue(_Remover(fixtureBytes('plain_landscape.jpg')))],
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     final toggle = find.byKey(const Key('add.cutout'));
     expect(tester.widget<Switch>(toggle).value, isTrue);
@@ -436,7 +436,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final app = App(tester);
     await app.start();
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     expect(find.bySemanticsLabel('Kamera'), findsOneWidget);
     expect(find.bySemanticsLabel('Galereyadan tanlash'), findsOneWidget);
     expect(

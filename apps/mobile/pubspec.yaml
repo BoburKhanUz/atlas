@@ -65,7 +65,6 @@ flutter:
     # The owner's illustrations without text (apps/mobile/design/README.md).
     - assets/illustrations/
     - assets/weather/
-    - assets/occasion/
     # The language screen's round flags (tool/design/flags.py, M3).
     - assets/flags/
   fonts:

@@ -74,10 +74,11 @@ SessionTokens pair(
   Duration accessTtl = const Duration(minutes: 15),
   Duration refreshTtl = const Duration(days: 30),
   DateTime? sessionExpiresAt,
+  String? name,
 }) {
   final at = issuedAt ?? t0;
   return SessionTokens(
-    user: const SessionUser(id: 'u1', email: 'a@test.local'),
+    user: SessionUser(id: 'u1', email: 'a@test.local', name: name),
     accessToken: access(n),
     accessTokenExpiresAt: at.add(accessTtl),
     refreshToken: refresh(n),

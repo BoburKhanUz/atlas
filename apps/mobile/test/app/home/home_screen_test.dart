@@ -3,13 +3,15 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/features/outfits/presentation/calendar_view.dart' show DaySheet;
+import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_images.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
-import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
+import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show Key, RichText, Scrollable, Size, Wrap;
+import 'package:flutter/widgets.dart' show Key, Scrollable, Size;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../features/outfits/outfit_fixtures.dart';
@@ -26,9 +28,9 @@ void main() {
       expect(h.backend.calls(homeGenerate), 1);
       expect(h.locator.requests, 0, reason: 'an automatic request never shows the permission prompt');
       final today = find.byKey(const Key('home.today'));
-      expect(find.descendant(of: today, matching: find.text('Bugun nima kiyamiz?')), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.text('Bugun shuni kiying')), findsOneWidget);
       expect(find.descendant(of: today, matching: find.byType(GeneratedItemImage)), findsNWidgets(3));
-      expect(find.descendant(of: today, matching: find.text('Obrazni ko‘rish')), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.text('Bugun kiydim')), findsOneWidget);
 
       // Back on Home later: the same suggestion, no new request.
       c.read(routerProvider).go(AtlasRoutes.wardrobe);
@@ -42,8 +44,12 @@ void main() {
       );
       expect(h.backend.calls(homeGenerate), 1);
 
+      // "Ko‘rish" stores the outfit and opens its page.
+      h.backend.handlers[P.outfits] = (_) => JsonReply(201, saveResponseJson('o1'));
+      h.backend.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, detailJson('o1'));
       await tap(tester, find.byKey(const Key('home.outfits')));
-      expect(path(c), AtlasRoutes.outfits);
+      expect(h.backend.calls(P.outfits), 1);
+      expect(find.byType(OutfitDetailScreen), findsOneWidget);
     },
   );
 
@@ -64,79 +70,49 @@ void main() {
     expect(path(c), AtlasRoutes.outfits);
   });
 
-  testWidgets('weather known (a chosen city): the weather tile with its icon, temperature, place and a tip', (
+  testWidgets('weather known (a chosen city): the header button has its icon and temperature, no weather card', (
     tester,
   ) async {
-    final (_, _) = await pumpHome(tester, city: 'tashkent');
-    final tile = find.byKey(const Key('home.weather'));
-    expect(tile, findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.text('+8°')), findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.textContaining('Toshkent')), findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.byKey(const Key('home.weather.icon.cloudy'))), findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.byKey(const Key('home.weather.tip'))), findsOneWidget);
+    await pumpHome(tester, city: 'tashkent');
+    final button = find.byKey(const Key('weather.button'));
+    expect(find.descendant(of: button, matching: find.text('8°')), findsOneWidget);
+    expect(find.descendant(of: button, matching: find.byKey(const Key('weather.button.icon.cloudy'))), findsOneWidget);
+    expect(find.byKey(const Key('weather.card')), findsNothing);
   });
 
   testWidgets('weather not known yet: the full weather card offers location or a city', (tester) async {
     final (_, _) = await pumpHome(tester);
-    expect(find.byKey(const Key('home.weather')), findsNothing);
+    expect(find.byKey(const Key('weather.temp')), findsNothing);
     expect(find.text('Ob-havoni ko‘rish'), findsOneWidget);
     expect(find.text('Shaharni tanlash'), findsOneWidget);
   });
 
-  testWidgets('the wardrobe tile counts the clothes and opens the wardrobe', (tester) async {
-    final (_, c) = await pumpHome(tester);
-    final tile = find.byKey(const Key('home.wardrobe'));
-    await reveal(tester, tile);
-    expect(find.descendant(of: tile, matching: find.text('3')), findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.text('ta kiyim')), findsOneWidget);
-    await tap(tester, tile);
-    expect(path(c), AtlasRoutes.wardrobe);
-  });
-
-  testWidgets('an occasion opens the outfits for it', (tester) async {
-    final (h, c) = await pumpHome(tester);
-    await reveal(tester, find.byKey(const Key('home.occasion.work')));
-    for (final o in ['work', 'date', 'wedding', 'travel', 'casual']) {
-      expect(find.byKey(Key('home.occasion.$o')), findsOneWidget, reason: o);
-    }
-    // All six chips are on screen at once (a grid, no sideways scroll): of one
-    // width, inside their card, each label whole — at the normal size and
-    // at large text (1.6).
-    for (final scale in [1.0, 1.6]) {
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      await tester.pump();
-      final card = tester.getRect(
-        find.ancestor(of: find.byKey(const Key('home.occasion.work')), matching: find.byType(Wrap)),
-      );
-      final widths = <double>{};
-      for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other']) {
-        final chip = find.byKey(Key('home.occasion.$o'));
-        await reveal(tester, chip);
-        final r = tester.getRect(chip);
-        expect(r.left >= card.left - 0.5 && r.right <= card.right + 0.5, isTrue, reason: '$o inside at $scale');
-        widths.add(r.width.roundToDouble());
-        final p = tester.renderObject<RenderParagraph>(
-          find.descendant(of: chip, matching: find.byType(RichText)).first,
-        );
-        expect(p.didExceedMaxLines, isFalse, reason: '$o at $scale');
-      }
-      expect(widths, hasLength(1), reason: 'one size for every chip at $scale');
-    }
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
-    await tester.pump();
-    await tap(tester, find.byKey(const Key('home.occasion.work')));
-    expect(path(c), AtlasRoutes.outfits);
-    expect(h.backend.calls(homeGenerate), 2);
-    expect((jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map)['occasion'], 'work');
-  });
-
-  testWidgets('the stylist card starts a new conversation', (tester) async {
-    await pumpHome(tester);
+  testWidgets('the stylist card opens the stylist; a day of the week opens the calendar', (tester) async {
+    final (_, c) = await pumpHome(
+      tester,
+      before: (h) => h.backend.handlers[P.calendar] = (_) => JsonReply(200, calendarJson(const [])),
+    );
     await tap(tester, find.byKey(const Key('home.stylist')));
-    expect(find.byType(ChatScreen), findsOneWidget);
+    expect(path(c), AtlasRoutes.stylist);
+    expect(find.byType(StylistScreen), findsOneWidget);
+    c.read(routerProvider).go(AtlasRoutes.home);
+    await settle(tester);
+    for (var day = 1; day <= 7; day++) {
+      expect(find.byKey(Key('home.week.$day')), findsOneWidget);
+    }
+    await tap(tester, find.byKey(const Key('home.week.3')));
+    expect(path(c), AtlasRoutes.outfits);
+    expect(c.read(outfitsTabProvider), OutfitsTab.calendar);
+    expect(tester.widget<DaySheet>(find.byType(DaySheet)).date.weekday, 3, reason: 'that day, a Wednesday');
   });
 
   group('today\'s outfit and the user\'s own requests', () {
+    /// The user's own request on Outfits.
+    void forOccasion(ProviderContainer c, String occasion) {
+      final g = c.read(generateControllerProvider.notifier)..chooseOccasion(occasion);
+      unawaited(g.generate());
+    }
+
     Map<String, Object?> forWork() => generateJson(
       occasion: 'work',
       outfits: [
@@ -162,7 +138,8 @@ void main() {
           },
         );
         expect(h.backend.calls(homeGenerate), 1);
-        await tap(tester, find.byKey(const Key('home.occasion.work')));
+        forOccasion(c, 'work');
+        await settle(tester);
         expect(h.backend.calls(homeGenerate), 2, reason: 'the tap is not swallowed by the automatic request');
         final bodies = [for (final r in h.backend.to(homeGenerate)) jsonDecode(r.bodyText) as Map];
         expect(bodies.last['occasion'], 'work');
@@ -183,7 +160,8 @@ void main() {
         tester,
         before: (h) => h.backend.script(homeGenerate, [JsonReply(200, generateJson()), JsonReply(200, forWork())]),
       );
-      await tap(tester, find.byKey(const Key('home.occasion.work')));
+      forOccasion(c, 'work');
+      await settle(tester);
       expect(c.read(generateControllerProvider).result?.outfits.single.tempId, 'w1');
       c.read(routerProvider).go(AtlasRoutes.home);
       await settle(tester);
@@ -199,8 +177,8 @@ void main() {
     });
 
     // Home's own request never has a choice (the server asks the stylist
-    // only for a user's request); a user's request without an occasion
-    // ("Boshqa variant") becomes today's outfit, and its choice is shown.
+    // only for a user's request); a user's request for an
+    // ordinary day ("Boshqasi") becomes today's outfit, and its choice is shown.
     testWidgets('today\'s outfit switches to the stylist\'s choice of a user\'s request when it arrives', (
       tester,
     ) async {
@@ -232,8 +210,8 @@ void main() {
       expect(c.read(generateControllerProvider).today!.outfits.first.tempId, 't1', reason: 'no reordering');
     });
 
-    // Home's card shows the outfit's pictures, never a text: nothing the AI
-    // wrote is there to report (docs/plan/R4.md).
+    // Home never shows the stylist's own words: nothing the AI wrote is there
+    // to report (docs/plan/R4.md).
     testWidgets('Home never offers "Shikoyat qilish", before or after the stylist\'s choice', (tester) async {
       final (h, c) = await pumpHome(
         tester,
@@ -253,6 +231,8 @@ void main() {
       expect(h.backend.calls(P.pick('p1')), 1);
       expect(c.read(generateControllerProvider).today!.chosenTempId, 't2', reason: 'the choice is on Home');
       expect(find.text('Shikoyat qilish', skipOffstage: false), findsNothing, reason: 'with the stylist\'s choice');
+      expect(find.text('Ikkinchisi mosroq.', skipOffstage: false), findsNothing);
+      expect(find.text('3 ta kiyim. Ob-havo va kunga mos.'), findsOneWidget);
     });
 
     testWidgets('an occasion chosen earlier is not sent with today\'s outfit', (tester) async {
@@ -263,7 +243,7 @@ void main() {
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 1);
       final body = jsonDecode(h.backend.to(homeGenerate).single.bodyText) as Map;
-      expect(body['occasion'], isNull);
+      expect(body['occasion'], 'casual');
       expect(body['automatic'], isTrue);
       expect(c.read(generateControllerProvider).occasion, 'wedding', reason: 'the user\'s choice stays');
     });
@@ -286,7 +266,7 @@ void main() {
       tester,
     ) async {
       final (h, c) = await pumpHome(tester, generate: JsonReply(500, errorBody('INTERNAL_ERROR')));
-      expect(find.byKey(const Key('home.today.failed')), findsOneWidget);
+      expect(find.text('Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.'), findsOneWidget);
       unawaited(c.read(wardrobeListProvider.notifier).refresh());
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 1);
@@ -330,13 +310,14 @@ void main() {
     );
     unawaited(c.read(wardrobeListProvider.notifier).setCategory('shoes'));
     await settle(tester);
-    expect(find.text('Obrazni ko‘rish'), findsOneWidget);
-    expect(find.text('Kiyim qo‘shish'), findsNothing);
-    await reveal(tester, find.byKey(const Key('home.wardrobe')));
-    expect(find.descendant(of: find.byKey(const Key('home.wardrobe')), matching: find.text('3')), findsOneWidget);
+    expect(find.text('Bugun shuni kiying'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('home.today')), matching: find.text('Kiyim qo‘shish')),
+      findsNothing,
+    );
   });
 
-  testWidgets('the wardrobe could not be loaded: the tile says so and tries again on a tap', (tester) async {
+  testWidgets('the wardrobe could not be loaded: the card says so and tries again on a tap', (tester) async {
     final (h, _) = await pumpHome(
       tester,
       wardrobe: [JsonReply(500, errorBody('INTERNAL_ERROR')), JsonReply(200, homeItems(2))],
@@ -344,7 +325,7 @@ void main() {
     await reveal(tester, find.byKey(const Key('home.wardrobe.retry')));
     await tester.tap(find.byKey(const Key('home.wardrobe.retry')));
     await settle(tester);
-    expect(find.descendant(of: find.byKey(const Key('home.wardrobe')), matching: find.text('2')), findsOneWidget);
+    expect(find.text('Bugun shuni kiying'), findsOneWidget);
     expect(h.backend.calls(P.wardrobe), 2);
   });
 

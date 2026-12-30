@@ -15,17 +15,18 @@ import '../../../core/format/app_date.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/weather/presentation/weather_strip.dart';
+import '../../../core/weather/presentation/weather_button.dart';
 import '../../../core/widgets/atlas_page.dart';
-import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
-import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_header.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/outfit_composition.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../domain/outfit.dart';
+import '../domain/outfit_candidate.dart';
 import '../domain/outfit_title.dart';
 import '../providers.dart';
 import 'calendar_view.dart';
@@ -34,8 +35,8 @@ import 'generate_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_list_controller.dart';
 
-/// Obrazlar (the M5 mockups): candidates for today, the saved outfits, the
-/// recent ones and the calendar (G3), switched by a glass segmented control.
+/// Obrazlar (owner's canvas, 2026-12-30): outfits for today, the saved ones,
+/// the recent ones and the calendar (G3), switched by a row of tabs.
 class OutfitsScreen extends ConsumerWidget {
   const OutfitsScreen({super.key});
 
@@ -44,8 +45,7 @@ class OutfitsScreen extends ConsumerWidget {
     final tab = ref.watch(outfitsTabProvider);
     return AtlasPage(
       title: context.l10n.outfitsTitle,
-      backdrop: context.palette.homeBackdrop,
-      header: LooklyHeaderCard(title: context.l10n.outfitsTitle),
+      header: LooklyHeader(title: context.l10n.outfitsTitle, actions: const [WeatherButton()]),
       onRefresh: switch (tab) {
         OutfitsTab.suggest => null,
         OutfitsTab.saved => () => ref.read(outfitListProvider(true).notifier).refresh(),
@@ -54,7 +54,7 @@ class OutfitsScreen extends ConsumerWidget {
       },
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xxs, AtlasSpacing.screen, 0),
+          padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 10, AtlasSpacing.screen, 0),
           sliver: SliverToBoxAdapter(
             child: _TabSwitch(
               key: const Key('outfits.tabs'),
@@ -63,7 +63,7 @@ class OutfitsScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.md)),
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
         switch (tab) {
           OutfitsTab.suggest => const _Suggestions(),
           OutfitsTab.saved => const _OutfitList(savedOnly: true),
@@ -83,126 +83,86 @@ Map<OutfitsTab, String> _tabLabels(AppLocalizations l) => {
   OutfitsTab.calendar: l.outfitsTabCalendar,
 };
 
-/// The four sections as segments on a frosted pill; the chosen one violet.
-/// In one row while the labels fit at 85 % of their size or more; else in
-/// two rows of two (a narrow phone, large text), so a label is never tiny.
-/// Each segment is a 48 pt (or taller, with large text) tab a screen reader
-/// reads as selected or not.
+/// The four sections in a row, the open one violet and underlined; the
+/// labels shrink together rather than be cut, and with large text on a
+/// narrow phone the row scrolls sideways. Each is a 48 pt tab a screen
+/// reader reads as selected or not.
 class _TabSwitch extends StatelessWidget {
   const _TabSwitch({super.key, required this.selected, required this.onSelected});
   final OutfitsTab selected;
   final ValueChanged<OutfitsTab> onSelected;
 
-  /// Below this the labels would shrink too far for one row.
-  static const _smallest = 0.85;
-
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final p = context.palette;
     final scaler = MediaQuery.textScalerOf(context);
-    final height = math.max(48.0, 18 + scaler.scale(22));
-    final tabs = OutfitsTab.values;
-    final base = text.titleMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15);
+    final style = Theme.of(context).textTheme.titleSmall
+        ?.copyWith(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700);
+    void pick(OutfitsTab t) {
+      if (t != selected) unawaited(HapticFeedback.selectionClick());
+      onSelected(t);
+    }
+
+    double widthOf(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width + 4;
+    }
+
+    final labels = _tabLabels(context.l10n);
     return LayoutBuilder(
       builder: (context, box) {
-        // One size for every label: the longest one decides how far they
-        // shrink (never cut, never one smaller than the others).
-        final longest = _tabLabels(context.l10n).values
-            .map(
-              (l) => (TextPainter(
-                text: TextSpan(text: l, style: base),
-                textDirection: TextDirection.ltr,
-                textScaler: scaler,
-                maxLines: 1,
-              )..layout()),
-            )
-            .map((p) {
-              final w = p.width;
-              p.dispose();
-              return w;
-            })
-            .reduce(math.max);
-        double fit(int perRow) => ((box.maxWidth - 6 - (perRow - 1)) / perRow - 2 * AtlasSpacing.xs) / longest;
-        final perRow = fit(tabs.length) >= _smallest ? tabs.length : 2;
-        final style = base?.copyWith(fontSize: 15 * math.min(1.0, fit(perRow)));
-        final radius = BorderRadius.all(Radius.circular(perRow == tabs.length ? AtlasRadii.pill : AtlasRadii.xl));
-        const segmentRadius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
-
-        void pick(OutfitsTab t) {
-          if (t != selected) unawaited(HapticFeedback.selectionClick());
-          onSelected(t);
-        }
-
-        Widget segment(OutfitsTab t) => Expanded(
-          child: Semantics(
-            button: true,
-            selected: t == selected,
-            label: _tabLabels(context.l10n)[t],
-            onTap: () => pick(t),
-            excludeSemantics: true,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: t == selected ? context.palette.violetCard : null,
-                borderRadius: segmentRadius,
-                boxShadow: t == selected ? context.shadows.lift : null,
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: Key('outfits.tab.${t.name}'),
-                  borderRadius: segmentRadius,
+        final widths = {for (final t in OutfitsTab.values) t: widthOf(labels[t]!)};
+        final needed = widths.values.reduce((a, b) => a + b);
+        // The room left over is shared equally, as the drawing shares it.
+        final spare = math.max(0.0, box.maxWidth - needed) / OutfitsTab.values.length;
+        final gap = needed > box.maxWidth ? AtlasSpacing.md : 0.0;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: gap == 0 ? const NeverScrollableScrollPhysics() : null,
+          child: Row(
+            children: [
+              for (final t in OutfitsTab.values)
+                Semantics(
+                  button: true,
+                  selected: t == selected,
+                  label: labels[t],
                   onTap: () => pick(t),
-                  child: SizedBox(
-                    height: height,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
-                        child: Text(
-                          _tabLabels(context.l10n)[t]!,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: style?.copyWith(color: t == selected ? context.palette.onAccent : context.palette.ink),
+                  excludeSemantics: true,
+                  child: InkWell(
+                    key: Key('outfits.tab.${t.name}'),
+                    onTap: () => pick(t),
+                    child: Container(
+                      width: widths[t]! + spare + gap,
+                      height: math.max(48, 26 + scaler.scale(18)),
+                      // The thicker line under the open tab leaves its label in line
+                      // with the others.
+                      padding: EdgeInsets.only(bottom: t == selected ? 0 : 2),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: t == selected ? p.accent : p.hairline,
+                            width: t == selected ? 3 : 1,
+                          ),
                         ),
+                      ),
+                      child: Text(
+                        labels[t]!,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: style?.copyWith(color: t == selected ? p.accent : p.textSecondary),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        );
-
-        // A hairline between two segments of a row that are both unselected.
-        Widget hairline(OutfitsTab left, OutfitsTab right) => Container(
-          width: 1,
-          height: height * 0.5,
-          color: left == selected || right == selected ? context.palette.sheenClear : context.palette.hairline,
-        );
-
-        final rows = [
-          for (var i = 0; i < tabs.length; i += perRow)
-            Row(
-              children: [
-                for (var j = i; j < i + perRow; j++) ...[if (j > i) hairline(tabs[j - 1], tabs[j]), segment(tabs[j])],
-              ],
-            ),
-        ];
-        return DecoratedBox(
-          key: Key('outfits.tabs.rows${rows.length}'),
-          decoration: BoxDecoration(
-            color: context.palette.surface.withValues(alpha: 0.86),
-            borderRadius: radius,
-            border: Border.all(color: context.palette.surface, width: 1.5),
-            boxShadow: context.shadows.tile,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (i, r) in rows.indexed) ...[if (i > 0) const SizedBox(height: 3), r],
-              ],
-            ),
+            ],
           ),
         );
       },
@@ -210,144 +170,195 @@ class _TabSwitch extends StatelessWidget {
   }
 }
 
-class _Suggestions extends ConsumerWidget {
+class _Suggestions extends ConsumerStatefulWidget {
   const _Suggestions();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Suggestions> createState() => _SuggestionsState();
+}
+
+class _SuggestionsState extends ConsumerState<_Suggestions> {
+  /// The outfit the user moved on to; null: the featured one.
+  String? _current;
+
+  /// Those already shown: "Boshqasi" goes on to one not seen yet, and asks
+  /// for new ones after the last.
+  final _seen = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
     final s = ref.watch(generateControllerProvider);
     final c = ref.read(generateControllerProvider.notifier);
-    // The stylist's choice arriving on the outfits shown is said once, while
-    // this tab is in view (the card's label is read with its title).
     ref.listen(generateControllerProvider.select((s) => s.result), (before, after) {
+      final same = after != null && before != null && after.pickId == before.pickId && _sameOutfits(before, after);
+      if (!same) {
+        setState(() {
+          _current = null;
+          _seen.clear();
+        });
+      }
+      // The stylist's choice arriving on the outfits shown is said once,
+      // while this tab is in view.
       final chosen = after?.chosenTempId;
-      if (after == null || chosen == null || before?.pickId != after.pickId || before?.chosenTempId != null) return;
+      if (!same || chosen == null || before.chosenTempId != null) return;
       if (!TickerMode.valuesOf(context).enabled) return;
       final index = after.outfits.indexWhere((o) => o.tempId == chosen) + 1;
-      unawaited(
-        SemanticsService.sendAnnouncement(
-          View.of(context),
-          context.l10n.outfitsChosenAnnounce(index),
-          TextDirection.ltr,
-        ),
-      );
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), l.outfitsChosenAnnounce(index), TextDirection.ltr));
     });
     final text = Theme.of(context).textTheme;
     final generating = s.phase == GeneratePhase.generating;
     final result = s.result;
-    final used = result?.weatherUsed;
-    const occasions = [null, ...outfitOccasions];
+    final shown = result?.outfits.where((o) => o.tempId == _current).firstOrNull ?? result?.featured;
+
+    void another() {
+      final outfits = result!.outfits;
+      _seen.add(shown!.tempId);
+      final at = outfits.indexOf(shown);
+      final next = [...outfits.skip(at + 1), ...outfits.take(at)].where((o) => !_seen.contains(o.tempId)).firstOrNull;
+      // After a failure the ones shown are not the ones asked for last.
+      if (next == null || s.phase == GeneratePhase.failed) {
+        c.generate();
+      } else {
+        setState(() => _current = next.tempId);
+      }
+    }
 
     Widget padded(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
       child: child,
     );
 
+    final Widget body;
+    if (generating && shown == null) {
+      body = SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: l.outfitsChoosing));
+    } else if (shown != null) {
+      body = CandidateCard(
+        key: ValueKey(shown.tempId),
+        candidate: shown,
+        index: result!.outfits.indexOf(shown) + 1,
+        occasion: result.occasion,
+        weatherKnown: result.weatherUsed != null,
+        chosen: shown.tempId == result.chosenTempId,
+        changing: generating,
+        onAnother: another,
+      );
+    } else {
+      final none = result != null;
+      body = LooklyCard(
+        key: Key(none ? 'outfits.empty' : 'outfits.start'),
+        padding: const EdgeInsets.all(13),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const OutfitComposition(pieces: [], semanticLabel: '', height: 292),
+            const SizedBox(height: AtlasSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      none && s.itemId != null ? l.outfitsNoneWithItem : l.outfitsWhere,
+                      style: text.titleLarge?.copyWith(fontSize: 17),
+                    ),
+                  ),
+                  const SizedBox(height: AtlasSpacing.xxs),
+                  Text(
+                    none ? result.message ?? l.outfitsNoneFound : l.homeOutfitLine,
+                    style: text.bodyMedium?.copyWith(fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AtlasSpacing.sm),
+            if (none) ...[
+              LooklyPillButton(
+                tapKey: const Key('outfits.addItem'),
+                label: l.wardrobeAddItem,
+                glyph: LucideGlyph.camera,
+                expand: true,
+                onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
+              ),
+              const SizedBox(height: AtlasSpacing.xs),
+              // After clothes were added, or in other weather.
+              LooklyPillButton(
+                tapKey: const Key('outfits.askAgain'),
+                label: l.commonRetry,
+                glyph: LucideGlyph.refresh,
+                filled: false,
+                expand: true,
+                onPressed: c.generate,
+              ),
+            ] else
+              LooklyPillButton(
+                tapKey: const Key('outfits.generate'),
+                label: l.calendarChoose,
+                glyph: LucideGlyph.sparkles,
+                expand: true,
+                onPressed: c.generate,
+              ),
+          ],
+        ),
+      );
+    }
+
     return SliverList.list(
       children: [
-        padded(const WeatherStrip()),
-        const SizedBox(height: AtlasSpacing.lg),
-        padded(
-          Semantics(
-            header: true,
-            child: Text(
-              context.l10n.outfitsWhere,
-              style: text.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.palette.ink,
-                fontSize: 24,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AtlasSpacing.xs),
         LooklyPillRow(
           pills: [
-            for (final o in occasions)
-              LooklyPill(
-                key: Key('outfits.occasion.${o ?? 'any'}'),
-                label: o == null ? context.l10n.outfitsAnyOccasion : OutfitLabels.occasion(o),
-                selected: s.occasion == o,
-              ),
+            for (final o in outfitOccasions)
+              LooklyPill(key: Key('outfits.occasion.$o'), label: OutfitLabels.occasion(o), selected: s.occasion == o),
           ],
-          onSelected: generating ? null : (i) => c.chooseOccasion(occasions[i]),
+          // A tap makes outfits for it.
+          onSelected: generating
+              ? null
+              : (i) {
+                  final o = outfitOccasions[i];
+                  final here = result != null && result.outfits.isNotEmpty && s.phase != GeneratePhase.failed;
+                  if (o == s.occasion && here) return;
+                  c.chooseOccasion(o);
+                  c.generate();
+                },
         ),
-        const SizedBox(height: AtlasSpacing.md),
-        padded(
-          LooklyPillButton(
-            tapKey: const Key('outfits.generate'),
-            label: result == null ? context.l10n.calendarChoose : context.l10n.chatReplyOther,
-            glyph: result == null ? LucideGlyph.sparkles : LucideGlyph.refresh,
-            loading: generating,
-            expand: true,
-            onPressed: c.generate,
-          ),
-        ),
+        const SizedBox(height: 12),
         if (s.phase == GeneratePhase.failed) ...[
-          const SizedBox(height: AtlasSpacing.sm),
           padded(
-            Text(
-              s.failure is NoNetworkFailure
-                  ? context.l10n.outfitsOffline
-                  : s.failure?.userMessage ?? context.l10n.outfitsFailed,
-              key: const Key('outfits.failure'),
-              style: text.bodyMedium?.copyWith(color: context.palette.error),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                s.failure is NoNetworkFailure ? l.outfitsOffline : s.failure?.userMessage ?? l.outfitsFailed,
+                key: const Key('outfits.failure'),
+                style: text.bodyMedium?.copyWith(color: context.palette.error),
+              ),
             ),
           ),
-        ],
-        if (generating && result == null)
-          padded(SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: context.l10n.outfitsChoosing))),
-        if (result != null) ...[
-          // The weather the outfits were made for is the weather card above
-          // (owner, 2026-12-02: no extra line); only its absence is said.
-          if (used == null) ...[
-            const SizedBox(height: AtlasSpacing.sm),
-            padded(Text(context.l10n.outfitsNoWeather, key: const Key('outfits.noWeather'), style: text.bodySmall)),
-          ],
-          const SizedBox(height: AtlasSpacing.md),
-          if (result.outfits.isEmpty)
+          // The outfits shown are still the earlier ones.
+          if (shown != null) ...[
+            const SizedBox(height: AtlasSpacing.xs),
             padded(
-              LooklyCard(
-                key: const Key('outfits.empty'),
-                opaque: true,
-                padding: const EdgeInsets.all(AtlasSpacing.lg),
-                child: Column(
-                  children: [
-                    Text(
-                      result.message ?? context.l10n.outfitsNoneFound,
-                      textAlign: TextAlign.center,
-                      style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
-                    ),
-                    const SizedBox(height: AtlasSpacing.md),
-                    LooklyPillButton(
-                      tapKey: const Key('outfits.addItem'),
-                      label: context.l10n.wardrobeAddItem,
-                      glyph: LucideGlyph.camera,
-                      expand: true,
-                      onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
-                    ),
-                  ],
-                ),
+              LooklyPillButton(
+                tapKey: const Key('outfits.retry'),
+                label: l.commonRetry,
+                glyph: LucideGlyph.refresh,
+                filled: false,
+                expand: true,
+                onPressed: c.generate,
               ),
-            )
-          else
-            for (final (i, o) in result.outfits.indexed) ...[
-              padded(
-                CandidateCard(
-                  key: ValueKey(o.tempId),
-                  candidate: o,
-                  index: i + 1,
-                  chosen: o.tempId == result.chosenTempId,
-                  cold: used != null && used.temperature < 12,
-                  choicePickId: result.showsChoiceText(o.tempId) ? result.pickId : null,
-                ),
-              ),
-              const SizedBox(height: AtlasCards.gap),
-            ],
+            ),
+          ],
+          const SizedBox(height: AtlasSpacing.sm),
         ],
+        padded(body),
       ],
     );
   }
+
+  static bool _sameOutfits(GeneratedOutfits a, GeneratedOutfits b) =>
+      a.outfits.length == b.outfits.length &&
+      [for (final (i, o) in a.outfits.indexed) o.tempId == b.outfits[i].tempId].every((same) => same);
 }
 
 class _OutfitList extends ConsumerWidget {
@@ -399,54 +410,24 @@ class _OutfitList extends ConsumerWidget {
   }
 }
 
-/// Nothing saved yet: the owner's bookmark-and-rack illustration (the
-/// mockup's); nothing made yet: the approved outfit illustration. Then a hint.
+/// Nothing saved, or nothing made, yet.
 class _Empty extends StatelessWidget {
   const _Empty({required this.savedOnly});
   final bool savedOnly;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return LooklyCard(
-      key: Key(savedOnly ? 'outfits.saved.empty' : 'outfits.recent.empty'),
-      opaque: true,
-      padding: const EdgeInsets.all(AtlasSpacing.lg),
-      child: Column(
-        children: [
-          if (savedOnly)
-            const IllustrationTile(
-              child: Image(
-                image: AssetImage('assets/illustrations/empty_saved.webp'),
-                height: 220,
-                excludeFromSemantics: true,
-              ),
-            )
-          else
-            // With its "+18°" (the picture's weather pill is empty without it).
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: const Illustration(asset: 'assets/illustrations/intro_outfit.webp'),
-            ),
-          const SizedBox(height: AtlasSpacing.md),
-          Text(
-            savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
-            textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
-          ),
-          const SizedBox(height: AtlasSpacing.xs),
-          Text(
-            context.l10n.outfitsEmptyBody,
-            textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LooklyCard(
+    key: Key(savedOnly ? 'outfits.saved.empty' : 'outfits.recent.empty'),
+    padding: EdgeInsets.zero,
+    child: EmptyStateView(
+      glyph: savedOnly ? LucideGlyph.bookmark : LucideGlyph.shirt,
+      title: savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
+      message: context.l10n.outfitsEmptyBody,
+    ),
+  );
 }
 
-/// A saved (or recent) outfit: its clothes in a 2×2 collage, then the title,
+/// A saved (or recent) outfit: its clothes as one picture, then the title,
 /// the day it was made and the weather it was made for.
 class _OutfitRow extends StatelessWidget {
   const _OutfitRow({required this.outfit, required this.onExpired, required this.markSaved});
@@ -466,48 +447,32 @@ class _OutfitRow extends StatelessWidget {
       condition: outfit.weatherSnapshot.condition,
     );
     final date = dayMonth(outfit.createdAt.toLocal());
-    final items = outfit.items.take(4).toList();
     return LooklyCard(
       key: Key('outfit.list.${outfit.id}'),
       padding: const EdgeInsets.all(AtlasSpacing.sm),
       onTap: () => context.push(AtlasRoutes.outfitDetail(outfit.id)),
       child: LayoutBuilder(
         builder: (context, box) {
-          // Two tiles across, a little over a third of the card; a bit
-          // wider than tall, as in the mockup.
-          final tile = ((box.maxWidth * 0.42 - AtlasSpacing.xs) / 2).clamp(44.0, 68.0);
-          final collageWidth = tile * 2 + AtlasSpacing.xs;
-          // With large text on a narrow phone the words get the full width:
-          // the four tiles in a row, the text below.
-          final room = box.maxWidth - collageWidth - 2 * AtlasSpacing.xs - 1;
+          final pictureWidth = (box.maxWidth * 0.42).clamp(96.0, 144.0);
+          // With large text on a narrow phone the words get the full width,
+          // under the picture.
+          final room = box.maxWidth - pictureWidth - 2 * AtlasSpacing.xs - 1;
           final stacked = room < 150 || room < _needs(context, title, weather?.$2);
-          final rowTile = stacked ? (box.maxWidth - 3 * AtlasSpacing.xs) / 4 : tile;
-          final collage = Semantics(
-            label: items.map((i) => OutfitLabels.role(i.role)).join(', '),
-            excludeSemantics: true,
-            child: SizedBox(
-              width: stacked ? box.maxWidth : collageWidth,
-              child: Wrap(
-                spacing: AtlasSpacing.xs,
-                runSpacing: AtlasSpacing.xs,
-                children: [
-                  for (final item in items)
-                    ClipRRect(
-                      borderRadius: AtlasRadii.field,
-                      child: ColoredBox(
-                        color: context.palette.cutout,
-                        child: SizedBox(
-                          width: rowTile,
-                          height: rowTile * 0.92,
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: StoredItemImage(image: item.image, onExpired: onExpired, fit: BoxFit.contain),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+          final width = stacked ? math.min(box.maxWidth, 220.0) : pictureWidth;
+          final collage = SizedBox(
+            width: width,
+            child: OutfitComposition(
+              // The shape of the picture on Home.
+              height: width * 276 / 294,
+              radius: 14,
+              semanticLabel: outfit.items.map((i) => OutfitLabels.role(i.role)).join(', '),
+              pieces: [
+                for (final item in outfit.items)
+                  OutfitPiece(
+                    place: OutfitPlace.of(item.role),
+                    picture: StoredItemImage(image: item.image, onExpired: onExpired, fit: BoxFit.contain),
+                  ),
+              ],
             ),
           );
           final details = Column(
@@ -569,7 +534,7 @@ class _OutfitRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                collage,
+                Center(child: collage),
                 Container(
                   width: 1,
                   margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: AtlasSpacing.xs),
@@ -584,7 +549,7 @@ class _OutfitRow extends StatelessWidget {
     );
   }
 
-  /// The width the words beside the collage need at the current text size:
+  /// The width the words beside the picture need at the current text size:
   /// the weather tag on one line and the title's longest word.
   static double _needs(BuildContext context, String title, String? tag) {
     final text = Theme.of(context).textTheme;

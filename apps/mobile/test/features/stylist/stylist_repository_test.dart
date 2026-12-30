@@ -37,7 +37,6 @@ void main() {
         message: 'Nima kiyay?',
         idempotencyKey: 'key-1',
         conversationId: 'c7',
-        occasion: 'work',
         weather: (
           temperature: 9,
           feelsLike: 6.5,
@@ -66,7 +65,6 @@ void main() {
       expect(jsonDecode(request.bodyText), {
         'message': 'Nima kiyay?',
         'conversationId': 'c7',
-        'event': 'work',
         'weather': {
           'temperature': 9,
           'feelsLike': 6.5,

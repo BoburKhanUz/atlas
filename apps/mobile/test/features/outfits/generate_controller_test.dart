@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:atlas_mobile/core/weather/data/cities.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
-import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart';
@@ -28,7 +27,6 @@ class Gen {
     h.backend.script(P.weather, [JsonReply(200, weatherJson())]);
     h.backend.handlers[P.outfits] = (r) =>
         r.method == 'POST' ? postReplies[(posts++).clamp(0, postReplies.length - 1)] : listReply();
-    h.backend.handlers['${P.outfits}/o1/feedback'] = (r) => JsonReply(201, feedbackJson('o1', 'liked'));
     h.backend.handlers['${P.outfits}/o1'] = (r) => JsonReply(200, rowJson('o1'));
   }
 
@@ -45,7 +43,6 @@ class Gen {
 
   List<SentRequest> get saves => h.backend.to(P.outfits).where((r) => r.method == 'POST').toList();
   List<SentRequest> get listReads => h.backend.to(P.outfits).where((r) => r.method == 'GET').toList();
-  List<SentRequest> get feedbacks => h.backend.to('${P.outfits}/o1/feedback');
   List<SentRequest> get patches => h.backend.to('${P.outfits}/o1').where((r) => r.method == 'PATCH').toList();
   Map<String, Object?> json(SentRequest r) => jsonDecode(r.bodyText) as Map<String, Object?>;
 
@@ -85,7 +82,7 @@ void main() {
       g.h.backend.script(P.generate, [JsonReply(200, generateJson(weatherUsed: null))]);
       await g.start();
       final body = g.json(g.h.backend.to(P.generate).single);
-      expect(body.keys.toSet(), {'seed', 'topN'});
+      expect(body.keys.toSet(), {'occasion', 'seed', 'topN'});
       expect(g.state.result!.weatherUsed, isNull);
       expect(g.h.backend.calls(P.weather), 0);
     });
@@ -136,6 +133,119 @@ void main() {
       expect(bodies.map((b) => b['seed']).toSet(), hasLength(3));
     });
 
+    test(
+      'an ordinary day is the occasion from the start; "Shu kiyim bilan" asks for any occasion with the garment, and '
+      'choosing an occasion lets the garment go',
+      () async {
+        final g = Gen();
+        await g.start();
+        Map<String, Object?> last() => g.json(g.h.backend.to(P.generate).last);
+        expect(last()['occasion'], 'casual');
+        expect(last().containsKey('itemId'), isFalse);
+        await g.ctl.generateWith('top1');
+        expect(last()['itemId'], 'top1');
+        expect(last()['occasion'], isNull);
+        expect(g.state.itemId, 'top1');
+        await g.ctl.generate();
+        expect(last()['itemId'], 'top1', reason: 'new ones for the same garment');
+        g.ctl.chooseOccasion('work');
+        await g.ctl.generate();
+        expect(last()['occasion'], 'work');
+        expect(last().containsKey('itemId'), isFalse);
+      },
+    );
+
+    test('"Shu kiyim bilan" replaces a request still running; tapped twice it is one', () async {
+      final g = Gen();
+      await g.start(generated: false);
+      final held = Gate();
+      var call = 0;
+      g.h.backend.handlers[P.generate] = (r) async {
+        if (++call == 1) await held.future;
+        return JsonReply(200, generateJson(occasion: call == 1 ? 'work' : null));
+      };
+      g.ctl.chooseOccasion('work');
+      final first = g.ctl.generate();
+      await pumpEventQueue();
+      await Future.wait([g.ctl.generateWith('top1'), g.ctl.generateWith('top1')]);
+      expect(call, 2);
+      expect(g.json(g.h.backend.to(P.generate).last)['itemId'], 'top1');
+      held.open();
+      await first;
+      expect(g.state.itemId, 'top1');
+      expect([for (final o in g.state.result!.outfits) o.tempId], ['t1'], reason: 'the late answer is dropped');
+    });
+
+    test('a server that does not know the garment: outfits without it are never shown as made with it', () async {
+      final g = Gen();
+      await g.start();
+      await g.ctl.generateWith('top2');
+      expect([for (final o in g.state.result!.outfits) o.tempId], ['t2']);
+      await g.ctl.generateWith('bag9');
+      expect(g.state.phase, GeneratePhase.ready);
+      expect(g.state.result!.outfits, isEmpty);
+    });
+
+    test('Home\'s own request is never about the garment asked for before it', () async {
+      final g = Gen();
+      await g.start(generated: false);
+      g.h.backend.script(P.generate, [
+        JsonReply(200, emptyWardrobeJson()),
+        JsonReply(200, emptyWardrobeJson()),
+        JsonReply(200, generateJson()),
+      ]);
+      await g.ctl.requestTodaysOutfit(wardrobeCount: 2);
+      await g.ctl.generateWith('bag9');
+      expect(g.state.result!.outfits, isEmpty);
+      await g.ctl.requestTodaysOutfit(wardrobeCount: 3);
+      final body = g.json(g.h.backend.to(P.generate).last);
+      expect((body['automatic'], body.containsKey('itemId')), (true, false));
+      expect(g.state.today!.outfits, hasLength(2));
+      expect((g.state.itemId, g.state.occasion), (null, GenerateState.everyday), reason: 'shown as everyday outfits');
+      expect(g.state.result!.outfits, hasLength(2));
+    });
+
+    test('Home\'s own request leaves the outfits the user asked for on the Outfits screen', () async {
+      final g = Gen();
+      await g.start(generated: false);
+      g.h.backend.script(P.generate, [
+        JsonReply(200, generateJson(occasion: 'work')),
+        JsonReply(200, generateJson(outfits: [candidateJson('t9')])),
+      ]);
+      g.ctl.chooseOccasion('work');
+      await g.ctl.generate();
+      await g.ctl.save('t1');
+      await g.ctl.requestTodaysOutfit(wardrobeCount: 5);
+      expect([for (final o in g.state.today!.outfits) o.tempId], ['t9']);
+      expect([for (final o in g.state.result!.outfits) o.tempId], ['t1', 't2']);
+      expect((g.state.occasion, g.t1.isSaved), ('work', true));
+    });
+
+    test(
+      'today\'s outfit replaced by the user\'s request, sent or still waiting for the weather, is asked for again',
+      () async {
+        for (final sent in [true, false]) {
+          final g = Gen();
+          await g.start(generated: false);
+          final held = Gate();
+          var call = 0;
+          g.h.backend.handlers[P.generate] = (r) async {
+            if (++call == 1 && sent) await held.future;
+            return JsonReply(200, generateJson());
+          };
+          final automatic = g.ctl.requestTodaysOutfit(wardrobeCount: 5);
+          if (sent) await pumpEventQueue(times: 200);
+          expect(call, sent ? 1 : 0);
+          await g.ctl.generateWith('top1');
+          held.open();
+          await automatic;
+          expect(g.state.today, isNull);
+          await g.ctl.requestTodaysOutfit(wardrobeCount: 6);
+          expect(g.state.today?.outfits, isNotEmpty, reason: 'sent: $sent');
+        }
+      },
+    );
+
     test('double tap → one request', () async {
       final g = Gen();
       await g.start(generated: false);
@@ -159,7 +269,7 @@ void main() {
     });
   });
 
-  group('save and feedback ordering', () {
+  group('storing and saving', () {
     test('Save → exactly one POST (isSaved: true) with the candidate and the weather used', () async {
       final g = Gen();
       await g.start();
@@ -184,39 +294,63 @@ void main() {
       expect(g.saves, hasLength(1));
     });
 
-    test('like on an unsaved candidate: POST /outfits (isSaved: false) FIRST, then feedback with that id', () async {
+    test('its page asks for an id: stored once, not among the saved ones; Save then PATCHes it', () async {
       final g = Gen();
       g.postReplies = [JsonReply(201, saveResponseJson('o1', isSaved: false))];
       await g.start();
-      await g.ctl.feedback('t1', OutfitFeedback.liked);
-      expect(g.writes, ['POST ${P.outfits}', 'POST ${P.outfits}/o1/feedback']);
+      expect(await g.ctl.stored('t1'), 'o1');
       expect(g.json(g.saves.single)['isSaved'], isFalse);
-      expect(g.json(g.feedbacks.single), {'feedback': 'liked'});
-      expect(g.t1.feedback, OutfitFeedback.liked);
       expect(g.t1.isSaved, isFalse);
-    });
-
-    test('second feedback reuses the stored id; Save then PATCHes isSaved (no second POST)', () async {
-      final g = Gen();
-      g.postReplies = [JsonReply(201, saveResponseJson('o1', isSaved: false))];
-      await g.start();
-      await g.ctl.feedback('t1', OutfitFeedback.liked);
-      await g.ctl.feedback('t1', OutfitFeedback.disliked);
+      expect(await g.ctl.stored('t1'), 'o1');
+      expect(g.saves, hasLength(1), reason: 'the stored id is used again');
       await g.ctl.save('t1');
       expect(g.saves, hasLength(1));
-      expect(g.feedbacks, hasLength(2));
       expect(g.json(g.patches.single), {'isSaved': true});
       expect(g.t1.isSaved, isTrue);
     });
 
-    test('feedback failure: not retried automatically; a later tap is a new request', () async {
+    test('"Bugun kiydim" needs a saved outfit: stored as saved at once, or a stored one saved', () async {
+      final g = Gen();
+      await g.start();
+      expect(await g.ctl.stored('t1', saved: true), 'o1');
+      expect(g.json(g.saves.single)['isSaved'], isTrue);
+      expect(g.t1.isSaved, isTrue);
+
+      final h = Gen();
+      h.postReplies = [JsonReply(201, saveResponseJson('o1', isSaved: false))];
+      await h.start();
+      await h.ctl.stored('t1');
+      expect(await h.ctl.stored('t1', saved: true), 'o1');
+      expect(h.json(h.patches.single), {'isSaved': true});
+    });
+
+    test('deleted on its page: the next time it is stored anew; taken out of the saved ones: saved again', () async {
       final g = Gen();
       await g.start();
       await g.ctl.save('t1');
-      g.h.backend.handlers['${P.outfits}/o1/feedback'] = (_) => TransportFailure(DioExceptionType.connectionError);
-      await g.ctl.feedback('t1', OutfitFeedback.liked);
-      expect(g.t1.feedbackFailed, isTrue);
-      expect(g.feedbacks, hasLength(1));
+      g.h.backend.handlers['${P.outfits}/o1'] = (r) => JsonReply(200, switch (r.method) {
+        'GET' => detailJson('o1'),
+        'PATCH' => rowJson('o1', isSaved: false),
+        _ => {'ok': true},
+      });
+      g.c.listen(outfitDetailControllerProvider('o1'), (_, _) {});
+      await pumpEventQueue(times: 200);
+      final page = g.c.read(outfitDetailControllerProvider('o1').notifier);
+      await page.setSaved(saved: false);
+      expect((g.t1.isSaved, g.t1.outfitId), (false, 'o1'));
+      await page.delete();
+      expect(g.t1.outfitId, isNull);
+      expect(await g.ctl.stored('t1'), 'o1');
+      expect(g.saves, hasLength(2));
+    });
+
+    test('storing that fails gives no id and says why; the next tap asks again', () async {
+      final g = Gen();
+      g.postReplies = [JsonReply(403, errorBody('FORBIDDEN')), JsonReply(201, saveResponseJson('o1', isSaved: false))];
+      await g.start();
+      expect(await g.ctl.stored('t1'), isNull);
+      expect(g.t1.save, SaveStatus.failed);
+      expect(await g.ctl.stored('t1'), 'o1');
     });
 
     test('a definite rejection (4xx) → failed, nothing re-sent, no check', () async {
@@ -264,9 +398,8 @@ void main() {
       await g.ctl.save('t1');
       expect(g.t1.save, SaveStatus.unknown);
       await g.ctl.save('t1');
-      await g.ctl.feedback('t1', OutfitFeedback.liked);
+      expect(await g.ctl.stored('t1'), isNull);
       expect(g.saves, hasLength(1), reason: 'no automatic or implicit second POST');
-      expect(g.feedbacks, isEmpty);
     });
 
     test('inconclusive (two identical saves in the window) → unknown', () async {
@@ -322,27 +455,23 @@ void main() {
       expect(g.t1.save, SaveStatus.saved);
     });
 
-    test(
-      'feedback\'s implicit save lost → recent (unfiltered) list checked; unconfirmed → feedback NOT sent',
-      () async {
-        final g = Gen();
-        g.postReplies = [TransportFailure(DioExceptionType.connectionError)];
-        g.listReply = () => list(const []);
-        await g.start();
-        await g.ctl.feedback('t1', OutfitFeedback.liked);
-        expect(g.listReads.single.uri.queryParameters, isEmpty);
-        expect(g.feedbacks, isEmpty);
-        expect(g.t1.save, SaveStatus.unknown);
-      },
-    );
+    test('opening the page: the answer lost → the recent (unfiltered) list is checked; no proof → no id', () async {
+      final g = Gen();
+      g.postReplies = [TransportFailure(DioExceptionType.connectionError)];
+      g.listReply = () => list(const []);
+      await g.start();
+      expect(await g.ctl.stored('t1'), isNull);
+      expect(g.listReads.single.uri.queryParameters, isEmpty);
+      expect(g.t1.save, SaveStatus.unknown);
+    });
 
-    test('feedback\'s implicit save confirmed by the check → feedback sent to that id', () async {
+    test('opening the page: the lost answer confirmed by the check → that id, no second POST', () async {
       final g = Gen();
       g.postReplies = [TransportFailure(DioExceptionType.connectionError)];
       g.listReply = () => list([stored('o1', isSaved: false)]);
       await g.start();
-      await g.ctl.feedback('t1', OutfitFeedback.liked);
-      expect(g.writes, ['POST ${P.outfits}', 'POST ${P.outfits}/o1/feedback']);
+      expect(await g.ctl.stored('t1'), 'o1');
+      expect(g.writes, ['POST ${P.outfits}']);
     });
   });
 }

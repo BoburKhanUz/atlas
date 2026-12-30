@@ -1,4 +1,3 @@
-import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +24,7 @@ void main() {
   testWidgets('a consent is missing: asked first; refused, the text stays unsent; given, it goes', (tester) async {
     final app = StylistApp(tester);
     app.h.backend.script(P.consents, [JsonReply(200, consentsJson(ai: false))]);
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     await tester.enterText(key('chat.input'), 'Nima kiyay?');
     await app.settle();
     await app.tap(key('chat.send'));
@@ -46,7 +45,7 @@ void main() {
     final app = StylistApp(tester);
     app.h.backend.script(P.consents, [JsonReply(200, consentsJson()), JsonReply(200, consentsJson(abroad: false))]);
     app.chatReplies.add(JsonReply(403, errorBody('AI_CONSENT_REQUIRED')));
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     await tester.enterText(key('chat.input'), 'Nima kiyay?');
     await app.settle();
     await app.tap(key('chat.send'));

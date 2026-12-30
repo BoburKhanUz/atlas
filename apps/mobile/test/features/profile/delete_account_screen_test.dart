@@ -7,6 +7,7 @@ import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
+import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -343,7 +344,7 @@ void main() {
     final app = await _open(tester);
     await app.tap(_key('delete.back'));
     expect(find.byType(DeleteAccountScreen), findsNothing);
-    expect(app.router.routerDelegate.currentConfiguration.uri.toString(), AtlasRoutes.profile);
+    expect(find.byType(ProfileScreen), findsOneWidget, reason: 'the page it was opened from');
 
     app.router.go(AtlasRoutes.profileDelete);
     await tester.pump(const Duration(seconds: 1));

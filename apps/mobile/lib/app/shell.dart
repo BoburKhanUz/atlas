@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design/palette.dart';
 import '../core/design/tokens.dart';
 import '../core/l10n/l10n.dart';
+import '../core/navigation/routes.dart';
 import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
@@ -13,16 +14,15 @@ import '../features/update/presentation/optional_update_sheet.dart';
 /// Order matches the router branches.
 List<LooklyTab> atlasTabs(AppLocalizations l) => [
   // Lucide icons chosen by the owner (2026-12-02): house, shirt (Lucide has no
-  // hanger), layers, sparkles, user-round.
+  // hanger), layers, sparkles.
   LooklyTab(label: l.tabHome, icon: LucideGlyph.house),
   LooklyTab(label: l.wardrobeTitle, icon: LucideGlyph.shirt),
   LooklyTab(label: l.outfitsTitle, icon: LucideGlyph.layers),
   LooklyTab(label: l.stylistTitle, icon: LucideGlyph.sparkles),
-  LooklyTab(label: l.profileTitle, icon: LucideGlyph.userRound),
 ];
 
 /// The floating tab bar ([LooklyTabBar]) around the tab branches, on the
-/// page background; the pages leave room for it at their bottom. Each tab
+/// page background, with the "+" that adds clothes from any tab; the pages leave room for it at their bottom. Each tab
 /// keeps its own stack.
 /// * Tapping the active tab returns it to its root and scrolls to the top.
 /// * Android back: inside a tab, pops that tab's stack; on another tab's
@@ -95,7 +95,13 @@ class _AtlasShellState extends State<AtlasShell> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const NetworkBanner(),
-                  LooklyTabBar(items: atlasTabs(context.l10n), selectedIndex: shell.currentIndex, onSelected: _select),
+                  LooklyTabBar(
+                    items: atlasTabs(context.l10n),
+                    selectedIndex: shell.currentIndex,
+                    onSelected: _select,
+                    addLabel: context.l10n.wardrobeAddItem,
+                    onAdd: () => context.push(AtlasRoutes.wardrobeAdd),
+                  ),
                 ],
               ),
             ),

@@ -118,7 +118,7 @@ class ProfileEditController extends Notifier<ProfileEditState> {
       return;
     }
     // Server truth after the save (a failed read keeps the screen honest:
-    // the profile tab reloads on its own).
+    // the profile page reloads on its own).
     try {
       final fresh = await repo.get();
       if (!ref.mounted) return;

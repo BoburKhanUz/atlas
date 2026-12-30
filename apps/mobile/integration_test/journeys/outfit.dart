@@ -5,9 +5,9 @@ import '../support/garments.dart';
 import '../support/journey.dart';
 
 /// Journey 3 (docs/plan/M6.md): with a top, trousers and shoes in the
-/// wardrobe, the app suggests outfits; one is saved and opened.
+/// wardrobe, the app suggests outfits; opening one saves it.
 void main() {
-  testWidgets('outfits are suggested from the wardrobe, and one is saved and opened', (tester) async {
+  testWidgets('outfits are suggested from the wardrobe, and opening one saves it', (tester) async {
     final app = JourneyApp(tester);
     await app.start();
     await app.registerNewUser();
@@ -19,9 +19,7 @@ void main() {
     }
 
     await app.tab('Obrazlar');
-    await app.tapKey('outfits.generate');
-    final save = keyed(RegExp(r'^candidate\.[^.]+\.save$'));
-    await app.tap(save);
+    await app.tapKey('outfits.occasion.casual');
     final open = keyed(RegExp(r'^candidate\.[^.]+\.open$'));
     await app.tap(open);
 
@@ -30,5 +28,6 @@ void main() {
     final items = keyed(RegExp(r'^outfitDetail\.item\.[^.]+$'));
     await app.scrollTo(items.last);
     expect(items, findsNWidgets(3));
+    await app.finish();
   });
 }

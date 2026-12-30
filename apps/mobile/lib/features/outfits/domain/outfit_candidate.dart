@@ -76,6 +76,19 @@ class GeneratedOutfits {
   /// once it is here, else the first.
   OutfitCandidate? get featured => outfits.where((o) => o.tempId == chosenTempId).firstOrNull ?? outfits.firstOrNull;
 
+  /// Only the outfits that have the garment [itemId] (a server that does not
+  /// know the request's garment answers with any).
+  GeneratedOutfits havingItem(String itemId) => GeneratedOutfits(
+    outfits: List.unmodifiable(outfits.where((o) => o.items.any((i) => i.id == itemId))),
+    weatherUsed: weatherUsed,
+    occasion: occasion,
+    wardrobeItemCount: wardrobeItemCount,
+    pickId: pickId,
+    chosenTempId: chosenTempId,
+    choiceTextShown: choiceTextShown,
+    message: message,
+  );
+
   /// With the stylist's choice: [tempId] gets the label and, when
   /// [explanation] is not null and [keepText] is false, that text in place
   /// of the engine's ([keepText]: the outfit was stored with the text shown,

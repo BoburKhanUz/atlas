@@ -131,7 +131,6 @@ class LanguageScreen extends ConsumerWidget {
               child: LooklyPillButton(
                 tapKey: const Key('language.continue'),
                 label: l.commonContinue,
-                large: true,
                 expand: true,
                 onPressed: controller.confirm,
               ),

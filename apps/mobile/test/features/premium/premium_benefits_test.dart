@@ -47,15 +47,15 @@ void main() {
     expect(premiumBenefits(e, colorProfile: true), isEmpty);
   });
 
-  test('a free user: the Premium-only features in the server\'s order, then each limit Premium raises', () {
+  test('a free user: the unlimited wardrobe, each limit Premium raises, then the other Premium-only features', () {
     final e = _read(entitlementJson(payments: true, premiumFeatures: ['unlimitedWardrobe', 'calendar']));
     expect(e.canBuy, isTrue);
     expect(premiumBenefits(e, colorProfile: true), const [
       FeatureBenefit(PremiumFeature.unlimitedWardrobe, freeLimit: 10),
-      FeatureBenefit(PremiumFeature.calendar),
       LimitBenefit(AiKind.stylistChat, premium: 50, free: 10),
       LimitBenefit(AiKind.outfitExplanation, premium: 30, free: 10),
       LimitBenefit(AiKind.clothingAnalysis, premium: 50, free: 30),
+      FeatureBenefit(PremiumFeature.calendar),
     ]);
   });
 
@@ -63,24 +63,24 @@ void main() {
     final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
     expect(e.canBuy, isFalse, reason: 'an active subscription is not sold again');
     expect(premiumBenefits(e, colorProfile: true), const [
-      FeatureBenefit(PremiumFeature.colorProfile),
-      FeatureBenefit(PremiumFeature.wardrobeInsights),
       FeatureBenefit(PremiumFeature.unlimitedWardrobe),
       LimitBenefit(AiKind.stylistChat, premium: 50),
       LimitBenefit(AiKind.outfitExplanation, premium: 30),
       LimitBenefit(AiKind.clothingAnalysis, premium: 50),
       LimitBenefit(AiKind.colorAnalysis, premium: 10),
+      FeatureBenefit(PremiumFeature.colorProfile),
+      FeatureBenefit(PremiumFeature.wardrobeInsights),
     ]);
   });
 
   test('the colour profile switched off: neither it nor its daily limit is listed', () {
     final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
     expect(premiumBenefits(e, colorProfile: false), const [
-      FeatureBenefit(PremiumFeature.wardrobeInsights),
       FeatureBenefit(PremiumFeature.unlimitedWardrobe),
       LimitBenefit(AiKind.stylistChat, premium: 50),
       LimitBenefit(AiKind.outfitExplanation, premium: 30),
       LimitBenefit(AiKind.clothingAnalysis, premium: 50),
+      FeatureBenefit(PremiumFeature.wardrobeInsights),
     ]);
   });
 }

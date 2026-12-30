@@ -15,6 +15,7 @@ import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/subscription/providers.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/premium/providers.dart';
@@ -64,7 +65,7 @@ enum _Shape { top, pants, shoes, coat, dress, bag }
 _Shape _shapeOf(String id) => switch (id) {
   'bottom1' || 'w-jeans' => _Shape.pants,
   'shoes1' || 'w-shoes' => _Shape.shoes,
-  'coat1' => _Shape.coat,
+  'coat1' || 'w-coat' => _Shape.coat,
   'dress1' => _Shape.dress,
   'bag1' => _Shape.bag,
   _ => _Shape.top,
@@ -153,6 +154,71 @@ Future<Uint8List> _garmentPng(_Shape shape) async {
   return data!.buffer.asUint8List();
 }
 
+/// The clothes of the pictures' outfit: (id, category, role, subcategory).
+const _dressed = [
+  ('top1', 'shirt', 'top', 'tshirt'),
+  ('coat1', 'outerwear', 'outerwear', 'jacket'),
+  ('bottom1', 'pants', 'bottom', 'jeans'),
+  ('shoes1', 'shoes', 'shoes', 'sneakers'),
+];
+
+/// Today's outfits: the first with a coat over it.
+Map<String, Object?> _todayJson() {
+  Map<String, Object?> dressed(Map<String, Object?> candidate) => {
+    ...candidate,
+    'items': [
+      for (final (i, (id, category, role, sub)) in _dressed.indexed)
+        {
+          ...((candidate['items']! as List)[i] as Map<String, Object?>),
+          'role': role,
+          'layeringRole': role == 'shoes' ? 'footwear' : role,
+          'category': category,
+          'subcategory': sub,
+          'id': id,
+        },
+    ],
+  };
+  const ids = ['top1', 'coat1', 'bottom1', 'shoes1'];
+  return generateJson(
+    occasion: 'casual',
+    weatherUsed: weatherUsedJson(),
+    outfits: [
+      dressed(candidateJson('t1', itemIds: ids, explanation: 'Ertalab salqin, shuning uchun futbolka ustidan kurtka.')),
+      candidateJson('t2'),
+    ],
+  );
+}
+
+/// The saved outfit "Ofis kuni", of the same clothes.
+Map<String, Object?> _outfitJson() {
+  final body = detailJson('o1', name: 'Ofis kuni', byStylist: true);
+  final outfit = body['outfit']! as Map<String, Object?>;
+  final first = (outfit['items']! as List).first as Map<String, Object?>;
+  return {
+    'outfit': {
+      ...outfit,
+      'reasons': ['Salqin havoga kurtka bilan mos'],
+      'explanation': 'Oq va bej to‘q ko‘k bilan uyg‘un',
+      'items': [
+        for (final (id, category, role, sub) in _dressed)
+          {
+            ...first,
+            'id': 'oi-$id',
+            'role': role,
+            'wardrobeItemId': id,
+            'item': {
+              ...(first['item']! as Map<String, Object?>),
+              'id': id,
+              'category': category,
+              'subcategory': sub,
+              'images': [imageObject(id)],
+            },
+          },
+      ],
+    },
+  };
+}
+
 /// The whole app on a fake backend (the golden pictures, the large-text
 /// layouts) with a full wardrobe, saved outfits, a
 /// conversation, a calendar and a known colour profile, at a fixed time, in
@@ -192,7 +258,9 @@ class ScreensApp {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    h = SessionHarness(stored: signedIn ? pair(1) : null);
+    h = SessionHarness(stored: signedIn ? pair(1, name: 'Aziza') : null);
+    // The location was allowed before: the weather is known.
+    h.locator.current = LocationAccess.granted;
     final b = h.backend;
     b.handlers[P.wardrobe] = (_) => JsonReply(200, {
       'items': [for (final (id, category, sub, colors) in screensWardrobe) _item(id, category, sub, colors)],
@@ -202,7 +270,7 @@ class ScreensApp {
       b.handlers['${P.wardrobe}/$id'] = (_) => JsonReply(200, {'item': _item(id, category, sub, colors)});
     }
     b.script(P.weather, [JsonReply(200, weatherJson())]);
-    b.script(P.generate, [JsonReply(200, generateJson(occasion: 'work'))]);
+    b.script(P.generate, [JsonReply(200, _todayJson())]);
     b.handlers[P.outfits] = (_) => JsonReply(
       200,
       listJson([
@@ -217,7 +285,7 @@ class ScreensApp {
         ],
       ]),
     );
-    b.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, detailJson('o1', name: 'Ofis kuni', byStylist: true));
+    b.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, _outfitJson());
     b.handlers[P.calendar] = (_) => JsonReply(
       200,
       calendarJson([
@@ -234,10 +302,20 @@ class ScreensApp {
           ('user', 'Bugun ishga nima kiyay? Havo salqin.'),
           ('assistant', 'Oq futbolka, to‘q ko‘k jinsi va oq krossovka mos keladi. Ustidan bej kurtka kiying.'),
         ],
-        shown: {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
+        shown: {
+          1: (
+            [
+              stylistItemJson('w-tee'),
+              stylistItemJson('w-coat', category: 'outerwear', subcategory: 'jacket', colors: const ['beige']),
+              stylistItemJson('w-jeans', category: 'pants', subcategory: 'jeans', colors: const ['navy']),
+              stylistItemJson('w-shoes', category: 'shoes', subcategory: 'sneakers'),
+            ],
+            answerOutfitJson(canSave: true),
+          ),
+        },
       ),
     );
-    b.handlers[P.profile] = (_) => JsonReply(200, profileJson());
+    b.handlers[P.profile] = (_) => JsonReply(200, profileJson(phone: '+998901234567'));
     b.handlers[P.colorProfile] = (_) => JsonReply(200, analysedJson());
 
     // Every picture the screens ask for: the garment drawings.
@@ -247,7 +325,7 @@ class ScreensApp {
         pngs[s] = await _garmentPng(s);
       }
     });
-    final ids = [for (final g in screensWardrobe) g.$1, 'w-tee', 'w-jeans', 'w-shoes'];
+    final ids = [for (final g in screensWardrobe) g.$1, 'w-tee', 'w-coat', 'w-jeans', 'w-shoes'];
     for (final id in ids) {
       final png = pngs[_shapeOf(id)]!;
       for (final path in [
@@ -346,7 +424,7 @@ class ScreensApp {
       JsonReply(code == 'PHONE_CODE_INVALID' ? 400 : 409, errorBody(code, error: error)),
     ]);
     await tester.enterText(find.byKey(const Key('code.field')), '482913');
-    await _press('code.submit');
+    await settle();
   }
 
   /// The SMS code of its one-time proof.
@@ -437,7 +515,7 @@ class ScreensApp {
     if (code == null) return;
     h.backend.script(P.telegramLinkVerify, [JsonReply(400, errorBody(code))]);
     await tester.enterText(find.byKey(const Key('code.field')), '482913');
-    await _press('code.submit');
+    await settle();
   }
 
   /// "Telegram uzilsinmi?".
@@ -456,6 +534,8 @@ class ScreensApp {
   }
 
   Future<void> tap(Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pump();
     await tester.tap(f);
     await settle();
     await tester.pump(const Duration(seconds: 1));

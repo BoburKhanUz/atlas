@@ -7,8 +7,6 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/contact_code/contact_channel.dart';
 import '../../../core/contact_code/leave_when_switched_off.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/widgets/auth_illustration.dart';
-import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'sign_in_page.dart';
 import 'signed_out_notice.dart';
@@ -26,7 +24,7 @@ void leaveWhenTelegramSwitchedOff(BuildContext context, WidgetRef ref) => leaveW
 
 /// The first sign-in screen while the Lookly Telegram bot is the only way in
 /// (no SMS and no e-mail): the sign-in's page with one button. A way that
-/// comes back while it is open is offered under "yoki".
+/// comes back while it is open is offered below it.
 class TelegramSignInScreen extends ConsumerWidget {
   const TelegramSignInScreen({super.key});
 
@@ -40,8 +38,6 @@ class TelegramSignInScreen extends ConsumerWidget {
       canPop: !starting,
       child: SignInPage(
         keys: 'telegram',
-        picture: const AuthIllustration.glyph(LucideGlyph.send, pictureKey: Key('telegram.illustration')),
-        title: l.signInTitle,
         line: l.telegramSignInLine,
         busy: starting,
         body: [

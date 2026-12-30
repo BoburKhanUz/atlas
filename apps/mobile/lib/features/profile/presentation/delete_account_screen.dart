@@ -227,45 +227,42 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       canPop: !busy,
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                LooklyTopBar(
-                  title: context.l10n.profileDeleteAccount,
-                  backKey: const Key('delete.back'),
-                  onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-                ),
-                Expanded(
-                  child: FadedEdges(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AtlasSpacing.screen,
-                        AtlasSpacing.md,
-                        AtlasSpacing.screen,
-                        AtlasSpacing.md + (unknown || inPage ? MediaQuery.paddingOf(context).bottom : 0),
-                      ),
-                      children: [
-                        ...children,
-                        if (!unknown && inPage) ...[const SizedBox(height: AtlasSpacing.md), pill],
-                      ],
-                    ),
-                  ),
-                ),
-                if (!unknown && !inPage)
-                  Padding(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: context.l10n.profileDeleteAccount,
+                backKey: const Key('delete.back'),
+                onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+              ),
+              Expanded(
+                child: FadedEdges(
+                  child: ListView(
                     padding: EdgeInsets.fromLTRB(
                       AtlasSpacing.screen,
-                      AtlasSpacing.xs,
+                      AtlasSpacing.md,
                       AtlasSpacing.screen,
-                      AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
+                      AtlasSpacing.md + (unknown || inPage ? MediaQuery.paddingOf(context).bottom : 0),
                     ),
-                    child: pill,
+                    children: [
+                      ...children,
+                      if (!unknown && inPage) ...[const SizedBox(height: AtlasSpacing.md), pill],
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+              if (!unknown && !inPage)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AtlasSpacing.screen,
+                    AtlasSpacing.xs,
+                    AtlasSpacing.screen,
+                    AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: pill,
+                ),
+            ],
           ),
         ),
       ),

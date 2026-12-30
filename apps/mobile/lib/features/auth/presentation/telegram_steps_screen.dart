@@ -7,16 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/contact_code/code_entry_view.dart';
+import '../../../core/contact_code/code_help_card.dart';
 import '../../../core/contact_code/code_step_view.dart';
-import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/auth_illustration.dart';
 import '../../../core/widgets/form_scaffold.dart';
-import '../../../core/widgets/lookly_block_button.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../../../core/widgets/numbered_steps.dart';
 import '../data/telegram_attempt.dart';
 import '../providers.dart';
 import 'sign_in_page.dart';
@@ -127,7 +125,7 @@ class _TelegramStepsScreenState extends ConsumerState<TelegramStepsScreen> {
   }
 }
 
-/// Three short steps, the bot again, and the code it sent.
+/// The bot's code, and under it the way back to the bot.
 class _CodeStep extends ConsumerWidget {
   const _CodeStep({required this.onBack});
 
@@ -140,8 +138,8 @@ class _CodeStep extends ConsumerWidget {
     final going = s.attempt != null;
     final l = context.l10n;
     return CodeStepView(
-      picture: const AuthIllustration.glyph(LucideGlyph.send, pictureKey: Key('code.illustration')),
       title: l.telegramCodeTitle,
+      subtitleSpan: TextSpan(text: l.telegramCodeLine),
       codeLabel: l.telegramCodeLabel,
       submitLabel: l.authSignIn,
       busy: s.busy,
@@ -154,18 +152,14 @@ class _CodeStep extends ConsumerWidget {
       onSubmit: telegram.verify,
       onEdited: telegram.codeEdited,
       onBack: onBack,
-      before: [
-        NumberedSteps([l.telegramStepOpen, l.telegramStepShare, l.telegramStepCode]),
-        const SizedBox(height: AtlasSpacing.md),
-        LooklyBlockButton(
-          key: const Key('telegram.open'),
-          label: l.telegramOpen,
-          glyph: LucideGlyph.send,
-          outlined: true,
-          onPressed: going && !s.busy ? telegram.open : null,
-        ),
-        const SizedBox(height: AtlasSpacing.lg),
-      ],
+      focusOnReturn: true,
+      quiet: Text(l.telegramCodeLife),
+      help: CodeHelpCard(
+        question: l.telegramNoCode,
+        answer: l.telegramNoCodeSteps,
+        label: l.telegramOpen,
+        onOpen: going && !s.busy ? telegram.open : null,
+      ),
     );
   }
 }
@@ -181,8 +175,9 @@ class _ProofStep extends ConsumerWidget {
     final s = ref.watch(telegramProofFlowProvider);
     final l = context.l10n;
     return AuthFormScaffold(
+      message: true,
       header: AuthLogoHeader(logoKey: const Key('telegram.logo'), onBack: s.busy ? null : onBack),
-      leading: const AuthIllustration(AuthIllustration.smsBubble, pictureKey: Key('telegram.illustration')),
+      leading: const AuthIllustration(LucideGlyph.messageCircle, pictureKey: Key('telegram.illustration')),
       title: l.telegramProofTitle,
       subtitle: l.telegramProofBody,
       notice: switch (s.error) {
@@ -193,7 +188,6 @@ class _ProofStep extends ConsumerWidget {
         LooklyPillButton(
           key: const Key('telegram.smsCode'),
           label: l.telegramProofGet,
-          large: true,
           expand: true,
           loading: s.busy,
           onPressed: () => ref.read(telegramProofFlowProvider.notifier).ask(),
@@ -214,17 +208,17 @@ class _NotLinked extends ConsumerWidget {
     final emailOn = ref.watch(featureSwitchesProvider.select((f) => f.emailSignIn));
     final l = context.l10n;
     return AuthFormScaffold(
+      message: true,
       header: AuthLogoHeader(logoKey: const Key('telegram.logo'), onBack: onBack),
       leading: emailOn
-          ? const AuthIllustration(AuthIllustration.envelope, pictureKey: Key('telegram.illustration'))
-          : const AuthIllustration.glyph(LucideGlyph.lock, pictureKey: Key('telegram.illustration')),
+          ? const AuthIllustration(LucideGlyph.mail, pictureKey: Key('telegram.illustration'))
+          : const AuthIllustration(LucideGlyph.lock, pictureKey: Key('telegram.illustration')),
       title: l.telegramNotLinkedTitle,
       subtitle: emailOn ? l.telegramNotLinkedEmail : l.telegramNotLinkedWait,
       children: [
         LooklyPillButton(
           key: Key(emailOn ? 'telegram.toEmail' : 'telegram.leave'),
           label: emailOn ? l.phoneWithEmail : l.commonBack,
-          large: true,
           expand: true,
           onPressed: emailOn ? () => context.go(AtlasRoutes.emailSignIn) : onBack,
         ),
@@ -233,21 +227,35 @@ class _NotLinked extends ConsumerWidget {
   }
 }
 
-/// The attempt ended: only a new one goes on.
-class _Over extends StatelessWidget {
+/// The attempt ended: a new one goes on, or an SMS code while they are sent.
+class _Over extends ConsumerWidget {
   const _Over({required this.onBack});
 
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final smsOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
     return AuthFormScaffold(
+      message: true,
       header: AuthLogoHeader(logoKey: const Key('telegram.logo'), onBack: onBack),
-      leading: const AuthIllustration.glyph(LucideGlyph.send, pictureKey: Key('telegram.illustration')),
+      leading: const AuthIllustration(LucideGlyph.clock, pictureKey: Key('telegram.illustration')),
       title: l.telegramEndedTitle,
       subtitle: l.telegramEndedBody,
-      children: const [TelegramStart.again()],
+      children: [
+        const TelegramStart.again(),
+        if (smsOn) ...[
+          const SizedBox(height: 10),
+          LooklyPillButton(
+            key: const Key('telegram.toPhone'),
+            label: l.telegramToSms,
+            filled: false,
+            expand: true,
+            onPressed: onBack == null ? null : () => context.go(AtlasRoutes.phoneSignIn),
+          ),
+        ],
+      ],
     );
   }
 }

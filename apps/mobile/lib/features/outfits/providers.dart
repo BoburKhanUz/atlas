@@ -5,6 +5,7 @@ import '../../core/network/providers.dart';
 import '../../core/widgets/signed_image.dart' show mediaFetcherProvider;
 import 'data/outfit_share_picture.dart';
 import 'data/outfits_repository.dart';
+import 'domain/calendar.dart';
 import 'presentation/calendar_controller.dart';
 import 'presentation/generate_controller.dart';
 import 'presentation/generated_item_image_controller.dart';
@@ -65,6 +66,17 @@ final calendarControllerProvider = NotifierProvider.autoDispose<CalendarControll
   CalendarController.new,
 );
 
+/// The day the calendar is asked to open (Home's week); null: none.
+final calendarDayProvider = NotifierProvider<CalendarDayWanted, CalendarDate?>(CalendarDayWanted.new);
+
+class CalendarDayWanted extends Notifier<CalendarDate?> {
+  @override
+  CalendarDate? build() => null;
+
+  void open(CalendarDate day) => state = day;
+  void done() => state = null;
+}
+
 /// Counts the calendar changes made in this run of the app: a day set or
 /// cleared, an outfit renamed or deleted (its days show its name, or go with
 /// it). The morning reminder (the app layer) schedules again on each one.
@@ -91,5 +103,9 @@ class OutfitsTabController extends Notifier<OutfitsTab> {
   @override
   OutfitsTab build() => OutfitsTab.suggest;
 
-  void show(OutfitsTab tab) => state = tab;
+  void show(OutfitsTab tab) {
+    // A day still waiting for its month is not wanted on another tab.
+    if (tab != OutfitsTab.calendar) ref.read(calendarDayProvider.notifier).done();
+    state = tab;
+  }
 }

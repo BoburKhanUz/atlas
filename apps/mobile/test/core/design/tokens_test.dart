@@ -48,7 +48,7 @@ void main() {
       'surface on primary text (snackbar)': (AtlasColors.surface, AtlasColors.textPrimary, 7),
       'white on ink (hero cards)': (AtlasColors.onAccent, AtlasColors.ink, 7),
       'muted text on ink (hero cards)': (AtlasColors.onInkMuted, AtlasColors.ink, 4.5),
-      'primary text on sand (photo backdrop)': (AtlasColors.textPrimary, AtlasColors.sand, 7),
+      'primary text on the photo backdrop': (AtlasColors.textPrimary, AtlasColors.cutout, 7),
       'white on the light end of the hero gradient': (AtlasColors.onAccent, AtlasColors.accent, 4.5),
       'white on the bright end of the violet pills (selected filter, add button)': (
         AtlasColors.onAccent,
@@ -57,33 +57,8 @@ void main() {
       ),
       'ink on the amber "Tekshiring" badge': (AtlasColors.ink, AtlasColors.reviewBadge, 4.5),
       'violet on lavender (the open tab)': (AtlasColors.accent, AtlasColors.accentSoft, 4.5),
-      'grey-violet tabs on the glass': (AtlasColors.tabInactive, AtlasColors.surface, 4.5),
-      'grey-violet tabs on the darkest haze': (AtlasColors.tabInactive, const Color(0xFFEBE1FF), 4.5),
-      'white on the red pill\'s light end (delete account)': (
-        AtlasColors.onAccent,
-        AtlasColors.dangerCard.colors.last,
-        4.5,
-      ),
-      'white on the red pill\'s deep end': (AtlasColors.onAccent, AtlasColors.dangerCard.colors.first, 4.5),
-      'the sign-in fields\' names and icons on their fill': (AtlasColors.authFieldText, AtlasColors.authFieldFill, 7),
-      'the sign-in\'s line under the title on the haze': (
-        AtlasColors.authFieldText,
-        AtlasColors.homeBackdrop.colors.first,
-        4.5,
-      ),
-      // The large pill's 19 pt w800 label is large text: 3:1 is the floor;
-      // behind the label itself (the middle) it is above 4.5.
-      'white on the large pill\'s bright top (large text)': (
-        AtlasColors.onAccent,
-        AtlasColors.violetPill.colors.first,
-        3,
-      ),
-      'white on the large pill\'s deep end': (AtlasColors.onAccent, AtlasColors.violetPill.colors.last, 4.5),
-      'white behind the large pill\'s label': (
-        AtlasColors.onAccent,
-        Color.lerp(AtlasColors.violetPill.colors.first, AtlasColors.violetPill.colors.last, 0.5)!,
-        4.5,
-      ),
+      'grey-violet tabs on the bar': (AtlasColors.tabInactive, AtlasColors.surface, 4.5),
+      'white on the red button (delete account)': (AtlasColors.onAccent, AtlasColors.error, 4.5),
     };
     cases.forEach((name, c) {
       test('$name ≥ ${c.$3}:1', () {

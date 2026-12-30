@@ -173,8 +173,8 @@ class Chat {
     return value;
   }
 
-  Future<SendResult> send(String draft, {String? occasion, bool confirmResend = false}) =>
-      run(ctl.send(draft, occasion: occasion, confirmResend: confirmResend));
+  Future<SendResult> send(String draft, {bool confirmResend = false}) =>
+      run(ctl.send(draft, confirmResend: confirmResend));
 
   /// Moves the [tester]'s clock by [d].
   Future<void> wait(Duration d) async {
@@ -272,12 +272,12 @@ void main() {
       expect(ch.state.messages.map((m) => m.content), ['Salom', 'Ko‘k shim va oq ko‘ylak mos keladi.']);
     });
 
-    test('occasion is sent as event; weather only when FRESH', () async {
+    test('weather is sent only when FRESH', () async {
       final ch = Chat();
       await ch.start();
       await ch.c.read(weatherControllerProvider.notifier).chooseCity(Cities.all.first);
-      await ch.send('Nima kiyay?', occasion: 'wedding');
-      expect(ch.bodies.last, {'message': 'Nima kiyay?', 'event': 'wedding', 'weather': weatherUsedJson()});
+      await ch.send('Nima kiyay?');
+      expect(ch.bodies.last, {'message': 'Nima kiyay?', 'weather': weatherUsedJson()});
       ch.clock = DateTime.utc(2026, 10, 5, 10, 30); // fetchedAt 10:00 + 30 min → stale
       await ch.send('Yana?');
       expect(ch.bodies.last.containsKey('weather'), isFalse, reason: 'stale weather is never sent');
@@ -424,7 +424,7 @@ void main() {
       ch.chatReplies.add(TransportFailure(DioExceptionType.receiveTimeout));
       await ch.start();
       await ch.c.read(weatherControllerProvider.notifier).chooseCity(Cities.all.first);
-      expect(await ch.send('Salom', occasion: 'work'), SendResult.unknown);
+      expect(await ch.send('Salom'), SendResult.unknown);
       ch.clock = DateTime.utc(
         2026,
         10,
@@ -432,7 +432,7 @@ void main() {
         10,
         40,
       ); // weather is stale by now: the repeat still carries the original snapshot
-      expect(await ch.send('Salom', occasion: 'work', confirmResend: true), SendResult.sent);
+      expect(await ch.send('Salom', confirmResend: true), SendResult.sent);
       expect(keyOf(ch, 1), keyOf(ch, 0));
       expect(ch.bodies[1], ch.bodies[0]);
       expect(ch.state.messages.where((m) => m.fromUser), hasLength(1));

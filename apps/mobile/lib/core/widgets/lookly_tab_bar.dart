@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,98 +20,159 @@ class LooklyTab {
   final LucideGlyph icon;
 }
 
-/// The bottom navigation of the owner's mockups (apps/mobile/design/
-/// m5-home.png): a capsule of translucent white floating above the bottom
-/// edge; the current tab is a lavender pill with its Lucide icon and label in
-/// violet, the others grey-violet (owner, 2026-12-02).
-///
-/// The shell stands it on the page background, so no page content shows
-/// through or around it (UI/UX phase 1); where the platform asks for less
-/// transparency (high contrast), it is opaque white.
+/// The bottom navigation (owner, 2026-12-30, variant E of the design
+/// canvas): the tabs in one white block floating above the bottom edge, and
+/// beside it, apart from them as it opens no tab, the violet "+" that adds
+/// clothes. The open tab has its icon, filled, on a lavender pill and its label in
+/// violet; the others are grey-violet.
 class LooklyTabBar extends StatelessWidget {
-  const LooklyTabBar({super.key, required this.items, required this.selectedIndex, required this.onSelected});
+  const LooklyTabBar({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.addLabel,
+    required this.onAdd,
+  });
 
   final List<LooklyTab> items;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// Height of the capsule; with [margin] it is part of what the pages
-  /// leave free at their bottom (the bar stands over them).
+  /// What a screen reader calls the "+" ("Kiyim qo‘shish").
+  final String addLabel;
+  final VoidCallback onAdd;
+
+  /// Height of the block and side of the "+"; with [margin] it is part of
+  /// what the pages leave free at their bottom (the bar stands over them).
   static const height = 68.0;
-  static const margin = EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm);
+  static const margin = EdgeInsets.fromLTRB(AtlasSpacing.sm, 0, AtlasSpacing.sm, AtlasSpacing.sm);
+  static const _shape = BorderRadius.all(Radius.circular(26));
+
+  /// Labels stay one line and one size: at large text sizes all of them
+  /// shrink as far as the longest needs in its [width], not each on its own.
+  TextScaler _labelScaler(BuildContext context, double width) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // The open tab's weight is the wider one.
+    final style = _TabButton.labelStyle(context, selected: true);
+    var widest = 0.0;
+    for (final tab in items) {
+      final label = TextPainter(
+        text: TextSpan(text: tab.label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, label.width);
+      label.dispose();
+    }
+    final room = width - 2;
+    final size = style?.fontSize ?? 12;
+    return widest <= room ? scaler : TextScaler.linear(scaler.scale(size) / size * room / widest);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final opaque = MediaQuery.highContrastOf(context);
-    final capsule = Container(
-      height: height,
-      padding: const EdgeInsets.all(6),
+    final block = DecoratedBox(
       decoration: BoxDecoration(
-        color: opaque ? context.palette.surface : context.palette.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: context.palette.surface.withValues(alpha: 0.8)),
+        color: context.palette.surface,
+        borderRadius: _shape,
+        border: Border.all(color: context.palette.hairline),
+        boxShadow: context.shadows.floating,
       ),
-      child: Row(
-        children: [
-          // Each tab as wide as its label needs (bold, as when selected), and
-          // the room left shared out in the same proportion: so "Bosh sahifa"
-          // is not shrunk to fit a fifth of the bar.
-          for (final (i, width) in _labelWidths(context).indexed)
-            Expanded(
-              flex: width.ceil(),
-              child: _TabButton(
-                tab: items[i],
-                selected: i == selectedIndex,
-                onTap: () {
-                  // Another tab: the selection tick; the open one scrolls to its top.
-                  if (i != selectedIndex) unawaited(HapticFeedback.selectionClick());
-                  onSelected(i);
-                },
-              ),
-            ),
-        ],
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: _shape,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final scaler = _labelScaler(context, box.maxWidth / items.length);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, tab) in items.indexed)
+                    Expanded(
+                      child: _TabButton(
+                        tab: tab,
+                        selected: i == selectedIndex,
+                        labelScaler: scaler,
+                        onTap: () {
+                          // Another tab: the selection tick; the open one scrolls to its top.
+                          if (i != selectedIndex) unawaited(HapticFeedback.selectionClick());
+                          onSelected(i);
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
     return Padding(
       padding: margin.add(EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom)),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          boxShadow: context.shadows.floating,
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: block),
+            const SizedBox(width: AtlasSpacing.xs),
+            _AddButton(label: addLabel, onTap: onAdd),
+          ],
         ),
-        child: ClipRRect(borderRadius: BorderRadius.circular(AtlasRadii.pill), child: capsule),
       ),
     );
   }
 }
 
-extension on LooklyTabBar {
-  /// The width each label needs with its padding, at the current text size.
-  List<double> _labelWidths(BuildContext context) {
-    final style = _TabButton.labelStyle(context, selected: true);
-    final scaler = MediaQuery.textScalerOf(context);
-    return [
-      for (final tab in items)
-        (TextPainter(
-              text: TextSpan(text: tab.label, style: style),
-              textDirection: TextDirection.ltr,
-              textScaler: scaler,
-              maxLines: 1,
-            )..layout()).width +
-            2 * _TabButton.labelPadding,
-    ];
-  }
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: LooklyTabBar._shape, boxShadow: context.shadows.add),
+        child: Material(
+          color: context.palette.accentFill,
+          borderRadius: LooklyTabBar._shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('shell.addItem'),
+            onTap: onTap,
+            child: SizedBox(
+              width: LooklyTabBar.height,
+              child: Center(
+                child: LucideIcon(LucideGlyph.plus, size: 28, stroke: 2.6, color: context.palette.onAccent),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.selected, required this.onTap});
+  const _TabButton({required this.tab, required this.selected, required this.labelScaler, required this.onTap});
 
   final LooklyTab tab;
   final bool selected;
+  final TextScaler labelScaler;
   final VoidCallback onTap;
-
-  /// Room between the label and the pill's rounded ends.
-  static const labelPadding = 9.0;
 
   static TextStyle? labelStyle(BuildContext context, {required bool selected}) =>
       Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w600);
@@ -126,33 +188,38 @@ class _TabButton extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        child: AnimatedContainer(
-          duration: AtlasMotion.of(context, AtlasMotion.normal),
-          curve: AtlasMotion.curve,
-          decoration: BoxDecoration(
-            color: selected ? context.palette.accentSoft : null,
-            borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              LucideIcon(tab.icon, color: color),
-              const SizedBox(height: 2),
-              // Labels stay one line: they shrink rather than wrap at large text sizes.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: labelPadding),
-                  child: Text(
-                    tab.label,
-                    maxLines: 1,
-                    style: labelStyle(context, selected: selected)?.copyWith(color: color),
-                  ),
-                ),
+        borderRadius: LooklyTabBar._shape,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: AtlasMotion.of(context, AtlasMotion.normal),
+              curve: AtlasMotion.curve,
+              width: 50,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? context.palette.accentSoft : null,
+                borderRadius: BorderRadius.circular(AtlasRadii.pill),
               ),
-            ],
-          ),
+              child: LucideIcon(
+                tab.icon,
+                size: 22,
+                color: color,
+                fill: selected ? context.palette.tabFill : null,
+                stroke: selected ? 2.2 : 2,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              tab.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              textScaler: labelScaler,
+              style: labelStyle(context, selected: selected)?.copyWith(color: color),
+            ),
+          ],
         ),
       ),
     );

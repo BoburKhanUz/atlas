@@ -82,7 +82,7 @@ void main() {
     await settle(tester);
     expect(find.byType(SignInCodeScreen), findsOneWidget);
     await tester.enterText(find.byKey(const Key('code.field')), '275093');
-    await tap(tester, find.byKey(const Key('code.submit')));
+    await settle(tester);
   }
 
   Color noticeColor(WidgetTester tester) {
@@ -208,7 +208,8 @@ void main() {
     ]);
     await signIn(tester);
     expect(find.byKey(const Key('code.support.telegram')), findsOneWidget);
-    await tap(tester, find.byKey(const Key('code.submit')));
+    await tester.enterText(find.byKey(const Key('code.field')), '275094');
+    await settle(tester);
     expect(find.text(_wrong), findsOneWidget);
     expect(find.text(_blockedText), findsNothing);
     expect(find.byKey(const Key('code.support.telegram')), findsNothing);
@@ -231,7 +232,7 @@ void main() {
       await signIn(tester);
       expect(tester.takeException(), isNull);
       expect(find.text(_blockedText), findsOneWidget);
-      for (final key in ['code.support.telegram', 'code.support.email', 'code.support.faq', 'code.submit']) {
+      for (final key in ['code.support.telegram', 'code.support.email', 'code.support.faq', 'code.field']) {
         final f = find.byKey(Key(key));
         await tester.ensureVisible(f);
         await tester.pump();

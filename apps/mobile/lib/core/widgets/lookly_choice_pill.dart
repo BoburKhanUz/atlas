@@ -7,8 +7,7 @@ import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
-/// A choice among several (the editor mockup's attribute pills): white with
-/// a hairline edge, or violet with a check when [selected]; a colour choice
+/// A choice among several: white with a hairline edge, or dark with a check when [selected]; a colour choice
 /// leads with its [swatch]. As wide as its label (two lines rather than cut),
 /// compact to the eye but a 48 pt target. [onTap] null: shown, not choosable.
 class LooklyChoicePill extends StatelessWidget {
@@ -37,23 +36,21 @@ class LooklyChoicePill extends StatelessWidget {
     final enabled = onTap != null;
     final tap = onTap == null ? null : () => _tap(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final fg = selected ? context.palette.onAccent : context.palette.ink;
+    final fg = selected ? context.palette.surface : context.palette.ink;
     final check = LucideIcon(LucideGlyph.check, size: 16, color: fg);
     const gap = SizedBox(width: 6);
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final pill = DecoratedBox(
       decoration: BoxDecoration(
-        gradient: selected ? context.palette.violetCard : null,
-        color: selected ? null : context.palette.surface,
+        color: selected ? context.palette.ink : context.palette.surface,
         borderRadius: radius,
-        border: Border.all(color: selected ? context.palette.accentVivid : context.palette.hairline, width: 1.5),
-        boxShadow: selected ? context.shadows.lift : null,
+        border: Border.all(color: selected ? context.palette.ink : context.palette.hairline),
       ),
       child: ConstrainedBox(
-        // 38 pt at text 1.0, growing with the text.
-        constraints: BoxConstraints(minHeight: 16 + scaler.scale(22), minWidth: kAtlasMinTouchTarget),
+        // 44 pt at text 1.0, growing with the text.
+        constraints: BoxConstraints(minHeight: 22 + scaler.scale(22), minWidth: kAtlasMinTouchTarget),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -66,7 +63,7 @@ class LooklyChoicePill extends StatelessWidget {
                     color: swatch,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: selected ? context.palette.onAccent : context.palette.swatchRing,
+                      color: selected ? context.palette.surface : context.palette.swatchRing,
                       width: 1.5,
                     ),
                   ),

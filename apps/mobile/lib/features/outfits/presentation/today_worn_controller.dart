@@ -34,25 +34,42 @@ class TodayWornController extends Notifier<TodayWornState> {
   TodayWornController(this.outfitId);
   final String outfitId;
 
+  /// Counts reads and changes: a read that a newer one, or a tap, overtook is
+  /// dropped.
+  var _reads = 0;
+
+  /// The calendar changed elsewhere while a tap was being sent.
+  var _missed = false;
+
   @override
   TodayWornState build() {
     // Premium gained (B11): the button works again.
     refreshWhenPremiumGained(ref, () => state = TodayWornState(today: state.today, busy: state.busy));
+    // Another outfit was put on today, on its page or in the calendar (this
+    // one's own change is told while it is still being sent).
+    ref.listen(calendarChangesProvider, (_, _) {
+      state.busy ? _missed = true : unawaited(_load());
+    });
     Future.microtask(_load);
     return const TodayWornState();
   }
 
   CalendarDate _today() => CalendarDate.tashkentToday(ref.read(calendarClockProvider)());
 
-  /// Whether this outfit is marked worn today.
-  bool get wornToday => state.today?.outfit.id == outfitId && state.today!.worn;
+  /// Whether this outfit is marked worn today (a day read before midnight is
+  /// no longer today).
+  bool get wornToday => switch (state.today) {
+    final day? => day.outfit.id == outfitId && day.worn && day.date == _today(),
+    null => false,
+  };
 
   Future<void> _load() async {
     final today = _today();
+    final read = ++_reads;
     try {
       final days = await ref.read(outfitsRepositoryProvider).calendar(today, today);
-      if (!ref.mounted || state.busy) return;
-      state = TodayWornState(today: days.where((d) => d.date == today).firstOrNull);
+      if (!ref.mounted || read != _reads) return;
+      state = TodayWornState(today: days.where((d) => d.date == today).firstOrNull, locked: state.locked);
     } catch (error, stack) {
       // The button still works: it says "Bugun kiydim" until it is tapped.
       AppLog.info('today\'s calendar day not read: ${failureOf(error, stack).describe()}');
@@ -63,9 +80,12 @@ class TodayWornController extends Notifier<TodayWornState> {
   Future<ApiFailure?> toggle() async {
     if (state.busy || state.locked) return null;
     final worn = !wornToday;
+    _reads++;
+    _missed = false;
     state = TodayWornState(today: state.today, busy: true);
     // Told even when the page is gone by the time the server answers.
     final changes = ref.read(calendarChangesProvider.notifier);
+    final made = ref.read(generateControllerProvider.notifier);
     try {
       final entry = await ref.read(outfitsRepositoryProvider).setDay(_today(), outfitId: outfitId, worn: worn);
       changes.changed();
@@ -76,10 +96,14 @@ class TodayWornController extends Notifier<TodayWornState> {
     } catch (error, stack) {
       final f = failureOf(error, stack);
       // The outfit was deleted elsewhere: gone from its days.
-      if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) changes.changed();
+      if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) {
+        changes.changed();
+        made.outfitGone(outfitId);
+      }
       if (!ref.mounted) return f;
       AppLog.info('"Bugun kiydim" not set: ${f.describe()}');
       state = TodayWornState(today: state.today, locked: f.needsPremium);
+      if (_missed) unawaited(_load());
       return f;
     }
   }

@@ -72,11 +72,19 @@ void main() {
       expectRect(tight(svgPath('M6 10c0 1.1.9 2 2 2')), const Rect.fromLTRB(6, 10, 8, 12));
     });
 
+    test('a quadratic curve (Q, q) is drawn', () {
+      for (final d in ['M0 0Q2 4 4 0', 'M0 0q2 4 4 0']) {
+        final b = tight(svgPath(d));
+        expect((b.left, b.right, b.top), (0, 4, 0), reason: d);
+        expect(b.bottom, moreOrLessEquals(2, epsilon: 0.05), reason: '$d: half way to its control point');
+      }
+    });
+
     test('an unknown command is refused, not drawn wrong', () {
       expect(() => svgPath('M0 0X1 1'), throwsFormatException);
       // Commands no icon here uses are refused too, not guessed.
       expect(() => svgPath('M0 0S1 1 2 2'), throwsFormatException);
-      expect(() => svgPath('M0 0Q1 1 2 2'), throwsFormatException);
+      expect(() => svgPath('M0 0T2 2'), throwsFormatException);
       expect(() => svgPath('1 1'), throwsFormatException);
     });
   });
@@ -107,7 +115,6 @@ void main() {
     // (Lucide 1.87.0) with the browser's getBBox.
     final expected = {
       LucideGlyph.bookmarkPlus: const Rect.fromLTRB(5, 3, 19, 21),
-      LucideGlyph.bookmarkMinus: const Rect.fromLTRB(5, 3, 19, 21),
       LucideGlyph.gem: const Rect.fromLTRB(2, 3, 22, 22),
       LucideGlyph.heart: const Rect.fromLTRB(2, 3.98, 22, 21),
       LucideGlyph.plane: const Rect.fromLTRB(3, 2.81, 21.19, 21),
@@ -195,7 +202,6 @@ void main() {
     final expected = {
       LucideGlyph.mapPin: const Rect.fromLTRB(4, 2, 20, 22),
       LucideGlyph.chevronUp: const Rect.fromLTRB(6, 9, 18, 15),
-      LucideGlyph.umbrella: const Rect.fromLTRB(2, 2, 22, 22),
       // M5.21.1: the phone's own location on the weather card's pills.
       LucideGlyph.locateFixed: const Rect.fromLTRB(2, 2, 22, 22),
     };
@@ -209,7 +215,7 @@ void main() {
       });
     }
 
-    // A chosen state ("Yoqdi" pressed, an outfit saved) fills the shape.
+    // A chosen state (an outfit saved) fills the shape.
     // Points are in Lucide's 24 box; drawn at 48 px for a clean sample.
     Future<Color> colourAt(WidgetTester tester, LucideGlyph g, Offset p) async {
       final key = GlobalKey();
@@ -236,29 +242,11 @@ void main() {
     const paper = Color(0xFFFFFFFF);
     for (final (outline, filled, inside) in [
       (LucideGlyph.bookmark, LucideGlyph.bookmarkFilled, const Offset(12, 10)),
-      (LucideGlyph.thumbsUp, LucideGlyph.thumbsUpFilled, const Offset(15, 16)),
-      (LucideGlyph.thumbsDown, LucideGlyph.thumbsDownFilled, const Offset(9, 8)),
-      // The phone sign-in's picture: a solid handset, as in the mockup.
-      (LucideGlyph.phone, LucideGlyph.phoneFilled, const Offset(5.5, 5)),
     ]) {
       testWidgets('${filled.name}: the same outline, filled inside', (tester) async {
         expect(filled.paths, outline.paths);
         expect(await colourAt(tester, outline, inside), paper, reason: 'the outline is hollow');
         expect(await colourAt(tester, filled, inside), ink, reason: 'the chosen state is filled');
-      });
-    }
-
-    // A filled thumb keeps its cuff apart from the hand, as a filled thumb
-    // icon does: the cuff is solid, then a thin gap beside the cuff's line
-    // (x 7 up, x 17 down; stroke 2), then the solid hand.
-    for (final (glyph, cuff, gap, hand) in [
-      (LucideGlyph.thumbsUpFilled, const Offset(4, 16), const Offset(8.75, 16), const Offset(15, 16)),
-      (LucideGlyph.thumbsDownFilled, const Offset(20, 8), const Offset(15.25, 8), const Offset(9, 8)),
-    ]) {
-      testWidgets('${glyph.name}, filled: the cuff stays apart from the hand', (tester) async {
-        expect(await colourAt(tester, glyph, cuff), ink, reason: 'the cuff is solid');
-        expect(await colourAt(tester, glyph, gap), paper, reason: 'a gap beside the cuff line');
-        expect(await colourAt(tester, glyph, hand), ink, reason: 'the hand is solid');
       });
     }
   });
@@ -415,6 +403,8 @@ void main() {
         supportedLocales: testSupportedLocales,
         home: Scaffold(
           bottomNavigationBar: LooklyTabBar(
+            addLabel: 'Kiyim qo‘shish',
+            onAdd: () {},
             items: const [
               LooklyTab(label: 'Bosh sahifa', icon: LucideGlyph.house),
               LooklyTab(label: 'Garderob', icon: LucideGlyph.shirt),
@@ -426,9 +416,8 @@ void main() {
       ),
     );
     final icons = tester.widgetList<LucideIcon>(find.byType(LucideIcon)).toList();
-    expect(icons.map((i) => i.glyph), [LucideGlyph.house, LucideGlyph.shirt]);
-    expect(icons.map((i) => i.size), [24, 24]);
-    expect(icons.map((i) => i.color), [AtlasColors.accent, AtlasColors.tabInactive]);
+    expect(icons.map((i) => i.glyph), [LucideGlyph.house, LucideGlyph.shirt, LucideGlyph.plus]);
+    expect(icons.map((i) => i.color), [AtlasColors.accent, AtlasColors.tabInactive, AtlasColors.onAccent]);
     expect(tester.widget<Text>(find.text('Bosh sahifa')).style?.color, AtlasColors.accent);
     expect(tester.widget<Text>(find.text('Garderob')).style?.color, AtlasColors.tabInactive);
     final pills = tester

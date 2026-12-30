@@ -16,6 +16,7 @@ import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
+import 'package:dio/dio.dart' show HttpClientAdapter, RequestOptions, ResponseBody;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -229,6 +230,21 @@ class JourneyApp {
         child: const AtlasApp(),
       ),
     );
+    final dio = ProviderScope.containerOf(tester.element(find.byType(AtlasApp))).read(dioProvider);
+    dio.httpClientAdapter = _requests = _CountedRequests(dio.httpClientAdapter);
+  }
+
+  late _CountedRequests _requests;
+
+  /// The end of a journey: what the last page asked the server for has
+  /// arrived. A request still on its way when a journey ends would be cut off
+  /// with the app and fail it afterwards.
+  Future<void> finish() async {
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    for (var quiet = 0; quiet < 5; quiet = _requests.running == 0 ? quiet + 1 : 0) {
+      if (DateTime.now().isAfter(end)) fail('${_requests.running} requests still running after 30 s');
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   /// Pumps frames until [finder] finds a widget, failing after [timeout]
@@ -323,7 +339,7 @@ class JourneyApp {
     await signIn(who);
     await passConsentStep();
     await tapKey('onboarding.skipAll');
-    await waitFor(find.byKey(const Key('home.addItem')));
+    await waitFor(find.byKey(const Key('home.outfits')));
     return who;
   }
 
@@ -355,7 +371,7 @@ class JourneyApp {
     final before = wardrobeItems.evaluate().length;
     picker.add(garment.photo);
     // An empty wardrobe offers its add button inside the empty card.
-    await tapKey(before == 0 ? 'wardrobe.emptyAdd' : 'wardrobe.add');
+    await tapKey(before == 0 ? 'wardrobe.emptyAdd' : 'shell.addItem');
     await tapKey('add.gallery');
     if (before == 0) await giveAiConsents();
     await tapKey('add.upload');
@@ -363,7 +379,7 @@ class JourneyApp {
     // photo and shows it there at once as analysing; the worker analyses it
     // in the background.
     await waitFor(keyed(RegExp(r'^wardrobe\.upload\.[^.]+$')));
-    await waitFor(find.byKey(const Key('wardrobe.add')));
+    await waitFor(find.byKey(const Key('shell.addItem')));
     final end = DateTime.now().add(const Duration(seconds: 60));
     while (wardrobeItems.evaluate().length <= before) {
       if (DateTime.now().isAfter(end)) fail('${garment.name}: no new wardrobe item within 60 s\n${screenText()}');
@@ -402,8 +418,8 @@ class JourneyApp {
       await tester.pump(const Duration(milliseconds: 200));
       mailed = await _mailedCode(who.email);
     }
+    // The sixth digit sends it.
     await type('code.field', mailed.code);
-    await tapKey('code.submit');
   }
 }
 
@@ -477,6 +493,26 @@ class _QueuedPhoto implements GalleryPhoto {
 
   @override
   Future<void> discard() async {}
+}
+
+/// The app's own HTTP adapter, with a count of the requests on their way.
+class _CountedRequests implements HttpClientAdapter {
+  _CountedRequests(this._inner);
+  final HttpClientAdapter _inner;
+  int running = 0;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancelled) async {
+    running++;
+    try {
+      return await _inner.fetch(options, body, cancelled);
+    } finally {
+      running--;
+    }
+  }
+
+  @override
+  void close({bool force = false}) => _inner.close(force: force);
 }
 
 /// The JPEG encoder as a desktop build has it: none. The journeys' photos

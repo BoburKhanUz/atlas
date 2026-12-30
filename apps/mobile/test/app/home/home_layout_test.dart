@@ -1,6 +1,6 @@
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
-import 'package:flutter/rendering.dart' show RenderBox, RenderParagraph;
-import 'package:flutter/widgets.dart' show ClipRRect, FittedBox, Key, Padding, RichText, Scrollable, Size;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/widgets.dart' show DecoratedBox, Key, RichText, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_fonts.dart';
@@ -12,67 +12,81 @@ import 'home_harness.dart';
 void main() {
   setUpAll(loadAppFonts);
 
-  for (final (w, h, scale) in [(390.0, 844.0, 1.0), (360.0, 800.0, 1.0), (390.0, 844.0, 1.6), (320.0, 568.0, 1.6)]) {
-    // The wardrobe tile with clothes, empty (its "Qo‘shish" pill) and not
-    // loaded (its "Qayta urinish" pill).
-    for (final (state, wardrobe, pill) in [
-      ('with clothes', null, null),
-      ('empty', [JsonReply(200, homeItems(0))], 'home.addItem'),
+  /// Every text of [within] whole: not cut, no word split.
+  void expectWhole(WidgetTester tester, Finder within, String where) {
+    final paragraphs = find.descendant(of: within, matching: find.byType(RichText));
+    expect(paragraphs, findsWidgets, reason: where);
+    for (final e in paragraphs.evaluate()) {
+      final p = e.renderObject! as RenderParagraph;
+      expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}" in $where: cut');
+      // The longest word's width: narrower than that, a word is split.
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+        reason: '"${p.text.toPlainText()}" in $where',
+      );
+    }
+  }
+
+  for (final (w, h, scale) in [
+    (390.0, 844.0, 1.0),
+    (360.0, 800.0, 1.0),
+    (390.0, 844.0, 1.6),
+    (320.0, 568.0, 1.6),
+    (320.0, 568.0, 2.0),
+  ]) {
+    // Today's card with an outfit, with no clothes yet ("Kiyim qo‘shish")
+    // and when they could not be read ("Qayta urinish").
+    for (final (state, wardrobe, button) in [
+      ('with clothes', null, 'outfit.wearToday'),
+      ('empty', [JsonReply(200, homeItems(0))], 'home.outfits'),
       ('not loaded', [JsonReply(500, errorBody('INTERNAL_ERROR'))], 'home.wardrobe.retry'),
     ]) {
-      testWidgets('$w×$h at text $scale, wardrobe $state: no word in the weather and wardrobe tiles is broken '
-          'across lines or cut', (tester) async {
+      testWidgets('$w×$h at text $scale, wardrobe $state: nothing in the header and in today\'s card is cut, its '
+          'button inside it and at least 48 pt tall', (tester) async {
         tester.view.physicalSize = Size(w, h);
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pumpHome(tester, city: 'tashkent', wardrobe: wardrobe);
-        if (pill != null) {
-          await reveal(tester, find.byKey(const Key('home.wardrobe')));
-          final tile = tester.getRect(find.byKey(const Key('home.wardrobe')));
-          final button = tester.getRect(find.byKey(Key(pill)));
-          expect(
-            tile.left <= button.left && button.right <= tile.right && button.bottom <= tile.bottom,
-            isTrue,
-            reason: 'the pill inside its tile',
-          );
-        }
-        for (final key in ['home.weather', 'home.wardrobe']) {
-          await reveal(tester, find.byKey(Key(key)));
-          final paragraphs = find.descendant(of: find.byKey(Key(key)), matching: find.byType(RichText));
-          expect(paragraphs, findsWidgets);
-          for (final e in paragraphs.evaluate()) {
-            final p = e.renderObject! as RenderParagraph;
-            expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}" in $key: cut');
-            // The longest word's width: narrower than that, a word is split.
-            expect(
-              p.size.width,
-              greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
-              reason: '"${p.text.toPlainText()}" in $key',
-            );
-          }
-        }
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, find.byKey(const Key('weather.button')), 'the weather');
+        final today = find.byKey(const Key('home.today'));
+        await reveal(tester, today);
+        await reveal(tester, find.byKey(Key(button)));
+        expectWhole(tester, today, 'today\'s card');
+        final card = tester.getRect(today);
+        final r = tester.getRect(find.byKey(Key(button)));
+        expect(r.left, greaterThanOrEqualTo(card.left));
+        expect(r.right, lessThanOrEqualTo(card.right));
+        expect(r.bottom, lessThanOrEqualTo(card.bottom));
+        expect(r.height, greaterThanOrEqualTo(48));
       });
     }
   }
 
-  testWidgets('390×844 at text 1.0: the tab labels are drawn at full size (none shrunk to fit its pill)', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await pumpHome(tester);
-    for (final label in ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']) {
-      final box = find.ancestor(of: find.text(label), matching: find.byType(FittedBox)).first;
-      final fitted = tester.getSize(box);
-      final natural = tester
-          .renderObject<RenderBox>(find.ancestor(of: find.text(label), matching: find.byType(Padding)).first)
-          .size;
-      expect(fitted.width, greaterThanOrEqualTo(natural.width - 0.5), reason: label);
-    }
-  });
+  for (final (w, scale) in [(390.0, 1.0), (320.0, 1.0), (390.0, 2.0), (320.0, 2.0)]) {
+    testWidgets('$w pt at text $scale: the tab labels are whole and of one size', (tester) async {
+      tester.view.physicalSize = Size(w, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpHome(tester);
+      final sizes = <double>{};
+      for (final label in ['Asosiy', 'Garderob', 'Obrazlar', 'Stilist']) {
+        final p = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.byType(LooklyTabBar), matching: find.text(label)),
+        );
+        expect(p.didExceedMaxLines, isFalse, reason: label);
+        expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: label);
+        sizes.add(double.parse(p.textScaler.scale(p.text.style!.fontSize!).toStringAsFixed(2)));
+      }
+      expect(sizes, hasLength(1));
+      if (scale == 1 && w == 390) expect(sizes.single, 12, reason: 'room enough: not shrunk');
+    });
+  }
 
   for (final (w, h, top, bottom, scale) in [
     (390.0, 844.0, 47.0, 34.0, 1.0), // iPhone 14: status bar, home indicator
@@ -81,8 +95,9 @@ void main() {
     (320.0, 568.0, 20.0, 0.0, 1.6),
   ]) {
     testWidgets('$w×$h (safe areas $top/$bottom) at text $scale: the tab bar floats above the home indicator with '
-        'room at the sides, the date starts below the status bar, the occasion labels are whole, and the last card '
-        'scrolls clear of the bar', (tester) async {
+        'room at the sides, the date starts below the status bar, and the week scrolls clear of the bar', (
+      tester,
+    ) async {
       tester.view.physicalSize = Size(w * 3, h * 3);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
@@ -91,29 +106,21 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpHome(tester, city: 'tashkent');
-      final capsule = tester.getRect(
-        find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
+      final block = tester.getRect(
+        find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(DecoratedBox)).first,
       );
-      expect(capsule.bottom, lessThanOrEqualTo(h - bottom), reason: 'above the home indicator');
-      expect(capsule.left, greaterThanOrEqualTo(16));
-      expect(w - capsule.right, greaterThanOrEqualTo(16));
+      expect(block.bottom, lessThanOrEqualTo(h - bottom), reason: 'above the home indicator');
+      expect(block.left, greaterThanOrEqualTo(12));
+      expect(w - block.right, greaterThanOrEqualTo(12));
       expect(tester.getRect(find.byKey(const Key('home.date'))).top, greaterThanOrEqualTo(top));
-      // Every occasion label whole in its chip, measured with the real font.
-      for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other']) {
-        final chip = find.byKey(Key('home.occasion.$o'));
-        await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
-        final p = tester.renderObject<RenderParagraph>(
-          find.descendant(of: chip, matching: find.byType(RichText)).first,
-        );
-        expect(p.didExceedMaxLines, isFalse, reason: o);
-        expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: o);
-        expect(tester.getRect(chip).right, lessThanOrEqualTo(w), reason: '$o on screen');
-      }
-      // Scrolled to the very end, the stylist card ends a card gap above the bar.
+      // Scrolled to the very end, the week ends above the bar.
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
       await settle(tester);
-      final last = tester.getRect(find.byKey(const Key('home.stylist')));
-      expect(capsule.top - last.bottom, greaterThanOrEqualTo(12), reason: 'not covered by the tab bar');
+      for (var day = 1; day <= 7; day++) {
+        final r = tester.getRect(find.byKey(Key('home.week.$day')));
+        expect(block.top - r.bottom, greaterThanOrEqualTo(12), reason: 'day $day not covered by the tab bar');
+        expect(r.right, lessThanOrEqualTo(w), reason: 'day $day on screen');
+      }
     });
   }
 }

@@ -6,18 +6,11 @@ import 'package:material_ui/material_ui.dart';
 /// stroke 2, round caps and joins), so no icon package or font is needed.
 @immutable
 class LucideGlyph {
-  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []])
-    : filled = false,
-      fillGap = null;
+  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []]) : filled = false;
 
-  /// The same outline filled inside: a chosen state ("Yoqdi" pressed, an
-  /// outfit saved), as the stroke-only Lucide set has no filled icons.
-  /// [fillGap] is a band (from x, to x, in the 24 box) left unfilled, so a
-  /// part of the shape stays apart (a thumb's cuff from the hand).
-  const LucideGlyph._filled(this.name, this.paths, {this.fillGap})
-    : circles = const [],
-      rects = const [],
-      filled = true;
+  /// The same outline filled inside: a chosen state (an outfit
+  /// saved), as the stroke-only Lucide set has no filled icons.
+  const LucideGlyph._filled(this.name, this.paths) : circles = const [], rects = const [], filled = true;
 
   /// The Lucide name, as on lucide.dev.
   final String name;
@@ -33,9 +26,6 @@ class LucideGlyph {
 
   /// Filled inside as well as stroked.
   final bool filled;
-
-  /// For a filled glyph: the band (from x, to x) the fill leaves out.
-  final (double, double)? fillGap;
 
   static const house = LucideGlyph._('house', [
     'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
@@ -68,13 +58,56 @@ class LucideGlyph {
     'M14 18h6',
   ]);
 
-  static const messageCircle = LucideGlyph._('message-circle', [
-    'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719',
+  static const messageCircle = LucideGlyph._('message-circle', ['M7.9 20A9 9 0 1 0 4 16.1L2 22Z']);
+
+  static const clipboardPaste = LucideGlyph._(
+    'clipboard-paste',
+    [
+      'M11 14h10',
+      'M16 4h2a2 2 0 0 1 2 2v1.344',
+      'm17 18 4-4-4-4',
+      'M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113',
+    ],
+    [],
+    [(8, 2, 8, 4, 1)],
+  );
+
+  static const history = LucideGlyph._('history', [
+    'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
+    'M3 3v5h5',
+    'M12 7v5l4 2',
+  ]);
+
+  static const squarePen = LucideGlyph._('square-pen', [
+    'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7',
+    'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z',
+  ]);
+
+  static const ellipsis = LucideGlyph._('ellipsis', [], [(12, 12, 1), (19, 12, 1), (5, 12, 1)]);
+
+  static const arrowUp = LucideGlyph._('arrow-up', ['m5 12 7-7 7 7', 'M12 19V5']);
+
+  static const keyRound = LucideGlyph._(
+    'key-round',
+    [
+      'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z',
+    ],
+    [(16.5, 7.5, .5)],
+  );
+
+  static const sunMoon = LucideGlyph._('sun-moon', [
+    'M12 2v2',
+    'M13 8.129A4 4 0 0 1 15.873 11',
+    'm19 5-1.256 1.256',
+    'M20 12h2',
+    'M9 8a5 5 0 1 0 7 7 7 7 0 1 1-7-7',
+  ]);
+
+  static const flag = LucideGlyph._('flag', [
+    'M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528',
   ]);
 
   static const plus = LucideGlyph._('plus', ['M5 12h14', 'M12 5v14']);
-
-  static const arrowRight = LucideGlyph._('arrow-right', ['M5 12h14', 'm12 5 7 7-7 7']);
 
   static const chevronRight = LucideGlyph._('chevron-right', ['m9 18 6-6-6-6']);
 
@@ -93,12 +126,6 @@ class LucideGlyph {
     ['M2 12h3', 'M19 12h3', 'M12 2v3', 'M12 19v3'],
     [(12, 12, 7), (12, 12, 3)],
   );
-
-  static const umbrella = LucideGlyph._('umbrella', [
-    'M12 13v7a2 2 0 0 0 4 0',
-    'M12 2v2',
-    'M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z',
-  ]);
 
   static const briefcase = LucideGlyph._(
     'briefcase',
@@ -136,16 +163,7 @@ class LucideGlyph {
     'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z',
   ]);
 
-  static const bookmarkMinus = LucideGlyph._('bookmark-minus', [
-    'M15 10H9',
-    'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z',
-  ]);
-
-  static const gem = LucideGlyph._('gem', [
-    'M10.5 3 8 9l4 13 4-13-2.5-6',
-    'M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z',
-    'M2 9h20',
-  ]);
+  static const gem = LucideGlyph._('gem', ['M6 3h12l4 6-10 13L2 9Z', 'M11 3 8 9l4 13 4-13-3-6', 'M2 9h20']);
 
   static const heart = LucideGlyph._('heart', [
     'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5',
@@ -278,15 +296,13 @@ class LucideGlyph {
     'M8 12H3',
   ]);
 
-  static const sparkles = LucideGlyph._(
-    'sparkles',
-    [
-      'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
-      'M20 2v4',
-      'M22 4h-4',
-    ],
-    [(4, 20, 2)],
-  );
+  static const sparkles = LucideGlyph._('sparkles', [
+    'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z',
+    'M20 3v4',
+    'M22 5h-4',
+    'M4 17v2',
+    'M5 18H3',
+  ]);
 
   static const smartphone = LucideGlyph._('smartphone', ['M12 18h.01'], [], [(6, 2, 12, 20, 2)]);
 
@@ -295,20 +311,15 @@ class LucideGlyph {
   ];
   static const phone = LucideGlyph._('phone', _phone);
 
-  /// The handset filled: the phone sign-in's picture (its mockup draws it solid).
-  static const phoneFilled = LucideGlyph._filled('phone', _phone);
-
   static const logOut = LucideGlyph._('log-out', [
     'm16 17 5-5-5-5',
     'M21 12H9',
     'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
   ]);
 
-  static const ban = LucideGlyph._('ban', ['M4.929 4.929 19.07 19.071'], [(12, 12, 10)]);
-
   static const send = LucideGlyph._('send', [
-    'M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z',
-    'M20.7 3.3 9.34 14.66',
+    'M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z',
+    'm21.854 2.147-10.94 10.939',
   ]);
 
   /// Lucide `share-2`: the outfit picture's share button (R2).
@@ -349,16 +360,12 @@ class LucideGlyph {
   ];
   static const thumbsUp = LucideGlyph._('thumbs-up', _thumbsUp);
   // The gap sits just right of the cuff line (x 7, stroke 2).
-  static const thumbsUpFilled = LucideGlyph._filled('thumbs-up', _thumbsUp, fillGap: (8, 9.5));
-
   static const _thumbsDown = [
     'M17 14V2',
     'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z',
   ];
   static const thumbsDown = LucideGlyph._('thumbs-down', _thumbsDown);
   // The gap sits just left of the cuff line (x 17, stroke 2).
-  static const thumbsDownFilled = LucideGlyph._filled('thumbs-down', _thumbsDown, fillGap: (14.5, 16));
-
   static const circleCheck = LucideGlyph._('circle-check', ['m9 12 2 2 4-4'], [(12, 12, 10)]);
 
   /// "Shikoyat qilish" (R4): a pennant on its pole.
@@ -451,15 +458,6 @@ class LucideGlyph {
 
   static final _outlines = <String, Path>{};
 
-  /// What a filled glyph fills: the outline less its [fillGap].
-  Path get fill => _fills.putIfAbsent(toString(), () {
-    final gap = fillGap;
-    if (gap == null) return outline;
-    return Path.combine(PathOperation.difference, outline, Path()..addRect(Rect.fromLTRB(gap.$1, -1, gap.$2, 25)));
-  });
-
-  static final _fills = <String, Path>{};
-
   @override
   String toString() => 'LucideGlyph($name${filled ? ', filled' : ''})';
 }
@@ -468,24 +466,32 @@ class LucideGlyph {
 /// from 2 in the 24 box, round caps and joins. Decorative (the label next
 /// to it is what screen readers read).
 class LucideIcon extends StatelessWidget {
-  const LucideIcon(this.glyph, {super.key, this.size = 24, required this.color});
+  const LucideIcon(this.glyph, {super.key, this.size = 24, required this.color, this.fill, this.stroke = 2});
 
   final LucideGlyph glyph;
   final double size;
   final Color color;
 
+  /// Paints the inside of the shapes under the lines (the open tab).
+  final Color? fill;
+
+  /// The width of the lines in the 24 box.
+  final double stroke;
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: CustomPaint(size: Size.square(size), painter: _LucidePainter(glyph, color)),
+      child: CustomPaint(size: Size.square(size), painter: _LucidePainter(glyph, color, fill, stroke)),
     );
   }
 }
 
 class _LucidePainter extends CustomPainter {
-  _LucidePainter(this.glyph, this.color);
+  _LucidePainter(this.glyph, this.color, this.fill, this.stroke);
   final LucideGlyph glyph;
   final Color color;
+  final Color? fill;
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -493,9 +499,17 @@ class _LucidePainter extends CustomPainter {
     canvas
       ..save()
       ..scale(scale);
+    if (fill case final fill?) {
+      canvas.drawPath(
+        glyph.outline,
+        Paint()
+          ..color = fill
+          ..isAntiAlias = true,
+      );
+    }
     if (glyph.filled) {
       canvas.drawPath(
-        glyph.fill,
+        glyph.outline,
         Paint()
           ..color = color
           ..style = PaintingStyle.fill
@@ -507,7 +521,7 @@ class _LucidePainter extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..isAntiAlias = true,
@@ -516,10 +530,11 @@ class _LucidePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LucidePainter old) => old.glyph != glyph || old.color != color;
+  bool shouldRepaint(_LucidePainter old) =>
+      old.glyph != glyph || old.color != color || old.fill != fill || old.stroke != stroke;
 }
 
-/// A [Path] from SVG path data (the `d` attribute): M, L, H, V, C, A and Z
+/// A [Path] from SVG path data (the `d` attribute): M, L, H, V, C, Q, A and Z
 /// (all the Lucide icons used here need), absolute and relative, with SVG's compact number forms
 /// (".5", "1-1", arc flags without spaces). Anything else is a
 /// [FormatException], never a wrong drawing.
@@ -565,6 +580,11 @@ Path svgPath(String d) {
         final c2 = pt(reader.number(), reader.number());
         final end = pt(reader.number(), reader.number());
         path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+        current = end;
+      case 'Q':
+        final c = pt(reader.number(), reader.number());
+        final end = pt(reader.number(), reader.number());
+        path.quadraticBezierTo(c.dx, c.dy, end.dx, end.dy);
         current = end;
       case 'A':
         final rx = reader.number().abs();

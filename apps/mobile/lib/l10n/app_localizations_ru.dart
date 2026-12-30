@@ -34,7 +34,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get languageLineRu => 'Русский язык';
 
   @override
-  String get languageSettingsTitle => 'Язык приложения';
+  String get languageSettingsTitle => 'Язык';
 
   @override
   String get languagePhoneLanguage => 'Язык вашего телефона';
@@ -941,9 +941,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatTitle => 'Чат';
 
   @override
-  String get commonRefresh => 'Обновить';
-
-  @override
   String get chatRestarted => 'Предыдущий чат не найден — сервер начал новый.';
 
   @override
@@ -994,10 +991,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatList => 'Список чатов';
 
   @override
-  String get chatNoOccasion => 'Без события';
-
-  @override
-  String get chatHint => 'Напишите стилисту…';
+  String get chatHint => 'Напишите стилисту';
 
   @override
   String get chatWeatherNote => 'Учитывается текущая погода.';
@@ -1010,9 +1004,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatSaved => 'Сохранено';
-
-  @override
-  String get chatSavedOpen => 'Сохранено. Открыть образ';
 
   @override
   String get chatSaveOutfit => 'Сохранить как образ';
@@ -1030,10 +1021,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatReplyFormalMessage => 'Сделай этот образ построже';
 
   @override
-  String get chatReplyAccessory => 'Добавь аксессуар';
+  String get chatReplyWarmer => 'Теплее';
 
   @override
-  String get chatReplyAccessoryMessage => 'Добавь к этому образу аксессуар';
+  String get chatReplyWarmerMessage => 'Сделайте образ теплее';
 
   @override
   String batchTitle(int total) {
@@ -1285,9 +1276,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileWardrobeStats => 'Статистика гардероба';
 
   @override
-  String get profileStyles => 'Стиль';
-
-  @override
   String get profileColors => 'Цвета';
 
   @override
@@ -1388,11 +1376,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileEnterName => 'Укажите имя';
 
   @override
-  String profileWithLookly(String since) {
-    return 'В Lookly с $since';
-  }
-
-  @override
   String get profilePhone => 'Номер телефона';
 
   @override
@@ -1435,25 +1418,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String profileCompletion(int percent) {
-    return 'Профиль заполнен на $percent%';
-  }
-
-  @override
-  String get profileCompletionHint =>
-      'Укажите имя, дату рождения, стиль, цвета и цветотип. Стиль, цвета и цветотип помогают точнее подбирать образы.';
-
-  @override
-  String get profileCompletionHintNoColor =>
-      'Укажите имя, дату рождения, стиль и цвета. Стиль и цвета помогают точнее подбирать образы.';
-
-  @override
   String get themeTitle => 'Тема';
-
-  @override
-  String themeRowSpoken(String value) {
-    return 'Тема, $value';
-  }
 
   @override
   String get themeSystem => 'Системная';
@@ -1465,32 +1430,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get themeDark => 'Тёмная';
 
   @override
-  String get profileNotChosen => 'Пока не выбрано — выбрать';
-
-  @override
   String get profileDislikes => 'Не нравится';
 
   @override
   String get profileLikes => 'Нравится';
 
   @override
-  String profileSeasonTone(String season, String undertone) {
-    return '$season · $undertone подтон';
-  }
-
-  @override
-  String get profileColorNotYet => 'Пока не определён';
-
-  @override
-  String get profileColorLoadFailed => 'Не удалось загрузить';
-
-  @override
   String get commonLoading => 'Загрузка…';
-
-  @override
-  String profileSuitsLabel(String colors) {
-    return 'Ваши цвета: $colors';
-  }
 
   @override
   String get profileDeleteAccount => 'Удалить аккаунт';
@@ -1502,19 +1448,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get candidateDislike => 'Не нравится';
 
   @override
-  String get candidateOpen => 'Открыть';
-
-  @override
-  String get candidateOpenSaved => 'Открыть сохранённый образ';
-
-  @override
-  String get candidateSaveAgain => 'Сохранить снова';
-
-  @override
   String get commonSave => 'Сохранить';
-
-  @override
-  String get candidateExplanation => 'Этот образ подобран с учётом погоды, события и вашего стиля.';
 
   @override
   String candidateVariant(int index) {
@@ -1522,31 +1456,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String candidateMatchSpoken(int score) {
-    String _temp0 = intl.Intl.pluralLogic(
-      score,
-      locale: localeName,
-      other: 'совпадение $score процента',
-      many: 'совпадение $score процентов',
-      few: 'совпадение $score процента',
-      one: 'совпадение $score процент',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String candidateMatch(int score) {
-    return '$score% совпадения';
-  }
-
-  @override
   String get candidateChosen => 'Выбор стилиста';
-
-  @override
-  String get candidateLess => 'Свернуть';
-
-  @override
-  String get candidateWhy => 'Почему именно этот?';
 
   @override
   String get candidateChecking => 'Проверяем, сохранено ли…';
@@ -1554,6 +1464,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get candidateSaveUnknown =>
       'Неизвестно, сохранён ли образ: ответа не было, сервер мог его сохранить. Проверьте «Сохранённые».';
+
+  @override
+  String get candidateSaveUnknownShort => 'Неизвестно, сохранилось ли. Проверьте «Сохранённые».';
 
   @override
   String get candidateCheckAgain => 'Проверить снова';
@@ -1575,9 +1488,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get candidateFeedbackDisliked => 'Отзыв сохранён — такие сочетания будем предлагать реже.';
-
-  @override
-  String get candidateSaved => 'Сохранено.';
 
   @override
   String get candidateSaveAgainTitle => 'Сохранить ещё раз?';
@@ -1694,36 +1604,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get outfitUnnamed => 'Образ без названия';
 
   @override
-  String outfitWeather(String weather) {
-    return 'Погода: $weather';
-  }
-
-  @override
-  String outfitMatch(int score) {
-    return 'Совпадение $score%';
-  }
-
-  @override
-  String outfitMatchSpoken(int score) {
-    String _temp0 = intl.Intl.pluralLogic(
-      score,
-      locale: localeName,
-      other: 'Совпадение $score процента',
-      many: 'Совпадение $score процентов',
-      few: 'Совпадение $score процента',
-      one: 'Совпадение $score процент',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get outfitClothes => 'Вещи';
-
-  @override
   String get outfitClothesGone => 'Вещи из этого образа удалены из гардероба.';
-
-  @override
-  String get outfitWhy => 'Почему подходит?';
 
   @override
   String get outfitNameLabel => 'Название образа';
@@ -1944,9 +1825,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeSeeOutfit => 'Посмотреть образ';
 
   @override
-  String get homeTodayOverline => 'ОБРАЗ ДНЯ';
-
-  @override
   String get homeWhatToWear => 'Что наденем сегодня?';
 
   @override
@@ -1959,29 +1837,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeStale => 'Данные устарели';
 
   @override
-  String homeItemsUnit(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'вещи',
-      many: 'вещей',
-      few: 'вещи',
-      one: 'вещь',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get homeWardrobeFailed => 'Не удалось загрузить гардероб.';
 
   @override
-  String get homeWhereTo => 'Куда собираетесь?';
-
-  @override
   String get homeAskStylist => 'Спросите стилиста';
-
-  @override
-  String get homeWhatShouldIWear => 'Что мне надеть сегодня?';
 
   @override
   String weatherDetails(String feels, int rain) {
@@ -2083,9 +1942,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get outfitsWhere => 'Куда?';
 
   @override
-  String get outfitsAnyOccasion => 'Неважно';
-
-  @override
   String get outfitsOffline => 'Нет подключения к интернету. Подключитесь и попробуйте снова.';
 
   @override
@@ -2099,6 +1955,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get outfitsNoneFound => 'Подходящий образ пока не найден.';
+
+  @override
+  String get outfitsNoneWithItem => 'С этой вещью образ не получился';
 
   @override
   String get outfitsNoSaved => 'Нет сохранённых образов';
@@ -2584,9 +2443,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get itemPhoto => 'Фото вещи';
 
   @override
-  String get itemAttributes => 'Характеристики';
-
-  @override
   String get itemCorrected => 'Поля, которые вы исправили';
 
   @override
@@ -2632,16 +2488,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stylistTitle => 'Стилист';
 
   @override
-  String get stylistDescription => 'Знает ваш гардероб и погоду. Спрашивайте о событиях, цветах или покупках.';
-
-  @override
-  String get stylistPersonal => 'Ваш личный стилист';
-
-  @override
-  String get stylistDescriptionShort => 'Знает ваш гардероб и погоду.';
-
-  @override
-  String get stylistLongestWord => 'личный';
+  String get stylistChats => 'Чаты';
 
   @override
   String get stylistTalk => 'Поговорите со своим стилистом';
@@ -2718,19 +2565,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reminderMorning => 'Утреннее напоминание';
 
   @override
-  String reminderTimeLabel(String time) {
-    return 'Время напоминания, $time';
-  }
-
-  @override
-  String get reminderTime => 'Время';
-
-  @override
   String get reminderBlocked =>
       'Уведомления Lookly выключены в настройках телефона, поэтому напоминание не придёт. Включите их в настройках.';
-
-  @override
-  String get reminderTimeTitle => 'Время напоминания';
 
   @override
   String updateVersion(String version) {
@@ -2854,7 +2690,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loginWithPhone => 'Войти по номеру телефона';
 
   @override
-  String get signInTitle => 'Вход в Lookly';
+  String get signInTitle => 'Готовые образы из вашего гардероба';
 
   @override
   String get errorTitle => 'Что-то пошло не так';
@@ -2933,18 +2769,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneGetCode => 'Получить код';
 
   @override
-  String get phoneCountryCodeLabel => 'Код страны: +998, Узбекистан';
-
-  @override
-  String get phoneCountryCode => 'Код страны';
-
-  @override
-  String get phoneUzbekistan => 'Узбекистан';
-
-  @override
-  String get phoneOnlyUz => 'Пока принимаются только номера Узбекистана.';
-
-  @override
   String get tipUmbrella => 'Возьмите зонт';
 
   @override
@@ -3007,9 +2831,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get emailExample => 'you@example.com';
 
   @override
-  String get authOr => 'или';
-
-  @override
   String get phoneWithEmail => 'Войти по эл. почте';
 
   @override
@@ -3017,9 +2838,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authEmailInvalid => 'Адрес эл. почты выглядит неверно';
-
-  @override
-  String get weatherStripHint => 'Сменить город или местоположение';
 
   @override
   String get notFoundTitle => 'Страница не найдена';
@@ -3175,13 +2993,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telegramCodeTitle => 'Введите код из Telegram';
 
   @override
-  String get telegramStepOpen => 'Откройте бота Lookly и нажмите «Start» («Начать»).';
+  String get telegramCodeLine => '6 цифр, которые прислал бот Lookly.';
 
   @override
-  String get telegramStepShare => 'Если бот попросит, нажмите «Поделиться номером».';
+  String get telegramCodeLife => 'Действует 5 минут';
 
   @override
-  String get telegramStepCode => 'Введите 6-значный код от бота.';
+  String get telegramNoCode => 'Код не пришёл?';
+
+  @override
+  String get telegramNoCodeSteps => 'В боте нажмите «Start» и, если он попросит, «Поделиться номером».';
+
+  @override
+  String get telegramNoCodeLinkStep => 'В боте нажмите «Start».';
+
+  @override
+  String get codePaste => 'Вставить код';
+
+  @override
+  String get codePasteNone => 'Скопированный 6-значный код не найден.';
+
+  @override
+  String get codeChecking => 'Проверяем…';
 
   @override
   String get telegramOpen => 'Открыть Telegram';
@@ -3194,14 +3027,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Telegram не открылся. Проверьте, что он есть на телефоне, и снова нажмите «Открыть Telegram».';
 
   @override
-  String get telegramEndedTitle => 'Начните заново';
+  String get telegramEndedTitle => 'Этот код больше не действует';
 
   @override
   String get telegramEndedBody =>
-      'Этот вход завершён: время вышло или код больше не действует. Получите новый код в Telegram.';
+      'Его время вышло или было слишком много ошибок. Получите новый код, чтобы продолжить.';
 
   @override
-  String get telegramStartAgain => 'Получить новый код';
+  String get telegramStartAgain => 'Получить новый код в Telegram';
 
   @override
   String get telegramProofTitle => 'Подтвердите номер';
@@ -3431,6 +3264,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeResend => 'Отправить код ещё раз';
 
   @override
+  String get codeResendIn => 'Новый код через';
+
+  @override
   String get codeEmailLabel => 'Код из письма';
 
   @override
@@ -3539,19 +3375,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paywallStateRenews => 'Подписка продлевается автоматически в конце каждого периода.';
 
   @override
-  String get paywallBenefitsTitle => 'Что даёт Premium';
-
-  @override
   String get premiumFeatureColorProfile => 'Цветотип';
 
   @override
   String get premiumFeatureColorProfileHint => 'Цвета, которые вам идут, по селфи';
 
   @override
-  String get premiumFeatureInsights => 'Баланс гардероба и советы';
+  String get premiumFeatureInsights => 'Баланс гардероба';
 
   @override
-  String get premiumFeatureInsightsHint => 'Чего не хватает в вашем гардеробе';
+  String get premiumFeatureInsightsHint => 'Покажет, чего не хватает';
 
   @override
   String get premiumFeatureUnlimited => 'Гардероб без ограничений';
@@ -3561,10 +3394,10 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       limit,
       locale: localeName,
-      other: 'Без Premium до $limit вещи',
-      many: 'Без Premium до $limit вещей',
-      few: 'Без Premium до $limit вещей',
-      one: 'Без Premium до $limit вещи',
+      other: 'Бесплатно: до $limit вещей',
+      many: 'Бесплатно: до $limit вещей',
+      few: 'Бесплатно: до $limit вещей',
+      one: 'Бесплатно: до $limit вещи',
     );
     return '$_temp0';
   }
@@ -3576,53 +3409,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Планируйте образы по дням';
 
   @override
-  String get premiumAiStylistChat => 'Чат со стилистом';
-
-  @override
-  String get premiumAiOutfitChoice => 'Выбор стилиста';
-
-  @override
-  String get premiumAiClothingAnalysis => 'Анализ одежды';
-
-  @override
-  String get premiumAiColorAnalysis => 'Анализ цветотипа';
-
-  @override
-  String premiumLimitDaily(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count раза в день',
-      many: '$count раз в день',
-      few: '$count раза в день',
-      one: '$count раз в день',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String premiumLimitCompared(int premium, int free) {
-    return '$premium в день, без Premium $free';
-  }
-
-  @override
-  String get paywallPlansTitle => 'Выберите срок подписки';
-
-  @override
   String get paywallPlanMonthly => 'На месяц';
 
   @override
   String get paywallPlanYearly => 'На год';
-
-  @override
-  String paywallPerMonth(String price) {
-    return '$price / месяц';
-  }
-
-  @override
-  String paywallPerYear(String price) {
-    return '$price / год';
-  }
 
   @override
   String get paywallBuy => 'Оформить подписку';
@@ -3632,16 +3422,16 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: '$days дня бесплатно',
-      many: '$days дней бесплатно',
-      few: '$days дня бесплатно',
-      one: '$days день бесплатно',
+      other: 'Попробовать $days дней бесплатно',
+      many: 'Попробовать $days дней бесплатно',
+      few: 'Попробовать $days дня бесплатно',
+      one: 'Попробовать $days день бесплатно',
     );
     return '$_temp0';
   }
 
   @override
-  String get paywallTrialNote => 'Для пробного периода не нужны платёжные данные.';
+  String get paywallTrialNote => 'Для пробного периода платёжные данные не нужны.';
 
   @override
   String get paywallRestore => 'Восстановить покупки';
@@ -3809,4 +3599,211 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get consentsWithdraw => 'Отозвать';
+
+  @override
+  String get homeWearThis => 'Наденьте это сегодня';
+
+  @override
+  String get homeAskStylistAction => 'Спросить стилиста';
+
+  @override
+  String get commonView => 'Открыть';
+
+  @override
+  String get outfitsAnother => 'Другой';
+
+  @override
+  String get weatherButtonUnknown => 'Погода: выберите город';
+
+  @override
+  String weatherButton(String place, String temperature, String condition) {
+    return 'Погода: $place, $temperature, $condition';
+  }
+
+  @override
+  String outfitItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count вещей',
+      many: '$count вещей',
+      few: '$count вещи',
+      one: '$count вещь',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outfitItemsForToday(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count вещей. Подходят погоде и дню.',
+      many: '$count вещей. Подходят погоде и дню.',
+      few: '$count вещи. Подходят погоде и дню.',
+      one: '$count вещь. Подходит погоде и дню.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outfitFor(String occasion) {
+    return '$occasion';
+  }
+
+  @override
+  String get commonMore => 'Ещё';
+
+  @override
+  String get wardrobeSearch => 'Поиск одежды';
+
+  @override
+  String get wardrobeSearchClose => 'Закрыть поиск';
+
+  @override
+  String get wardrobeSearchNone => 'Ничего не найдено';
+
+  @override
+  String get wardrobeSearchNoneBody => 'Попробуйте название, цвет или сезон вещи.';
+
+  @override
+  String get wardrobeSeasonAll => 'Все сезоны';
+
+  @override
+  String get itemColor => 'Цвет';
+
+  @override
+  String get itemAllAttributes => 'Все характеристики';
+
+  @override
+  String get itemMakeOutfit => 'Составить образ с этой вещью';
+
+  @override
+  String wardrobeCountShort(String shown) {
+    return '$shown';
+  }
+
+  @override
+  String itemLastWorn(String day) {
+    return 'Последний раз надевали $day';
+  }
+
+  @override
+  String get signInPhoneLine => 'Введите номер, чтобы войти или зарегистрироваться.';
+
+  @override
+  String get signInEmailLine => 'Введите эл. почту, чтобы войти или зарегистрироваться.';
+
+  @override
+  String get phoneGetSmsCode => 'Получить SMS-код';
+
+  @override
+  String get profileStyleAndColors => 'Стиль и цвета';
+
+  @override
+  String get reminderOff => 'Выкл.';
+
+  @override
+  String premiumTrialOffer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Попробуйте $days дней бесплатно',
+      many: 'Попробуйте $days дней бесплатно',
+      few: 'Попробуйте $days дня бесплатно',
+      one: 'Попробуйте $days день бесплатно',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get premiumTrialOfferPlain => 'Попробуйте бесплатно';
+
+  @override
+  String paywallTrialTitle(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дней бесплатно,\nпотом решите сами',
+      many: '$days дней бесплатно,\nпотом решите сами',
+      few: '$days дня бесплатно,\nпотом решите сами',
+      one: '$days день бесплатно,\nпотом решите сами',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialTitlePlain => 'Сначала бесплатно,\nпотом решите сами';
+
+  @override
+  String get paywallBuyYearly => 'Оформить на год';
+
+  @override
+  String get paywallBuyMonthly => 'Оформить на месяц';
+
+  @override
+  String get paywallEveryYear => 'каждый год';
+
+  @override
+  String get paywallEveryMonth => 'каждый месяц';
+
+  @override
+  String premiumLimitChat(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сообщений стилисту в день',
+      many: '$count сообщений стилисту в день',
+      few: '$count сообщения стилисту в день',
+      one: '$count сообщение стилисту в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitChoice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выборов стилиста в день',
+      many: '$count выборов стилиста в день',
+      few: '$count выбора стилиста в день',
+      one: '$count выбор стилиста в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitClothes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count анализов одежды в день',
+      many: '$count анализов одежды в день',
+      few: '$count анализа одежды в день',
+      one: '$count анализ одежды в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitColor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count анализов цвета в день',
+      many: '$count анализов цвета в день',
+      few: '$count анализа цвета в день',
+      one: '$count анализ цвета в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitFree(int count) {
+    return 'Бесплатно: $count';
+  }
+
+  @override
+  String get telegramToSms => 'Войти по коду из SMS';
 }

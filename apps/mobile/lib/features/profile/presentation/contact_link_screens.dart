@@ -158,7 +158,7 @@ class _ContactLinkScreenState extends ConsumerState<ContactLinkScreen> {
   }
 }
 
-/// Step two: the code (`design/m8-sms-code-error.jpg`), confirmed with
+/// Step two: the code (`design/nl-code-windows.png`), confirmed with
 /// "Tasdiqlash".
 class ContactLinkCodeScreen extends ConsumerWidget {
   const ContactLinkCodeScreen({super.key, required this.channel});

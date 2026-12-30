@@ -52,69 +52,66 @@ class SignInMethodsScreen extends ConsumerWidget {
     final l = context.l10n;
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: l.signInMethodsTitle,
-                backKey: const Key('signInMethods.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: switch (s.profile) {
-                  final p? when check.known => FadedEdges(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AtlasSpacing.screen,
-                        AtlasSpacing.lg,
-                        AtlasSpacing.screen,
-                        AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      children: [
-                        if (check.failure case final f? when !(features.smsSignIn && features.emailSignIn))
-                          RefreshFailedBanner(message: f.userMessage, onRetry: askAgain),
-                        Text(
-                          l.signInMethodsIntro,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                        ),
-                        const SizedBox(height: AtlasSpacing.md),
-                        _MethodCard(
-                          channel: ContactChannel.phone,
-                          glyph: LucideGlyph.smartphone,
-                          label: l.profilePhone,
-                          contact: p.phone,
-                          canSend: features.isOn(ContactChannel.phone.feature),
-                          open: AtlasRoutes.profilePhone,
-                        ),
-                        const SizedBox(height: AtlasCards.gap),
-                        _MethodCard(
-                          channel: ContactChannel.email,
-                          glyph: LucideGlyph.mail,
-                          label: l.authEmail,
-                          contact: p.email,
-                          unconfirmed: p.emailUnconfirmed,
-                          canSend: features.isOn(ContactChannel.email.feature),
-                          open: AtlasRoutes.profileEmail,
-                        ),
-                        const SizedBox(height: AtlasSpacing.lg),
-                        const SignOutOthersCard(),
-                      ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: l.signInMethodsTitle,
+              backKey: const Key('signInMethods.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: switch (s.profile) {
+                final p? when check.known => FadedEdges(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AtlasSpacing.screen,
+                      AtlasSpacing.lg,
+                      AtlasSpacing.screen,
+                      AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
                     ),
+                    children: [
+                      if (check.failure case final f? when !(features.smsSignIn && features.emailSignIn))
+                        RefreshFailedBanner(message: f.userMessage, onRetry: askAgain),
+                      Text(
+                        l.signInMethodsIntro,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
+                      ),
+                      const SizedBox(height: AtlasSpacing.md),
+                      _MethodCard(
+                        channel: ContactChannel.phone,
+                        glyph: LucideGlyph.smartphone,
+                        label: l.profilePhone,
+                        contact: p.phone,
+                        canSend: features.isOn(ContactChannel.phone.feature),
+                        open: AtlasRoutes.profilePhone,
+                      ),
+                      const SizedBox(height: AtlasCards.gap),
+                      _MethodCard(
+                        channel: ContactChannel.email,
+                        glyph: LucideGlyph.mail,
+                        label: l.authEmail,
+                        contact: p.email,
+                        unconfirmed: p.emailUnconfirmed,
+                        canSend: features.isOn(ContactChannel.email.feature),
+                        open: AtlasRoutes.profileEmail,
+                      ),
+                      const SizedBox(height: AtlasSpacing.lg),
+                      const SignOutOthersCard(),
+                    ],
                   ),
-                  _ when failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
-                  _ when failure != null => ErrorStateView(
-                    key: const Key('signInMethods.error'),
-                    message: failure.userMessage,
-                    onRetry: retry,
-                  ),
-                  _ => const LoadingView(key: Key('signInMethods.loading')),
-                },
-              ),
-            ],
-          ),
+                ),
+                _ when failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
+                _ when failure != null => ErrorStateView(
+                  key: const Key('signInMethods.error'),
+                  message: failure.userMessage,
+                  onRetry: retry,
+                ),
+                _ => const LoadingView(key: Key('signInMethods.loading')),
+              },
+            ),
+          ],
         ),
       ),
     );

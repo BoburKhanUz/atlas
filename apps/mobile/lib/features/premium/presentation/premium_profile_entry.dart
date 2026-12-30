@@ -2,76 +2,77 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/subscription/providers.dart';
-import '../../../core/widgets/lookly_card.dart';
-import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../domain/purchase_flow.dart';
 import '../providers.dart';
 import 'premium_labels.dart';
 
-/// Premium on the Profile tab (B11): the user's Premium ("Bepul", or the day
-/// it runs to) opening the paywall, and "Xaridlarni tiklash" where the phone
-/// has a store. While the owner's payments switch is off, only a Premium
-/// that still runs shows (with its end date; nothing to buy or restore);
-/// otherwise nothing. It brings its own gap below it.
-class PremiumProfileEntry extends ConsumerStatefulWidget {
+/// Premium in the Profile (B11; owner's canvas, 2026-12-30): the dark row
+/// that opens the paywall, with the trial it offers or the day the user's
+/// Premium runs to. While the owner's payments switch is off, only a Premium
+/// that still runs shows; otherwise nothing. It brings its own gap below it.
+class PremiumProfileEntry extends ConsumerWidget {
   const PremiumProfileEntry({super.key});
 
   @override
-  ConsumerState<PremiumProfileEntry> createState() => _PremiumProfileEntryState();
-}
-
-class _PremiumProfileEntryState extends ConsumerState<PremiumProfileEntry> {
-  Future<void> _restore() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final purchase = ref.read(premiumPurchaseProvider.notifier);
-    await purchase.restore();
-    if (!mounted) return;
-    final outcome = ref.read(premiumPurchaseProvider).outcome;
-    if (outcome == null) return;
-    messenger.showSnackBar(
-      SnackBar(key: const Key('profile.premium.result'), content: Text(PremiumLabels.outcome(outcome))),
-    );
-    purchase.clearOutcome();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final e = ref.watch(subscriptionProvider.select((s) => s.entitlement));
     if (e == null || !(e.paymentsEnabled || e.isPremium)) return const SizedBox.shrink();
-    final now = ref.watch(premiumClockProvider)();
-    final store = ref.watch(storeBillingProvider).platform;
-    final restoring = ref.watch(premiumPurchaseProvider.select((f) => f.step == PurchaseStep.restoring));
-    final busy = ref.watch(premiumPurchaseProvider.select((f) => f.busy));
+    final note = PremiumLabels.profileNote(e, ref.watch(premiumClockProvider)());
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    void open() => context.push(AtlasRoutes.premium);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AtlasCards.gap),
-      child: LooklyCard(
+      padding: const EdgeInsets.only(bottom: AtlasSpacing.md),
+      child: Semantics(
         key: const Key('profile.premium'),
-        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-        child: Column(
-          children: [
-            LooklySettingsRow(
-              key: const Key('profile.premium.open'),
-              glyph: LucideGlyph.gem,
-              label: context.l10n.paywallTitle,
-              value: PremiumLabels.profileValue(e, now),
-              onTap: () => context.push(AtlasRoutes.premium),
-            ),
-            // The server takes no purchase while payments are off.
-            if (store != null && e.paymentsEnabled)
-              LooklySettingsRow(
-                key: const Key('profile.premium.restore'),
-                glyph: LucideGlyph.refresh,
-                label: context.l10n.paywallRestore,
-                divider: true,
-                loading: restoring,
-                onTap: busy ? null : _restore,
+        button: true,
+        label: context.l10n.paywallTitle,
+        value: note,
+        onTap: open,
+        excludeSemantics: true,
+        child: Material(
+          color: p.premium,
+          borderRadius: AtlasRadii.card,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('profile.premium.open'),
+            onTap: open,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xs),
+                child: Row(
+                  children: [
+                    const LucideIcon(LucideGlyph.gem, size: 22, color: AtlasColors.premiumGem),
+                    const SizedBox(width: AtlasSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.l10n.paywallTitle,
+                            style: text.titleMedium?.copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AtlasColors.onPremium,
+                            ),
+                          ),
+                          Text(note, style: text.bodySmall?.copyWith(fontSize: 13, color: AtlasColors.onPremiumMuted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AtlasSpacing.sm),
+                    const LucideIcon(LucideGlyph.chevronRight, size: 20, color: AtlasColors.onPremiumMuted),
+                  ],
+                ),
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );

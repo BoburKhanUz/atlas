@@ -301,20 +301,17 @@ class SelfieAnalysisScreen extends ConsumerWidget {
       canPop: !busy,
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                LooklyTopBar(
-                  title: context.l10n.selfieScreenTitle,
-                  backKey: const Key('selfie.back'),
-                  onBack: busy ? null : leave,
-                ),
-                Expanded(child: FadedEdges(child: body)),
-              ],
-            ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: context.l10n.selfieScreenTitle,
+                backKey: const Key('selfie.back'),
+                onBack: busy ? null : leave,
+              ),
+              Expanded(child: FadedEdges(child: body)),
+            ],
           ),
         ),
       ),

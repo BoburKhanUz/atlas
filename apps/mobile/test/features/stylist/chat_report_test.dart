@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/ai_report/presentation/ai_report_sheet.dart';
-import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +22,7 @@ void main() {
   ) async {
     final app = StylistApp(tester)..acceptAs = 'answering';
     app.c1.add(messageJson('u0', 'user', 'Oldingisi', state: 'failed', createdAt: '2026-10-05T10:02:00.000Z'));
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     expect(_key('chat.answer.m1.report'), findsOneWidget);
     expect(find.text('Shikoyat qilish'), findsOneWidget, reason: 'only under the one answer');
     await app.type('Bugun nima kiyay?');
@@ -40,7 +39,7 @@ void main() {
 
   testWidgets('reported: the mark replaces the button and stays when the conversation is read again', (tester) async {
     final app = StylistApp(tester);
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     app.h.backend.handlers[P.aiReports] = (r) {
       // The server stores it: the next reads say so.
       app.c1[1]['reported'] = true;
@@ -57,20 +56,20 @@ void main() {
     expect(find.text(aiReportSentNotice), findsOneWidget);
     expect(_key('chat.answer.m1.report'), findsNothing);
     expect(_key('chat.answer.m1.reported'), findsOneWidget);
-    await app.tap(_key('chat.refresh'));
+    await app.readAgain();
     expect(_key('chat.answer.m1.reported'), findsOneWidget, reason: 'the server\'s "reported" keeps it');
   });
 
   testWidgets('a read the server answered before the report was stored still shows the mark', (tester) async {
     final app = StylistApp(tester);
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     app.h.backend.handlers[P.aiReports] = (_) => reportAlreadyThere();
     await app.tap(_key('chat.answer.m1.report'));
     await app.tap(_key('aiReport.reason.wrong'));
     await app.tap(_key('aiReport.send'));
     expect(_key('chat.answer.m1.reported'), findsOneWidget);
     // This read still says "reported: false".
-    await app.tap(_key('chat.refresh'));
+    await app.readAgain();
     expect(_key('chat.answer.m1.reported'), findsOneWidget);
   });
 
@@ -83,7 +82,7 @@ void main() {
       createdAt: '2026-10-05T10:01:00.000Z',
       reported: true,
     );
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     expect(_key('chat.answer.m1.reported'), findsOneWidget);
     expect(_key('chat.answer.m1.report'), findsNothing);
   });
@@ -92,7 +91,7 @@ void main() {
     tester,
   ) async {
     final app = StylistApp(tester);
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     app.h.backend.handlers[P.aiReports] = (_) => reportGone();
     final reads = app.h.backend.calls('${P.conversations}/c1');
     await app.tap(_key('chat.answer.m1.report'));

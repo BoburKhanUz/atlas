@@ -219,10 +219,9 @@ void main() {
       await settle(tester);
       final row = find.byKey(const Key('profile.language'));
       await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
-      // Clear of the floating tab bar, as a user would scroll it.
       await tester.runAsync(() => Scrollable.ensureVisible(tester.element(row), alignment: 0.5));
       await settle(tester);
-      expect(find.descendant(of: row, matching: find.text('Ilova tili')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('Til')), findsOneWidget);
       expect(find.descendant(of: row, matching: find.text('O‘zbekcha')), findsOneWidget);
       await tester.tap(row);
       await settle(tester);
@@ -242,7 +241,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('languageSettings.en')));
       await settle(tester);
-      expect(find.text('App language'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
       expect(find.text('The language changes right away.'), findsOneWidget);
       expect(find.text('Your phone’s language'), findsOneWidget);
       expect(isChecked(tester, 'languageSettings.en'), isTrue);
@@ -255,7 +254,7 @@ void main() {
       await tester.tap(find.byKey(const Key('languageSettings.back')));
       await settle(tester);
       expect(path(c), AtlasRoutes.profile);
-      expect(find.descendant(of: row, matching: find.text('App language')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('Language')), findsOneWidget);
       expect(find.descendant(of: row, matching: find.text('English')), findsOneWidget);
     });
 

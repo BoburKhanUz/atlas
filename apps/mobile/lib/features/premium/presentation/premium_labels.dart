@@ -31,11 +31,18 @@ abstract final class PremiumLabels {
     PremiumFeature.calendar => LucideGlyph.calendar,
   };
 
-  static String ai(AiKind k) => switch (k) {
-    AiKind.stylistChat => _l.premiumAiStylistChat,
-    AiKind.outfitExplanation => _l.premiumAiOutfitChoice,
-    AiKind.clothingAnalysis => _l.premiumAiClothingAnalysis,
-    AiKind.colorAnalysis => _l.premiumAiColorAnalysis,
+  /// A daily limit of Premium: "Kuniga 50 ta stilist xabari".
+  static String limit(LimitBenefit b) => switch (b.kind) {
+    AiKind.stylistChat => _l.premiumLimitChat(b.premium),
+    AiKind.outfitExplanation => _l.premiumLimitChoice(b.premium),
+    AiKind.clothingAnalysis => _l.premiumLimitClothes(b.premium),
+    AiKind.colorAnalysis => _l.premiumLimitColor(b.premium),
+  };
+
+  /// What there is without Premium, or null for a Premium user.
+  static String? limitHint(LimitBenefit b) => switch (b.free) {
+    final free? => _l.premiumLimitFree(free),
+    null => null,
   };
 
   static LucideGlyph aiGlyph(AiKind k) => switch (k) {
@@ -52,9 +59,6 @@ abstract final class PremiumLabels {
     null => _l.paywallTrialPlain,
   };
 
-  static String limit(LimitBenefit b) =>
-      b.free == null ? _l.premiumLimitDaily(b.premium) : _l.premiumLimitCompared(b.premium, b.free!);
-
   /// The end of the Premium running now, as the phone's calendar day
   /// ("5-noyabr", with the year when it is not this year's).
   static String endDate(DateTime endsAt, DateTime now) => dayMonthOrYear(endsAt.toLocal(), now.toLocal());
@@ -68,11 +72,16 @@ abstract final class PremiumLabels {
         : _l.paywallStateActive(endDate(end, now));
   }
 
-  /// The profile row's value: "Bepul", or the day Premium runs to.
-  static String profileValue(Entitlement e, DateTime now) {
+  /// Under the profile's Premium row: the day Premium runs to, the trial it
+  /// offers, or that the user's plan is the free one.
+  static String profileNote(Entitlement e, DateTime now) {
     final end = e.endsAt;
-    if (!e.isPremium || end == null) return _l.premiumValueFree;
-    return _l.premiumValueUntil(endDate(end, now));
+    if (e.isPremium && end != null) return _l.premiumValueUntil(endDate(end, now));
+    if (!e.trialAvailable) return _l.premiumValueFree;
+    return switch (e.trialDays) {
+      final days? => _l.premiumTrialOffer(days),
+      null => _l.premiumTrialOfferPlain,
+    };
   }
 
   static String outcome(PurchaseOutcome o) => switch (o.kind) {

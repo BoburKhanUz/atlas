@@ -9,10 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/app_fonts.dart';
 import '../../support/l10n.dart';
 
-/// The pill's own decoration (the first decorated box under it).
-BoxDecoration _look(WidgetTester tester, Finder pill) =>
-    tester.widget<DecoratedBox>(find.descendant(of: pill, matching: find.byType(DecoratedBox)).first).decoration
-        as BoxDecoration;
+/// The button's own surface.
+Material _look(WidgetTester tester) =>
+    tester.widget<Material>(find.descendant(of: find.byType(LooklyPillButton), matching: find.byType(Material)).first);
+
+BorderSide _outline(Material look) => (look.shape! as RoundedRectangleBorder).side;
 
 void main() {
   setUpAll(loadAppFonts);
@@ -93,72 +94,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the secondary pill is white with no outline, as in the mockups (owner, 2026-12-03)', (tester) async {
-    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Yana qo‘shish', filled: false, onPressed: () {}));
-    final look = _look(tester, find.byKey(const Key('p')));
-    expect(look.border, isNull);
-    expect(look.color, AtlasColors.surface);
-    expect(look.gradient, isNull);
-    expect(look.boxShadow, AtlasShadows.tile, reason: 'a soft shadow lifts it off the haze');
-  });
-
-  testWidgets('a secondary pill that is on (a given like) is soft violet, also without an outline', (tester) async {
-    await show(
-      tester,
-      LooklyPillButton(key: const Key('p'), label: 'Yoqdi', filled: false, selected: true, onPressed: () {}),
-    );
-    final look = _look(tester, find.byKey(const Key('p')));
-    expect(look.border, isNull);
-    expect(look.color, AtlasColors.accentSoft);
-  });
-
-  testWidgets('the main pill keeps its violet gradient', (tester) async {
+  testWidgets('the main button is solid violet with white text, 52 high (owner\'s canvas, 2026-12-30)', (tester) async {
     await show(tester, LooklyPillButton(key: const Key('p'), label: 'Saqlash', onPressed: () {}));
-    final look = _look(tester, find.byKey(const Key('p')));
-    expect(look.gradient, AtlasColors.violetCard);
-    expect(look.border, isNull);
+    final look = _look(tester);
+    expect(look.color, AtlasColors.accent);
+    expect(_outline(look), BorderSide.none);
+    expect(tester.widget<Text>(find.text('Saqlash')).style?.color, AtlasColors.onAccent);
+    expect(tester.getSize(find.byKey(const Key('p'))).height, 52);
   });
 
-  testWidgets('the large pill (the sign-in\'s "Kirish", design/m5-sign-in.png): 56 tall, a vertical violet gradient, '
-      'a violet glow under it and a 19 pt label; the ordinary pill keeps neither', (tester) async {
-    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Kirish', large: true, onPressed: () {}));
-    final pill = find.byKey(const Key('p'));
-    expect(tester.getSize(pill).height, greaterThanOrEqualTo(56));
-    final look = _look(tester, pill);
-    expect(look.gradient, AtlasColors.violetPill);
-    expect(look.boxShadow, AtlasShadows.pillGlow);
-    expect(tester.widget<Text>(find.text('Kirish')).style?.fontSize, 19);
-
-    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Kirish', onPressed: () {}));
-    final plain = _look(tester, pill);
-    expect(plain.gradient, isNot(AtlasColors.violetPill));
-    expect(plain.boxShadow, isNot(AtlasShadows.pillGlow));
-    expect(tester.getSize(pill).height, lessThan(56));
+  testWidgets('the other button is white with an outline and dark text', (tester) async {
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Yana qo‘shish', filled: false, onPressed: () {}));
+    final look = _look(tester);
+    expect(look.color, AtlasColors.surface);
+    expect(_outline(look).color, AtlasColors.outline);
+    expect(tester.widget<Text>(find.text('Yana qo‘shish')).style?.color, AtlasColors.textPrimary);
   });
 
-  testWidgets('a large secondary pill (the phone pill under "Kirish") is as tall but stays white, without the glow', (
-    tester,
-  ) async {
+  testWidgets('a white button that is on is soft violet', (tester) async {
     await show(
       tester,
-      LooklyPillButton(key: const Key('p'), label: 'Telefon', filled: false, large: true, onPressed: () {}),
+      LooklyPillButton(key: const Key('p'), label: 'Tanlandi', filled: false, selected: true, onPressed: () {}),
     );
-    final pill = find.byKey(const Key('p'));
-    expect(tester.getSize(pill).height, greaterThanOrEqualTo(56));
-    final look = _look(tester, pill);
-    expect(look.gradient, isNull);
-    expect(look.color, AtlasColors.surface);
-    expect(look.boxShadow, AtlasShadows.tile);
-    expect(tester.widget<Text>(find.text('Telefon')).style?.fontSize, 16, reason: 'long labels keep to one line');
+    expect(_look(tester).color, AtlasColors.accentSoft);
   });
 
-  testWidgets('the danger pill is red (an action that cannot be undone), white text, no outline', (tester) async {
+  testWidgets('accentGlyph: the icon of a white button is violet, its text stays dark', (tester) async {
+    await show(
+      tester,
+      LooklyPillButton(label: 'Telegram', glyph: LucideGlyph.send, filled: false, accentGlyph: true, onPressed: () {}),
+    );
+    expect(tester.widget<LucideIcon>(find.byType(LucideIcon)).color, AtlasColors.accent);
+    expect(tester.widget<Text>(find.text('Telegram')).style?.color, AtlasColors.textPrimary);
+  });
+
+  testWidgets('dense: 48 high, inside a card', (tester) async {
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Ochish', dense: true, onPressed: () {}));
+    expect(tester.getSize(find.byKey(const Key('p'))).height, 48);
+  });
+
+  testWidgets('the danger button is red (an action that cannot be undone) with white text', (tester) async {
     await show(tester, LooklyPillButton(key: const Key('p'), label: 'O‘chirish', danger: true, onPressed: () {}));
-    final look = _look(tester, find.byKey(const Key('p')));
-    expect(look.gradient, AtlasColors.dangerCard);
-    expect(look.border, isNull);
-    final label = tester.widget<Text>(find.text('O‘chirish'));
-    expect(label.style?.color, AtlasColors.onAccent);
+    expect(_look(tester).color, AtlasColors.error);
+    expect(tester.widget<Text>(find.text('O‘chirish')).style?.color, AtlasColors.onAccent);
   });
 
   testWidgets('a long label on a narrow pill at large text wraps rather than being cut', (tester) async {

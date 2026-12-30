@@ -49,7 +49,7 @@ void main() {
             ? JsonReply(200, pageJson(['a', 'b'], next: 'c2'))
             : JsonReply(500, errorBody('INTERNAL_ERROR')),
       );
-      expect(tester.widget<Text>(find.byKey(const Key('wardrobe.count'))).data, '2+ ta kiyim');
+      expect(tester.widget<Text>(find.byKey(const Key('wardrobe.count'))).data, '2+ ta');
       await app.reveal(find.byKey(const Key('wardrobe.loadMoreRetry')), screen: WardrobeScreen);
     });
 
@@ -110,7 +110,7 @@ void main() {
       expect(a.label, endsWith(', tekshiring'));
       expect(tester.getSemantics(find.byKey(const Key('wardrobe.item.b'))).label, isNot(contains('tekshiring')));
       expect(
-        tester.getSemantics(find.byKey(const Key('wardrobe.add'))),
+        tester.getSemantics(find.byKey(const Key('shell.addItem'))),
         isSemantics(label: 'Kiyim qo‘shish', isButton: true, hasTapAction: true),
       );
       semantics.dispose();
@@ -287,6 +287,7 @@ void main() {
     await app.start();
     await app.tap(find.byKey(const Key('wardrobe.item.a')));
     final gate = app.h.backend.gates['${P.wardrobe}/a'] = Gate();
+    await app.tap(find.byKey(const Key('item.more')));
     await app.tap(find.byKey(const Key('item.delete')));
     await app.tap(find.byKey(const Key('item.confirmDelete')));
     expect(app.h.backend.to('${P.wardrobe}/a').where((r) => r.method == 'DELETE'), hasLength(1));
@@ -307,11 +308,13 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is ItemDetailScreen && w.id == 'a'), findsOneWidget);
     final detail = find.byType(ItemDetailScreen);
     final scroll = find.descendant(of: detail, matching: find.byType(Scrollable));
+    await app.reveal(find.byKey(const Key('item.all')), screen: ItemDetailScreen);
     await tester.scrollUntilVisible(find.byKey(const Key('item.correction')), 200, scrollable: scroll);
     expect(find.descendant(of: detail, matching: find.text('Futbolka')), findsOneWidget);
     expect(find.descendant(of: detail, matching: find.text('Oq, To‘q ko‘k')), findsOneWidget);
     expect(find.byKey(const Key('item.correction')), findsOneWidget);
     expect(find.text('Ranglar: Oq → Oq, To‘q ko‘k'), findsOneWidget);
+    await app.tap(find.byKey(const Key('item.more')));
     await app.tap(find.byKey(const Key('item.delete')));
     expect(find.text('Kiyimni o‘chirasizmi?'), findsOneWidget);
     await app.tap(find.byKey(const Key('item.confirmDelete')));
@@ -324,7 +327,7 @@ void main() {
   testWidgets('add: gallery → preview → upload → back in the wardrobe → analysed → open the item', (tester) async {
     final app = App(tester);
     await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(['a'])));
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     expect(find.byType(AddItemScreen), findsOneWidget);
     expect(app.picker.calls, isEmpty, reason: 'no permission prompt before the user chooses a source');
     await app.tap(find.byKey(const Key('add.gallery')));
@@ -350,7 +353,7 @@ void main() {
         return accepted('new-1');
       },
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     app.h.backend.gates[P.wardrobe] = Gate();
     await app.tap(find.byKey(const Key('add.upload')));
@@ -375,7 +378,7 @@ void main() {
     final app = App(tester);
     final held = Completer<Uint8List?>();
     await app.start(overrides: [backgroundRemoverProvider.overrideWithValue(_HeldRemover(held))]);
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     expect(app.container.read(addItemControllerProvider).phase, AddPhase.preparing);
     await tester.binding.handlePopRoute();
@@ -393,7 +396,7 @@ void main() {
     await app.start(
       overrides: [backgroundRemoverProvider.overrideWithValue(_Remover(fixtureBytes('plain_landscape.jpg')))],
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     final toggle = find.byKey(const Key('add.cutout'));
     expect(toggle, findsOneWidget);
@@ -407,7 +410,7 @@ void main() {
   testWidgets('add: without background removal there is no switch', (tester) async {
     final app = App(tester);
     await app.start(overrides: [backgroundRemoverProvider.overrideWithValue(_Remover(null))]);
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     await app.tap(find.byKey(const Key('add.gallery')));
     expect(find.byKey(const Key('add.preview')), findsOneWidget);
     expect(find.byKey(const Key('add.cutout')), findsNothing);
@@ -529,7 +532,7 @@ void main() {
     final app = App(tester, picker: FakePicker(result: photo())..result = null);
     app.picker.result = null;
     await app.start();
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('shell.addItem')));
     app.picker.denied = true;
     await app.tap(find.byKey(const Key('add.camera')));
     expect(find.textContaining('Kameraga ruxsat berilmagan'), findsOneWidget);
@@ -555,7 +558,7 @@ void main() {
       app.router.pop();
       await app.settle();
       await tester.pump(const Duration(seconds: 1)); // route transition done
-      await app.tap(find.byKey(const Key('wardrobe.add')));
+      await app.tap(find.byKey(const Key('shell.addItem')));
       expect(tester.takeException(), isNull);
       await app.tap(find.byKey(const Key('add.gallery')));
       await app.tap(find.byKey(const Key('add.upload')));

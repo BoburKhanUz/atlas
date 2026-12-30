@@ -134,7 +134,6 @@ class _AiConsentSheetState extends ConsumerState<_AiConsentSheet> {
             LooklyPillButton(
               key: const Key('aiConsent.agree'),
               label: context.l10n.aiConsentAgree,
-              large: true,
               expand: true,
               loading: s.changing,
               onPressed: _agree,
@@ -144,7 +143,6 @@ class _AiConsentSheetState extends ConsumerState<_AiConsentSheet> {
               key: const Key('aiConsent.notNow'),
               label: context.l10n.aiConsentNotNow,
               filled: false,
-              large: true,
               expand: true,
               onPressed: s.changing ? null : () => Navigator.of(context).pop(false),
             ),

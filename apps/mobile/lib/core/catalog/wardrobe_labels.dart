@@ -116,6 +116,12 @@ abstract final class WardrobeLabels {
     _ => v,
   };
 
+  /// The seasons as one line: "Bahor, kuz"; "Hamma mavsum" for all four.
+  static String seasons(List<String> v) {
+    if ({'spring', 'summer', 'autumn', 'winter'}.difference(v.toSet()).isEmpty) return _l.wardrobeSeasonAll;
+    return [for (final (i, x) in v.indexed) i == 0 ? season(x) : season(x).toLowerCase()].join(', ');
+  }
+
   static String gender(String v) => switch (v) {
     'male' => _l.wardrobeGenderMale,
     'female' => _l.wardrobeGenderFemale,

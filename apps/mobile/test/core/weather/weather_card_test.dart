@@ -50,9 +50,9 @@ void main() {
     expect((locate.filled, city.filled), (true, false), reason: 'one main action, the rest white');
   });
 
-  testWidgets('a known weather in the sheet: the 3D icon and "+8°", as on the tile; above the tab bar', (tester) async {
+  testWidgets('a known weather in the sheet: the 3D icon and "+8°", above the tab bar', (tester) async {
     await pumpHome(tester, deviceLocation: true);
-    await tap(tester, find.byKey(const Key('home.weather')));
+    await tap(tester, find.byKey(const Key('weather.button')));
     expect(find.descendant(of: card(), matching: find.byKey(const Key('weather.card.icon.cloudy'))), findsOne);
     expect(find.descendant(of: card(), matching: find.text('+8°')), findsOne);
     expect(find.descendant(of: card(), matching: find.textContaining('Sezilishi +7°')), findsOne);
@@ -64,7 +64,7 @@ void main() {
   testWidgets('the city list: above the tab bar to its last city; the chosen city marked', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpHome(tester, city: 'samarkand');
-    await tap(tester, find.byKey(const Key('home.weather')));
+    await tap(tester, find.byKey(const Key('weather.button')));
     await tap(tester, find.byKey(const Key('weather.city')));
     expect(find.text('Shaharni tanlang'), findsOne);
     expect(find.byType(LooklyTabBar).hitTestable(), findsNothing, reason: 'the list covers the tab bar');
@@ -130,7 +130,9 @@ void main() {
     await tap(tester, find.byKey(const Key('weather.city')));
     await tester.tap(find.byKey(const Key('city.samarkand')));
     await settle(tester);
-    await tap(tester, find.byKey(const Key('home.weather')));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await settle(tester);
+    await tap(tester, find.byKey(const Key('weather.button')));
     expect(pill(tester, 'weather.city').glyph, LucideGlyph.mapPin);
     expect(pill(tester, 'weather.myLocation').glyph, LucideGlyph.locateFixed);
   });
@@ -142,25 +144,46 @@ void main() {
     h.locator.current = LocationAccess.granted;
     unawaited(c.read(weatherControllerProvider.notifier).useDeviceLocation());
     await settle(tester);
-    expect(card(), findsNothing, reason: 'Home shows the tile now');
+    expect(card(), findsNothing, reason: 'the button has it now');
     await tester.tap(find.byKey(const Key('city.samarkand')));
     await settle(tester);
     expect(tester.takeException(), isNull);
     expect(c.read(weatherControllerProvider).city?.id, 'samarkand');
   });
 
-  testWidgets('Home\'s tile and the Outfits strip read the temperature the same way', (tester) async {
+  testWidgets('the header button: the icon and the degrees on every main screen, read in words with the place', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final (_, c) = await pumpHome(tester, deviceLocation: true);
-    String spoken(Finder within) =>
-        tester.getSemantics(find.descendant(of: within, matching: find.byKey(const Key('weather.temp')))).label;
-    expect(spoken(find.byKey(const Key('home.weather'))), contains('8 daraja'));
-    expect(spoken(find.byKey(const Key('home.weather'))), isNot(contains('+8')));
-    c.read(routerProvider).go(AtlasRoutes.outfits);
-    await settle(tester);
-    expect(spoken(find.byKey(const Key('weather.strip'))), contains('8 daraja'));
-    expect(spoken(find.byKey(const Key('weather.strip'))), isNot(contains('+8')));
+    final button = find.byKey(const Key('weather.button'));
+    for (final path in [AtlasRoutes.home, AtlasRoutes.outfits]) {
+      c.read(routerProvider).go(path);
+      await settle(tester);
+      expect(
+        find.descendant(of: button, matching: find.text('8°')),
+        findsOne,
+        reason: path,
+      );
+      expect(find.byKey(const Key('weather.button.icon.cloudy')), findsOne, reason: path);
+      final label = tester.getSemantics(button).label;
+      expect(label, contains('8 daraja'), reason: path);
+      expect(label, contains('bulutli'), reason: path);
+      expect(label, isNot(contains('°')), reason: path);
+      expect(tester.getSize(button).height, 48, reason: path);
+    }
     semantics.dispose();
+  });
+
+  testWidgets('no weather yet: the button is a pin that opens the sheet with the city', (tester) async {
+    await pumpHome(tester);
+    final button = find.byKey(const Key('weather.button'));
+    expect(
+      tester.widget<LucideIcon>(find.descendant(of: button, matching: find.byType(LucideIcon))).glyph,
+      LucideGlyph.mapPin,
+    );
+    await tap(tester, button);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byKey(const Key('weather.city'))), findsOne);
   });
 
   testWidgets('screen readers hear degrees and per cent, not "+8°"', (tester) async {
@@ -170,7 +193,7 @@ void main() {
       before: (h) => h.backend.script(homeWeather, [JsonReply(200, weatherOf(-3.6, 'snow', 'Qor'))]),
       city: 'samarkand',
     );
-    await tap(tester, find.byKey(const Key('home.weather')));
+    await tap(tester, find.byKey(const Key('weather.button')));
     expect(find.descendant(of: card(), matching: find.text('-4°')), findsOne);
     expect(
       tester.getSemantics(find.descendant(of: card(), matching: find.byKey(const Key('weather.temp')))),
@@ -216,7 +239,7 @@ void main() {
           city: 'samarkand',
           before: (h) => h.backend.script(homeWeather, [JsonReply(200, weatherOf(t, condition, label))]),
         );
-        await tap(tester, find.byKey(const Key('home.weather')));
+        await tap(tester, find.byKey(const Key('weather.button')));
         expectWhole(tester, card());
         final temp = find.descendant(of: card(), matching: find.byKey(const Key('weather.temp')));
         final cond = find.byKey(const Key('weather.condition'));
@@ -245,7 +268,7 @@ void main() {
     testWidgets('$w×$h at text $scale: the sheet and the city list whole, above the tab bar', (tester) async {
       setView(tester);
       await pumpHome(tester, city: 'samarkand');
-      await tap(tester, find.byKey(const Key('home.weather')));
+      await tap(tester, find.byKey(const Key('weather.button')));
       expectWhole(tester, card());
       expect(find.byType(LooklyTabBar).hitTestable(), findsNothing);
       for (final key in ['weather.city', 'weather.myLocation']) {

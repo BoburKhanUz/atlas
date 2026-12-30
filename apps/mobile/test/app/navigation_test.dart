@@ -92,7 +92,7 @@ void main() {
       for (final (label, route) in [
         ('Garderob', AtlasRoutes.wardrobe),
         ('Stilist', AtlasRoutes.stylist),
-        ('Profil', AtlasRoutes.profile),
+        ('Obrazlar', AtlasRoutes.outfits),
       ]) {
         await tapTab(tester, label);
         expect(location(router), route);
@@ -163,7 +163,7 @@ void main() {
       outer.jumpTo(outer.maxScrollExtent);
       await tester.pump();
       expect(scrollOffset(tester), greaterThan(0));
-      await tapTab(tester, 'Bosh sahifa'); // active tab tapped again
+      await tapTab(tester, 'Asosiy'); // active tab tapped again
       expect(scrollOffset(tester), 0);
     });
 

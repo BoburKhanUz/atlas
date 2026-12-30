@@ -29,7 +29,6 @@ class AiReportRepository {
 
   static gen.AiReportKind _kindOf(AiReportKind kind) => switch (kind) {
     AiReportKind.stylistAnswer => gen.AiReportKind.stylistAnswer,
-    AiReportKind.outfitChoice => gen.AiReportKind.outfitChoice,
     AiReportKind.savedOutfit => gen.AiReportKind.savedOutfit,
     AiReportKind.colorProfile => gen.AiReportKind.colorProfile,
   };

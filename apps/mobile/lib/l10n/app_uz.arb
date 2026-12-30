@@ -26,7 +26,7 @@
   "@languageLineRu": {
     "description": "The line under the language's name on the first screen, in that language (the owner's mockup)."
   },
-  "languageSettingsTitle": "Ilova tili",
+  "languageSettingsTitle": "Til",
   "languagePhoneLanguage": "Telefoningiz tili",
   "languageChangesAtOnce": "Til darhol o‘zgaradi.",
   "appTitle": "Lookly",
@@ -369,7 +369,6 @@
   "chatNotFoundMessage": "U mavjud emas yoki sizga tegishli emas.",
   "chatNewTitle": "Yangi suhbat",
   "chatTitle": "Suhbat",
-  "commonRefresh": "Yangilash",
   "chatRestarted": "Oldingi suhbat topilmadi — server yangi suhbat boshladi.",
   "chatNotSent": "Xabar yuborilmadi.",
   "chatDraftKept": "{reason} Matningiz saqlanib qoldi.",
@@ -393,20 +392,18 @@
   "chatTyping": "Stilist yozmoqda…",
   "chatLost": "Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.",
   "chatList": "Suhbatlar ro‘yxati",
-  "chatNoOccasion": "Tadbirsiz",
-  "chatHint": "Stilistga yozing…",
+  "chatHint": "Stilistga yozing",
   "chatWeatherNote": "Hozirgi ob-havo hisobga olinadi.",
   "chatMemoryNote": "Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.",
   "chatSend": "Yuborish",
   "chatSaved": "Saqlandi",
-  "chatSavedOpen": "Saqlandi. Obrazni ochish",
   "chatSaveOutfit": "Obraz sifatida saqlash",
   "chatReplyOther": "Boshqa variant",
   "chatReplyOtherMessage": "Boshqa variant taklif qiling",
   "chatReplyFormal": "Rasmiyroq",
   "chatReplyFormalMessage": "Shuni rasmiyroq qilib bering",
-  "chatReplyAccessory": "Aksessuar qo‘sh",
-  "chatReplyAccessoryMessage": "Shu obrazga aksessuar qo‘shing",
+  "chatReplyWarmer": "Issiqroq",
+  "chatReplyWarmerMessage": "Shuni issiqroq qilib bering",
   "batchTitle": "{total} ta rasm qo‘shilmoqda",
   "@batchTitle": {
     "placeholders": {
@@ -604,7 +601,6 @@
   },
   "profileTitle": "Profil",
   "profileWardrobeStats": "Garderob statistikasi",
-  "profileStyles": "Uslub",
   "profileColors": "Ranglar",
   "profileEditPreferences": "Afzalliklarni tahrirlash",
   "profileLinkPhone": "Telefon raqamni ulash",
@@ -654,14 +650,6 @@
   "profileAbout": "Ilova haqida va yordam",
   "profileSignOut": "Chiqish",
   "profileEnterName": "Ismingizni kiriting",
-  "profileWithLookly": "Lookly bilan {since} beri",
-  "@profileWithLookly": {
-    "placeholders": {
-      "since": {
-        "type": "String"
-      }
-    }
-  },
   "profilePhone": "Telefon raqami",
   "profileStatClothes": "{count, plural, other{kiyim}}",
   "@profileStatClothes": {
@@ -687,61 +675,17 @@
       }
     }
   },
-  "profileCompletion": "Profil {percent}% to‘ldirilgan",
-  "@profileCompletion": {
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "profileCompletionHint": "Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.",
-  "profileCompletionHintNoColor": "Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.",
   "themeTitle": "Mavzu",
-  "themeRowSpoken": "Mavzu, {value}",
-  "@themeRowSpoken": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
   "themeSystem": "Tizim",
   "themeLight": "Yorug‘",
   "themeDark": "Qorong‘i",
-  "profileNotChosen": "Hali tanlanmagan — tanlash",
   "profileDislikes": "Yoqmaydi",
   "profileLikes": "Yoqadi",
-  "profileSeasonTone": "{season} · {undertone} ton",
-  "@profileSeasonTone": {
-    "placeholders": {
-      "season": {
-        "type": "String"
-      },
-      "undertone": {
-        "type": "String"
-      }
-    }
-  },
-  "profileColorNotYet": "Hali aniqlanmagan",
-  "profileColorLoadFailed": "Yuklab bo‘lmadi",
   "commonLoading": "Yuklanmoqda…",
-  "profileSuitsLabel": "Sizga mos ranglar: {colors}",
-  "@profileSuitsLabel": {
-    "placeholders": {
-      "colors": {
-        "type": "String"
-      }
-    }
-  },
   "profileDeleteAccount": "Hisobni o‘chirish",
   "candidateLike": "Yoqdi",
   "candidateDislike": "Yoqmadi",
-  "candidateOpen": "Ochish",
-  "candidateOpenSaved": "Saqlangan obrazni ochish",
-  "candidateSaveAgain": "Qayta saqlash",
   "commonSave": "Saqlash",
-  "candidateExplanation": "Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.",
   "candidateVariant": "{index}-variant",
   "@candidateVariant": {
     "placeholders": {
@@ -750,27 +694,10 @@
       }
     }
   },
-  "candidateMatchSpoken": "moslik {score} foiz",
-  "@candidateMatchSpoken": {
-    "placeholders": {
-      "score": {
-        "type": "int"
-      }
-    }
-  },
-  "candidateMatch": "{score}% mos",
-  "@candidateMatch": {
-    "placeholders": {
-      "score": {
-        "type": "int"
-      }
-    }
-  },
   "candidateChosen": "Stilist tanlovi",
-  "candidateLess": "Qisqaroq",
-  "candidateWhy": "Nega aynan shu?",
   "candidateChecking": "Saqlanganligi tekshirilmoqda…",
   "candidateSaveUnknown": "Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. “Saqlanganlar”ni tekshiring.",
+  "candidateSaveUnknownShort": "Saqlangani noma’lum. “Saqlanganlar”ni tekshiring.",
   "candidateCheckAgain": "Qayta tekshirish",
   "candidateSavedList": "Saqlanganlar",
   "candidateSaveOnceMore": "Yana saqlash",
@@ -778,7 +705,6 @@
   "candidateFeedbackFailed": "Fikr yuborilmadi. Qayta bosib ko‘ring.",
   "candidateFeedbackLiked": "Fikringiz saqlandi — shunga o‘xshashlarni ko‘proq tavsiya qilamiz.",
   "candidateFeedbackDisliked": "Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.",
-  "candidateSaved": "Saqlandi.",
   "candidateSaveAgainTitle": "Yana saqlaysizmi?",
   "candidateSaveAgainMessage": "Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.",
   "onboardingStepOf": "Qadam {n} / {total}",
@@ -833,33 +759,7 @@
   "outfitMarkedWorn": "Bugun kiyildi deb belgilandi",
   "outfitUnsave": "Saqlanganlardan olish",
   "outfitUnnamed": "Nomsiz obraz",
-  "outfitWeather": "Ob-havo: {weather}",
-  "@outfitWeather": {
-    "placeholders": {
-      "weather": {
-        "type": "String"
-      }
-    }
-  },
-  "outfitMatch": "Moslik {score}%",
-  "@outfitMatch": {
-    "placeholders": {
-      "score": {
-        "type": "int"
-      }
-    }
-  },
-  "outfitMatchSpoken": "Moslik {score} foiz",
-  "@outfitMatchSpoken": {
-    "placeholders": {
-      "score": {
-        "type": "int"
-      }
-    }
-  },
-  "outfitClothes": "Kiyimlar",
   "outfitClothesGone": "Bu obrazdagi kiyimlar garderobdan o‘chirilgan.",
-  "outfitWhy": "Nega mos?",
   "outfitNameLabel": "Obraz nomi",
   "outfitNameHint": "Masalan: Juma kuni ofis",
   "commonCancel": "Bekor qilish",
@@ -954,23 +854,12 @@
   "homeOutfitLine": "Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.",
   "homeOutfitPreparing": "Bugungi obraz tayyorlanmoqda",
   "homeSeeOutfit": "Obrazni ko‘rish",
-  "homeTodayOverline": "BUGUNGI OBRAZ",
   "homeWhatToWear": "Bugun nima kiyamiz?",
   "homeCity": "Shahar",
   "weatherYourLocation": "Joylashuvingiz",
   "homeStale": "Eskirgan ma’lumot",
-  "homeItemsUnit": "{count, plural, other{ta kiyim}}",
-  "@homeItemsUnit": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "homeWardrobeFailed": "Garderob yuklanmadi.",
-  "homeWhereTo": "Qayerga borasiz?",
   "homeAskStylist": "Stilistdan so‘rang",
-  "homeWhatShouldIWear": "Bugun nima kiyay?",
   "weatherDetails": "Sezilishi {feels} · Yog‘in {rain}%",
   "@weatherDetails": {
     "placeholders": {
@@ -1032,12 +921,12 @@
     }
   },
   "outfitsWhere": "Qayerga?",
-  "outfitsAnyOccasion": "Farqi yo‘q",
   "outfitsOffline": "Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.",
   "outfitsFailed": "Obraz tanlab bo‘lmadi. Qayta urinib ko‘ring.",
   "outfitsChoosing": "Obrazlar tanlanmoqda",
   "outfitsNoWeather": "Ob-havo hisobga olinmadi",
   "outfitsNoneFound": "Hozircha mos obraz topilmadi.",
+  "outfitsNoneWithItem": "Bu kiyim bilan obraz chiqmadi",
   "outfitsNoSaved": "Saqlangan obrazlar yo‘q",
   "outfitsNone": "Hali obraz yo‘q",
   "outfitsEmptyBody": "Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.",
@@ -1317,7 +1206,6 @@
   "itemNotFoundMessage": "U o‘chirilgan bo‘lishi mumkin.",
   "itemCorrect": "Tuzatish",
   "itemPhoto": "Kiyim surati",
-  "itemAttributes": "Xususiyatlar",
   "itemCorrected": "Siz tuzatgan maydonlar",
   "cityTashkent": "Toshkent",
   "citySamarkand": "Samarqand",
@@ -1333,13 +1221,7 @@
   "cityNavoi": "Navoiy",
   "cityUrgench": "Urganch",
   "stylistTitle": "Stilist",
-  "stylistDescription": "Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.",
-  "stylistPersonal": "Shaxsiy stilistingiz",
-  "stylistDescriptionShort": "Garderobingiz va ob-havoni biladi.",
-  "stylistLongestWord": "stilistingiz",
-  "@stylistLongestWord": {
-    "description": "The longest word of stylistPersonal: while it fits beside the avatar, the avatar stays beside the words."
-  },
+  "stylistChats": "Suhbatlar",
   "stylistTalk": "Stilistingiz bilan gaplashing",
   "stylistExample": "Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”",
   "stylistStart": "Suhbat boshlash",
@@ -1387,17 +1269,7 @@
   "reminderLater": "Keyinroq",
   "reminderEnable": "Yoqish",
   "reminderMorning": "Ertalabki eslatma",
-  "reminderTimeLabel": "Eslatma vaqti, {time}",
-  "@reminderTimeLabel": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "reminderTime": "Vaqti",
   "reminderBlocked": "Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. Ularni sozlamalarda yoqing.",
-  "reminderTimeTitle": "Eslatma vaqti",
   "updateVersion": "Versiya {version}",
   "@updateVersion": {
     "placeholders": {
@@ -1464,7 +1336,7 @@
   "reviewCorrected": "Siz tuzatgansiz",
   "reviewCorrect": "To‘g‘ri",
   "loginWithPhone": "Telefon raqam bilan kirish",
-  "signInTitle": "Lookly’ga kirish",
+  "signInTitle": "Garderobingizdan tayyor obraz",
   "errorTitle": "Nimadir xato ketdi",
   "errorMessage": "Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.",
   "offlineTitle": "Internet aloqasi yo‘q",
@@ -1529,10 +1401,6 @@
     }
   },
   "phoneGetCode": "Kod olish",
-  "phoneCountryCodeLabel": "Davlat kodi: +998, O‘zbekiston",
-  "phoneCountryCode": "Davlat kodi",
-  "phoneUzbekistan": "O‘zbekiston",
-  "phoneOnlyUz": "Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.",
   "tipUmbrella": "Soyabon oling",
   "tipWarm": "Issiq kiyining",
   "tipCoat": "Palto mos keladi",
@@ -1563,7 +1431,7 @@
   },
   "phoneLinkConfirm": "Tasdiqlash",
   "codeChangeEmail": "Emailni o‘zgartirish",
-  "tabHome": "Bosh sahifa",
+  "tabHome": "Asosiy",
   "phoneLinked": "Telefon raqami ulandi.",
   "emailConfirmed": "Email tasdiqlandi.",
   "phoneSmsCode": "Raqamingizga SMS kod yuboramiz.",
@@ -1572,11 +1440,9 @@
   "@emailExample": {
     "description": "The example address in the empty e-mail field."
   },
-  "authOr": "yoki",
   "phoneWithEmail": "Email bilan kirish",
   "authEmailRequired": "Emailni kiriting",
   "authEmailInvalid": "Email noto‘g‘ri ko‘rinishda",
-  "weatherStripHint": "Shahar yoki joylashuvni o‘zgartirish",
   "notFoundTitle": "Sahifa topilmadi",
   "notFoundMessage": "Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.",
   "notFoundHome": "Bosh sahifaga",
@@ -1693,31 +1559,27 @@
     "description": "Under the title of the sign-in's first screen while Telegram is the only way in."
   },
   "telegramSwitchedOff": "Telegram orqali kirish hozir ishlamayapti.",
-  "telegramCodeTitle": "Telegramdagi kodni kiriting",
-  "telegramStepOpen": "Lookly botini oching va «Start» («Boshlash») tugmasini bosing.",
-  "@telegramStepOpen": {
-    "description": "The first of three steps above the code boxes; the button is Telegram's own."
-  },
-  "telegramStepShare": "Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.",
-  "@telegramStepShare": {
-    "description": "The second step; the button's name is the bot's (apps/api/internal/telegram/texts.go)."
-  },
-  "telegramStepCode": "Bot yuborgan 6 xonali kodni yozing.",
-  "@telegramStepCode": {
-    "description": "The third step."
-  },
+  "telegramCodeTitle": "Telegramdagi kodni yozing",
+  "telegramCodeLine": "Lookly boti yuborgan 6 ta raqam.",
+  "telegramCodeLife": "5 daqiqa amal qiladi",
+  "telegramNoCode": "Kod kelmadimi?",
+  "telegramNoCodeSteps": "Botda «Start»ni, so‘rasa «Raqamni ulashish»ni bosing.",
+  "telegramNoCodeLinkStep": "Botda «Start»ni bosing.",
+  "codePaste": "Kodni qo‘yish",
+  "codePasteNone": "Nusxa olingan 6 xonali kod topilmadi.",
+  "codeChecking": "Tekshirilmoqda…",
   "telegramOpen": "Telegramni ochish",
   "telegramCodeLabel": "Telegram kodi",
   "@telegramCodeLabel": {
     "description": "What a screen reader calls the code field."
   },
   "telegramNotOpened": "Telegram ochilmadi. U telefoningizda borligini tekshirib, «Telegramni ochish» tugmasini qayta bosing.",
-  "telegramEndedTitle": "Qaytadan boshlang",
-  "telegramEndedBody": "Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.",
+  "telegramEndedTitle": "Bu kod endi yaroqsiz",
+  "telegramEndedBody": "Vaqti o‘tgan yoki xato ko‘p yozilgan. Yangi kod olsangiz, davom etasiz.",
   "@telegramEndedBody": {
     "description": "The sign-in through Telegram expired, was used, or took five wrong codes; the server does not say which."
   },
-  "telegramStartAgain": "Yangi kod olish",
+  "telegramStartAgain": "Telegramdan yangi kod olish",
   "telegramProofTitle": "Raqamni tasdiqlang",
   "telegramProofBody": "Bu raqamda hisob bor: u sizniki ekanini faqat bir marta SMS kod bilan tekshiramiz.",
   "@telegramProofBody": {
@@ -1864,6 +1726,7 @@
   "codeWrong": "Kod noto‘g‘ri",
   "bannerUnreachable": "Serverga ulanib bo‘lmayapti",
   "codeResend": "Kodni qayta yuborish",
+  "codeResendIn": "Yangi kod:",
   "codeEmailLabel": "Email kod",
   "signedOutMaybeDeleted": "Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.",
   "splashLoading": "Lookly yuklanmoqda",
@@ -1980,10 +1843,6 @@
   "@paywallStateRenews": {
     "description": "Under the state of a store subscription that will renew."
   },
-  "paywallBenefitsTitle": "Premium’da nimalar bor",
-  "@paywallBenefitsTitle": {
-    "description": "The heading of the paywall's list of what Premium gives."
-  },
   "premiumFeatureColorProfile": "Rang profili",
   "@premiumFeatureColorProfile": {
     "description": "A Premium-only feature: the colour profile."
@@ -1992,11 +1851,11 @@
   "@premiumFeatureColorProfileHint": {
     "description": "The line under the colour profile on the paywall."
   },
-  "premiumFeatureInsights": "Garderob balansi va maslahatlar",
+  "premiumFeatureInsights": "Garderob balansi",
   "@premiumFeatureInsights": {
     "description": "A Premium-only feature: the wardrobe balance with its tips."
   },
-  "premiumFeatureInsightsHint": "Garderobingizda nima yetishmasligi",
+  "premiumFeatureInsightsHint": "Nima yetishmasligini ko‘rsatadi",
   "@premiumFeatureInsightsHint": {
     "description": "The line under the wardrobe balance on the paywall."
   },
@@ -2004,7 +1863,7 @@
   "@premiumFeatureUnlimited": {
     "description": "A Premium-only feature: no free wardrobe limit."
   },
-  "premiumFeatureUnlimitedHint": "{limit, plural, other{Premium’siz {limit} tagacha kiyim}}",
+  "premiumFeatureUnlimitedHint": "{limit, plural, other{Bepulda {limit} tagacha kiyim}}",
   "@premiumFeatureUnlimitedHint": {
     "description": "The free wardrobe limit under the unlimited wardrobe.",
     "placeholders": {
@@ -2021,47 +1880,6 @@
   "@premiumFeatureCalendarHint": {
     "description": "The line under the calendar on the paywall."
   },
-  "premiumAiStylistChat": "Stilist bilan suhbat",
-  "@premiumAiStylistChat": {
-    "description": "An AI kind with a daily limit: the stylist chat."
-  },
-  "premiumAiOutfitChoice": "Stilist tanlovi",
-  "@premiumAiOutfitChoice": {
-    "description": "An AI kind with a daily limit: the stylist's choice among the outfits."
-  },
-  "premiumAiClothingAnalysis": "Kiyim tahlili",
-  "@premiumAiClothingAnalysis": {
-    "description": "An AI kind with a daily limit: analysing a garment photo."
-  },
-  "premiumAiColorAnalysis": "Rang tahlili",
-  "@premiumAiColorAnalysis": {
-    "description": "An AI kind with a daily limit: the colour analysis of a selfie."
-  },
-  "premiumLimitDaily": "Kuniga {count} ta",
-  "@premiumLimitDaily": {
-    "description": "Premium's daily limit of an AI kind.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "premiumLimitCompared": "Kuniga {premium} ta, Premium’siz {free} ta",
-  "@premiumLimitCompared": {
-    "description": "Premium's daily limit of an AI kind against the user's free one.",
-    "placeholders": {
-      "premium": {
-        "type": "int"
-      },
-      "free": {
-        "type": "int"
-      }
-    }
-  },
-  "paywallPlansTitle": "Obuna muddatini tanlang",
-  "@paywallPlansTitle": {
-    "description": "The heading over the monthly and yearly subscription periods (GLOSSARY: not plan or tarif)."
-  },
   "paywallPlanMonthly": "Oylik",
   "@paywallPlanMonthly": {
     "description": "The monthly plan."
@@ -2070,29 +1888,11 @@
   "@paywallPlanYearly": {
     "description": "The yearly plan."
   },
-  "paywallPerMonth": "{price} / oy",
-  "@paywallPerMonth": {
-    "description": "A monthly plan's price as the store formats it.",
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
-  "paywallPerYear": "{price} / yil",
-  "@paywallPerYear": {
-    "description": "A yearly plan's price as the store formats it.",
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
   "paywallBuy": "Obuna bo‘lish",
   "@paywallBuy": {
     "description": "The paywall's main button: buy the chosen plan in the store."
   },
-  "paywallTrial": "{days} kun bepul sinab ko‘ring",
+  "paywallTrial": "{days} kun bepul sinab ko‘rish",
   "@paywallTrial": {
     "description": "Starts the server's free trial (B11).",
     "placeholders": {
@@ -2101,7 +1901,7 @@
       }
     }
   },
-  "paywallTrialNote": "Bepul sinov uchun to‘lov ma’lumotlari kerak emas.",
+  "paywallTrialNote": "Sinov uchun to‘lov ma’lumotlari kerak emas.",
   "@paywallTrialNote": {
     "description": "Under the trial button."
   },
@@ -2199,7 +1999,7 @@
   "@premiumFeatureUnlimitedPlain": {
     "description": "The line under the unlimited wardrobe when the free limit is not known (the user is Premium)."
   },
-  "paywallTrialPlain": "Bepul sinab ko‘ring",
+  "paywallTrialPlain": "Bepul sinab ko‘rish",
   "@paywallTrialPlain": {
     "description": "Starts the server's free trial when the app does not know its length in days."
   },
@@ -2253,5 +2053,145 @@
   "consentsNotGiven": "Berilmagan",
   "consentsWithdrawTitle": "Rozilikni qaytarib olasizmi?",
   "consentsWithdrawMessage": "Kiyim qo‘shish va stilist ishlamay qoladi, obrazlar sun’iy intellektsiz tanlanadi. Garderobingiz va saqlangan obrazlaringiz joyida qoladi.",
-  "consentsWithdraw": "Qaytarib olish"
+  "consentsWithdraw": "Qaytarib olish",
+  "homeWearThis": "Bugun shuni kiying",
+  "homeAskStylistAction": "Stilistdan so‘rash",
+  "commonView": "Ko‘rish",
+  "outfitsAnother": "Boshqasi",
+  "weatherButtonUnknown": "Ob-havo: shahringizni tanlang",
+  "weatherButton": "Ob-havo: {place}, {temperature}, {condition}",
+  "@weatherButton": {
+    "description": "Read aloud for the weather button; temperature is tempSpoken.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "temperature": {
+        "type": "String"
+      },
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitItemCount": "{count, plural, other{{count} ta kiyim}}",
+  "@outfitItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitItemsForToday": "{count, plural, other{{count} ta kiyim. Ob-havo va kunga mos.}}",
+  "@outfitItemsForToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitFor": "{occasion} uchun",
+  "@outfitFor": {
+    "description": "What an outfit is for, on its page; occasion is an occasion label.",
+    "placeholders": {
+      "occasion": {
+        "type": "String"
+      }
+    }
+  },
+  "commonMore": "Yana",
+  "wardrobeSearch": "Kiyim qidirish",
+  "wardrobeSearchClose": "Qidiruvni yopish",
+  "wardrobeSearchNone": "Hech narsa topilmadi",
+  "wardrobeSearchNoneBody": "Kiyim nomi, rangi yoki mavsumini yozib ko‘ring.",
+  "wardrobeSeasonAll": "Hamma mavsum",
+  "itemColor": "Rang",
+  "itemAllAttributes": "Barcha xususiyatlar",
+  "itemMakeOutfit": "Shu kiyim bilan obraz tuzish",
+  "wardrobeCountShort": "{shown} ta",
+  "@wardrobeCountShort": {
+    "description": "The number of garments beside the wardrobe title; shown may end in a plus.",
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      }
+    }
+  },
+  "itemLastWorn": "Oxirgi marta {day}da kiyilgan",
+  "@itemLastWorn": {
+    "description": "day is dateDayMonth.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "signInPhoneLine": "Kirish yoki ro‘yxatdan o‘tish uchun raqamingizni yozing.",
+  "signInEmailLine": "Kirish yoki ro‘yxatdan o‘tish uchun emailingizni yozing.",
+  "phoneGetSmsCode": "SMS kod olish",
+  "profileStyleAndColors": "Uslub va ranglar",
+  "reminderOff": "O‘chiq",
+  "premiumTrialOffer": "{days} kun bepul sinab ko‘ring",
+  "@premiumTrialOffer": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumTrialOfferPlain": "Bepul sinab ko‘ring",
+  "paywallTrialTitle": "{days} kun bepul,\nkeyin o‘zingiz qaror qilasiz",
+  "@paywallTrialTitle": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallTrialTitlePlain": "Avval bepul,\nkeyin o‘zingiz qaror qilasiz",
+  "paywallBuyYearly": "Yillik obuna bo‘lish",
+  "paywallBuyMonthly": "Oylik obuna bo‘lish",
+  "paywallEveryYear": "har yil",
+  "paywallEveryMonth": "har oy",
+  "premiumLimitChat": "Kuniga {count} ta stilist xabari",
+  "@premiumLimitChat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitChoice": "Kuniga {count} ta stilist tanlovi",
+  "@premiumLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitClothes": "Kuniga {count} ta kiyim tahlili",
+  "@premiumLimitClothes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitColor": "Kuniga {count} ta rang tahlili",
+  "@premiumLimitColor": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitFree": "Bepulda {count} ta",
+  "@premiumLimitFree": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "telegramToSms": "SMS kod bilan kirish"
 }

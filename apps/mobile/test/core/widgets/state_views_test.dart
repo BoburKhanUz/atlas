@@ -80,7 +80,7 @@ void main() {
       expect((circle.color, circle.shape), (AtlasColors.errorSoft, BoxShape.circle));
       expect(tester.widget<LucideIcon>(_glyph(LucideGlyph.circleAlert)).color, AtlasColors.error);
       final title = tester.widget<Text>(find.text('Nimadir xato ketdi'));
-      expect((title.style?.fontWeight, title.style?.color), (FontWeight.w800, AtlasColors.ink));
+      expect((title.style?.fontWeight, title.style?.color), (FontWeight.w800, AtlasColors.textPrimary));
       expect(tester.widget<Text>(find.text('Serverda xatolik yuz berdi.')).style?.color, AtlasColors.textSecondary);
       final pill = tester.widget<LooklyPillButton>(find.byType(LooklyPillButton));
       expect((pill.label, pill.glyph, pill.filled, pill.loading), ('Qayta urinish', LucideGlyph.refresh, true, false));

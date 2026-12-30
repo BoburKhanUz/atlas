@@ -144,20 +144,19 @@ void main() {
       expect(await attempt(() => repo.get(detail.id)), failureWith(ApiErrorCode.notFound, 404));
     });
 
-    test('feedback on an unsaved candidate: stored first (isSaved false), then liked; Save → PATCH', () async {
+    test('the page of an unsaved candidate: stored first (isSaved false), then liked there; Save → PATCH', () async {
       final d = await registered();
       await outfitWardrobe(d);
       final c = appRun(d);
       final gen = c.read(generateControllerProvider.notifier);
       await gen.generate();
       final t = c.read(generateControllerProvider).result!.outfits.first.tempId;
-      await gen.feedback(t, OutfitFeedback.liked);
-      final s = c.read(generateControllerProvider).candidate(t);
-      expect(s.feedback, OutfitFeedback.liked);
+      final id = await gen.stored(t);
       final repo = OutfitsRepository(d.client);
+      await repo.feedback(id!, OutfitFeedback.liked);
       expect((await repo.list(savedOnly: false)).outfits.single.isSaved, isFalse);
       await gen.save(t);
-      expect((await repo.list(savedOnly: true)).outfits.single.id, s.outfitId);
+      expect((await repo.list(savedOnly: true)).outfits.single.id, id);
       expect((await repo.list(savedOnly: false)).outfits, hasLength(1), reason: 'no second outfit row');
     });
 

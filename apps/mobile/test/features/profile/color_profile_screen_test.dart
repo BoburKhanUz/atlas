@@ -286,11 +286,6 @@ void main() {
     final app = ProfileApp(tester);
     app.h.backend.script(P.colorProfile, [JsonReply(403, errorBody('PREMIUM_REQUIRED', error: 'Backend matni'))]);
     await app.start();
-    expect(
-      find.descendant(of: _key('profile.color'), matching: find.text('Premium imkoniyati')),
-      findsOneWidget,
-      reason: 'the profile\'s card says it is Premium, not that loading failed',
-    );
     await app.reveal(_key('profile.color'));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
@@ -518,12 +513,14 @@ void main() {
       final app = await _open(tester);
       expect(tester.takeException(), isNull);
 
-      // The top bar: two 48 pt buttons, the title centred on the screen.
+      // The top bar: two 48 pt buttons, the title whole between them.
       for (final k in ['color.back', 'color.delete']) {
         expectTarget(tester, k, w);
         expect(tester.getRect(_key(k)).top, greaterThanOrEqualTo(top), reason: k);
       }
-      expect(tester.getRect(find.text('Rang profili')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+      final title = tester.getRect(find.text('Rang profili'));
+      expect(title.left, greaterThanOrEqualTo(tester.getRect(_key('color.back')).right));
+      expect(title.right, lessThanOrEqualTo(tester.getRect(_key('color.delete')).left));
 
       // The profile, scrolled through: every word whole; the swatches inside their cards.
       await walk(tester, 'profile');

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,14 +10,15 @@ import '../l10n/l10n.dart';
 import 'atlas_brand.dart';
 import 'fitted_title.dart';
 import 'lucide_icon.dart';
+import 'round_icon_button.dart';
 
-/// Shared layout of the code steps of the sign-in, the closed sign-in, the
-/// consent, and linking or changing a phone number or an e-mail in the
-/// profile: the approved screens' violet backdrop, the [header]
-/// ([AuthLogoHeader]), [leading] (an `AuthIllustration`), the title and the
-/// line under it centred, then [fields] and [children] below them. With
-/// [formKey] the fields and the children are one form. A screen with nothing
-/// to say under its title has no subtitle.
+/// Shared layout of the code steps, the closed sign-in, the consent, and
+/// linking or changing a phone number or an e-mail in the profile (owner's
+/// canvas, 2026-12-30): the [header] ([AuthLogoHeader]), [leading] (an
+/// `AuthIllustration`), the title and the line under it centred, then
+/// [fields] and [children] below them. With [formKey] the fields and the
+/// children are one form. A screen with nothing to say under its title has no
+/// subtitle.
 class AuthFormScaffold extends StatelessWidget {
   const AuthFormScaffold({
     super.key,
@@ -29,12 +32,15 @@ class AuthFormScaffold extends StatelessWidget {
     this.notice,
     this.fields = const [],
     this.formKey,
-  }) : assert(subtitle == null || subtitleSpan == null, 'one subtitle: plain or with styled parts');
+    this.work = false,
+    this.message = false,
+  }) : assert(subtitle == null || subtitleSpan == null, 'one subtitle: plain or with styled parts'),
+       assert(!(work && message), 'a page to work on, or one that says something');
 
   /// The top row.
   final Widget header;
 
-  /// The large title above the line.
+  /// The title above the line.
   final String title;
 
   /// The line under the title, or [subtitleSpan] when part of it stands out
@@ -52,26 +58,24 @@ class AuthFormScaffold extends StatelessWidget {
   final List<Widget> children;
   final GlobalKey<FormState>? formKey;
 
-  /// A short screen or large text: the picture shrinks, and the title (32 pt)
-  /// and the gutter stay tight, so the form starts within the first screen.
+  /// A page to do one thing on with the keyboard up (the code steps): its
+  /// heading at the left, close to what is typed.
+  final bool work;
+
+  /// A page that says one thing: it stands in the middle, and the ways on
+  /// ([children]) at the bottom, by the thumb.
+  final bool message;
+
+  /// A short screen or large text: no room is left empty, so that the form
+  /// starts within the first screen.
   static bool compact(BuildContext context) =>
       MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
-
-  /// The Lookly logo's size in the [header] (the sign-in's first screen sizes
-  /// its own to its mockup).
-  static double logoSize(BuildContext context) => compact(context) ? 32 : 40;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    // `design/m5-sign-in.png` on every auth screen (owner, 2026-12-21): a
-    // 40 pt title, a darker and a little larger line under it, more room
-    // around them and a narrower gutter; on a short screen or at large text
-    // the tight layout, so the form starts within the first screen.
-    final roomy = !compact(context);
-    // The mockup's pill reaches closer to the screen's edges.
-    final gutter = roomy ? AtlasSpacing.screen - 6 : AtlasSpacing.screen;
+    final align = work ? TextAlign.start : TextAlign.center;
     Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -85,60 +89,63 @@ class AuthFormScaffold extends StatelessWidget {
         child: AutofillGroup(child: body),
       );
     }
+    final said = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        if (leading case final l?) ...[
+          SizedBox(height: message && !compact(context) ? 142 : AtlasSpacing.sm),
+          Center(child: l),
+        ],
+        const SizedBox(height: AtlasSpacing.sm),
+        FittedTitle(
+          title,
+          textAlign: align,
+          style: text.headlineMedium?.copyWith(
+            color: context.palette.ink,
+            fontSize: work ? 23 : 24,
+            letterSpacing: work ? -0.46 : -0.48,
+          ),
+        ),
+        if (subtitle != null || subtitleSpan != null) ...[
+          SizedBox(height: work ? AtlasSpacing.xxs : AtlasSpacing.sm),
+          Text.rich(
+            subtitleSpan ?? TextSpan(text: subtitle),
+            key: subtitleKey,
+            textAlign: align,
+            style: text.bodyMedium?.copyWith(fontSize: 15),
+          ),
+        ],
+        SizedBox(height: work ? 14 : AtlasSpacing.lg),
+        ?notice,
+      ],
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AtlasTheme.overlayOf(context.palette),
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(gutter, AtlasSpacing.xs, gutter, AtlasSpacing.lg + bottom),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      header,
-                      if (leading case final l?) ...[const SizedBox(height: AtlasSpacing.sm), Center(child: l)],
-                      const SizedBox(height: AtlasSpacing.sm),
-                      FittedTitle(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: text.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.palette.ink,
-                          fontSize: roomy ? 40 : 32,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                      SizedBox(height: roomy ? AtlasSpacing.sm : AtlasSpacing.xs),
-                      if (subtitle != null || subtitleSpan != null)
-                        // Narrower than the form, so two lines come out balanced.
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 340),
-                            child: Text.rich(
-                              subtitleSpan ?? TextSpan(text: subtitle),
-                              key: subtitleKey,
-                              textAlign: TextAlign.center,
-                              style: text.bodyLarge?.copyWith(
-                                color: context.palette.authFieldText,
-                                fontSize: roomy ? 17 : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                      SizedBox(height: roomy ? AtlasSpacing.lg + 3 : AtlasSpacing.lg),
-                      ?notice,
-                      body,
-                    ],
+        body: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final below = AtlasSpacing.lg + bottom;
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.pageTop, AtlasSpacing.screen, below),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 440,
+                      minHeight: message ? math.max(0, box.maxHeight - AtlasSpacing.pageTop - below) : 0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [said, body],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -176,11 +183,11 @@ class _AuthFieldIcon extends StatelessWidget {
   Widget build(BuildContext context) => LucideIcon(glyph, size: 22, color: context.palette.textSecondary);
 }
 
-/// The top row of the code steps and the consent
-/// (`design/m8-sms-code-error.jpg`):
-/// a plain back chevron ("Orqaga", key `auth.back`) at the left and the
-/// Lookly logo ([AtlasLogo]) centred; the consent, with nothing to go back
-/// to, has the logo alone. The back button comes first for a screen reader.
+/// The top row of the code steps and the consent (owner's canvas,
+/// 2026-12-30): the back button ("Orqaga", key `auth.back`) at the left and
+/// the Lookly logo ([AtlasLogo]) centred; the consent, with nothing to go
+/// back to, has the logo alone. The back button comes first for a screen
+/// reader.
 class AuthLogoHeader extends StatelessWidget {
   const AuthLogoHeader({super.key, required this.onBack, this.logoKey}) : back = true;
 
@@ -190,48 +197,31 @@ class AuthLogoHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final Key? logoKey;
 
-  /// Whether the chevron is shown ([AuthLogoHeader.logoOnly] hides it).
+  /// Whether the back button is shown ([AuthLogoHeader.logoOnly] hides it).
   final bool back;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: AtlasSpacing.xxl + AtlasSpacing.xs,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (back)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _AuthBackButton(onBack: onBack),
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: Stack(
+      alignment: Alignment.center,
+      // The button's 44 pt line up with the content.
+      clipBehavior: Clip.none,
+      children: [
+        if (back)
+          Positioned(
+            left: -2,
+            child: RoundIconButton(
+              key: const Key('auth.back'),
+              glyph: LucideGlyph.chevronLeft,
+              label: context.l10n.commonBack,
+              onPressed: onBack,
             ),
-          AtlasLogo(key: logoKey, size: AuthFormScaffold.logoSize(context)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The auth screens' back chevron: 48 pt to tap, dimmed while it does
-/// nothing (a request runs), as the round back button is.
-class _AuthBackButton extends StatelessWidget {
-  const _AuthBackButton({required this.onBack});
-
-  final VoidCallback? onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: onBack == null ? kAtlasDisabledOpacity : 1,
-      child: IconButton(
-        key: const Key('auth.back'),
-        tooltip: context.l10n.commonBack,
-        constraints: const BoxConstraints(minWidth: kAtlasMinTouchTarget, minHeight: kAtlasMinTouchTarget),
-        icon: LucideIcon(LucideGlyph.chevronLeft, size: AtlasAuthHeader.chevron, color: context.palette.ink),
-        onPressed: onBack,
-      ),
-    );
-  }
+          ),
+        AtlasLogo(key: logoKey, size: 28),
+      ],
+    ),
+  );
 }
 
 /// The name of a field on the page, above it ("Tug‘ilgan sana").

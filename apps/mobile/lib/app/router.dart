@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +41,7 @@ import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/onboarding/providers.dart';
 import '../features/outfits/presentation/outfit_detail_screen.dart';
 import '../features/outfits/presentation/outfits_screen.dart';
+import '../features/outfits/providers.dart' show OutfitsTab, generateControllerProvider, outfitsTabProvider;
 import '../features/premium/presentation/paywall_screen.dart';
 import '../features/premium/presentation/premium_profile_entry.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
@@ -50,9 +53,8 @@ import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
 import '../features/profile/presentation/sign_in_methods_screen.dart';
 import '../features/profile/presentation/telegram_screen.dart';
-import '../features/stylist/presentation/chat_screen.dart';
+import '../features/stylist/presentation/conversations_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
-import '../features/stylist/providers.dart' show newChatKey;
 import '../features/update/app_update_gate.dart';
 import '../features/update/presentation/update_screen.dart';
 import '../features/update/providers.dart';
@@ -270,6 +272,23 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.language, builder: (_, _) => const LanguageScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileLanguage, builder: (_, _) => const LanguageSettingsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
+    // Opened by the round button at the top of the tabs (owner, 2026-12-30).
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profile,
+      // Profile shows numbers from three other features; the app reads them.
+      builder: (_, _) => Consumer(
+        builder: (context, ref, _) => ProfileScreen(
+          counts: ref.watch(profileCountsProvider),
+          refreshCounts: ref.read(refreshProfileCountsProvider),
+          onSavedOutfits: () {
+            ref.read(outfitsTabProvider.notifier).show(OutfitsTab.saved);
+            context.go(AtlasRoutes.outfits);
+          },
+          reminder: const ReminderSetting(),
+          premium: const PremiumProfileEntry(),
+        ),
+      ),
+    ),
     atlasFullScreenRoute(path: AtlasRoutes.profileEdit, builder: (_, _) => const ProfileEditScreen()),
     atlasFullScreenRoute(
       path: AtlasRoutes.profileColor,
@@ -316,26 +335,24 @@ GoRouter buildRouter({
       ),
     atlasFullScreenRoute(
       path: '/wardrobe/item/:id',
-      builder: (_, state) => ItemDetailScreen(id: state.pathParameters['id']!),
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        return ItemDetailScreen(
+          id: id,
+          onMakeOutfit: () {
+            final container = ProviderScope.containerOf(context, listen: false);
+            container.read(outfitsTabProvider.notifier).show(OutfitsTab.suggest);
+            unawaited(container.read(generateControllerProvider.notifier).generateWith(id));
+            context.go(AtlasRoutes.outfits);
+          },
+        );
+      },
     ),
     atlasFullScreenRoute(
       path: '/wardrobe/item/:id/edit',
       builder: (_, state) => EditItemScreen(id: state.pathParameters['id']!),
     ),
-    atlasFullScreenRoute(
-      path: AtlasRoutes.stylistNew,
-      builder: (_, _) => const FeatureRecheck(
-        feature: AppFeature.stylist,
-        child: ChatScreen(chatKey: newChatKey),
-      ),
-    ),
-    atlasFullScreenRoute(
-      path: '/stylist/chat/:id',
-      builder: (_, state) => FeatureRecheck(
-        feature: AppFeature.stylist,
-        child: ChatScreen(chatKey: state.pathParameters['id']!),
-      ),
-    ),
+    atlasFullScreenRoute(path: AtlasRoutes.stylistChats, builder: (_, _) => const ConversationsScreen()),
     atlasFullScreenRoute(
       path: '/outfits/item/:id',
       builder: (_, state) => OutfitDetailScreen(id: state.pathParameters['id']!),
@@ -360,22 +377,6 @@ GoRouter buildRouter({
             GoRoute(
               path: AtlasRoutes.stylist,
               builder: (_, _) => const FeatureRecheck(feature: AppFeature.stylist, child: StylistScreen()),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AtlasRoutes.profile,
-              // Profile shows numbers from three other features; the app reads them.
-              builder: (_, _) => Consumer(
-                builder: (_, ref, _) => ProfileScreen(
-                  counts: ref.watch(profileCountsProvider),
-                  refreshCounts: ref.read(refreshProfileCountsProvider),
-                  reminder: const ReminderSetting(),
-                  premium: const PremiumProfileEntry(),
-                ),
-              ),
             ),
           ],
         ),

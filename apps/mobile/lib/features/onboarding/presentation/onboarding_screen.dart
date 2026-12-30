@@ -44,38 +44,35 @@ class OnboardingScreen extends ConsumerWidget {
       },
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(
-                  step: step,
-                  total: total,
-                  onBack: saving ? null : controller.back,
-                  onSkipAll: saving || step == OnboardingStep.finish ? null : controller.skipAll,
-                ),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: AtlasMotion.of(context, AtlasMotion.normal),
-                    child: KeyedSubtree(
-                      key: ValueKey(step),
-                      child: _StepBody(step: step, draft: draft, enabled: !saving),
-                    ),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                step: step,
+                total: total,
+                onBack: saving ? null : controller.back,
+                onSkipAll: saving || step == OnboardingStep.finish ? null : controller.skipAll,
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AtlasMotion.of(context, AtlasMotion.normal),
+                  child: KeyedSubtree(
+                    key: ValueKey(step),
+                    child: _StepBody(step: step, draft: draft, enabled: !saving),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AtlasSpacing.screen,
-                    AtlasSpacing.xs,
-                    AtlasSpacing.screen,
-                    AtlasSpacing.md,
-                  ),
-                  child: _Actions(step: step, saving: saving),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AtlasSpacing.screen,
+                  AtlasSpacing.xs,
+                  AtlasSpacing.screen,
+                  AtlasSpacing.md,
                 ),
-              ],
-            ),
+                child: _Actions(step: step, saving: saving),
+              ),
+            ],
           ),
         ),
       ),
@@ -423,7 +420,7 @@ class _Centred extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: context.palette.surface,
                           borderRadius: AtlasCards.shape,
-                          boxShadow: context.shadows.tile,
+                          border: Border.all(color: context.palette.hairline),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Illustration(asset: illustration!),

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +64,11 @@ void main() {
     _screen('confirm_email', (a) => a.openEmailConfirm()),
     _screen('profile_edit', (a) => a.go(AtlasRoutes.profileEdit)),
     _screen('stylist', (a) => a.go(AtlasRoutes.stylist)),
-    _screen('stylist_new', (a) => a.go(AtlasRoutes.stylistNew)),
+    _screen('stylist_new', (a) async {
+      await a.go(AtlasRoutes.stylist);
+      await a.tap(find.byKey(const Key('stylist.new')));
+    }),
+    _screen('stylist_chats', (a) => a.go(AtlasRoutes.stylistChats)),
     _screen('add_item', (a) => a.go(AtlasRoutes.wardrobeAdd)),
     _screen('edit_item', (a) => a.go(AtlasRoutes.wardrobeItemEdit('top1'))),
     _screen('delete_account', (a) => a.go(AtlasRoutes.profileDelete)),
@@ -116,16 +121,9 @@ void main() {
   final probes = <(String, Opener, bool, List<String>)>[
     ('sign_in', (a) => a.openSignIn(ContactChannel.email), false, ['siz@example.com']),
     ('phone', (a) => a.openSignIn(ContactChannel.phone), false, ['90 123 45 67']),
-    ('stylist chat', (a) => a.go(AtlasRoutes.stylistChat('c1')), true, ['Stilistga yozing…']),
-    (
-      'profile',
-      (a) => a.go(AtlasRoutes.profile),
-      true,
-      [
-        'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
-      ],
-    ),
-    ('item', (a) => a.go(AtlasRoutes.wardrobeItem('top1')), true, ['Rasmiylik', 'Kundalik']),
+    ('stylist chat', (a) => a.go(AtlasRoutes.stylist), true, ['Stilistga yozing']),
+    ('home', _homeLineIntoTheFade, true, [_homeLine]),
+    ('item', (a) => a.go(AtlasRoutes.wardrobeItem('top1')), true, ['Uslub', 'Kundalik']),
     ('wardrobe', (a) => a.go(AtlasRoutes.wardrobe), true, ['Hammasi', 'Ustki kiyim', 'Ko‘ylaklar']),
   ];
   for (final (name, open, signedIn, words) in probes) {
@@ -139,6 +137,23 @@ void main() {
       }
     });
   }
+}
+
+const _homeLine = 'Ertalab salqin, shuning uchun futbolka ustidan kurtka.';
+
+/// Home on a phone just short enough that the last line of the outfit's text
+/// stands in the fade right above the tab bar.
+Future<void> _homeLineIntoTheFade(ScreensApp app) async {
+  await app.go(AtlasRoutes.home);
+  double bottom() => app.tester.getRect(find.text(_homeLine)).bottom;
+  double bar() => app.tester.getRect(find.byType(LooklyTabBar)).top;
+  final view = app.tester.view;
+  view.physicalSize = Size(
+    view.physicalSize.width,
+    view.physicalSize.height - (bar() - bottom()) * view.devicePixelRatio,
+  );
+  await app.tester.pump(const Duration(seconds: 1));
+  expect(bottom(), moreOrLessEquals(bar(), epsilon: 2));
 }
 
 typedef Opener = Future<void> Function(ScreensApp app);

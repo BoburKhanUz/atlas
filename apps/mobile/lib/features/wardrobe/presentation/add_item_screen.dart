@@ -74,46 +74,41 @@ class AddItemScreen extends ConsumerWidget {
       },
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _Header(),
-                Expanded(
-                  // Content scrolled up fades out under the header, never cut hard.
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: const [AtlasColors.sheenClear, AtlasColors.ink],
-                      stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
-                    ).createShader(rect),
-                    child: switch (s.phase) {
-                      _ when batch.active => _Batch(state: batch),
-                      // The photo goes to the AI service: the consents come
-                      // before the photo is taken.
-                      AddPhase.choose => _Choose(
-                        onPick: (source) => _whenConsented(context, ref, () => c.pick(source)),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Header(),
+              Expanded(
+                // Content scrolled up fades out under the header, never cut hard.
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (rect) => LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: const [AtlasColors.sheenClear, AtlasColors.ink],
+                    stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
+                  ).createShader(rect),
+                  child: switch (s.phase) {
+                    _ when batch.active => _Batch(state: batch),
+                    // The photo goes to the AI service: the consents come
+                    // before the photo is taken.
+                    AddPhase.choose => _Choose(onPick: (source) => _whenConsented(context, ref, () => c.pick(source))),
+                    AddPhase.preparing => Center(
+                      child: _Padded(
+                        child: _ProgressCard(key: const Key('add.preparing'), label: context.l10n.selfiePreparing),
                       ),
-                      AddPhase.preparing => Center(
-                        child: _Padded(
-                          child: _ProgressCard(key: const Key('add.preparing'), label: context.l10n.selfiePreparing),
-                        ),
-                      ),
-                      AddPhase.preview ||
-                      AddPhase.uploading ||
-                      AddPhase.saving ||
-                      AddPhase.sent ||
-                      AddPhase.failed => _Upload(state: s),
-                      AddPhase.rejected => _Rejected(state: s, onAgain: c.reset),
-                    },
-                  ),
+                    ),
+                    AddPhase.preview ||
+                    AddPhase.uploading ||
+                    AddPhase.saving ||
+                    AddPhase.sent ||
+                    AddPhase.failed => _Upload(state: s),
+                    AddPhase.rejected => _Rejected(state: s, onAgain: c.reset),
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -215,7 +210,7 @@ class _IconTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(gradient: context.palette.iconTile, borderRadius: BorderRadius.circular(size * 0.3)),
+      decoration: BoxDecoration(color: context.palette.accentSoft, borderRadius: BorderRadius.circular(size * 0.3)),
       child: Center(
         child: LucideIcon(glyph, size: size / 2, color: context.palette.accent),
       ),
@@ -249,7 +244,7 @@ class _Choose extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: context.palette.surface,
                     borderRadius: AtlasCards.shape,
-                    boxShadow: context.shadows.tile,
+                    border: Border.all(color: context.palette.hairline),
                   ),
                   child: ClipRRect(
                     borderRadius: AtlasCards.shape,
@@ -424,8 +419,7 @@ class _Upload extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: context.palette.surface,
                 borderRadius: AtlasCards.shape,
-                border: Border.all(color: context.palette.surface, width: 1.5),
-                boxShadow: context.shadows.tile,
+                border: Border.all(color: context.palette.hairline),
               ),
               child: ClipRRect(
                 borderRadius: AtlasCards.shape,
@@ -585,7 +579,7 @@ class _Batch extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: context.palette.surface,
                   borderRadius: AtlasCards.shape,
-                  boxShadow: context.shadows.tile,
+                  border: Border.all(color: context.palette.hairline),
                 ),
                 child: ClipRRect(
                   borderRadius: AtlasCards.shape,

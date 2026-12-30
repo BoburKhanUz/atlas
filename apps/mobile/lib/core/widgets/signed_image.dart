@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
+import '../design/tokens.dart';
 import '../network/media_url.dart';
 import '../network/providers.dart';
 import '../session/providers.dart';
@@ -201,12 +203,56 @@ class _SignedImageState extends ConsumerState<SignedImage> {
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
-      frameBuilder: (context, child, frame, sync) => frame == null && !sync ? const _Placeholder(loading: true) : child,
+      frameBuilder: (context, child, frame, sync) => frame == null && !sync
+          ? const _Placeholder(loading: true)
+          : CutoutStage._of(context)
+          ? _OnStage(child: child)
+          : child,
       errorBuilder: (context, error, stack) {
         if (error is SignedImageLoadException && error.urlRejected) _expired();
         return const _Placeholder(loading: false);
       },
     );
+  }
+}
+
+/// Under it stands the garment pictures' own backdrop (`palette.cutout`):
+/// a [SignedImage] drops the backdrop baked into its picture, so garments
+/// side by side never cover one another with it.
+class CutoutStage extends InheritedWidget {
+  const CutoutStage({super.key, required super.child});
+
+  static bool _of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CutoutStage>() != null;
+
+  @override
+  bool updateShouldNotify(CutoutStage oldWidget) => false;
+}
+
+/// Draws a picture multiplied into what is under it, its backdrop colour
+/// first turned white: over the same backdrop only the garment is seen, in
+/// its own colours.
+class _OnStage extends SingleChildRenderObjectWidget {
+  const _OnStage({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOnStage();
+}
+
+class _RenderOnStage extends RenderProxyBox {
+  static final _paint = Paint()
+    ..blendMode = BlendMode.multiply
+    ..colorFilter = ColorFilter.matrix(<double>[
+      1 / AtlasColors.cutout.r, 0, 0, 0, 0, //
+      0, 1 / AtlasColors.cutout.g, 0, 0, 0, //
+      0, 0, 1 / AtlasColors.cutout.b, 0, 0, //
+      0, 0, 0, 1, 0,
+    ]);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.canvas.saveLayer(offset & size, _paint);
+    super.paint(context, offset);
+    context.canvas.restore();
   }
 }
 

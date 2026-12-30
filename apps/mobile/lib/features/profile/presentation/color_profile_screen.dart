@@ -118,33 +118,30 @@ class ColorProfileScreen extends ConsumerWidget {
       canPop: !s.deleting,
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                LooklyTopBar(
-                  title: context.l10n.colorProfileTitle,
-                  backKey: const Key('color.back'),
-                  onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-                  actions: [
-                    // A locked profile may be one analysed before (B11), and
-                    // so may one switched off.
-                    if (s.current is Analysed || s.lock != null || !on)
-                      RoundIconButton(
-                        key: const Key('color.delete'),
-                        glyph: LucideGlyph.trash,
-                        label: context.l10n.colorProfileDeleteLabel,
-                        color: context.palette.error,
-                        loading: s.deleting,
-                        onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
-                      ),
-                  ],
-                ),
-                Expanded(child: body),
-              ],
-            ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: context.l10n.colorProfileTitle,
+                backKey: const Key('color.back'),
+                onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+                actions: [
+                  // A locked profile may be one analysed before (B11), and
+                  // so may one switched off.
+                  if (s.current is Analysed || s.lock != null || !on)
+                    RoundIconButton(
+                      key: const Key('color.delete'),
+                      glyph: LucideGlyph.trash,
+                      label: context.l10n.colorProfileDeleteLabel,
+                      color: context.palette.error,
+                      loading: s.deleting,
+                      onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
+                    ),
+                ],
+              ),
+              Expanded(child: body),
+            ],
           ),
         ),
       ),

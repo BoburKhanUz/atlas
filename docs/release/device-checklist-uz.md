@@ -61,7 +61,8 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 8. **Xira rasm** (A41). Xira rasmni qo‘shib ko‘ring.
    Kutiladi: "Rasm aniq emas…" degan xabar chiqadi, kiyim qo‘shilmaydi. Haqiqiy AI
    yoqilmagan bo‘lsa, bu bandni o‘tkazib yuboring.
-9. **Ob-havo** (A15, A16, A17). Bosh sahifa → "Ob-havoni ko‘rish".
+9. **Ob-havo** (A15, A16, A17). Asosiy → yuqoridagi ob-havo
+   tugmasi → "Ob-havoni ko‘rish".
    Kutiladi: joylashuv ruxsati faqat bosganingizdan keyin so‘raladi, taxminiy
    joylashuv yetadi. Rad etsangiz, shaharni qo‘lda tanlash taklif qilinadi.
 10. **Obraz tuzish** (A42). Garderobda kamida 3 ta kiyim (ust, past, oyoq kiyim)
@@ -70,15 +71,16 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 11. **Kalendar va "Kiydim"** (A52). Kalendar → bugungi kun → saqlangan obrazni
     tanlang → "Kiydim".
     Kutiladi: kunda obraz belgilanadi. Ilovani yopib ochganingizda ham turadi.
-12. **Ertalabki eslatma** (A51). Profil → "Ertalabki eslatma" ni yoqing. Bildirishnoma
+12. **Ertalabki eslatma** (A51). Profil (yuqori o‘ngdagi doira) →
+    "Ertalabki eslatma" ni yoqing. Bildirishnoma
     ruxsatini bering va vaqtni 2–3 daqiqa keyinga qo‘ying. Ilovani yoping.
     Kutiladi: belgilangan vaqtda (Android bir necha daqiqa kechiktirishi mumkin)
     bugungi obraz haqida bildirishnoma keladi. Bosganingizda ilova ochiladi.
 13. **Stilist** (A29, A54). Stilistga o‘zbekcha savol bering, masalan "Ertaga ishga
     nima kiyay?".
-    Kutiladi: javob o‘zbekcha. U aytgan kiyimlar rasmlari bilan chiqadi. "Obraz
-    sifatida saqlash" ishlaydi. "Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh"
-    tugmalari yangi javob beradi. Yozayotganda klaviatura matnni yopib qo‘ymaydi.
+    Kutiladi: javob o‘zbekcha. U aytgan kiyimlar rasmlari bilan chiqadi. "Saqlash"
+    ishlaydi. "Boshqa variant", "Rasmiyroq" va "Issiqroq" tugmalari yangi javob
+    beradi. Yozayotganda klaviatura matnni yopib qo‘ymaydi.
 14. **Garderob statistikasi** (A53). Profil → "Garderob statistikasi".
     Kutiladi: kiyimlar soni, ranglar va 0–100 lik balans bahosi maslahatlar bilan
     chiqadi. Raqamlar garderobingizga mos.
@@ -93,7 +95,7 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
     Internet qaytganda hammasi davom etadi, hech narsa ikki marta saqlanmaydi.
 18. **Qayta ochish** (A21, A23). Ilovani butunlay yoping (so‘nggi ilovalar
     ro‘yxatidan surib tashlang) va qayta oching.
-    Kutiladi: tizimdan chiqmagansiz, bosh sahifa ochiladi.
+    Kutiladi: tizimdan chiqmagansiz, "Asosiy" sahifasi ochiladi.
 19. **Ko‘p kiyim bilan** (A28, F1). Garderobda 20 tadan ortiq kiyim bo‘lgach,
     ro‘yxatni tez yuqoriga-pastga suring.
     Kutiladi: silliq suriladi, qotmaydi, rasmlar yo‘qolib qolmaydi.
@@ -103,8 +105,8 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
     "5 tadan 5 tasi qo‘shildi" chiqadi; har biri garderobda tahlil qilinayotgan
     kartochka bo‘lib chiqadi. 12 ta tanlansa, 10 tasi qo‘shiladi va "Yana 2 ta rasm
     tanlangan edi…" deb aytiladi.
-21. **Obrazni ulashish** (A55). Rasmli kiyimlardan iborat obrazni oching → saqlash
-    tugmasi yonidagi dumaloq "Ulashish" tugmasi.
+21. **Obrazni ulashish** (A55). Rasmli kiyimlardan iborat obrazni oching → yuqori
+    o‘ngdagi "Ulashish" tugmasi.
     Kutiladi: telefonning ulashish oynasi ochiladi; Telegram'ga yuborsangiz, obraz
     rasmi (nomi, kiyimlar, Lookly belgisi) va "Bugungi obrazim: …" matni boradi.
     Oynani hech narsa tanlamay yopsangiz, xato chiqmaydi.

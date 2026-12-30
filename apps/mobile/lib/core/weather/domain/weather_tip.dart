@@ -1,6 +1,6 @@
-import '../../../core/l10n/l10n.dart';
+import '../../l10n/l10n.dart';
 
-/// One short clothing tip for the weather on Home's weather tile (no AI;
+/// One short clothing tip for the weather in the weather card (no AI;
 /// the outfits themselves use the full weather). Rain first, then the
 /// temperature in °C.
 String weatherTip(num temperature, num rainChance) {

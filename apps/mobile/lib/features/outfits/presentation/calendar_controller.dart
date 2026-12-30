@@ -70,6 +70,9 @@ class CalendarController extends Notifier<CalendarState> {
   /// Counts reads: a read that a newer one replaced (another month) is dropped.
   var _reads = 0;
 
+  /// The day whose month is being opened ([openMonthOf]).
+  CalendarDate? _opening;
+
   CalendarDate _today() => CalendarDate.tashkentToday(ref.read(calendarClockProvider)());
 
   @override
@@ -86,6 +89,20 @@ class CalendarController extends Notifier<CalendarState> {
 
   void nextMonth() {
     if (state.canGoForward) _show(state.month.addMonths(1));
+  }
+
+  /// Opens the month of [day] for its sheet and says how that stands. The
+  /// month is read once per request: when it is another one, when its last
+  /// read failed, and when a new day began since.
+  CalendarStatus openMonthOf(CalendarDate day) {
+    if (_opening != day) {
+      _opening = day;
+      if (state.month != day.firstOfMonth || state.status == CalendarStatus.failed || state.today != _today()) {
+        _show(day.firstOfMonth);
+      }
+    }
+    if (state.status != CalendarStatus.loading) _opening = null;
+    return state.status;
   }
 
   void _show(CalendarDate month) {

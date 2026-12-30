@@ -4,90 +4,89 @@ import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
-/// A row of the settings cards (Profile, About): a Lucide icon on a lavender tile, the
+/// A settings row (owner's canvas, 2026-12-30): a violet Lucide icon, the
 /// label, an optional [value] (the setting as it is now, in grey), a chevron
-/// (or a spinner while it works); at least 60 pt tall.
+/// (or a spinner while it works); at least 54 pt tall. Rows stand in a
+/// [LooklyRowGroup].
 class LooklySettingsRow extends StatelessWidget {
   const LooklySettingsRow({
     super.key,
     required this.glyph,
     required this.label,
     required this.onTap,
-    this.divider = false,
     this.loading = false,
     this.value,
+    this.danger = false,
   });
   final LucideGlyph glyph;
   final String label;
   final VoidCallback? onTap;
-  final bool divider;
   final bool loading;
   final String? value;
 
+  /// A step that cannot be undone (deleting the account): in red.
+  final bool danger;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (divider) Divider(height: 1, thickness: 1, color: context.palette.hairline, indent: 56),
-        Semantics(
-          button: true,
-          label: label,
-          value: value,
-          enabled: onTap != null,
-          onTap: onTap,
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AtlasCards.inner),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: context.palette.accentSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(child: LucideIcon(glyph, size: 22, color: context.palette.accent)),
-                    ),
-                    const SizedBox(width: AtlasSpacing.sm),
-                    Expanded(
-                      child: Text(
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: label,
+      value: value,
+      enabled: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xs),
+            child: Row(
+              children: [
+                LucideIcon(glyph, size: 20, color: danger ? p.error : p.accent),
+                const SizedBox(width: AtlasSpacing.sm),
+                // The value at the end of the row, or under the label when
+                // the two do not fit side by side: no word is split.
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AtlasSpacing.xs,
+                    children: [
+                      Text(
                         label,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 17),
-                      ),
-                    ),
-                    if (value case final value?)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: AtlasSpacing.xs, right: AtlasSpacing.xxs),
-                          child: Text(
-                            value,
-                            textAlign: TextAlign.end,
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: context.palette.textSecondary),
-                          ),
+                        style: text.titleMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: danger ? p.error : p.ink,
                         ),
                       ),
-                    if (loading)
-                      SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.accent),
-                      )
-                    else
-                      LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
-                  ],
+                      if (value case final value?)
+                        Text(
+                          value,
+                          style: text.bodyMedium?.copyWith(
+                            color: p.textSecondary,
+                            fontSize: 14,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: AtlasSpacing.sm),
+                if (loading)
+                  SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent))
+                else
+                  LucideIcon(LucideGlyph.chevronRight, size: 18, color: p.chevron),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

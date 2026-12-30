@@ -40,48 +40,30 @@ enum SaveStatus {
 
 @immutable
 class CandidateState {
-  const CandidateState({
-    this.outfitId,
-    this.isSaved = false,
-    this.save = SaveStatus.none,
-    this.feedback,
-    this.sendingFeedback = false,
-    this.feedbackFailed = false,
-    this.failure,
-    this.pending,
-  });
+  const CandidateState({this.outfitId, this.isSaved = false, this.save = SaveStatus.none, this.failure, this.pending});
 
-  /// The stored outfit (a save with `isSaved: false` happens first when
-  /// feedback is given on a candidate that was never saved).
+  /// The stored outfit (opening one that was never saved stores it first,
+  /// with `isSaved: false`).
   final String? outfitId;
   final bool isSaved;
   final SaveStatus save;
-  final OutfitFeedback? feedback;
-  final bool sendingFeedback;
-  final bool feedbackFailed;
   final ApiFailure? failure;
 
   /// The request whose outcome is unknown (for the check).
   final PendingSave? pending;
 
-  bool get busy => save == SaveStatus.saving || save == SaveStatus.checking || sendingFeedback;
+  bool get busy => save == SaveStatus.saving || save == SaveStatus.checking;
 
   CandidateState copyWith({
     String? outfitId,
     bool? isSaved,
     SaveStatus? save,
-    OutfitFeedback? feedback,
-    bool? sendingFeedback,
-    bool? feedbackFailed,
     ApiFailure? Function()? failure,
     PendingSave? Function()? pending,
   }) => CandidateState(
     outfitId: outfitId ?? this.outfitId,
     isSaved: isSaved ?? this.isSaved,
     save: save ?? this.save,
-    feedback: feedback ?? this.feedback,
-    sendingFeedback: sendingFeedback ?? this.sendingFeedback,
-    feedbackFailed: feedbackFailed ?? this.feedbackFailed,
     failure: failure == null ? this.failure : failure(),
     pending: pending == null ? this.pending : pending(),
   );
@@ -99,24 +81,30 @@ class PendingSave {
 class GenerateState {
   const GenerateState({
     this.phase = GeneratePhase.idle,
-    this.occasion,
+    this.occasion = everyday,
+    this.itemId,
     this.result,
     this.today,
     this.failure,
     this.automatic = false,
     this.candidates = const {},
-    this.reportedChoices = const {},
-    this.goneChoices = const {},
   });
+
+  /// The occasion chosen from the start ("Kundalik"), also Home's.
+  static const everyday = 'casual';
 
   final GeneratePhase phase;
 
-  /// The chosen occasion (kept across failures); null = any.
+  /// The chosen occasion (kept across failures); null = any, for the outfits
+  /// of one garment.
   final String? occasion;
+
+  /// The garment every outfit asked for must have; null = none.
+  final String? itemId;
   final GeneratedOutfits? result;
 
-  /// Today's outfit on Home: the latest result asked for without an
-  /// occasion (automatically, or by the user).
+  /// Today's outfit on Home: the latest everyday result (asked for
+  /// automatically, or by the user).
   final GeneratedOutfits? today;
   final ApiFailure? failure;
 
@@ -126,37 +114,26 @@ class GenerateState {
   /// By `tempId`.
   final Map<String, CandidateState> candidates;
 
-  /// The stylist's choices (by pick id) the user reported: their card shows
-  /// "Shikoyat yuborildi". Kept here only: the choice is not read again
-  /// once done, and reporting it again gives back the same report.
-  final Set<String> reportedChoices;
-
-  /// The choices (by pick id) a report found gone (a day old): their card
-  /// offers no report any more.
-  final Set<String> goneChoices;
-
   CandidateState candidate(String tempId) => candidates[tempId] ?? const CandidateState();
 
   GenerateState copyWith({
     GeneratePhase? phase,
     String? Function()? occasion,
+    String? Function()? itemId,
     GeneratedOutfits? Function()? result,
     GeneratedOutfits? Function()? today,
     ApiFailure? Function()? failure,
     bool? automatic,
     Map<String, CandidateState>? candidates,
-    Set<String>? reportedChoices,
-    Set<String>? goneChoices,
   }) => GenerateState(
     phase: phase ?? this.phase,
     occasion: occasion == null ? this.occasion : occasion(),
+    itemId: itemId == null ? this.itemId : itemId(),
     result: result == null ? this.result : result(),
     today: today == null ? this.today : today(),
     failure: failure == null ? this.failure : failure(),
     automatic: automatic ?? this.automatic,
     candidates: candidates ?? this.candidates,
-    reportedChoices: reportedChoices ?? this.reportedChoices,
-    goneChoices: goneChoices ?? this.goneChoices,
   );
 }
 
@@ -175,7 +152,7 @@ class _PickPoll {
 }
 
 /// Generation and the actions on its candidates. The backend makes the
-/// candidates; nothing is scored here. Generation, save and feedback are
+/// candidates; nothing is scored here. Generation and save are
 /// never retried automatically, and each tap is one request at most.
 ///
 /// After a generation the stylist's choice among its outfits is read
@@ -231,42 +208,74 @@ class GenerateController extends Notifier<GenerateState> {
 
   bool get _userRequestRunning => state.phase == GeneratePhase.generating && !state.automatic;
 
-  void chooseOccasion(String? occasion) {
+  void chooseOccasion(String occasion) {
     if (_userRequestRunning) return;
-    state = state.copyWith(occasion: () => occasion);
+    state = state.copyWith(occasion: () => occasion, itemId: () => null);
   }
 
   /// Generate (also "Boshqa variant": always a new seed). A user's request
   /// may ask for the location (the system prompt at most once per session)
   /// and replaces an automatic one still running; an automatic one
-  /// ([interactive] false: today's outfit on Home) has no occasion, uses
+  /// ([interactive] false: today's outfit on Home) is an everyday one, uses
   /// only what is already known about the weather, and is sent as
   /// automatic: the server answers with the engine's outfits, asks the
   /// stylist for no choice and takes nothing of the day's limit (owner
   /// decision 2026-12-19).
-  Future<void> generate({bool interactive = true}) async {
-    if (_userRequestRunning || (!interactive && state.phase == GeneratePhase.generating)) return;
+  Future<void> generate({bool interactive = true}) =>
+      _generate(interactive: interactive, itemId: interactive ? state.itemId : null);
+
+  /// Outfits that all have the garment [itemId] ("Shu kiyim bilan obraz
+  /// tuzish"), for any occasion; "Boshqasi" keeps it, and the next choice
+  /// of an occasion lets it go. It replaces a request still running, whose
+  /// late answer is dropped; the same one tapped twice is one request.
+  Future<void> generateWith(String itemId) async {
+    if (_userRequestRunning && state.itemId == itemId) return;
+    state = state.copyWith(occasion: () => null, itemId: () => itemId, result: () => null);
+    await _generate(interactive: true, itemId: itemId, replace: true);
+  }
+
+  Future<void> _generate({required bool interactive, required String? itemId, bool replace = false}) async {
+    if (_userRequestRunning && !replace) return;
+    if (state.phase == GeneratePhase.generating) {
+      if (!interactive) return;
+      // The automatic request it replaces never answered: Home may ask again.
+      if (state.automatic) _todayAskedAt = null;
+    }
     final request = ++_request;
     state = state.copyWith(phase: GeneratePhase.generating, failure: () => null, automatic: !interactive);
     final weather = ref.read(weatherControllerProvider.notifier);
     if (interactive && weather.freshWeather == null) await weather.locate();
     if (!ref.mounted || request != _request) return;
     final current = weather.freshWeather;
-    final occasion = interactive ? state.occasion : null;
+    final occasion = interactive ? state.occasion : GenerateState.everyday;
+    // Home shows today's outfit: not one for another occasion or a garment.
+    final forToday = occasion == GenerateState.everyday;
     try {
-      final result = await _repo.generate(
+      final answer = await _repo.generate(
         occasion: occasion,
         weather: current == null ? null : weatherFieldsOf(current),
         location: weather.location, // sent only when there is no weather object
         seed: ref.read(outfitSeedProvider)(),
+        itemId: itemId,
         automatic: !interactive,
       );
       if (!ref.mounted || request != _request) return;
+      final result = itemId == null ? answer : answer.havingItem(itemId);
+      // Home's own request leaves the outfits the user asked for (another
+      // occasion, a garment) on the Outfits screen; with none there, its
+      // everyday outfits are shown, never as made with the garment.
+      final asked = state.itemId != null || state.occasion != GenerateState.everyday;
+      final own = !interactive && asked && (state.result?.outfits.isNotEmpty ?? false) ? state.result : null;
+      final letGo = !interactive && own == null && state.itemId != null;
+      // What the user did with outfits still on a screen stays.
+      final kept = forToday ? own : state.today;
       state = state.copyWith(
         phase: GeneratePhase.ready,
-        result: () => result,
-        today: occasion == null ? () => result : null,
-        candidates: const {},
+        occasion: letGo ? () => GenerateState.everyday : null,
+        itemId: letGo ? () => null : null,
+        result: () => own ?? result,
+        today: forToday ? () => result : null,
+        candidates: {for (final o in kept?.outfits ?? const <OutfitCandidate>[]) o.tempId: ?state.candidates[o.tempId]},
       );
       _followPicks();
     } catch (error, stack) {
@@ -296,7 +305,7 @@ class GenerateController extends Notifier<GenerateState> {
     if (asked != null) {
       final nothingMade = state.today != null && state.today!.outfits.isEmpty;
       if (!nothingMade || wardrobeCount <= asked) return;
-    } else if (state.today != null) {
+    } else if (state.today?.outfits.isNotEmpty ?? false) {
       return; // the user already asked for one
     }
     _todayAskedAt = wardrobeCount;
@@ -304,7 +313,11 @@ class GenerateController extends Notifier<GenerateState> {
     // Joins Home's own weather refresh (never a prompt; it keeps its errors).
     await ref.read(weatherControllerProvider.notifier).refreshIfStale();
     // The user asked meanwhile, or signed out.
-    if (!ref.mounted || request != _request || state.phase == GeneratePhase.generating) return;
+    if (!ref.mounted) return;
+    if (request != _request || state.phase == GeneratePhase.generating) {
+      _todayAskedAt = null; // never sent: may be asked again
+      return;
+    }
     await generate(interactive: false);
   }
 
@@ -402,21 +415,11 @@ class GenerateController extends Notifier<GenerateState> {
     });
   }
 
-  /// The user reported the stylist's choice [pickId]: its card shows the
-  /// mark from now on.
-  void choiceReported(String pickId) {
-    if (state.reportedChoices.contains(pickId)) return;
-    state = state.copyWith(reportedChoices: {...state.reportedChoices, pickId});
-  }
+  /// The answer [tempId] is in: the one on Outfits, else Home's.
+  GeneratedOutfits? _answerOf(String tempId) =>
+      [?state.result, ?state.today].where((g) => g.outfits.any((o) => o.tempId == tempId)).firstOrNull;
 
-  /// A report found the choice [pickId] gone (NOT_FOUND: a day old): its
-  /// card drops the button; the outfits stay as they are.
-  void choiceGone(String pickId) {
-    if (state.goneChoices.contains(pickId)) return;
-    state = state.copyWith(goneChoices: {...state.goneChoices, pickId});
-  }
-
-  OutfitCandidate? _find(String tempId) => state.result?.outfits.where((o) => o.tempId == tempId).firstOrNull;
+  OutfitCandidate? _find(String tempId) => _answerOf(tempId)?.outfits.firstWhere((o) => o.tempId == tempId);
 
   void _put(String tempId, CandidateState c) {
     if (!ref.mounted) return;
@@ -455,27 +458,41 @@ class GenerateController extends Notifier<GenerateState> {
     await _store(tempId, candidate, isSaved: c.pending?.request.isSaved ?? true);
   }
 
-  /// Like / dislike. A candidate that is not stored yet is stored first
-  /// (`isSaved: false`); feedback is sent only with a stored outfit id.
-  Future<void> feedback(String tempId, OutfitFeedback kind) async {
+  /// The server's id of the outfit [tempId], stored first when it is not
+  /// yet ([saved]: also among the saved ones, as the calendar needs): its
+  /// page and "Bugun kiydim" work on a stored outfit. Null when it could not
+  /// be stored; the candidate's state says why.
+  Future<String?> stored(String tempId, {bool saved = false}) async {
     final candidate = _find(tempId);
-    var c = state.candidate(tempId);
-    if (candidate == null || c.busy || c.save == SaveStatus.unknown) return;
-    if (c.outfitId == null) {
-      final stored = await _store(tempId, candidate, isSaved: false);
-      if (!stored) return;
-      c = state.candidate(tempId);
+    final c = state.candidate(tempId);
+    if (candidate == null || c.busy || c.save == SaveStatus.unknown) return null;
+    if (saved && !c.isSaved) {
+      await save(tempId);
+    } else if (c.outfitId == null) {
+      await _store(tempId, candidate, isSaved: false);
     }
-    final id = c.outfitId!;
-    _put(tempId, c.copyWith(sendingFeedback: true, feedbackFailed: false, failure: () => null));
-    try {
-      await _repo.feedback(id, kind);
-      _put(tempId, state.candidate(tempId).copyWith(sendingFeedback: false, feedback: kind));
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      AppLog.info('feedback not sent: ${f.describe()}');
-      _put(tempId, state.candidate(tempId).copyWith(sendingFeedback: false, feedbackFailed: true, failure: () => f));
-    }
+    if (!ref.mounted) return null;
+    final now = state.candidate(tempId);
+    return saved && !now.isSaved ? null : now.outfitId;
+  }
+
+  /// The stored outfit [id] was saved or taken out of the saved ones on its
+  /// page: what Home and Outfits know of it follows.
+  void outfitSaved(String id, {required bool saved}) => _known(
+    id,
+    (c) => c.isSaved == saved ? c : c.copyWith(isSaved: saved, save: saved ? SaveStatus.saved : SaveStatus.none),
+  );
+
+  /// The stored outfit [id] is no more: the made one can be stored anew.
+  void outfitGone(String id) => _known(id, (_) => const CandidateState());
+
+  void _known(String id, CandidateState Function(CandidateState c) change) {
+    if (!ref.mounted) return;
+    final of = {
+      for (final e in state.candidates.entries)
+        if (e.value.outfitId == id && !e.value.busy) e.key: change(e.value),
+    };
+    if (of.isNotEmpty) state = state.copyWith(candidates: {...state.candidates, ...of});
   }
 
   /// "Qayta tekshirish" for an unknown save: reads the list again.
@@ -488,12 +505,13 @@ class GenerateController extends Notifier<GenerateState> {
 
   /// One POST /outfits. True when the outfit is (confirmed) stored.
   Future<bool> _store(String tempId, OutfitCandidate candidate, {required bool isSaved}) async {
+    final answer = _answerOf(tempId);
     final request = newOutfitOf(
       candidate,
-      occasion: state.result?.occasion,
-      weatherUsed: state.result?.weatherUsed,
+      occasion: answer?.occasion,
+      weatherUsed: answer?.weatherUsed,
       isSaved: isSaved,
-      pickId: state.result?.pickId,
+      pickId: answer?.pickId,
     );
     _put(tempId, state.candidate(tempId).copyWith(save: SaveStatus.saving, failure: () => null));
     final attempt = Stopwatch()..start();

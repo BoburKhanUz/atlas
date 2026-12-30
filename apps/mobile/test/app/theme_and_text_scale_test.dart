@@ -31,7 +31,7 @@ void main() {
     return (container, h);
   }
 
-  AtlasPalette paletteOnScreen(WidgetTester tester) => AtlasPalette.of(tester.element(find.byType(LooklyTabBar)));
+  AtlasPalette paletteOnScreen(WidgetTester tester) => AtlasPalette.of(tester.element(find.byType(Scaffold).last));
 
   testWidgets('a phone set to dark gets the dark look', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -121,9 +121,9 @@ void main() {
     await _settle(tester);
     final row = find.byKey(const Key('profile.theme'));
     await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
-    expect(tester.getSemantics(row), isSemantics(label: 'Mavzu, Tizim', isButton: true, hasTapAction: true));
+    expect(tester.getSemantics(row), isSemantics(label: 'Mavzu', value: 'Tizim', isButton: true, hasTapAction: true));
 
-    tester.semantics.tap(find.semantics.byLabel('Mavzu, Tizim'));
+    tester.semantics.tap(find.semantics.byLabel('Mavzu'));
     await _settle(tester);
     final dark = find.byKey(const Key('profile.theme.dark'));
     expect(tester.getSemantics(dark), isSemantics(label: 'Qorong‘i', isButton: true, hasTapAction: true));

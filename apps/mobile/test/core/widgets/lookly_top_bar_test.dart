@@ -32,7 +32,6 @@ void main() {
               title: title,
               backKey: const Key('bar.back'),
               onBack: () {},
-              actionSlots: actions == 0 ? 1 : actions,
               actions: [
                 for (var i = 0; i < actions; i++)
                   RoundIconButton(
@@ -54,7 +53,7 @@ void main() {
 
   for (final (w, scale) in [(360.0, 1.6), (320.0, 1.6)]) {
     for (final title in titles) {
-      testWidgets('$w pt at text $scale: "$title" keeps clear of the back button and stays centred', (tester) async {
+      testWidgets('$w pt at text $scale: "$title" stands beside the back button, inside the page', (tester) async {
         await pump(tester, w, scale, title);
         final back = tester.getRect(find.byKey(const Key('bar.back')));
         final drawn = tester.getRect(find.text(title));
@@ -63,8 +62,8 @@ void main() {
           greaterThanOrEqualTo(AtlasSpacing.xs - 0.5),
           reason: 'room between the back button and the title',
         );
-        expect(drawn.center.dx, moreOrLessEquals(w / 2, epsilon: 1), reason: 'centred on the screen');
-        expect(drawn.right, lessThanOrEqualTo(w - back.right + 0.5), reason: 'the same room on the right');
+        expect(drawn.left - back.right, lessThan(16), reason: 'beside it, not in the middle of the page');
+        expect(drawn.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 2.5), reason: 'inside the page');
       });
     }
 
@@ -86,7 +85,6 @@ void main() {
       final drawn = tester.getRect(find.text(title));
       final laidOut = tester.getSize(find.text(title));
       expect(drawn.width, moreOrLessEquals(laidOut.width, epsilon: 0.5), reason: '$title not shrunk');
-      expect(drawn.center.dx, moreOrLessEquals(195, epsilon: 1), reason: '$title centred');
     }
   });
 }

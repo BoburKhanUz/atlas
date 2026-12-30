@@ -71,7 +71,8 @@ class _App {
 
   Future<void> sendCode(String code) async {
     await tester.enterText(_key('code.field'), code);
-    await press('code.submit');
+    await app.settle();
+    await app.settle();
   }
 
   Future<void> back() async {

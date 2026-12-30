@@ -9,7 +9,8 @@ import '../design/typography.dart';
 class AtlasLogo extends StatelessWidget {
   const AtlasLogo({super.key, this.size = 40, this.onDark = false, this.showWordmark = true});
 
-  /// Height of the mark; the wordmark follows it.
+  /// Height of the mark; the wordmark follows it (owner's canvas, 2026-12-30:
+  /// 24 pt beside a mark of 44, 17 pt beside one of 28).
   final double size;
   final bool onDark;
   final bool showWordmark;
@@ -31,7 +32,7 @@ class AtlasLogo extends StatelessWidget {
             filterQuality: FilterQuality.medium,
           ),
           if (showWordmark) ...[
-            SizedBox(width: size * 0.22),
+            SizedBox(width: size < 40 ? 8 : 10),
             Text(
               name,
               // Part of the mark, sized with it: the system text size does
@@ -39,10 +40,10 @@ class AtlasLogo extends StatelessWidget {
               // so it never pushes the mark off a small screen.
               textScaler: TextScaler.noScaling,
               style: AtlasType.title.copyWith(
-                fontSize: size * 0.68,
+                fontSize: size < 40 ? size * 17 / 28 : size * 24 / 44,
                 height: 1,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.04 * size * 0.68,
+                letterSpacing: size < 40 ? 0 : -0.02 * size * 24 / 44,
                 color: onDark ? context.palette.onAccent : context.palette.ink,
               ),
             ),

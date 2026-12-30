@@ -3,12 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
-import '../widgets/lucide_icon.dart';
+import '../widgets/labelled_field.dart';
 
-/// The address field, the twin of `PhoneNumberField`: white with the same
-/// soft violet outline, an envelope in front, then the address in bold ink
-/// ("siz@example.com" as the example). No visible label: it is read as
-/// "Email".
+/// The address field, the twin of `PhoneNumberField`: "Email" above a white
+/// box with the address ("siz@example.com" as the example).
 class EmailAddressField extends StatelessWidget {
   const EmailAddressField({
     super.key,
@@ -28,15 +26,11 @@ class EmailAddressField extends StatelessWidget {
     final p = context.palette;
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w700,
-      fontSize: 18,
+      fontSize: 17,
       // Off while a request runs, and looks it, as the number field does.
       color: enabled ? p.textPrimary : p.textSecondary,
     );
-    final outline = OutlineInputBorder(
-      borderRadius: AtlasRadii.field,
-      borderSide: BorderSide(color: p.lavenderLine),
-    );
-    return Semantics(
+    return LabelledField(
       label: context.l10n.authEmail,
       child: TextFormField(
         key: const Key('email.address'),
@@ -49,9 +43,8 @@ class EmailAddressField extends StatelessWidget {
         textInputAction: TextInputAction.done,
         onFieldSubmitted: (_) => onSubmitted(),
         style: style,
-        decoration: InputDecoration(
-          errorMaxLines: 3,
-          contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 14),
+        decoration: LabelledField.decoration(context).copyWith(
+          contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 15),
           // The example is shown whole on a narrow phone with large text too.
           hint: FittedBox(
             fit: BoxFit.scaleDown,
@@ -61,20 +54,6 @@ class EmailAddressField extends StatelessWidget {
               style: style?.copyWith(color: p.textSecondary, fontWeight: FontWeight.w500),
             ),
           ),
-          enabledBorder: outline,
-          disabledBorder: outline,
-          focusedBorder: outline.copyWith(borderSide: BorderSide(color: p.lavenderLine, width: 2)),
-          // Align: the box the field gives the icon would otherwise stretch
-          // the drawing's canvas and put the icon at its top.
-          prefixIcon: Align(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AtlasSpacing.md, right: AtlasSpacing.sm),
-              child: LucideIcon(LucideGlyph.mail, size: 22, color: enabled ? p.accentVivid : p.textSecondary),
-            ),
-          ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 52),
         ),
         validator: validator,
       ),

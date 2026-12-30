@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/core/logging/app_log.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
-import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
@@ -39,7 +38,6 @@ class Picks {
     h.backend.script(P.weather, [JsonReply(200, weatherJson())]);
     h.backend.handlers[P.outfits] = (r) => JsonReply(201, saveResponseJson('o1', isSaved: true));
     h.backend.handlers[P.pick('p1')] = (_) => p1();
-    h.backend.handlers['${P.outfits}/o1/feedback'] = (_) => JsonReply(201, feedbackJson('o1', 'liked'));
   }
 
   final WidgetTester tester;
@@ -261,13 +259,13 @@ void main() {
     expect(p.state.candidate('t1').save, SaveStatus.saved);
   });
 
-  testWidgets('a like before the choice, a save after it: the text the like stored stays', (tester) async {
+  testWidgets('opened before the choice, saved after it: the text it was stored with stays', (tester) async {
     final p = Picks(tester);
     p.p1 = () => JsonReply(200, pickJson('done', tempId: 't1', explanation: _stylistText));
     await p.start();
-    await p.run(p.ctl.feedback('t1', OutfitFeedback.liked));
-    final liked = jsonDecode(p.h.backend.to(P.outfits).single.bodyText) as Map<String, Object?>;
-    expect(liked['explanation'], _engineText);
+    await p.run(p.ctl.stored('t1'));
+    final opened = jsonDecode(p.h.backend.to(P.outfits).single.bodyText) as Map<String, Object?>;
+    expect(opened['explanation'], _engineText);
     await p.wait(const Duration(seconds: 1));
     expect(p.state.result!.outfits[0].explanation, _engineText);
     p.h.backend.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, rowJson('o1'));
@@ -293,12 +291,12 @@ void main() {
     expect(p.state.result!.outfits[0].explanation, _engineText);
   });
 
-  testWidgets('a like after the choice stores the stylist text', (tester) async {
+  testWidgets('opened after the choice, it is stored with the stylist text', (tester) async {
     final p = Picks(tester);
     p.p1 = () => JsonReply(200, pickJson('done', tempId: 't1', explanation: _stylistText));
     await p.start();
     await p.wait(const Duration(seconds: 1));
-    await p.run(p.ctl.feedback('t1', OutfitFeedback.liked));
+    await p.run(p.ctl.stored('t1'));
     final saved = jsonDecode(p.h.backend.to(P.outfits).single.bodyText) as Map<String, Object?>;
     expect(saved['explanation'], _stylistText);
   });

@@ -21,5 +21,6 @@ void main() {
     // The mock analysis reads "jeans" from the file name and dark blue from
     // the pixels; the app names the item from what it found.
     expect(tester.widget<Text>(find.byKey(const Key('item.name'))).data, 'To‘q ko‘k jinsi');
+    await app.finish();
   });
 }

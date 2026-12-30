@@ -35,34 +35,31 @@ class LegalDocumentScreen extends ConsumerWidget {
     void retry() => ref.invalidate(legalDocumentsProvider);
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: legal.value?.documents[kind]?.title ?? kind.label,
-                backKey: const Key('legal.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.home),
-              ),
-              Expanded(
-                child: switch (legal) {
-                  AsyncData(:final value) when value.documents[kind] != null => _Document(
-                    bundle: value,
-                    document: value.documents[kind]!,
-                  ),
-                  AsyncData() => EmptyStateView(glyph: LucideGlyph.fileQuestionMark, title: context.l10n.legalNotFound),
-                  AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
-                  AsyncError(:final error) => ErrorStateView(
-                    message: error is ApiFailure ? error.userMessage : context.l10n.legalLoadFailed,
-                    onRetry: retry,
-                  ),
-                  _ => const LoadingView(),
-                },
-              ),
-            ],
-          ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: legal.value?.documents[kind]?.title ?? kind.label,
+              backKey: const Key('legal.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.home),
+            ),
+            Expanded(
+              child: switch (legal) {
+                AsyncData(:final value) when value.documents[kind] != null => _Document(
+                  bundle: value,
+                  document: value.documents[kind]!,
+                ),
+                AsyncData() => EmptyStateView(glyph: LucideGlyph.fileQuestionMark, title: context.l10n.legalNotFound),
+                AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
+                AsyncError(:final error) => ErrorStateView(
+                  message: error is ApiFailure ? error.userMessage : context.l10n.legalLoadFailed,
+                  onRetry: retry,
+                ),
+                _ => const LoadingView(),
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -97,12 +94,10 @@ class _Document extends StatelessWidget {
         children: [
           DecoratedBox(
             key: const Key('legal.date'),
-            // Lighter than the haze with a white edge, so it shows at the top
-            // where the haze is the same lavender.
             decoration: BoxDecoration(
-              color: context.palette.surface.withValues(alpha: 0.55),
+              color: context.palette.surface,
               borderRadius: AtlasRadii.card,
-              border: Border.all(color: context.palette.surface, width: 1.5),
+              border: Border.all(color: context.palette.hairline),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),

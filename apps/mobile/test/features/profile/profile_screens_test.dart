@@ -83,7 +83,13 @@ class ProfileApp {
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
     await settle();
     if (at == null) return;
-    router.go(at);
+    // The profile is opened over the tabs, as its round button does.
+    if (at == AtlasRoutes.profile) {
+      unawaited(router.push(at));
+      await tester.pump(const Duration(seconds: 1));
+    } else {
+      router.go(at);
+    }
     await settle();
   }
 
@@ -132,7 +138,9 @@ void main() {
     expect(find.byKey(const Key('refreshFailed')), findsNothing);
   });
 
-  testWidgets('profile: name, email, preferences, colour card, logout and delete entries', (tester) async {
+  testWidgets('profile: name, email, how much is filled in, the colour profile, logout and delete entries', (
+    tester,
+  ) async {
     final app = ProfileApp(tester);
     await app.start();
     expect(find.text('Aziza'), findsOneWidget);
@@ -140,15 +148,10 @@ void main() {
       find.byWidgetPredicate((w) => w is Text && w.data?.replaceAll('\u200B', '') == 'a@test.local'),
       findsOneWidget,
     );
-    // The page's order (M5 mockup): the colour profile, then styles, then colours.
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('profile.color')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.textContaining('Hali aniqlanmagan'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('To‘q ko‘k'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('To‘q ko‘k'), findsOneWidget);
+    final style = find.byKey(const Key('profile.style'));
+    await tester.scrollUntilVisible(style, 200, scrollable: find.byType(Scrollable).first);
+    expect(find.descendant(of: style, matching: find.textContaining('/ 5')), findsOneWidget);
+    expect(find.byKey(const Key('profile.color')), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('profile.delete')),
       200,
