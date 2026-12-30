@@ -38,6 +38,8 @@ type Report struct {
 	ExpiredResetLinksDeleted    int64
 	OldPhoneCodes               int64
 	OldEmailCodes               int64
+	ExpiredMethodProofs         int64
+	UnsentAccountMails          int64
 	ExpiredIdempotencyKeys      int64
 	ExpiredWeatherRows          int64
 	ExpiredRateLimitBuckets     int64
@@ -65,6 +67,8 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("expiredResetLinksDeleted", r.ExpiredResetLinksDeleted),
 		slog.Int64("oldPhoneCodes", r.OldPhoneCodes),
 		slog.Int64("oldEmailCodes", r.OldEmailCodes),
+		slog.Int64("expiredMethodProofs", r.ExpiredMethodProofs),
+		slog.Int64("unsentAccountMails", r.UnsentAccountMails),
 		slog.Int64("expiredIdempotencyKeys", r.ExpiredIdempotencyKeys),
 		slog.Int64("expiredWeatherRows", r.ExpiredWeatherRows),
 		slog.Int64("expiredRateLimitBuckets", r.ExpiredRateLimitBuckets),
@@ -147,6 +151,14 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old e-mail codes", func() (err error) {
 				r.OldEmailCodes, err = q.DeleteOldEmailCodes(ctx)
+				return err
+			}},
+			{"delete expired method proofs", func() (err error) {
+				r.ExpiredMethodProofs, err = q.DeleteExpiredMethodProofs(ctx)
+				return err
+			}},
+			{"delete unsent account mails", func() (err error) {
+				r.UnsentAccountMails, err = q.DeleteUnsentAccountMails(ctx)
 				return err
 			}},
 			{"delete expired idempotency keys", func() (err error) {

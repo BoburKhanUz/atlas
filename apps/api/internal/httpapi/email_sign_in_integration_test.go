@@ -742,6 +742,7 @@ func TestReplacingTheAddressOfAnAccount(t *testing.T) {
 	replacement := a.newEmail()
 	// The address was confirmed: this is not the account's first one.
 	a.exec(`UPDATE "User" SET "emailVerifiedAt" = now() WHERE id = $1`, id)
+	a.proves(id)
 
 	a.is(a.confirmEmail(m.accessToken, replacement, a.emailLinkCode(m.accessToken, replacement)), http.StatusOK, "")
 	if got := query[string](a, `SELECT email FROM "User" WHERE id = $1`, id); got != replacement || !a.emailConfirmed(id) {

@@ -148,6 +148,7 @@ func TestANewSignInIsTold(t *testing.T) {
 	w := newNoticeWorld(t)
 	p := w.withPhone(testPhone)
 	w.at(0)
+	w.proves(p.id)
 	w.links(p, 900)
 	codes := len(w.got(900))
 	// The Telegram account is told that it is linked, once; the session it

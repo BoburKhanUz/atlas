@@ -70,6 +70,11 @@ import 'package:atlas_api/src/model/login_request.dart';
 import 'package:atlas_api/src/model/me_response.dart';
 import 'package:atlas_api/src/model/me_user.dart';
 import 'package:atlas_api/src/model/media_query.dart';
+import 'package:atlas_api/src/model/method_proof.dart';
+import 'package:atlas_api/src/model/method_proof_channel.dart';
+import 'package:atlas_api/src/model/method_proof_code.dart';
+import 'package:atlas_api/src/model/method_proof_code_request.dart';
+import 'package:atlas_api/src/model/method_proof_verify_request.dart';
 import 'package:atlas_api/src/model/mobile_auth_response.dart';
 import 'package:atlas_api/src/model/mobile_logout_request.dart';
 import 'package:atlas_api/src/model/mobile_refresh_request.dart';
@@ -254,6 +259,11 @@ part 'serializers.g.dart';
   MeResponse,
   MeUser,
   MediaQuery,
+  MethodProof,
+  MethodProofChannel,
+  MethodProofCode,
+  MethodProofCodeRequest,
+  MethodProofVerifyRequest,
   MobileAuthResponse,
   MobileLogoutRequest,
   MobileRefreshRequest,

@@ -93,22 +93,21 @@ func (s *Service) otherWayIn(row store.TelegramProfileRow, smsOn bool) bool {
 	return (row.PhoneProven && smsOn) || (row.EmailConfirmed && s.mailEnabled)
 }
 
-// changeTelegram runs a change of a user's Telegram account: the request's
+// changeMethods runs a change of a user's ways to sign in: the request's
 // session still stands, and its family (given to change) and then the
 // user's row are held (docs/architecture/sessions.md).
-func (s *Service) changeTelegram(ctx context.Context, caller Session, change func(q *store.Queries, family string) error) error {
+func (s *Service) changeMethods(ctx context.Context, caller Session, change func(tx pgx.Tx, family string) error) error {
 	return s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
 		family, err := holdCaller(ctx, tx, caller.ID, caller.UserID)
 		if err != nil {
 			return err
 		}
-		q := store.New(tx)
-		if _, err := q.LockPhoneLinkUser(ctx, caller.UserID); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := store.New(tx).LockPhoneLinkUser(ctx, caller.UserID); errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
 		}
-		return change(q, family)
+		return change(tx, family)
 	})
 }
 
@@ -126,7 +125,8 @@ func (s *Service) StartTelegramLink(ctx context.Context, caller Session) (url st
 		}
 	}()
 	id := telegram.NewLinkID()
-	err = s.changeTelegram(ctx, caller, func(q *store.Queries, family string) error {
+	err = s.changeMethods(ctx, caller, func(tx pgx.Tx, family string) error {
+		q := store.New(tx)
 		bot, err := q.TelegramBot(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.FeatureDisabled) // disconnected just now
@@ -138,6 +138,9 @@ func (s *Service) StartTelegramLink(ctx context.Context, caller Session) (url st
 			return apierr.New(apierr.TelegramAlreadyLinked)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("look up the Telegram account: %w", err)
+		}
+		if err := requireProof(ctx, q, caller); err != nil {
+			return err
 		}
 		lang, err := userLang(ctx, q, caller.UserID)
 		if err != nil {
@@ -169,8 +172,12 @@ func (s *Service) VerifyTelegramLink(ctx context.Context, caller Session, code s
 		wrong   bool
 		linked  bool
 	)
-	err := s.changeTelegram(ctx, caller, func(q *store.Queries, family string) error {
+	err := s.changeMethods(ctx, caller, func(tx pgx.Tx, family string) error {
+		q := store.New(tx)
 		refused, wrong, linked = nil, false, false
+		if err := requireProof(ctx, q, caller); err != nil {
+			return err // the code is not looked at, and still works
+		}
 		over := apierr.New(apierr.TelegramLinkExpired)
 		row, err := q.LockTelegramLinkOfUser(ctx, caller.UserID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.FamilyId != family) {
@@ -220,7 +227,7 @@ func (s *Service) VerifyTelegramLink(ctx context.Context, caller Session, code s
 		if err := q.AddLinkedNotice(ctx, store.AddLinkedNoticeParams{UserID: caller.UserID, Key: "linked:" + row.ID}); err != nil {
 			return fmt.Errorf("tell the Telegram account: %w", err)
 		}
-		return nil
+		return s.tellByMail(ctx, tx, caller.UserID, mailTelegramLinked, nil, nil)
 	})
 	if err != nil || !wrong {
 		s.giveBack(ctx, hits)
@@ -245,7 +252,8 @@ func (s *Service) UnlinkTelegram(ctx context.Context, caller Session, smsOn bool
 		return err
 	}
 	unlinked := false
-	err := s.changeTelegram(ctx, caller, func(q *store.Queries, _ string) error {
+	err := s.changeMethods(ctx, caller, func(tx pgx.Tx, _ string) error {
+		q := store.New(tx)
 		unlinked = false
 		if err := q.DeleteTelegramLinkOfUser(ctx, caller.UserID); err != nil {
 			return fmt.Errorf("end the attempt to link: %w", err)
@@ -260,11 +268,14 @@ func (s *Service) UnlinkTelegram(ctx context.Context, caller Session, smsOn bool
 		if !s.otherWayIn(row, smsOn) {
 			return apierr.New(apierr.TelegramLastSignIn)
 		}
+		if err := requireProof(ctx, q, caller); err != nil {
+			return err
+		}
 		if err := tellUnlinked(ctx, q)(q.UnlinkTelegram(ctx, caller.UserID)); err != nil {
 			return err
 		}
 		unlinked = true
-		return nil
+		return s.tellByMail(ctx, tx, caller.UserID, mailTelegramUnlinked, nil, nil)
 	})
 	if err == nil && unlinked {
 		s.log.InfoContext(ctx, "telegram: account unlinked in the profile", "userId", caller.UserID)
@@ -288,7 +299,8 @@ func (s *Service) SetTelegramNotifications(ctx context.Context, caller Session, 
 	if !n.MorningOutfit {
 		n.MorningCity = nil
 	}
-	return s.changeTelegram(ctx, caller, func(q *store.Queries, _ string) error {
+	return s.changeMethods(ctx, caller, func(tx pgx.Tx, _ string) error {
+		q := store.New(tx)
 		linked, err := q.LinkedTelegram(ctx, caller.UserID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Conflict)

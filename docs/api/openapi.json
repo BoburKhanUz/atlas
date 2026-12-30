@@ -3256,7 +3256,8 @@
               "TELEGRAM_LINK_EXPIRED",
               "TELEGRAM_ALREADY_LINKED",
               "TELEGRAM_IN_USE",
-              "TELEGRAM_LAST_SIGN_IN"
+              "TELEGRAM_LAST_SIGN_IN",
+              "METHOD_PROOF_REQUIRED"
             ],
             "type": "string"
           },
@@ -8611,6 +8612,105 @@
         },
         "required": [
           "phone",
+          "code"
+        ]
+      },
+      "MethodProofChannel": {
+        "type": "string",
+        "enum": [
+          "phone",
+          "email"
+        ],
+        "description": "How the code travels: by SMS to the account's number, or by e-mail to its address."
+      },
+      "MethodProof": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Whether the ways to sign in can be changed in this session now, and what can prove one of them.",
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "description": "A change of the ways to sign in would be refused now with METHOD_PROOF_REQUIRED."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account's confirmed number, when a code can be sent to it now; null otherwise."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account's confirmed e-mail address, when a code can be sent to it now; null otherwise."
+          },
+          "telegram": {
+            "type": "boolean",
+            "description": "A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null."
+          }
+        },
+        "required": [
+          "required",
+          "phone",
+          "email",
+          "telegram"
+        ]
+      },
+      "MethodProofCodeRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/MethodProofChannel"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "MethodProofCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A code was sent to a confirmed way to sign in of the account.",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/MethodProofChannel"
+          },
+          "sentTo": {
+            "type": "string",
+            "description": "The number (+998...) or the address the code was sent to."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "channel",
+          "sentTo",
+          "expiresInSeconds",
+          "resendAfterSeconds"
+        ]
+      },
+      "MethodProofVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/MethodProofChannel"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+          }
+        },
+        "required": [
+          "channel",
           "code"
         ]
       },
@@ -17745,7 +17845,8 @@
         "summary": "Set a new password with the e-mailed token. Every session of the account is signed out.",
         "tags": [
           "auth"
-        ]
+        ],
+        "description": "On an account whose address was never confirmed it is the address's first confirmation: the phone number and the linked Telegram account go, and the consent step is asked for again, as at a sign-in with an e-mailed code."
       }
     },
     "/api/v1/auth/password/code": {
@@ -17894,7 +17995,7 @@
       "post": {
         "operationId": "resetPasswordWithCode",
         "summary": "Set a new password with the e-mailed code. Every session of the account is signed out.",
-        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
+        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked. On an account whose address was never confirmed it is the address's first confirmation: the phone number and the linked Telegram account go, and the consent step is asked for again, as at a sign-in with an e-mailed code.",
         "tags": [
           "auth"
         ],
@@ -21572,7 +21673,7 @@
       "post": {
         "operationId": "changePassword",
         "summary": "Change the password of the signed-in account (the present password asked)",
-        "description": "The new password rule applies (field `newPassword`). On success the password hash is set, the account's reset codes and links are deleted and every session family but the caller's is revoked: other devices sign in again, this one stays signed in. Wrong present passwords count against the sign-in limit of the account (10 in 15 minutes, RATE_LIMITED), so this cannot be used to guess it faster than signing in; and every attempt that reaches the password check, right or wrong, counts against 10 an hour per account, never given back (RATE_LIMITED with Retry-After).",
+        "description": "The new password rule applies (field `newPassword`). On success the password hash is set, the account's reset codes and links are deleted and every session family but the caller's is revoked: other devices sign in again, this one stays signed in. Wrong present passwords count against the sign-in limit of the account (10 in 15 minutes, RATE_LIMITED), so this cannot be used to guess it faster than signing in; and every attempt that reaches the password check, right or wrong, counts against 10 an hour per account, never given back (RATE_LIMITED with Retry-After). On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -21640,11 +21741,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "413": {
@@ -26095,7 +26197,7 @@
       "post": {
         "operationId": "requestPhoneLinkCode",
         "summary": "Send a code by SMS to a phone number to link it to the signed-in account",
-        "description": "The account's own number is refused (VALIDATION_ERROR on `phone`). Whether the number belongs to another account is checked only with the right code (verifyPhoneLink). At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).",
+        "description": "The account's own number is refused (VALIDATION_ERROR on `phone`). Whether the number belongs to another account is checked only with the right code (verifyPhoneLink). At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md). On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -26163,11 +26265,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "413": {
@@ -26261,7 +26364,7 @@
       "post": {
         "operationId": "verifyPhoneLink",
         "summary": "Link the phone number to the signed-in account with the SMS code (replaces a number linked before)",
-        "description": "The code must be the one sent to this number for this account. A number linked to another account is PHONE_IN_USE (which account is never said). Codes, tries and expiry as in verifyPhoneCode. Afterwards the number signs in to this account.",
+        "description": "The code must be the one sent to this number for this account. A number linked to another account is PHONE_IN_USE (which account is never said). Codes, tries and expiry as in verifyPhoneCode. Afterwards the number signs in to this account. On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -26331,11 +26434,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "409": {
@@ -26543,7 +26647,7 @@
       "delete": {
         "operationId": "unlinkProfileTelegram",
         "summary": "Unlink the Telegram account",
-        "description": "The settings go with the link; the sessions stay. Unlinked already is a success. Refused with TELEGRAM_LAST_SIGN_IN when the account would keep no way in: neither a number proven by SMS while SMS sign-in works, nor a confirmed e-mail address while the server sends mail. Works also while features.telegramNotifications is off.",
+        "description": "The settings go with the link; the sessions stay. Unlinked already is a success. Refused with TELEGRAM_LAST_SIGN_IN when the account would keep no way in: neither a number proven by SMS while SMS sign-in works, nor a confirmed e-mail address while the server sends mail. Works also while features.telegramNotifications is off. On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -26587,11 +26691,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "409": {
@@ -26683,7 +26788,7 @@
       "post": {
         "operationId": "startProfileTelegramLink",
         "summary": "Begin linking a Telegram account to the signed-in account",
-        "description": "Gives a link that opens the bot. The first Telegram account that opens it gets a six-digit code from the bot, in the account's language; the code is typed in the app, in the session that asked for the link (verifyProfileTelegramLink). The link alone links nobody. A new link ends the one before. An account that has a Telegram account linked is refused with TELEGRAM_ALREADY_LINKED: unlink it first. Off (FEATURE_DISABLED) unless GET /api/v1/app/version says features.telegramNotifications.",
+        "description": "Gives a link that opens the bot. The first Telegram account that opens it gets a six-digit code from the bot, in the account's language; the code is typed in the app, in the session that asked for the link (verifyProfileTelegramLink). The link alone links nobody. A new link ends the one before. An account that has a Telegram account linked is refused with TELEGRAM_ALREADY_LINKED: unlink it first. Off (FEATURE_DISABLED) unless GET /api/v1/app/version says features.telegramNotifications. On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -26727,11 +26832,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "409": {
@@ -26824,7 +26930,7 @@
       "post": {
         "operationId": "verifyProfileTelegramLink",
         "summary": "Link the Telegram account with the bot's code",
-        "description": "The code works five minutes, five tries, once, and only in the session that began. A wrong one is PHONE_CODE_INVALID with the tries left; TELEGRAM_LINK_EXPIRED when there is nothing to go on with: begin again. After the right code, a Telegram account that is linked to another Lookly account is refused with TELEGRAM_IN_USE (which account is never said) and stays where it is. The linked Telegram account signs in to this account while features.telegramSignIn is on. It is unlinked when the account's number changes or is removed.",
+        "description": "The code works five minutes, five tries, once, and only in the session that began. A wrong one is PHONE_CODE_INVALID with the tries left; TELEGRAM_LINK_EXPIRED when there is nothing to go on with: begin again. After the right code, a Telegram account that is linked to another Lookly account is refused with TELEGRAM_IN_USE (which account is never said) and stays where it is. The linked Telegram account signs in to this account while features.telegramSignIn is on. It is unlinked when the account's number changes or is removed. On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -26894,11 +27000,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "409": {
@@ -27182,7 +27289,7 @@
       "post": {
         "operationId": "requestEmailLinkCode",
         "summary": "E-mail a six-digit code to an address to link it to the signed-in account",
-        "description": "The account's own address is refused once it is confirmed (VALIDATION_ERROR on `email`); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md).",
+        "description": "The account's own address is refused once it is confirmed (VALIDATION_ERROR on `email`); while it is not, the code confirms it. Whether the address belongs to another account is checked only with the right code (verifyEmailLink). At most one code per address per 60 seconds and 10 per address per Tashkent day from one client address, 30 from all (when the server has no trusted client address, only the 30), and 20 per client address per hour (200 shared when the server has no trusted client address), counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After). Available whenever the server can send mail (GET /api/v1/app/version features.emailSignIn); otherwise FEATURE_DISABLED. The code is made and mailed by a background job, in the request's language; it is never stored, nor put in the job, only its keyed hash. It works once, for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/AU-one-sign-in.md). On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -27250,11 +27357,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "413": {
@@ -27347,7 +27455,7 @@
       "post": {
         "operationId": "verifyEmailLink",
         "summary": "Link the address to the signed-in account with the e-mailed code (replaces an address linked before)",
-        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again) unless the address is another than the registered one, reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way.",
+        "description": "The code must be the one sent to this address for this account. An address of another account is CONFLICT (which account is never said). Codes, tries and expiry as in verifyEmailCode. Afterwards the address signs in to this account; the sessions, the phone number and the password, if any, stay. Password reset links and codes sent to a replaced address stop working. When the account had an address that was never confirmed, this is its first confirmation, and the account is secured as in verifyEmailCode: every other session ends (this one stays), the password is removed, a number linked before is taken off (link it again) unless the address is another than the registered one, reset links and codes and unused link codes are deleted, and the next request answers CONSENT_REQUIRED until the consent step is passed again with a birth date. UNAUTHORIZED also when the session ended while the request was on its way. On an account that has a confirmed way to sign in, one must have been proven in this session in the last 10 minutes, or it is METHOD_PROOF_REQUIRED (getMethodProof).",
         "tags": [
           "profile"
         ],
@@ -27417,11 +27525,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | METHOD_PROOF_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "METHOD_PROOF_REQUIRED"
             ]
           },
           "409": {
@@ -27472,6 +27581,586 @@
               }
             },
             "description": "Error. code: RATE_LIMITED (too many wrong codes from the client address: 30 an hour across every operation that takes an e-mailed code)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/sign-out-others": {
+      "post": {
+        "operationId": "signOutOtherDevices",
+        "summary": "Sign out of every other device",
+        "description": "Ends every other session of the account, on phones and in browsers, and keeps the caller's own. Nothing else changes: the ways to sign in, the password and the linked Telegram account stay. With no other session it is a success (docs/plan/AP-account-protection.md).",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "No other session is left"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (10 times an hour per user)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/method-proof": {
+      "get": {
+        "operationId": "getMethodProof",
+        "summary": "Whether a change of the ways to sign in needs a proof, and with what",
+        "description": "Adding, replacing or unlinking a way to sign in (requestPhoneLinkCode, verifyPhoneLink, requestEmailLinkCode, verifyEmailLink, startProfileTelegramLink, verifyProfileTelegramLink, unlinkProfileTelegram) and changing the password are refused with METHOD_PROOF_REQUIRED on an account that has a confirmed way to sign in, unless one was proven in this session in the last 10 minutes: by the sign-in that made the session, with a code or through Telegram (a refresh does not count), or with verifyMethodProof. An account without a confirmed way needs none (docs/plan/AP-account-protection.md).",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodProof"
+                }
+              }
+            },
+            "description": "The state now"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "x-error-codes": [
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/method-proof/code": {
+      "post": {
+        "operationId": "requestMethodProofCode",
+        "summary": "Send a code to a confirmed number or address of the account",
+        "description": "The server knows where to: the account's own confirmed phone number or e-mail address. The code works in this session only, 5 minutes (SMS) or 10 minutes (e-mail) and 5 tries; a new one, of either kind, replaces it. CONFLICT when the account has no confirmed number or address of that kind. The limits are those of the sign-in and link codes, counted together with them.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodProofCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodProofCode"
+                }
+              }
+            },
+            "description": "Code sent (an e-mailed one is on its way)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SMS_UNAVAILABLE",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/method-proof/verify": {
+      "post": {
+        "operationId": "verifyMethodProof",
+        "summary": "Prove a way to sign in with the code",
+        "description": "After it the ways to sign in can be changed in this session for 10 minutes. A wrong code is PHONE_CODE_INVALID or EMAIL_CODE_INVALID; an expired, used, replaced or ended one, or one of a number or an address the account no longer has, PHONE_CODE_EXPIRED or EMAIL_CODE_EXPIRED. Wrong codes count against the limits of the sign-in codes.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodProofVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Proven"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | PHONE_CODE_EXPIRED | EMAIL_CODE_INVALID | EMAIL_CODE_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "PHONE_CODE_EXPIRED",
+              "EMAIL_CODE_INVALID",
+              "EMAIL_CODE_EXPIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
             "x-error-codes": [
               "RATE_LIMITED"
             ],

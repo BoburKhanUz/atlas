@@ -1634,6 +1634,7 @@ const (
 	INVALIDIMAGE             ErrorResponseCode = "INVALID_IMAGE"
 	INVALIDTOKEN             ErrorResponseCode = "INVALID_TOKEN"
 	MAINTENANCE              ErrorResponseCode = "MAINTENANCE"
+	METHODPROOFREQUIRED      ErrorResponseCode = "METHOD_PROOF_REQUIRED"
 	NOTAGARMENT              ErrorResponseCode = "NOT_A_GARMENT"
 	NOTFOUND                 ErrorResponseCode = "NOT_FOUND"
 	PASSWORDRESETUNAVAILABLE ErrorResponseCode = "PASSWORD_RESET_UNAVAILABLE"
@@ -1717,6 +1718,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case INVALIDTOKEN:
 		return true
 	case MAINTENANCE:
+		return true
+	case METHODPROOFREQUIRED:
 		return true
 	case NOTAGARMENT:
 		return true
@@ -1902,6 +1905,24 @@ func (e MeResponseAgeStatus) Valid() bool {
 	case MeResponseAgeStatusOk:
 		return true
 	case MeResponseAgeStatusUnderAge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MethodProofChannel.
+const (
+	Email MethodProofChannel = "email"
+	Phone MethodProofChannel = "phone"
+)
+
+// Valid indicates whether the value is a known member of the MethodProofChannel enum.
+func (e MethodProofChannel) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Phone:
 		return true
 	default:
 		return false
@@ -6819,6 +6840,50 @@ type MeUser struct {
 	Phone nullable.Nullable[string] `json:"phone"`
 }
 
+// MethodProof Whether the ways to sign in can be changed in this session now, and what can prove one of them.
+type MethodProof struct {
+	// Email The account's confirmed e-mail address, when a code can be sent to it now; null otherwise.
+	Email nullable.Nullable[string] `json:"email"`
+
+	// Phone The account's confirmed number, when a code can be sent to it now; null otherwise.
+	Phone nullable.Nullable[string] `json:"phone"`
+
+	// Required A change of the ways to sign in would be refused now with METHOD_PROOF_REQUIRED.
+	Required bool `json:"required"`
+
+	// Telegram A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null.
+	Telegram bool `json:"telegram"`
+}
+
+// MethodProofChannel How the code travels: by SMS to the account's number, or by e-mail to its address.
+type MethodProofChannel string
+
+// MethodProofCode A code was sent to a confirmed way to sign in of the account.
+type MethodProofCode struct {
+	// Channel How the code travels: by SMS to the account's number, or by e-mail to its address.
+	Channel            MethodProofChannel `json:"channel"`
+	ExpiresInSeconds   int                `json:"expiresInSeconds"`
+	ResendAfterSeconds int                `json:"resendAfterSeconds"`
+
+	// SentTo The number (+998...) or the address the code was sent to.
+	SentTo string `json:"sentTo"`
+}
+
+// MethodProofCodeRequest defines model for MethodProofCodeRequest.
+type MethodProofCodeRequest struct {
+	// Channel How the code travels: by SMS to the account's number, or by e-mail to its address.
+	Channel MethodProofChannel `json:"channel"`
+}
+
+// MethodProofVerifyRequest defines model for MethodProofVerifyRequest.
+type MethodProofVerifyRequest struct {
+	// Channel How the code travels: by SMS to the account's number, or by e-mail to its address.
+	Channel MethodProofChannel `json:"channel"`
+
+	// Code The six digits. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+}
+
 // MobileAuthResponse Mobile mode (X-Atlas-Client: mobile): tokens in the body, no cookies
 type MobileAuthResponse struct {
 	AccessToken string `json:"accessToken"`
@@ -8732,6 +8797,12 @@ type RequestEmailLinkCodeJSONRequestBody = EmailSignInCodeRequest
 // VerifyEmailLinkJSONRequestBody defines body for VerifyEmailLink for application/json ContentType.
 type VerifyEmailLinkJSONRequestBody = EmailLinkVerifyRequest
 
+// RequestMethodProofCodeJSONRequestBody defines body for RequestMethodProofCode for application/json ContentType.
+type RequestMethodProofCodeJSONRequestBody = MethodProofCodeRequest
+
+// VerifyMethodProofJSONRequestBody defines body for VerifyMethodProof for application/json ContentType.
+type VerifyMethodProofJSONRequestBody = MethodProofVerifyRequest
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChangeRequest
 
@@ -9332,6 +9403,15 @@ type ServerInterface interface {
 	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
 	// (POST /api/v1/profile/email/verify)
 	VerifyEmailLink(w http.ResponseWriter, r *http.Request)
+	// GetMethodProof Whether a change of the ways to sign in needs a proof, and with what
+	// (GET /api/v1/profile/method-proof)
+	GetMethodProof(w http.ResponseWriter, r *http.Request)
+	// RequestMethodProofCode Send a code to a confirmed number or address of the account
+	// (POST /api/v1/profile/method-proof/code)
+	RequestMethodProofCode(w http.ResponseWriter, r *http.Request)
+	// VerifyMethodProof Prove a way to sign in with the code
+	// (POST /api/v1/profile/method-proof/verify)
+	VerifyMethodProof(w http.ResponseWriter, r *http.Request)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -9341,6 +9421,9 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
+	// SignOutOtherDevices Sign out of every other device
+	// (POST /api/v1/profile/sign-out-others)
+	SignOutOtherDevices(w http.ResponseWriter, r *http.Request)
 	// UnlinkProfileTelegram Unlink the Telegram account
 	// (DELETE /api/v1/profile/telegram)
 	UnlinkProfileTelegram(w http.ResponseWriter, r *http.Request)
@@ -11814,6 +11897,48 @@ func (siw *ServerInterfaceWrapper) VerifyEmailLink(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetMethodProof operation middleware
+func (siw *ServerInterfaceWrapper) GetMethodProof(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMethodProof(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestMethodProofCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestMethodProofCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestMethodProofCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyMethodProof operation middleware
+func (siw *ServerInterfaceWrapper) VerifyMethodProof(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyMethodProof(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangePassword operation middleware
 func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
@@ -11847,6 +11972,20 @@ func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VerifyPhoneLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignOutOtherDevices operation middleware
+func (siw *ServerInterfaceWrapper) SignOutOtherDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignOutOtherDevices(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12824,6 +12963,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/profile/telegram/notifications", wrapper.PutProfileTelegramNotifications)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/code", wrapper.RequestEmailLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/email/verify", wrapper.VerifyEmailLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/sign-out-others", wrapper.SignOutOtherDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/profile/method-proof", wrapper.GetMethodProof)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/method-proof/code", wrapper.RequestMethodProofCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/method-proof/verify", wrapper.VerifyMethodProof)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ai-reports", wrapper.ReportAiContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports", wrapper.ListAdminAiReports)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}", wrapper.GetAdminAiReport)
@@ -24940,6 +25083,429 @@ func (response VerifyEmailLink503JSONResponse) VisitVerifyEmailLinkResponse(w ht
 	return err
 }
 
+type GetMethodProofRequestObject struct {
+}
+
+type GetMethodProofResponseObject interface {
+	VisitGetMethodProofResponse(w http.ResponseWriter) error
+}
+
+type GetMethodProof200JSONResponse MethodProof
+
+func (response GetMethodProof200JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMethodProof401JSONResponse ErrorResponse
+
+func (response GetMethodProof401JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMethodProof403JSONResponse ErrorResponse
+
+func (response GetMethodProof403JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMethodProof426JSONResponse ErrorResponse
+
+func (response GetMethodProof426JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMethodProof500JSONResponse ErrorResponse
+
+func (response GetMethodProof500JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMethodProof503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetMethodProof503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetMethodProof503ResponseHeaders
+}
+
+func (response GetMethodProof503JSONResponse) VisitGetMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCodeRequestObject struct {
+	Body *RequestMethodProofCodeJSONRequestBody
+}
+
+type RequestMethodProofCodeResponseObject interface {
+	VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestMethodProofCode200JSONResponse MethodProofCode
+
+func (response RequestMethodProofCode200JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode400JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode400JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode401JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode401JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode403JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode403JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode409JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode409JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode413JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode413JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode426JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode426JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestMethodProofCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestMethodProofCode429ResponseHeaders
+}
+
+func (response RequestMethodProofCode429JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode500JSONResponse ErrorResponse
+
+func (response RequestMethodProofCode500JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMethodProofCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestMethodProofCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestMethodProofCode503ResponseHeaders
+}
+
+func (response RequestMethodProofCode503JSONResponse) VisitRequestMethodProofCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProofRequestObject struct {
+	Body *VerifyMethodProofJSONRequestBody
+}
+
+type VerifyMethodProofResponseObject interface {
+	VisitVerifyMethodProofResponse(w http.ResponseWriter) error
+}
+
+type VerifyMethodProof200JSONResponse OkResponse
+
+func (response VerifyMethodProof200JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof400JSONResponse ErrorResponse
+
+func (response VerifyMethodProof400JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof401JSONResponse ErrorResponse
+
+func (response VerifyMethodProof401JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof403JSONResponse ErrorResponse
+
+func (response VerifyMethodProof403JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof413JSONResponse ErrorResponse
+
+func (response VerifyMethodProof413JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof426JSONResponse ErrorResponse
+
+func (response VerifyMethodProof426JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyMethodProof429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyMethodProof429ResponseHeaders
+}
+
+func (response VerifyMethodProof429JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof500JSONResponse ErrorResponse
+
+func (response VerifyMethodProof500JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyMethodProof503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyMethodProof503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyMethodProof503ResponseHeaders
+}
+
+func (response VerifyMethodProof503JSONResponse) VisitVerifyMethodProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangePasswordRequestObject struct {
 	Body *ChangePasswordJSONRequestBody
 }
@@ -25402,6 +25968,131 @@ type VerifyPhoneLink503JSONResponse struct {
 }
 
 func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevicesRequestObject struct {
+}
+
+type SignOutOtherDevicesResponseObject interface {
+	VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error
+}
+
+type SignOutOtherDevices200JSONResponse OkResponse
+
+func (response SignOutOtherDevices200JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices401JSONResponse ErrorResponse
+
+func (response SignOutOtherDevices401JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices403JSONResponse ErrorResponse
+
+func (response SignOutOtherDevices403JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices426JSONResponse ErrorResponse
+
+func (response SignOutOtherDevices426JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SignOutOtherDevices429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SignOutOtherDevices429ResponseHeaders
+}
+
+func (response SignOutOtherDevices429JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices500JSONResponse ErrorResponse
+
+func (response SignOutOtherDevices500JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutOtherDevices503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SignOutOtherDevices503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SignOutOtherDevices503ResponseHeaders
+}
+
+func (response SignOutOtherDevices503JSONResponse) VisitSignOutOtherDevicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -30301,6 +30992,15 @@ type StrictServerInterface interface {
 	// VerifyEmailLink Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
 	// (POST /api/v1/profile/email/verify)
 	VerifyEmailLink(ctx context.Context, request VerifyEmailLinkRequestObject) (VerifyEmailLinkResponseObject, error)
+	// GetMethodProof Whether a change of the ways to sign in needs a proof, and with what
+	// (GET /api/v1/profile/method-proof)
+	GetMethodProof(ctx context.Context, request GetMethodProofRequestObject) (GetMethodProofResponseObject, error)
+	// RequestMethodProofCode Send a code to a confirmed number or address of the account
+	// (POST /api/v1/profile/method-proof/code)
+	RequestMethodProofCode(ctx context.Context, request RequestMethodProofCodeRequestObject) (RequestMethodProofCodeResponseObject, error)
+	// VerifyMethodProof Prove a way to sign in with the code
+	// (POST /api/v1/profile/method-proof/verify)
+	VerifyMethodProof(ctx context.Context, request VerifyMethodProofRequestObject) (VerifyMethodProofResponseObject, error)
 	// ChangePassword Change the password of the signed-in account (the present password asked)
 	// (POST /api/v1/profile/password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -30310,6 +31010,9 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
+	// SignOutOtherDevices Sign out of every other device
+	// (POST /api/v1/profile/sign-out-others)
+	SignOutOtherDevices(ctx context.Context, request SignOutOtherDevicesRequestObject) (SignOutOtherDevicesResponseObject, error)
 	// UnlinkProfileTelegram Unlink the Telegram account
 	// (DELETE /api/v1/profile/telegram)
 	UnlinkProfileTelegram(ctx context.Context, request UnlinkProfileTelegramRequestObject) (UnlinkProfileTelegramResponseObject, error)
@@ -33499,6 +34202,92 @@ func (sh *strictHandler) VerifyEmailLink(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// GetMethodProof operation middleware
+func (sh *strictHandler) GetMethodProof(w http.ResponseWriter, r *http.Request) {
+	var request GetMethodProofRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMethodProof(ctx, request.(GetMethodProofRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMethodProof")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMethodProofResponseObject); ok {
+		if err := validResponse.VisitGetMethodProofResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestMethodProofCode operation middleware
+func (sh *strictHandler) RequestMethodProofCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestMethodProofCodeRequestObject
+
+	var body RequestMethodProofCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestMethodProofCode(ctx, request.(RequestMethodProofCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestMethodProofCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestMethodProofCodeResponseObject); ok {
+		if err := validResponse.VisitRequestMethodProofCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyMethodProof operation middleware
+func (sh *strictHandler) VerifyMethodProof(w http.ResponseWriter, r *http.Request) {
+	var request VerifyMethodProofRequestObject
+
+	var body VerifyMethodProofJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyMethodProof(ctx, request.(VerifyMethodProofRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyMethodProof")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyMethodProofResponseObject); ok {
+		if err := validResponse.VisitVerifyMethodProofResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ChangePassword operation middleware
 func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var request ChangePasswordRequestObject
@@ -33585,6 +34374,30 @@ func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyPhoneLinkResponseObject); ok {
 		if err := validResponse.VisitVerifyPhoneLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SignOutOtherDevices operation middleware
+func (sh *strictHandler) SignOutOtherDevices(w http.ResponseWriter, r *http.Request) {
+	var request SignOutOtherDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SignOutOtherDevices(ctx, request.(SignOutOtherDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SignOutOtherDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignOutOtherDevicesResponseObject); ok {
+		if err := validResponse.VisitSignOutOtherDevicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -310,7 +310,8 @@ func (s *Service) ResetPasswordWithCode(ctx context.Context, email, code, newPas
 		if err := session.LockUserFamilies(ctx, tx, row.ID); err != nil {
 			return err
 		}
-		if _, err := q.LockUser(ctx, row.ID); errors.Is(err, pgx.ErrNoRows) {
+		confirmed, err := lockForReset(ctx, q, row.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoEmailAccount // deleted meanwhile
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
@@ -319,20 +320,8 @@ func (s *Service) ResetPasswordWithCode(ctx context.Context, email, code, newPas
 		if err != nil || outcome != codeRight {
 			return err // a wrong try commits: it stays counted
 		}
-		if err := q.SetPasswordHash(ctx, store.SetPasswordHashParams{ID: row.ID, PasswordHash: hash}); err != nil {
-			return fmt.Errorf("set the password: %w", err)
-		}
-		if err := q.DeleteResetTokensOfUser(ctx, row.ID); err != nil {
-			return fmt.Errorf("delete the user's reset links: %w", err)
-		}
-		if err := q.DeleteResetCodesOfUser(ctx, row.ID); err != nil {
-			return fmt.Errorf("delete the user's reset codes: %w", err)
-		}
-		if err := unlinkProfileTelegram(ctx, q, row.ID); err != nil {
-			return err
-		}
 		userID = row.ID
-		families, err = session.RevokeUserFamilies(ctx, tx, row.ID, t)
+		families, err = s.resetByMail(ctx, tx, t, row.ID, confirmed, hash)
 		return err
 	})
 	if errors.Is(err, errNoEmailAccount) {
@@ -361,7 +350,8 @@ var (
 // of password changes (PasswordChangePerAccount). On
 // success, in one session-protocol transaction, the hash is set, the
 // account's reset links and codes are deleted and every session family but
-// the caller's (sessionID's) is revoked.
+// the caller's (sessionID's) is revoked. The password is a way to sign in, and
+// a new one unlinks a Telegram account of the profile: requireProof applies.
 func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, currentPassword, newPassword string) error {
 	if len(newPassword) > auth.MaxPasswordBytes {
 		return apierr.Validation(MsgPasswordTooLong, apierr.Detail{Path: "newPassword", Message: MsgPasswordTooLong})
@@ -375,6 +365,10 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, current
 	// An account made by a code, by SMS or e-mail (AU), has no password.
 	if row.PasswordHash == nil || row.Email == nil {
 		return apierr.Validation(MsgNoPassword, apierr.Detail{Path: "currentPassword", Message: MsgNoPassword})
+	}
+	caller := Session{ID: sessionID, UserID: userID}
+	if err := requireProof(ctx, store.New(s.pool), caller); err != nil {
+		return err
 	}
 	wrong := apierr.Validation(MsgWrongCurrentPassword, apierr.Detail{Path: "currentPassword", Message: MsgWrongCurrentPassword})
 	// Both or neither: the account's sign-in failures (given back when the
@@ -417,6 +411,9 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, current
 		if stored == nil || *stored != *row.PasswordHash {
 			return errPasswordMoved
 		}
+		if err := requireProof(ctx, q, caller); err != nil {
+			return err
+		}
 		if err := q.SetPasswordHash(ctx, store.SetPasswordHashParams{ID: userID, PasswordHash: hash}); err != nil {
 			return fmt.Errorf("set the password: %w", err)
 		}
@@ -426,7 +423,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID, current
 		if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
 		}
-		if err := unlinkProfileTelegram(ctx, q, userID); err != nil {
+		if err := s.unlinkProfileTelegram(ctx, tx, userID); err != nil {
 			return err
 		}
 		var kept bool

@@ -22,13 +22,18 @@ been the only implementation since B7.6.
   (`LEAST(C + 90 d, GREATEST(chain start + 90 d, C + 30 d))`, `C` =
   `legacyCutoverAt`; `docs/database/cutover.md`, *Legacy session lifetime*).
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
-  `anomaly`, `password_reset`, `password_change`, `email_confirmed`, `phone_proven`, `blocked`) end the whole family. A password
+  `anomaly`, `password_reset`, `password_change`, `email_confirmed`, `phone_proven`, `signed_out_elsewhere`, `blocked`) end the whole family. A password
   reset (by link or by e-mailed code) revokes every live family of the account in the same
   transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
   in id order by `session.LockUserFamilies`). A password change while signed in (B9,
   `docs/plan/B9-email.md`) does the same with the reason `password_change`, except for the
   caller's own family, which stays signed in. Each of the three also removes a Telegram account linked
-  in the profile (TG3): a session that ends may have linked it. The first
+  in the profile (TG3): a session that ends may have linked it. A reset of an account whose address
+  nobody had confirmed is that address's first confirmation: it also removes the number and the linked
+  Telegram account, as a sign-in with an e-mailed code does (`resetByMail`; the row is then held
+  `FOR UPDATE`). "Sign out of the other devices" (AP,
+  `accounts.SignOutOthers`) ends every family but the caller's (`signed_out_elsewhere`) and changes
+  nothing else. The first
   confirmation of an address on an account whose address nobody had confirmed (AU,
   `docs/plan/AU-one-sign-in.md`) ends them with the reason `email_confirmed`: a sign-in with an
   e-mailed code ends all of them, before it makes its own; a confirmation in the profile
@@ -118,6 +123,14 @@ asking for a link code, therefore lock the family of the request's session first
 all the account's families and refuses the same way. So does the use of a link code for an
 address, because the first confirmation of an account's address ends every other session
 (`email_confirmed`), as the takeover above does.
+
+**And it proves one of the present ways in** (AP, `docs/plan/AP-account-protection.md`). On an account
+with a confirmed number, a confirmed address or a linked Telegram account, those changes need
+`SessionFamily."provenAt"` within the last 10 minutes, or they are `METHOD_PROOF_REQUIRED`. The sign-in
+sets it when it was by a code or through Telegram (`StartOptions.Proven`), and so does a code of the
+family's own (`MethodProof`); a refresh does not touch it. It is read with the family and the user's row
+held, before the change's own code is looked at. `MethodProof` is locked after the user's row, and one
+family's proof is of no use to another. A change does not end the other families' proofs.
 
 What an account is held to by its owner's word does the same (`session.Held`): the consent
 step, giving and withdrawing a consent, and every change of the profile (the birth date is one).

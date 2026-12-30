@@ -120,6 +120,10 @@ output-options:
     - verifyEmailCode
     - requestEmailLinkCode
     - verifyEmailLink
+    - signOutOtherDevices
+    - getMethodProof
+    - requestMethodProofCode
+    - verifyMethodProof
     - requestRegisterCode
     - requestPasswordResetCode
     - resetPasswordWithCode

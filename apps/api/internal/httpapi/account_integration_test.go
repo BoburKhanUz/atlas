@@ -1421,6 +1421,9 @@ func TestAResetIsNotHeldUpByASessionBeingCreated(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{lockTimeout: 300 * time.Millisecond})
 	m := a.mobileRegister(nil)
+	// A first confirmation of the address may remove the number, and takes
+	// the whole row.
+	a.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE email = $1`, m.email)
 	token := a.resetToken(m.email)
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, dbtest.URL(a.pool))
@@ -1617,6 +1620,12 @@ func (brokenQueue) ResetCodeMail(context.Context, string) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) ProofCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) AccountMailTx(context.Context, pgx.Tx, string) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) SignInCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {

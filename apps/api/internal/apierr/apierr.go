@@ -78,6 +78,10 @@ const (
 	TelegramAlreadyLinked Code = "TELEGRAM_ALREADY_LINKED"
 	TelegramInUse         Code = "TELEGRAM_IN_USE"
 	TelegramLastSignIn    Code = "TELEGRAM_LAST_SIGN_IN"
+
+	// MethodProofRequired: the ways to sign in change only after one of the
+	// present ones was proven in the session a moment ago (AP).
+	MethodProofRequired Code = "METHOD_PROOF_REQUIRED"
 )
 
 type entry struct {
@@ -237,6 +241,10 @@ var table = map[Code]entry{
 	TelegramLastSignIn: {http.StatusConflict, i18n.T("Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
 		"Without Telegram you could not sign in to your account. First link an email or confirm your number with an SMS code.",
 		"Без Telegram вы не сможете войти в аккаунт. Сначала привяжите email или подтвердите номер кодом из SMS.")},
+	// An app older than AP has no step for the proof: a new sign-in is one.
+	MethodProofRequired: {http.StatusForbidden, i18n.T("Xavfsizlik uchun avval bu siz ekaningizni tasdiqlang. Hisobdan chiqib, kod bilan yoki Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.",
+		"For your security, first confirm that it is you: sign out, sign in again with a code or through Telegram, and make the change within 10 minutes.",
+		"В целях безопасности сначала подтвердите, что это вы: выйдите из аккаунта, войдите снова по коду или через Telegram и внесите изменение в течение 10 минут.")},
 }
 
 // order is the contract's order (for Codes).
@@ -247,6 +255,7 @@ var order = []Code{
 	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 	WardrobeTooSmall,
 	TelegramUnavailable, TelegramSignInExpired, TelegramProofRequired, TelegramNotLinked, TelegramLinkExpired, TelegramAlreadyLinked, TelegramInUse, TelegramLastSignIn,
+	MethodProofRequired,
 }
 
 // Codes returns every code, in the contract's order.

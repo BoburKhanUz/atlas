@@ -34,6 +34,11 @@ func TestANewPasswordRemovesATelegramOfTheProfile(t *testing.T) {
 		q, n := w.withEmail()
 		w.exec(`UPDATE "User" SET phone = $2, "phoneProven" = true WHERE id = $1`, q.id, "+99890555000"+string(rune('0'+i)))
 		w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId") VALUES ($1, $2)`, 860+i, q.id)
+		// The address is known to be the owner's: a first confirmation takes
+		// more (TestAResetConfirmsTheAddress).
+		w.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id IN ($1, $2)`, p.id, q.id)
+		w.proves(p.id)
+		w.proves(q.id)
 		for _, s := range []mobileSession{m, n} {
 			if got := c.do(s); got != http.StatusOK {
 				t.Fatalf("%s: %d", c.name, got)
@@ -130,6 +135,8 @@ func TestTheTelegramThatLosesTheLinkIsTold(t *testing.T) {
 
 	// A new password.
 	s, m := w.withEmail()
+	w.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = $1`, s.id)
+	w.proves(s.id)
 	w.links(s, 874)
 	w.run()
 	w.is(w.do(resetWith(w.resetToken(m.email), newPassword)), http.StatusOK, "")

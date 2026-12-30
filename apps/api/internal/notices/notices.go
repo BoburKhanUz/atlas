@@ -357,7 +357,7 @@ type facts struct {
 func (s *Service) text(ctx context.Context, n store.TelegramNoticeToSendRow) (string, error) {
 	kinds := s.Kinds(ctx)
 	if on := map[string]bool{
-		"linked": true, "unlinked": true, "sign_in": kinds.NewSignIn, "payment": kinds.Premium, "premium_end": kinds.Premium,
+		"linked": true, "unlinked": true, "email_changed": true, "sign_in": kinds.NewSignIn, "payment": kinds.Premium, "premium_end": kinds.Premium,
 		"analysis": kinds.GarmentAnalysis, "morning": kinds.MorningOutfit,
 	}[n.Kind]; !on {
 		return "", nil
@@ -374,7 +374,7 @@ func (s *Service) text(ctx context.Context, n store.TelegramNoticeToSendRow) (st
 		return "", fmt.Errorf("the facts of a notice: %w", err)
 	}
 	var at time.Time
-	if n.Kind != "linked" && n.Kind != "unlinked" {
+	if n.Kind != "linked" && n.Kind != "unlinked" && n.Kind != "email_changed" {
 		if at, err = time.Parse("2006-01-02T15:04:05", f.At); err != nil {
 			return "", fmt.Errorf("the time of a notice: %w", err)
 		}
@@ -385,6 +385,8 @@ func (s *Service) text(ctx context.Context, n store.TelegramNoticeToSendRow) (st
 		return textLinked.In(lang), nil
 	case "unlinked":
 		return textUnlinked.In(lang), nil
+	case "email_changed":
+		return textEmailChanged.In(lang), nil
 	case "sign_in":
 		return textSignIn.Format(clock(at)).In(lang), nil
 	case "payment":

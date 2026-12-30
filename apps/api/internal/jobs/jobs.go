@@ -233,7 +233,8 @@ func Scheduled() []admin.ScheduledJob {
 type Workers struct {
 	Cleanup     *maintenance.Service
 	ResetMailer *accounts.ResetMailer
-	// CodeMailer makes and mails the e-mail codes (B9, AU).
+	// CodeMailer makes and mails the e-mail codes (B9, AU, AP), and tells
+	// owners of a changed way to sign in (AP).
 	CodeMailer *accounts.CodeMailer
 	Invites    *admin.InviteMailer
 	Storage    OwnerPurger
@@ -299,6 +300,12 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &signInCodeMailWorker{mailer: w.CodeMailer}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &proofCodeMailWorker{mailer: w.CodeMailer}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &accountMailWorker{mailer: w.CodeMailer}); err != nil {
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &inviteMailWorker{mailer: w.Invites}); err != nil {

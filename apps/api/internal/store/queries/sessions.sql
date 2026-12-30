@@ -30,8 +30,11 @@ SELECT "value" FROM "SystemMarker" WHERE "key" = 'legacyCutoverAt';
 SELECT "id", "email", "phone", "name" FROM "User" WHERE "id" = $1;
 
 -- name: CreateSessionFamily :exec
-INSERT INTO "SessionFamily" ("id", "userId", "clientType", "createdAt", "absoluteExpiresAt")
-VALUES ($1, $2, $3, $4, $5);
+-- proven: the sign-in was by a code or through Telegram
+-- (docs/plan/AP-account-protection.md).
+INSERT INTO "SessionFamily" ("id", "userId", "clientType", "createdAt", "absoluteExpiresAt", "provenAt")
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(client_type), sqlc.arg(created_at)::timestamp, sqlc.arg(absolute_expires_at),
+        CASE WHEN sqlc.arg(proven)::boolean THEN sqlc.arg(created_at)::timestamp END);
 
 -- name: CreateSession :exec
 INSERT INTO "Session" ("id", "userId", "familyId", "tokenHash", "createdAt", "lastUsedAt", "expiresAt", "userAgent", "deviceName")

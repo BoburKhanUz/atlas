@@ -104,15 +104,19 @@ Class | Method | HTTP request | Description
 [*ProfileApi*](doc/ProfileApi.md) | [**changePassword**](doc/ProfileApi.md#changepassword) | **POST** /api/v1/profile/password | Change the password of the signed-in account (the present password asked)
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
 [*ProfileApi*](doc/ProfileApi.md) | [**getColorProfile**](doc/ProfileApi.md#getcolorprofile) | **GET** /api/v1/color-profile | The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.
+[*ProfileApi*](doc/ProfileApi.md) | [**getMethodProof**](doc/ProfileApi.md#getmethodproof) | **GET** /api/v1/profile/method-proof | Whether a change of the ways to sign in needs a proof, and with what
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfile**](doc/ProfileApi.md#getprofile) | **GET** /api/v1/profile | Profile and style preferences
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfileTelegram**](doc/ProfileApi.md#getprofiletelegram) | **GET** /api/v1/profile/telegram | The Telegram account linked to the signed-in account, and what the bot sends to it
 [*ProfileApi*](doc/ProfileApi.md) | [**putProfileTelegramNotifications**](doc/ProfileApi.md#putprofiletelegramnotifications) | **PUT** /api/v1/profile/telegram/notifications | Choose what the bot sends
 [*ProfileApi*](doc/ProfileApi.md) | [**requestEmailLinkCode**](doc/ProfileApi.md#requestemaillinkcode) | **POST** /api/v1/profile/email/code | E-mail a six-digit code to an address to link it to the signed-in account
+[*ProfileApi*](doc/ProfileApi.md) | [**requestMethodProofCode**](doc/ProfileApi.md#requestmethodproofcode) | **POST** /api/v1/profile/method-proof/code | Send a code to a confirmed number or address of the account
 [*ProfileApi*](doc/ProfileApi.md) | [**requestPhoneLinkCode**](doc/ProfileApi.md#requestphonelinkcode) | **POST** /api/v1/profile/phone/code | Send a code by SMS to a phone number to link it to the signed-in account
+[*ProfileApi*](doc/ProfileApi.md) | [**signOutOtherDevices**](doc/ProfileApi.md#signoutotherdevices) | **POST** /api/v1/profile/sign-out-others | Sign out of every other device
 [*ProfileApi*](doc/ProfileApi.md) | [**startProfileTelegramLink**](doc/ProfileApi.md#startprofiletelegramlink) | **POST** /api/v1/profile/telegram/link | Begin linking a Telegram account to the signed-in account
 [*ProfileApi*](doc/ProfileApi.md) | [**unlinkProfileTelegram**](doc/ProfileApi.md#unlinkprofiletelegram) | **DELETE** /api/v1/profile/telegram | Unlink the Telegram account
 [*ProfileApi*](doc/ProfileApi.md) | [**updateProfile**](doc/ProfileApi.md#updateprofile) | **PATCH** /api/v1/profile | Update name, profile fields or preferences
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyEmailLink**](doc/ProfileApi.md#verifyemaillink) | **POST** /api/v1/profile/email/verify | Link the address to the signed-in account with the e-mailed code (replaces an address linked before)
+[*ProfileApi*](doc/ProfileApi.md) | [**verifyMethodProof**](doc/ProfileApi.md#verifymethodproof) | **POST** /api/v1/profile/method-proof/verify | Prove a way to sign in with the code
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyPhoneLink**](doc/ProfileApi.md#verifyphonelink) | **POST** /api/v1/profile/phone/verify | Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyProfileTelegramLink**](doc/ProfileApi.md#verifyprofiletelegramlink) | **POST** /api/v1/profile/telegram/link/verify | Link the Telegram account with the bot&#39;s code
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppLanding**](doc/ServiceApi.md#getapplanding) | **GET** /api/v1/app/landing | The store links the landing page shows
@@ -208,6 +212,11 @@ Class | Method | HTTP request | Description
  - [MeResponse](doc/MeResponse.md)
  - [MeUser](doc/MeUser.md)
  - [MediaQuery](doc/MediaQuery.md)
+ - [MethodProof](doc/MethodProof.md)
+ - [MethodProofChannel](doc/MethodProofChannel.md)
+ - [MethodProofCode](doc/MethodProofCode.md)
+ - [MethodProofCodeRequest](doc/MethodProofCodeRequest.md)
+ - [MethodProofVerifyRequest](doc/MethodProofVerifyRequest.md)
  - [MobileAuthResponse](doc/MobileAuthResponse.md)
  - [MobileLogoutRequest](doc/MobileLogoutRequest.md)
  - [MobileRefreshRequest](doc/MobileRefreshRequest.md)
