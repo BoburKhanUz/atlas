@@ -154,11 +154,29 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 // retry returns a failure worth trying again (nil: none), or, on the last
 // attempt, ends the message failed with its unit back.
 func (s *Service) retry(ctx context.Context, m store.MessageToAnswerRow, last bool, cause error) error {
-	if cause == nil || !last {
+	if cause == nil {
+		return nil
+	}
+	if !last {
+		if refundOf(cause).refused {
+			s.markRefused(ctx, m.ID)
+		}
 		return cause
 	}
 	s.c.Log.WarnContext(ctx, "stylist: an answer failed for the last time", "message", m.ID, "err", cause.Error())
 	return s.fail(ctx, m, ReasonAIUnavailable, refundOf(cause))
+}
+
+// markRefused keeps with the message that an attempt got an answer the
+// server refused, for the end of a job that goes on (endIn). A mark that
+// could not be written is logged: the unit then goes back as if no answer
+// had come.
+func (s *Service) markRefused(ctx context.Context, messageID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
+	defer cancel()
+	if err := store.New(s.c.Pool).MarkMessageAnswerRefused(ctx, messageID); err != nil {
+		s.c.Log.ErrorContext(ctx, "stylist: a refused answer could not be marked", "message", messageID, "err", err.Error())
+	}
 }
 
 // fail ends the message failed for reason, giving its unit back.
@@ -170,8 +188,9 @@ func (s *Service) fail(ctx context.Context, m store.MessageToAnswerRow, reason s
 
 // inMessage runs write in a transaction that holds the user and the message,
 // still waiting for its answer, in that order (the order of an account's
-// deletion), giving the unit the message holds back in it, as back says. An account or a message gone, or answered, meanwhile ends it without
-// writing.
+// deletion), giving the unit the message holds back in it, as back says; an
+// earlier attempt's refused answer makes it a refused one's. An account or a
+// message gone, or answered, meanwhile ends it without writing.
 func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, back refund, write func(ctx context.Context, q *store.Queries) error) error {
 	_, err := s.endIn(ctx, m, back, write)
 	return err
@@ -199,7 +218,7 @@ func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, back re
 		if back.reason == "" || !locked.ChargedDay.Valid {
 			return nil
 		}
-		refunded, err = quota.GiveBack(ctx, q, m.UserId, ai.StylistChat, locked.ChargedDay, back.refused)
+		refunded, err = quota.GiveBack(ctx, q, m.UserId, ai.StylistChat, locked.ChargedDay, back.refused || locked.RefusedAnswer)
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

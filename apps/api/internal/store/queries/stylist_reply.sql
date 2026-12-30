@@ -58,7 +58,7 @@ SELECT m."id", m."replyState",
 -- name: RestartAskedMessage :exec
 -- A failed message answered again, holding a new unit (none for the mock).
 UPDATE "AiMessage" SET "replyState" = 'answering', "replyReason" = NULL, "chargedDay" = sqlc.narg(charged_day),
-       "askedAt" = atlas_now()
+       "askedAt" = atlas_now(), "refusedAnswer" = false
  WHERE "id" = sqlc.arg(id);
 
 -- name: MessageToAnswer :one
@@ -71,9 +71,15 @@ SELECT m."id", m."conversationId", c."userId", m."content", m."metadataJson", m.
 -- name: LockMessageToAnswer :one
 -- The message, still waiting for its answer, locked until the transaction
 -- ends.
-SELECT m."id", m."chargedDay" FROM "AiMessage" m
+SELECT m."id", m."chargedDay", m."refusedAnswer" FROM "AiMessage" m
  WHERE m."id" = sqlc.arg(id) AND m."replyState" = 'answering'
    FOR UPDATE;
+
+-- name: MarkMessageAnswerRefused :exec
+-- An attempt got an answer the server refused and the job goes on: the unit
+-- goes back within the day's bound, however the job ends.
+UPDATE "AiMessage" SET "refusedAnswer" = true
+ WHERE "id" = sqlc.arg(id) AND "replyState" = 'answering';
 
 -- name: HistoryBefore :many
 -- The messages of a conversation before the given one, the newest first:

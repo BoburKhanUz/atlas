@@ -887,8 +887,14 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."TelegramNotice"`:                                             `r`,
 		`table public."TelegramNotice_id_seq"`:                                      `S`,
 	})
-	// 00030_store_purchased_at: which App Store transaction a grant is of.
-	want[`column public."Subscription"."storePurchasedAt"`] = `timestamp with time zone`
+	// 00030_store_order_and_refused_answers: which App Store transaction a
+	// grant is of, and work whose job got an answer the server refused.
+	maps.Copy(want, map[string]string{
+		`column public."Subscription"."storePurchasedAt"`:       `timestamp with time zone`,
+		`column public."Subscription"."storePurchasedSignedAt"`: `timestamp with time zone`,
+		`column public."AiMessage"."refusedAnswer"`:             `boolean not null default false`,
+		`column public."OutfitGeneration"."refusedAnswer"`:      `boolean not null default false`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2729,9 +2735,9 @@ func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T
 	}
 }
 
-// 00030 adds when a grant's App Store transaction was bought. The grants
-// there stay, a server from before it goes on recording, and it rolls back.
-func TestTheStorePurchasedAtMigrationKeepsTheGrantsAndRollsBack(t *testing.T) {
+// 00030 adds when a grant's App Store transaction was bought and the mark of
+// a refused answer. The grants there stay, a server from before it goes on recording, and it rolls back.
+func TestTheStoreOrderMigrationKeepsTheGrantsAndRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := upTo(t, 29)

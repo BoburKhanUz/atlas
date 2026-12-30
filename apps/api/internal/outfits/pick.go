@@ -391,16 +391,33 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 // retry returns a failure worth trying again (nil: none), or, on the last
 // attempt, ends the choice none with its unit back.
 func (p *Picker) retry(ctx context.Context, row store.PickToMakeRow, last bool, cause error) error {
-	if cause == nil || !last {
-		return cause
+	if cause == nil {
+		return nil
 	}
 	back := refund{reason: "internal_error"}
 	var u *unchosen
 	if errors.As(cause, &u) {
 		back = refund{reason: u.reason, refused: u.answered}
 	}
+	if !last {
+		if back.refused {
+			p.markRefused(ctx, row.PickId)
+		}
+		return cause
+	}
 	p.c.Log.WarnContext(ctx, "outfits: a choice failed for the last time", "pick", *row.PickId, "err", cause.Error())
 	return p.none(ctx, row, PickReasonAIUnavailable, back)
+}
+
+// markRefused keeps with the choice that an attempt got an answer the server
+// refused, for the end of a job that goes on (endIn). A mark that could not
+// be written is logged: the unit then goes back as if no answer had come.
+func (p *Picker) markRefused(ctx context.Context, pickID *string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
+	defer cancel()
+	if err := store.New(p.c.Pool).MarkPickAnswerRefused(ctx, pickID); err != nil {
+		p.c.Log.ErrorContext(ctx, "outfits: a refused answer could not be marked", "pick", *pickID, "err", database.Describe(err))
+	}
 }
 
 // none ends the choice none for reason, giving its unit back.
@@ -413,7 +430,8 @@ func (p *Picker) none(ctx context.Context, row store.PickToMakeRow, reason strin
 
 // end runs write in a transaction that holds the user and the choice, still
 // pending, in that order (the order of an account's deletion), giving the
-// unit the choice holds back in it, as back says. An account or a choice
+// unit the choice holds back in it, as back says; an earlier attempt's
+// refused answer makes it a refused one's. An account or a choice
 // gone, or ended, meanwhile ends it without writing.
 func (p *Picker) end(ctx context.Context, row store.PickToMakeRow, back refund, write func(ctx context.Context, q *store.Queries) error) error {
 	_, err := p.endIn(ctx, row, back, write)
@@ -430,17 +448,17 @@ func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, back refund
 		if _, err := q.LockUser(ctx, row.UserId); err != nil {
 			return err
 		}
-		day, err := q.LockPickToMake(ctx, row.PickId)
+		held, err := q.LockPickToMake(ctx, row.PickId)
 		if err != nil {
 			return err
 		}
 		if err := write(ctx, q); err != nil {
 			return err
 		}
-		if back.reason == "" || !day.Valid {
+		if back.reason == "" || !held.ChargedDay.Valid {
 			return nil
 		}
-		refunded, err = quota.GiveBack(ctx, q, row.UserId, ai.OutfitExplanation, day, back.refused)
+		refunded, err = quota.GiveBack(ctx, q, row.UserId, ai.OutfitExplanation, held.ChargedDay, back.refused || held.RefusedAnswer)
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

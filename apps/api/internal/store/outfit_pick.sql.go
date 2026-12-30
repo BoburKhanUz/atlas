@@ -136,17 +136,34 @@ func (q *Queries) InsertOutfitPick(ctx context.Context, arg InsertOutfitPickPara
 }
 
 const lockPickToMake = `-- name: LockPickToMake :one
-SELECT g."chargedDay" FROM "OutfitGeneration" g
+SELECT g."chargedDay", g."refusedAnswer" FROM "OutfitGeneration" g
  WHERE g."pickId" = $1 AND g."pickState" = 'pending'
    FOR UPDATE
 `
 
+type LockPickToMakeRow struct {
+	ChargedDay    pgtype.Date
+	RefusedAnswer bool
+}
+
 // The choice, still pending, locked until the transaction ends.
-func (q *Queries) LockPickToMake(ctx context.Context, pickID *string) (pgtype.Date, error) {
+func (q *Queries) LockPickToMake(ctx context.Context, pickID *string) (LockPickToMakeRow, error) {
 	row := q.db.QueryRow(ctx, lockPickToMake, pickID)
-	var chargedDay pgtype.Date
-	err := row.Scan(&chargedDay)
-	return chargedDay, err
+	var i LockPickToMakeRow
+	err := row.Scan(&i.ChargedDay, &i.RefusedAnswer)
+	return i, err
+}
+
+const markPickAnswerRefused = `-- name: MarkPickAnswerRefused :exec
+UPDATE "OutfitGeneration" SET "refusedAnswer" = true
+ WHERE "pickId" = $1 AND "pickState" = 'pending'
+`
+
+// An attempt got an answer the server refused and the job goes on: the unit
+// goes back within the day's bound, however the job ends.
+func (q *Queries) MarkPickAnswerRefused(ctx context.Context, pickID *string) error {
+	_, err := q.db.Exec(ctx, markPickAnswerRefused, pickID)
+	return err
 }
 
 const pickOfUser = `-- name: PickOfUser :one

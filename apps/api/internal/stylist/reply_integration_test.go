@@ -816,3 +816,45 @@ func TestAProviderThatDidNotAnswerAlwaysGivesTheUnitBack(t *testing.T) {
 		t.Errorf("%d units", w.units("u1"))
 	}
 }
+
+// An attempt whose answer was refused counts however the job ends: a later
+// attempt with no answer, or an abandoned message, gives the unit back only
+// within the day's bound. A new unit, taken by the user's retry, starts
+// clean.
+func TestARefusedAnswerOfAnEarlierAttemptIsBounded(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ungrounded := says(map[string]any{"answer": "[W9] kiying.", "referencedItems": []string{"W9"}, "needsMoreInfo": false})
+	for name, end := range map[string]func(w *world, id string) error{
+		"the last attempt has no answer": func(w *world, id string) error { return w.stylist.Answer(ctx, id, true) },
+		"abandoned": func(w *world, id string) error {
+			w.exec(`UPDATE "AiMessage" SET "askedAt" = atlas_now() - interval '11 minutes'`)
+			w.exec(`DELETE FROM river.river_job`)
+			_, err := w.stylist.EndAbandoned(ctx, 10)
+			return err
+		},
+	} {
+		w := newWorld(t, options{}, ungrounded, providerDown(), providerDown(), providerDown())
+		w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('r1', 'u1', 'refused_answer', (atlas_now() + interval '5 hours')::date, $1, now())`, quota.RefusedRefunds)
+		m := w.accept("u1", "Salom", nil).Message
+		if err := w.stylist.Answer(ctx, m.ID, false); err == nil {
+			t.Fatalf("%s: the first attempt is worth another", name)
+		}
+		if err := end(w, m.ID); err != nil {
+			t.Fatal(err)
+		}
+		if state, _, _ := w.state(m.ID); state != "failed" || w.units("u1") != 1 || len(w.events.refunds()) != 0 {
+			t.Errorf("%s: %s, %d units, refunds %v; want the unit used", name, state, w.units("u1"), w.events.refunds())
+		}
+		if _, err := w.stylist.Retry(ctx, "u1", m.ID); err != nil {
+			t.Fatal(err)
+		}
+		w.text.answers = append(w.text.answers, providerDown())
+		if err := w.stylist.Answer(ctx, m.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if w.units("u1") != 1 || len(w.events.refunds()) != 1 {
+			t.Errorf("%s: the retry with no answer: %d units, refunds %v; want its unit back", name, w.units("u1"), w.events.refunds())
+		}
+	}
+}

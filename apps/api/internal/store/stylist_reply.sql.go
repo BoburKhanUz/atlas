@@ -342,14 +342,15 @@ func (q *Queries) LockAskedMessageOfUser(ctx context.Context, arg LockAskedMessa
 }
 
 const lockMessageToAnswer = `-- name: LockMessageToAnswer :one
-SELECT m."id", m."chargedDay" FROM "AiMessage" m
+SELECT m."id", m."chargedDay", m."refusedAnswer" FROM "AiMessage" m
  WHERE m."id" = $1 AND m."replyState" = 'answering'
    FOR UPDATE
 `
 
 type LockMessageToAnswerRow struct {
-	ID         string
-	ChargedDay pgtype.Date
+	ID            string
+	ChargedDay    pgtype.Date
+	RefusedAnswer bool
 }
 
 // The message, still waiting for its answer, locked until the transaction
@@ -357,8 +358,20 @@ type LockMessageToAnswerRow struct {
 func (q *Queries) LockMessageToAnswer(ctx context.Context, id string) (LockMessageToAnswerRow, error) {
 	row := q.db.QueryRow(ctx, lockMessageToAnswer, id)
 	var i LockMessageToAnswerRow
-	err := row.Scan(&i.ID, &i.ChargedDay)
+	err := row.Scan(&i.ID, &i.ChargedDay, &i.RefusedAnswer)
 	return i, err
+}
+
+const markMessageAnswerRefused = `-- name: MarkMessageAnswerRefused :exec
+UPDATE "AiMessage" SET "refusedAnswer" = true
+ WHERE "id" = $1 AND "replyState" = 'answering'
+`
+
+// An attempt got an answer the server refused and the job goes on: the unit
+// goes back within the day's bound, however the job ends.
+func (q *Queries) MarkMessageAnswerRefused(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markMessageAnswerRefused, id)
+	return err
 }
 
 const messageToAnswer = `-- name: MessageToAnswer :one
@@ -396,7 +409,7 @@ func (q *Queries) MessageToAnswer(ctx context.Context, id string) (MessageToAnsw
 
 const restartAskedMessage = `-- name: RestartAskedMessage :exec
 UPDATE "AiMessage" SET "replyState" = 'answering', "replyReason" = NULL, "chargedDay" = $1,
-       "askedAt" = atlas_now()
+       "askedAt" = atlas_now(), "refusedAnswer" = false
  WHERE "id" = $2
 `
 

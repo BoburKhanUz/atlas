@@ -304,7 +304,7 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 		StartsAt: time.UnixMilli(start).UTC(), EndsAt: time.UnixMilli(t.ExpiresDate).UTC(),
 		StoreState: "transaction", SignedAt: time.UnixMilli(t.SignedDate).UTC(),
 		Environment: subscriptions.Production, Charge: t.TransactionID,
-		PurchasedAt: time.UnixMilli(t.PurchaseDate).UTC(), NoRenewal: true,
+		PurchasedAt: time.UnixMilli(t.PurchaseDate).UTC(), NoRenewal: true, Upgraded: t.IsUpgraded,
 	}
 	if t.Environment == appleSandbox {
 		w.Environment = subscriptions.Sandbox
@@ -330,8 +330,9 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 
 // HandleAppleNotification verifies and applies an App Store Server
 // Notification V2. A notification of another app or environment, of a
-// transaction an upgrade ended, or of a purchase no user has, changes nothing and is not an error (Apple would
-// retry it). ErrInvalid: not signed by Apple.
+// transaction an upgrade ended (its refund aside), or of a purchase no user
+// has, changes nothing and is not an error (Apple would retry it).
+// ErrInvalid: not signed by Apple.
 func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload string) error {
 	if s.apple == nil {
 		return ErrUnavailable
@@ -365,6 +366,12 @@ func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload str
 		return err
 	}
 	if t.IsUpgraded {
+		if word.RevokedAt != nil {
+			// Its money went back: it gives nothing more when it is still
+			// the one recorded (the new plan's transaction has not come).
+			_, err = s.keeper.ApplyStoreToKnown(ctx, word)
+			return err
+		}
 		return nil // the new plan's own transaction says what the user has
 	}
 	if n.NotificationType == appleRefundReversed && word.RevokedAt == nil {

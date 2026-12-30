@@ -141,6 +141,12 @@ The events make the quota's decisions visible:
 | Stylist answer generated but not stored | `ai.quota refunded storage_failed` |
 | Colour analysis | no quota (deterministic, in-process; Phase 4.3) |
 
+A refused answer counts towards the day's three whichever attempt of the job got it: the
+attempt marks the message or the choice (`refusedAnswer`), and the end of the work reads
+the mark, also when the last attempt got no answer or the work was abandoned. Two cases
+stay outside the bound: a worker that stops between the refused answer and the mark, and a
+good answer that could not be stored (the server's fault, not the answer's).
+
 ## Provider and model visibility
 
 Every `ai.call` and `ai.request` names the provider and the model. That answers, per call:

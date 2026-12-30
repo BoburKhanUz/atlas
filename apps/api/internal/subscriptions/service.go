@@ -1,6 +1,7 @@
 package subscriptions
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -511,8 +512,12 @@ type StoreWord struct {
 	// (Apple's: each renewal and change of plan is a transaction of its
 	// own). A word about an older transaction than the recorded one changes
 	// nothing, whenever it was signed. Zero: the word is about the whole
-	// subscription (Google's).
+	// subscription (Google's). Later than SignedAt for a renewal Apple
+	// charged before the period ended.
 	PurchasedAt time.Time
+	// Upgraded: another plan replaced the transaction at once, so it is
+	// older than any other transaction, whatever its times say.
+	Upgraded bool
 	// NoRenewal: the word says nothing of the renewal or the grace period
 	// (Apple's transaction alone).
 	NoRenewal bool
@@ -604,10 +609,10 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		state = "revoked"
 	}
 	signed := w.SignedAt.UTC()
-	var purchased *time.Time
+	var purchased, purchasedSigned *time.Time
 	if !w.PurchasedAt.IsZero() {
-		at := w.PurchasedAt.UTC()
-		purchased = &at
+		at := w.PurchasedAt.UTC().Truncate(time.Microsecond) // as the database keeps it
+		purchased, purchasedSigned = &at, &signed
 	}
 	existing, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(w.Source), Environment: string(w.Environment), ExternalID: &w.ExternalID})
 	switch {
@@ -616,7 +621,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 			ID: platform.NewID(), UserID: userID, Source: string(w.Source), Plan: string(w.Plan), State: state,
 			StartsAt: start, EndsAt: end, AutoRenew: w.AutoRenew && w.RevokedAt == nil, ExternalID: &w.ExternalID,
 			ProductID: &w.ProductID, StoreState: &w.StoreState, StoreSignedAt: &signed, RevokedAt: w.RevokedAt, Environment: string(w.Environment),
-			StorePurchasedAt: purchased,
+			StorePurchasedAt: purchased, StorePurchasedSignedAt: purchasedSigned,
 		})
 		if isUniqueViolation(err) {
 			return store.Subscription{}, ErrPurchaseInUse // another user's, recorded meanwhile
@@ -638,18 +643,23 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 	if existing.UserId != userID {
 		return store.Subscription{}, ErrPurchaseInUse
 	}
-	// Which transaction is the newer: 0 for the same one, or not known (a
-	// store without transactions, a grant recorded before they were kept).
-	newer := 0
-	if purchased != nil && existing.StorePurchasedAt != nil {
-		newer = purchased.Compare(*existing.StorePurchasedAt)
+	same, newer, err := transactionOrder(ctx, q, w, existing)
+	if err != nil {
+		return store.Subscription{}, err
 	}
 	if newer < 0 {
 		// Also when it is the older transaction's refund: the newer one is
 		// paid for on its own.
+		if w.RevokedAt != nil {
+			// Apple does not send it again: the log is its only trace (no
+			// transaction id in it).
+			s.log.InfoContext(ctx, "subscriptions: a refund of an older App Store transaction changed nothing: the recorded one is newer",
+				"grant", existing.ID, "source", string(w.Source), "refundedAt", w.RevokedAt.UTC(),
+				"refundedEndsAt", w.EndsAt.UTC(), "recordedEndsAt", existing.EndsAt.UTC())
+		}
 		return existing, nil
 	}
-	if w.NoRenewal && newer == 0 && existing.StorePurchasedAt != nil && w.RevokedAt == nil {
+	if w.NoRenewal && same && w.RevokedAt == nil {
 		// The recorded transaction itself again: the renewal and the grace
 		// period, which it does not carry, stay as they are recorded.
 		if existing.EndsAt.After(end) {
@@ -681,7 +691,8 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		update = store.UpdateStoreSubscriptionParams{
 			ID: existing.ID, Plan: existing.Plan, State: "revoked", StartsAt: existing.StartsAt, EndsAt: refundedEnd,
 			AutoRenew: false, ProductID: existing.ProductId, StoreState: &w.StoreState,
-			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt, StorePurchasedAt: existing.StorePurchasedAt,
+			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt,
+			StorePurchasedAt: existing.StorePurchasedAt, StorePurchasedSignedAt: existing.StorePurchasedSignedAt,
 		}
 	} else {
 		revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
@@ -707,7 +718,8 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		update = store.UpdateStoreSubscriptionParams{
 			ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
 			AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: storeState,
-			StoreSignedAt: &signed, RevokedAt: revokedAt, StorePurchasedAt: purchased,
+			StoreSignedAt: &signed, RevokedAt: revokedAt,
+			StorePurchasedAt: purchased, StorePurchasedSignedAt: purchasedSigned,
 		}
 	}
 	row, err := q.UpdateStoreSubscription(ctx, update)
@@ -728,6 +740,72 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		}
 	}
 	return row, nil
+}
+
+// shortestRenewal is the least a renewal moves a monthly period's end (into
+// February), and no shorter than Apple's longest billing grace period.
+const shortestRenewal = 28 * 24 * time.Hour
+
+// transactionOrder says whether the word is about the transaction the grant
+// was recorded from (same), and otherwise which is the newer: below 0 the
+// recorded one, above 0 the word's. 0 and not the same: not known, or the
+// store has no transactions (Google); the words then go by their signing.
+//
+// The order is that of buying, but Apple dates a renewal it charged early
+// at the end of the period before, in the future: such a transaction
+// counts as bought when Apple signed the word about it, which is never
+// later than the user's next change of plan (from then on Apple marks the
+// replaced one, Upgraded).
+//
+// The recorded time counts only with the signing time it was recorded with:
+// a server from before migration 00030 moves the grant and leaves it behind.
+// Without it, a word is older when it is about another transaction, bought
+// by the time of the recorded word, whose period ends before the recorded
+// one: a transaction other than the last in the grant's history or, when
+// the history does not say, one ending at least a renewal earlier.
+func transactionOrder(ctx context.Context, q *store.Queries, w StoreWord, existing store.Subscription) (same bool, newer int, err error) {
+	if w.PurchasedAt.IsZero() {
+		return false, 0, nil
+	}
+	bought := w.PurchasedAt.UTC().Truncate(time.Microsecond)
+	signed := w.SignedAt.UTC()
+	if at, with := existing.StorePurchasedAt, existing.StorePurchasedSignedAt; at != nil && with != nil && existing.StoreSignedAt != nil && with.Equal(*existing.StoreSignedAt) {
+		switch {
+		case bought.Equal(*at):
+			return true, 0, nil
+		case w.Upgraded:
+			return false, -1, nil
+		}
+		return false, cmp.Or(earlier(bought, signed).Compare(earlier(*at, *with)), signed.Compare(*with)), nil
+	}
+	last, err := q.LastChargeOfGrant(ctx, existing.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, 0, fmt.Errorf("subscriptions: read the grant's last charge: %w", err)
+	}
+	if last != "" && last == w.Charge {
+		return true, 0, nil
+	}
+	ahead := existing.EndsAt.Sub(w.EndsAt)
+	other := ahead >= shortestRenewal
+	if last != "" && w.Charge != "" {
+		if w.Upgraded {
+			return false, -1, nil
+		}
+		other = ahead > 0
+	}
+	meanwhile := existing.StoreSignedAt == nil || !bought.After(*existing.StoreSignedAt)
+	if other && (w.RevokedAt != nil || (existing.State == "active" && meanwhile)) {
+		return false, -1, nil
+	}
+	return false, 0, nil
+}
+
+// earlier is the earlier of two times.
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // lateGoogleRefund says whether an older Google word than the one recorded

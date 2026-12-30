@@ -807,7 +807,9 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   a refused answer whose correction got none), the provider was paid: at most
   `quota.RefusedRefunds` (3) such units go back per user and Tashkent day, over all
   AI features together (the `refused_answer` row of `AiUsage`); after that the unit
-  stays used. So a user's paid work a day is bounded by the limits plus three.
+  stays used. For the stylist and the outfit choice, an attempt that got such an answer
+  and is tried again marks the message or the choice (`refusedAnswer`), so the bound holds
+  also when a later attempt gets no answer or the work is abandoned. So a user's paid work a day is bounded by the limits plus three.
 - **Rollout** (`ai.Eligible`): a feature's switch, then the allowlist (SHA-256 digests
   of user ids, never the ids), then the user's stable bucket (0 to 99) against the
   percentage. The buckets and digests are the Next.js server's
