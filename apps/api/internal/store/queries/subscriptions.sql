@@ -36,10 +36,10 @@ SELECT max("endsAt")::timestamptz AS ends_at FROM "Subscription"
 
 -- name: InsertSubscription :one
 INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId",
-                            "storeState", "storeSignedAt", "revokedAt", environment, "storePurchasedAt", "storePurchasedSignedAt", "createdAt", "updatedAt")
+                            "storeState", "storeSignedAt", "revokedAt", environment, "storePurchasedAt", "storeOrderedAt", "storePurchasedSignedAt", "createdAt", "updatedAt")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(source), sqlc.arg(plan), sqlc.arg(state), sqlc.arg(starts_at), sqlc.arg(ends_at),
         sqlc.arg(auto_renew), sqlc.narg(external_id), sqlc.narg(product_id), sqlc.narg(store_state), sqlc.narg(store_signed_at),
-        sqlc.narg(revoked_at), sqlc.arg(environment), sqlc.narg(store_purchased_at), sqlc.narg(store_purchased_signed_at), atlas_now() AT TIME ZONE 'UTC', atlas_now() AT TIME ZONE 'UTC')
+        sqlc.narg(revoked_at), sqlc.arg(environment), sqlc.narg(store_purchased_at), sqlc.narg(store_ordered_at), sqlc.narg(store_purchased_signed_at), atlas_now() AT TIME ZONE 'UTC', atlas_now() AT TIME ZONE 'UTC')
 RETURNING *;
 
 -- name: SubscriptionByExternal :one
@@ -55,7 +55,8 @@ UPDATE "Subscription"
    SET plan = sqlc.arg(plan), state = sqlc.arg(state), "startsAt" = sqlc.arg(starts_at), "endsAt" = sqlc.arg(ends_at),
        "autoRenew" = sqlc.arg(auto_renew), "productId" = sqlc.narg(product_id), "storeState" = sqlc.narg(store_state),
        "storeSignedAt" = sqlc.narg(store_signed_at), "revokedAt" = sqlc.narg(revoked_at),
-       "storePurchasedAt" = sqlc.narg(store_purchased_at), "storePurchasedSignedAt" = sqlc.narg(store_purchased_signed_at),
+       "storePurchasedAt" = sqlc.narg(store_purchased_at), "storeOrderedAt" = sqlc.narg(store_ordered_at),
+       "storePurchasedSignedAt" = sqlc.narg(store_purchased_signed_at),
        "updatedAt" = atlas_now() AT TIME ZONE 'UTC'
  WHERE id = sqlc.arg(id)
 RETURNING *;

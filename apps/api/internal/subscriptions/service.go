@@ -609,10 +609,11 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		state = "revoked"
 	}
 	signed := w.SignedAt.UTC()
-	var purchased, purchasedSigned *time.Time
+	var purchased, ordered, purchasedSigned *time.Time
 	if !w.PurchasedAt.IsZero() {
 		at := w.PurchasedAt.UTC().Truncate(time.Microsecond) // as the database keeps it
-		purchased, purchasedSigned = &at, &signed
+		first := earlier(at, signed)
+		purchased, ordered, purchasedSigned = &at, &first, &signed
 	}
 	existing, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(w.Source), Environment: string(w.Environment), ExternalID: &w.ExternalID})
 	switch {
@@ -621,7 +622,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 			ID: platform.NewID(), UserID: userID, Source: string(w.Source), Plan: string(w.Plan), State: state,
 			StartsAt: start, EndsAt: end, AutoRenew: w.AutoRenew && w.RevokedAt == nil, ExternalID: &w.ExternalID,
 			ProductID: &w.ProductID, StoreState: &w.StoreState, StoreSignedAt: &signed, RevokedAt: w.RevokedAt, Environment: string(w.Environment),
-			StorePurchasedAt: purchased, StorePurchasedSignedAt: purchasedSigned,
+			StorePurchasedAt: purchased, StoreOrderedAt: ordered, StorePurchasedSignedAt: purchasedSigned,
 		})
 		if isUniqueViolation(err) {
 			return store.Subscription{}, ErrPurchaseInUse // another user's, recorded meanwhile
@@ -659,6 +660,14 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		}
 		return existing, nil
 	}
+	if same {
+		// Signed again, it keeps its place in the order: what replaced it
+		// was bought before the word that says so (its refund) was signed.
+		if at := recordedOrder(existing); at != nil {
+			first := earlier(*ordered, *at)
+			ordered = &first
+		}
+	}
 	if w.NoRenewal && same && w.RevokedAt == nil {
 		// The recorded transaction itself again: the renewal and the grace
 		// period, which it does not carry, stay as they are recorded.
@@ -692,7 +701,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 			ID: existing.ID, Plan: existing.Plan, State: "revoked", StartsAt: existing.StartsAt, EndsAt: refundedEnd,
 			AutoRenew: false, ProductID: existing.ProductId, StoreState: &w.StoreState,
 			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt,
-			StorePurchasedAt: existing.StorePurchasedAt, StorePurchasedSignedAt: existing.StorePurchasedSignedAt,
+			StorePurchasedAt: existing.StorePurchasedAt, StoreOrderedAt: existing.StoreOrderedAt, StorePurchasedSignedAt: existing.StorePurchasedSignedAt,
 		}
 	} else {
 		revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
@@ -719,7 +728,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 			ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
 			AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: storeState,
 			StoreSignedAt: &signed, RevokedAt: revokedAt,
-			StorePurchasedAt: purchased, StorePurchasedSignedAt: purchasedSigned,
+			StorePurchasedAt: purchased, StoreOrderedAt: ordered, StorePurchasedSignedAt: purchasedSigned,
 		}
 	}
 	row, err := q.UpdateStoreSubscription(ctx, update)
@@ -753,13 +762,14 @@ const shortestRenewal = 28 * 24 * time.Hour
 //
 // The order is that of buying, but Apple dates a renewal it charged early
 // at the end of the period before, in the future: such a transaction
-// counts as bought when Apple signed the word about it, which is never
+// counts as bought when Apple first signed a word about it, which is never
 // later than the user's next change of plan (from then on Apple marks the
-// replaced one, Upgraded).
+// replaced one, Upgraded). The grant keeps that time (storeOrderedAt), so a
+// later word about the same transaction does not move it past what followed.
 //
-// The recorded time counts only with the signing time it was recorded with:
-// a server from before migration 00030 moves the grant and leaves it behind.
-// Without it, a word is older when it is about another transaction, bought
+// The recorded times count only with the signing time it was recorded with:
+// a server from before migration 00030 moves the grant and leaves them behind.
+// Without them, a word is older when it is about another transaction, bought
 // by the time of the recorded word, whose period ends before the recorded
 // one: a transaction other than the last in the grant's history or, when
 // the history does not say, one ending at least a renewal earlier.
@@ -769,14 +779,14 @@ func transactionOrder(ctx context.Context, q *store.Queries, w StoreWord, existi
 	}
 	bought := w.PurchasedAt.UTC().Truncate(time.Microsecond)
 	signed := w.SignedAt.UTC()
-	if at, with := existing.StorePurchasedAt, existing.StorePurchasedSignedAt; at != nil && with != nil && existing.StoreSignedAt != nil && with.Equal(*existing.StoreSignedAt) {
+	if orderKnown(existing) {
 		switch {
-		case bought.Equal(*at):
+		case bought.Equal(*existing.StorePurchasedAt):
 			return true, 0, nil
 		case w.Upgraded:
 			return false, -1, nil
 		}
-		return false, cmp.Or(earlier(bought, signed).Compare(earlier(*at, *with)), signed.Compare(*with)), nil
+		return false, cmp.Or(earlier(bought, signed).Compare(*existing.StoreOrderedAt), signed.Compare(*existing.StoreSignedAt)), nil
 	}
 	last, err := q.LastChargeOfGrant(ctx, existing.ID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -798,6 +808,22 @@ func transactionOrder(ctx context.Context, q *store.Queries, w StoreWord, existi
 		return false, -1, nil
 	}
 	return false, 0, nil
+}
+
+// orderKnown says whether the grant's transaction times are those of the word
+// it was recorded from last.
+func orderKnown(g store.Subscription) bool {
+	return g.StorePurchasedAt != nil && g.StoreOrderedAt != nil && g.StorePurchasedSignedAt != nil && g.StoreSignedAt != nil &&
+		g.StorePurchasedSignedAt.Equal(*g.StoreSignedAt)
+}
+
+// recordedOrder is the grant's place in the order: the one kept with it, or,
+// when an older server recorded it, when the word it recorded was signed.
+func recordedOrder(g store.Subscription) *time.Time {
+	if orderKnown(g) {
+		return g.StoreOrderedAt
+	}
+	return g.StoreSignedAt
 }
 
 // earlier is the earlier of two times.

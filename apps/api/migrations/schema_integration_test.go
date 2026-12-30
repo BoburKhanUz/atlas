@@ -891,6 +891,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 	// grant is of, and work whose job got an answer the server refused.
 	maps.Copy(want, map[string]string{
 		`column public."Subscription"."storePurchasedAt"`:       `timestamp with time zone`,
+		`column public."Subscription"."storeOrderedAt"`:         `timestamp with time zone`,
 		`column public."Subscription"."storePurchasedSignedAt"`: `timestamp with time zone`,
 		`column public."AiMessage"."refusedAnswer"`:             `boolean not null default false`,
 		`column public."OutfitGeneration"."refusedAnswer"`:      `boolean not null default false`,

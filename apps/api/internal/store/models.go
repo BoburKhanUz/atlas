@@ -417,6 +417,7 @@ type Subscription struct {
 	UpdatedAt              time.Time
 	Environment            string
 	StorePurchasedAt       *time.Time
+	StoreOrderedAt         *time.Time
 	StorePurchasedSignedAt *time.Time
 }
 

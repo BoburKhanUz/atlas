@@ -303,11 +303,11 @@ func (b *appleBuyer) forgets(how string) {
 	b.t.Helper()
 	switch how {
 	case "never recorded":
-		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = NULL, "storePurchasedSignedAt" = NULL`)
+		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = NULL, "storeOrderedAt" = NULL, "storePurchasedSignedAt" = NULL`)
 	case "left from an older transaction":
-		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = $1, "storePurchasedSignedAt" = "storeSignedAt" - interval '20 days'`, b.first)
+		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = $1, "storeOrderedAt" = $1, "storePurchasedSignedAt" = "storeSignedAt" - interval '20 days'`, b.first)
 	case "left from a newer transaction":
-		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = now() + interval '1 day', "storePurchasedSignedAt" = "storeSignedAt" - interval '1 day'`)
+		b.exec(`UPDATE "Subscription" SET "storePurchasedAt" = now() + interval '1 day', "storeOrderedAt" = now(), "storePurchasedSignedAt" = "storeSignedAt" - interval '1 day'`)
 	}
 }
 
