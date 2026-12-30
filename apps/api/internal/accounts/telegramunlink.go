@@ -23,7 +23,7 @@ func (s *Service) unlinkProfileTelegram(ctx context.Context, tx pgx.Tx, userID s
 	if err := tellUnlinked(ctx, q)(gone, err); err != nil || len(gone) == 0 {
 		return err
 	}
-	return s.tellByMail(ctx, tx, userID, mailTelegramUnlinked, nil, nil)
+	return s.tellByMail(ctx, tx, userID, accountChange{Kind: mailTelegramUnlinked})
 }
 
 // tellUnlinked takes what one of the queries that unlink a Telegram account

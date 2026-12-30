@@ -14,6 +14,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
+	"lookly/internal/httpapi"
 	"lookly/internal/i18n"
 	"lookly/internal/sms"
 )
@@ -135,7 +136,7 @@ func TestAChangeOfTheWaysToSignInNeedsAProof(t *testing.T) {
 			{http.MethodPost, passwordPath, map[string]any{"currentPassword": password, "newPassword": newPassword}},
 		} {
 			got := w.as(p, c.method, c.path, c.body)
-			if got.status != http.StatusForbidden || got.body["code"] != string(apierr.MethodProofRequired) || !strings.Contains(got.text("error"), "qayta kiring") {
+			if got.status != http.StatusForbidden || got.body["code"] != string(apierr.MethodProofRequired) || !strings.Contains(got.text("error"), "yangilang") || strings.Contains(got.text("error"), "chiqib") {
 				t.Errorf("%s: %s %s: %d %s", when, c.method, c.path, got.status, got.raw)
 			}
 		}
@@ -395,7 +396,7 @@ func TestAChangedWayToSignInIsToldByMail(t *testing.T) {
 	w, p, email := protected(t)
 	w.proves(p.id)
 	w.is(w.confirmLink(p.bearer, secondTestNumber, w.askLinkCode(w.sms, p.bearer, secondTestNumber)), http.StatusOK, "")
-	w.mailsAre("a new number", email+": Lookly hisobingizning telefon raqami o‘zgartirildi. Yangi raqam: +99893*****11.")
+	w.mailsAre("a new number", email+": Lookly hisobingizning telefon raqami o‘zgartirildi. Yangi raqam: +99893*****11. Shu bilan birga hisobingizdan Telegram uzildi.")
 
 	next := "yangi@test.local"
 	w.is(w.confirmEmail(p.bearer, next, w.emailLinkCode(p.bearer, next)), http.StatusOK, "")
@@ -521,16 +522,192 @@ func TestTheMailsAboutAChangeInEveryLanguage(t *testing.T) {
 	t.Parallel()
 	for _, lang := range []i18n.Lang{i18n.Uzbek, i18n.English, i18n.Russian} {
 		seen := map[string]bool{}
-		for _, kind := range []string{"phone_changed", "email_changed", "telegram_linked", "telegram_unlinked"} {
+		for _, kind := range []string{"phone_added", "phone_changed", "email_changed", "telegram_linked", "telegram_unlinked"} {
 			detail := ""
-			if strings.HasSuffix(kind, "_changed") {
+			if strings.HasPrefix(kind, "phone_") || kind == "email_changed" {
 				detail = "y***@test.local"
 			}
-			m := accounts.AccountMail("kimdir@test.local", kind, detail, lang)
+			m := accounts.AccountMail("kimdir@test.local", kind, detail, false, lang)
+			if and := accounts.AccountMail("kimdir@test.local", kind, detail, true, lang); len(and.Text) <= len(m.Text) || !strings.Contains(and.Text, "Telegram") {
+				t.Errorf("%s in %s, Telegram unlinked too: %+v", kind, lang, and)
+			}
 			if m.Subject == "" || strings.Contains(m.Text, "%") || !strings.Contains(m.Text, detail) || seen[m.Text] {
 				t.Errorf("%s in %s: %+v", kind, lang, m)
 			}
 			seen[m.Text] = true
 		}
+	}
+}
+
+// A reset on an account an admin blocked gives it the new password and
+// nothing else: its number and its Telegram account stay with it, so that
+// neither can make another account. The answer is the one of any reset; the
+// block is told, as at any sign-in, to who has the password.
+func TestAResetOfABlockedAccountKeepsItsWaysIn(t *testing.T) {
+	t.Parallel()
+	w := newLinkWorld(t, apiOptions{})
+	for i, c := range []struct {
+		name      string
+		confirmed bool
+		reset     func(email string) answer
+	}{
+		{"by link", false, func(email string) answer { return w.do(resetWith(w.resetToken(email), newPassword)) }},
+		{"by code", false, func(email string) answer { return w.resetByCode(email, w.resetCode(email), newPassword) }},
+		{"by link, a confirmed address", true, func(email string) answer { return w.do(resetWith(w.resetToken(email), newPassword)) }},
+		{"by code, a confirmed address", true, func(email string) answer { return w.resetByCode(email, w.resetCode(email), newPassword) }},
+	} {
+		p, m := w.withEmail()
+		w.exec(`UPDATE "User" SET phone = $2, "phoneProven" = true, "blockedAt" = atlas_now(), "blockedReason" = 'spam',
+			"emailVerifiedAt" = CASE WHEN $3 THEN atlas_now() END WHERE id = $1`, p.id, "+99890123450"+string(rune('0'+i)), c.confirmed)
+		w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES ($2, $1, false)`, p.id, 750+i)
+		state := func() string {
+			return query[string](w.api, `SELECT concat_ws(' ', phone, "phoneProven", email, "emailVerifiedAt", "birthDate",
+				(SELECT "telegramId" FROM "TelegramAccount" t WHERE t."userId" = u.id), (SELECT count(*) FROM "LegalConsent" l WHERE l."userId" = u.id AND l."endedAt" IS NULL))
+				FROM "User" u WHERE id = $1`, p.id)
+		}
+		before := state()
+		w.is(c.reset(m.email), http.StatusOK, "")
+		if after := state(); after != before {
+			t.Errorf("%s: %s, want %s", c.name, after, before)
+		}
+		w.is(w.do(call{path: "/api/v1/auth/login", mobile: true, body: map[string]any{"email": m.email, "password": newPassword}}), http.StatusForbidden, apierr.AccountBlocked)
+		w.mailsAre(c.name)
+	}
+}
+
+// Telegram is named as a way to prove oneself only while this client could
+// sign in through it; else whoever signed out would not come back.
+func TestTelegramIsAProofOnlyWhileItSignsIn(t *testing.T) {
+	t.Parallel()
+	w, p, _ := protected(t)
+	on := func(platform string) any {
+		t.Helper()
+		got := w.do(call{method: http.MethodGet, path: proofPath, mobile: true, bearer: p.bearer, headers: map[string]string{httpapi.PlatformHeader: platform}})
+		w.is(got, http.StatusOK, "")
+		if got.body["required"] != true {
+			t.Errorf("%s: %s", platform, got.raw)
+		}
+		return got.body["telegram"]
+	}
+	for _, c := range []struct{ android, ios, wantAndroid, wantIOS bool }{
+		{true, true, true, true}, {true, false, true, false}, {false, true, false, false},
+	} {
+		w.switchTelegram(c.android, c.ios)
+		if a, i := on("android"), on("ios"); a != c.wantAndroid || i != c.wantIOS {
+			t.Errorf("switches %+v: Android %v, iPhone %v", c, a, i)
+		}
+	}
+}
+
+// A proof that runs out while the password is compared changes no password.
+func TestAPasswordChangeNeedsTheProofWhenItIsMade(t *testing.T) {
+	t.Parallel()
+	h := &queryHook{}
+	a := newAPI(t, apiOptions{tracer: h})
+	m := a.mobileRegister(nil)
+	id := a.userID(m.email)
+	a.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = $1`, id)
+	a.proves(id)
+	before := a.passwordHash(id)
+	h.once("LockSessionFamiliesOfUser", func() { a.exec(`UPDATE "SessionFamily" SET "provenAt" = NULL WHERE "userId" = $1`, id) })
+	got := a.do(call{path: passwordPath, mobile: true, bearer: m.accessToken, body: map[string]any{"currentPassword": password, "newPassword": newPassword}})
+	h.ran(t)
+	a.is(got, http.StatusForbidden, apierr.MethodProofRequired)
+	if a.passwordHash(id) != before {
+		t.Error("the password changed")
+	}
+}
+
+// Without a proof a password change is refused before the password is looked
+// at: it tells nothing of a guess, and counts against neither limit.
+func TestAPasswordChangeWithoutAProofComparesNothing(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	m := a.mobileRegister(nil)
+	id := a.userID(m.email)
+	a.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = $1`, id)
+	change := func(current string) answer {
+		return a.do(call{path: passwordPath, mobile: true, bearer: m.accessToken, body: map[string]any{"currentPassword": current, "newPassword": newPassword}})
+	}
+	for range 11 { // one more than either limit
+		a.is(change("notogri-parol-1"), http.StatusForbidden, apierr.MethodProofRequired)
+	}
+	a.proves(id)
+	a.is(change(password), http.StatusOK, "")
+}
+
+// A registration that had to enter a mailed code proved the address with it;
+// one without a code proved nothing.
+func TestARegistrationWithACodeIsAProof(t *testing.T) {
+	t.Parallel()
+	a := emailAPI(t, apiOptions{})
+	email := a.newEmail()
+	m := a.mobileRegister(map[string]any{"email": email, "emailCode": a.registerCode(email)})
+	if got := a.proof(m.accessToken); got["required"] != false || got["email"] != email {
+		t.Errorf("after the registration: %v", got)
+	}
+	again := a.mobileLoginAs(email)
+	if got := a.proof(again.accessToken); got["required"] != true {
+		t.Errorf("after a sign-in with the password: %v", got)
+	}
+}
+
+// A Telegram account that signs in to an account there was before is linked
+// to it, and the owner is told by mail.
+func TestATelegramSignInThatLinksIsToldByMail(t *testing.T) {
+	t.Parallel()
+	w := newLinkWorld(t, apiOptions{})
+	p, m := w.withEmail()
+	w.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now(), phone = $2, "phoneProven" = true WHERE id = $1`, p.id, testPhone)
+	at, proof := w.provenFor(760, testPhone)
+	w.is(w.post(tgSMSVerify, at.with(proof)), http.StatusOK, "")
+	if w.linkedTo(760) != p.id {
+		t.Fatal("not linked")
+	}
+	w.mailsAre("linked at a sign-in", m.email+": Lookly hisobingizga Telegram ulandi.")
+}
+
+// A first number is told to the confirmed address as a replaced one is, and
+// that the Telegram account went with the change, when it did.
+func TestAnAddedNumberIsToldByMail(t *testing.T) {
+	t.Parallel()
+	w := newLinkWorld(t, apiOptions{})
+	const added = ": Lookly hisobingizga telefon raqami qo‘shildi: "
+	const gone = " Shu bilan birga hisobingizdan Telegram uzildi."
+	for i, c := range []struct {
+		name, number, masked string
+		linked               bool
+	}{
+		{"alone", testPhone, "+99890*****67.", false},
+		{"with Telegram", secondTestNumber, "+99893*****11.", true},
+	} {
+		p, m := w.withEmail()
+		w.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = $1`, p.id)
+		w.proves(p.id)
+		end := ""
+		if c.linked {
+			w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES ($2, $1, false)`, p.id, 770+i)
+			end = gone
+		}
+		w.is(w.confirmLink(p.bearer, c.number, w.askLinkCode(w.sms, p.bearer, c.number)), http.StatusOK, "")
+		w.mailsAre(c.name, m.email+added+c.masked+end)
+	}
+}
+
+// A first address is told to the linked Telegram account: there is no other
+// address to write to.
+func TestAnAddedAddressIsToldInTelegram(t *testing.T) {
+	t.Parallel()
+	w := newNoticeWorld(t)
+	w.at(0)
+	p := w.withPhone(testPhone)
+	w.links(p, 780)
+	w.want("linked", 780, len(w.got(780))+1)
+	told := len(w.got(780))
+	w.proves(p.id)
+	email := w.newEmail()
+	w.is(w.confirmEmail(p.bearer, email, w.emailLinkCode(p.bearer, email)), http.StatusOK, "")
+	if got := w.want("an address", 780, told+1); !strings.HasPrefix(got, "Lookly hisobingizga email qo‘shildi.") || strings.Contains(got, "@") {
+		t.Errorf("told: %q", got)
 	}
 }

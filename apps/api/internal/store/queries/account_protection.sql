@@ -75,14 +75,14 @@ SELECT ("emailVerifiedAt" IS NOT NULL)::boolean FROM "User" WHERE id = $1;
 -- name: AddAccountMail :one
 -- A mail about a change of the account: to send_to, or else to the address it
 -- has, if that is confirmed. No row: there is nobody to tell.
-INSERT INTO "AccountMail" (id, "userId", kind, "sendTo", detail)
-SELECT sqlc.arg(id), u.id, sqlc.arg(kind), coalesce(sqlc.narg(send_to)::text, u.email), sqlc.narg(detail)
+INSERT INTO "AccountMail" (id, "userId", kind, "sendTo", detail, "telegramUnlinked")
+SELECT sqlc.arg(id), u.id, sqlc.arg(kind), coalesce(sqlc.narg(send_to)::text, u.email), sqlc.narg(detail), sqlc.arg(telegram_unlinked)
   FROM "User" u
  WHERE u.id = sqlc.arg(user_id) AND (sqlc.narg(send_to)::text IS NOT NULL OR (u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL))
 RETURNING id;
 
 -- name: AccountMail :one
-SELECT m.kind, m."sendTo", m.detail, coalesce(p.language, 'uz')::text AS language
+SELECT m.kind, m."sendTo", m.detail, m."telegramUnlinked", coalesce(p.language, 'uz')::text AS language
   FROM "AccountMail" m LEFT JOIN "UserPreferences" p ON p."userId" = m."userId"
  WHERE m.id = $1;
 

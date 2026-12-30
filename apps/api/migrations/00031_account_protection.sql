@@ -13,9 +13,11 @@
 --
 -- "AccountMail" is a mail that tells of such a change, until it is sent: a
 -- job's arguments carry no address, and the address replaced is nowhere else
--- by then. "detail" is what the account has now, masked.
+-- by then. "detail" is what the account has now, masked; "telegramUnlinked",
+-- that the linked Telegram account went with the change.
 --
--- "TelegramNotice" gains the message of a replaced address.
+-- "TelegramNotice" gains the messages of an added and of a
+-- replaced address.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -56,16 +58,17 @@ CREATE TABLE public."AccountMail" (
     kind text NOT NULL,
     "sendTo" text NOT NULL,
     detail text,
+    "telegramUnlinked" boolean DEFAULT false NOT NULL,
     "createdAt" timestamp(3) without time zone DEFAULT atlas_now() NOT NULL,
     CONSTRAINT "AccountMail_pkey" PRIMARY KEY (id),
-    CONSTRAINT "AccountMail_kind_check" CHECK (kind IN ('phone_changed', 'email_changed', 'telegram_linked', 'telegram_unlinked')),
+    CONSTRAINT "AccountMail_kind_check" CHECK (kind IN ('phone_added', 'phone_changed', 'email_changed', 'telegram_linked', 'telegram_unlinked')),
     CONSTRAINT "AccountMail_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 CREATE INDEX "AccountMail_userId_idx" ON public."AccountMail" USING btree ("userId");
 
 ALTER TABLE public."TelegramNotice"
     DROP CONSTRAINT "TelegramNotice_kind_check",
-    ADD CONSTRAINT "TelegramNotice_kind_check" CHECK (kind IN ('linked', 'unlinked', 'email_changed', 'sign_in', 'payment', 'premium_end', 'morning', 'analysis'));
+    ADD CONSTRAINT "TelegramNotice_kind_check" CHECK (kind IN ('linked', 'unlinked', 'email_added', 'email_changed', 'sign_in', 'payment', 'premium_end', 'morning', 'analysis'));
 
 -- +goose Down
 -- The mails not sent yet are never sent, and nothing has to be proven any
@@ -85,7 +88,7 @@ BEGIN
     RAISE lock_not_available USING MESSAGE = 'the tables are in use: run the migration again';
 END $$;
 -- +goose StatementEnd
-DELETE FROM public."TelegramNotice" WHERE kind = 'email_changed';
+DELETE FROM public."TelegramNotice" WHERE kind IN ('email_added', 'email_changed');
 ALTER TABLE public."TelegramNotice"
     DROP CONSTRAINT "TelegramNotice_kind_check",
     ADD CONSTRAINT "TelegramNotice_kind_check" CHECK (kind IN ('linked', 'unlinked', 'sign_in', 'payment', 'premium_end', 'morning', 'analysis'));

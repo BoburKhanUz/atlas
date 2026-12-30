@@ -56,7 +56,7 @@
   "VALIDATION_ERROR": "Ma’lumotlar noto‘g‘ri",
   "WARDROBE_LIMIT_REACHED": "Bepul garderob to‘ldi. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring.",
   "WARDROBE_TOO_SMALL": "Avval garderobingizga kamida 3 ta kiyim qo‘shing.",
-  "METHOD_PROOF_REQUIRED": "Xavfsizlik uchun avval bu siz ekaningizni tasdiqlang. Hisobdan chiqib, kod bilan yoki Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.",
+  "METHOD_PROOF_REQUIRED": "Xavfsizlik uchun avval bu siz ekaningizni tasdiqlash kerak. Ilovani yangilang va qayta urinib ko‘ring. Yordam bermasa, qo‘llab-quvvatlash xizmatiga yozing.",
   "TELEGRAM_ALREADY_LINKED": "Hisobingizga boshqa Telegram ulangan. Avval uni uzing.",
   "TELEGRAM_IN_USE": "Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.",
   "TELEGRAM_LAST_SIGN_IN": "Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",

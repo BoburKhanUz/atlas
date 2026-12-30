@@ -441,7 +441,7 @@ recorded answer those rules change, and adds vectors for the new rules.
   - `GET /profile/method-proof` says whether one is needed and where a code can be sent;
     `/code` and `/verify` prove with a code, under the limits of the sign-in codes;
   - `POST /profile/sign-out-others` ends the other session families, 10 times an hour per user;
-  - a replaced or unlinked way, and a linked Telegram account, is told by mail: the change writes
+  - an added number, a replaced or unlinked way, and a linked Telegram account, is told by mail: the change writes
     the mail's row (`AccountMail`) and its job in its own transaction.
 - **Telegram in the profile and the bot's notifications** (TG3, "TG3 design" in the same plan;
   `accounts/telegramlink.go`, `telegram/link.go`, `internal/notices`), offered while

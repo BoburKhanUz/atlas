@@ -8648,7 +8648,7 @@
           },
           "telegram": {
             "type": "boolean",
-            "description": "A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null."
+            "description": "A Telegram account is linked and this client can sign in through it now: signing in through it again is a proof too, the only one while phone and email are null."
           }
         },
         "required": [

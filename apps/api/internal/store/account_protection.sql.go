@@ -10,16 +10,17 @@ import (
 )
 
 const accountMail = `-- name: AccountMail :one
-SELECT m.kind, m."sendTo", m.detail, coalesce(p.language, 'uz')::text AS language
+SELECT m.kind, m."sendTo", m.detail, m."telegramUnlinked", coalesce(p.language, 'uz')::text AS language
   FROM "AccountMail" m LEFT JOIN "UserPreferences" p ON p."userId" = m."userId"
  WHERE m.id = $1
 `
 
 type AccountMailRow struct {
-	Kind     string
-	SendTo   string
-	Detail   *string
-	Language string
+	Kind             string
+	SendTo           string
+	Detail           *string
+	TelegramUnlinked bool
+	Language         string
 }
 
 func (q *Queries) AccountMail(ctx context.Context, id string) (AccountMailRow, error) {
@@ -29,25 +30,27 @@ func (q *Queries) AccountMail(ctx context.Context, id string) (AccountMailRow, e
 		&i.Kind,
 		&i.SendTo,
 		&i.Detail,
+		&i.TelegramUnlinked,
 		&i.Language,
 	)
 	return i, err
 }
 
 const addAccountMail = `-- name: AddAccountMail :one
-INSERT INTO "AccountMail" (id, "userId", kind, "sendTo", detail)
-SELECT $1, u.id, $2, coalesce($3::text, u.email), $4
+INSERT INTO "AccountMail" (id, "userId", kind, "sendTo", detail, "telegramUnlinked")
+SELECT $1, u.id, $2, coalesce($3::text, u.email), $4, $5
   FROM "User" u
- WHERE u.id = $5 AND ($3::text IS NOT NULL OR (u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL))
+ WHERE u.id = $6 AND ($3::text IS NOT NULL OR (u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL))
 RETURNING id
 `
 
 type AddAccountMailParams struct {
-	ID     string
-	Kind   string
-	SendTo *string
-	Detail *string
-	UserID string
+	ID               string
+	Kind             string
+	SendTo           *string
+	Detail           *string
+	TelegramUnlinked bool
+	UserID           string
 }
 
 // A mail about a change of the account: to send_to, or else to the address it
@@ -58,6 +61,7 @@ func (q *Queries) AddAccountMail(ctx context.Context, arg AddAccountMailParams) 
 		arg.Kind,
 		arg.SendTo,
 		arg.Detail,
+		arg.TelegramUnlinked,
 		arg.UserID,
 	)
 	var id string

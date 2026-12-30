@@ -151,16 +151,23 @@ func lockForReset(ctx context.Context, q *store.Queries, userID string) (confirm
 // which a link or a code mailed there just showed, and signs every device
 // out. When nobody had confirmed the address, this is its first confirmation,
 // and the account is made its owner's alone as at a sign-in (secureForOwner):
-// what whoever registered it linked would else outlive the reset. The caller
-// holds the account's families and its row (lockForReset). It returns how many
-// families ended.
+// what whoever registered it linked would else outlive the reset. An account an
+// admin blocked keeps its ways to sign in, as at a sign-in with an e-mailed
+// code: a number or a Telegram account taken off it could make another. The
+// answer is the same; the block is told at the sign-in. The caller holds the
+// account's families and its row (lockForReset). It returns how many families
+// ended.
 func (s *Service) resetByMail(ctx context.Context, tx pgx.Tx, t time.Time, userID string, confirmed bool, hash string) (int, error) {
 	q := store.New(tx)
 	families, err := session.RevokeUserFamilies(ctx, tx, userID, t)
 	if err != nil {
 		return 0, err
 	}
-	if !confirmed {
+	blocked, err := q.UserIsBlocked(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("read whether the user is blocked: %w", err)
+	}
+	if !confirmed && !blocked {
 		if _, err := secureForOwner(ctx, tx, t, userID, "", false); err != nil {
 			return 0, err
 		}
@@ -175,6 +182,9 @@ func (s *Service) resetByMail(ctx context.Context, tx pgx.Tx, t time.Time, userI
 	}
 	if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
 		return 0, fmt.Errorf("delete the user's reset codes: %w", err)
+	}
+	if blocked {
+		return families, nil
 	}
 	return families, s.unlinkProfileTelegram(ctx, tx, userID)
 }

@@ -606,7 +606,8 @@ func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, pro
 // number signs in to that account by SMS, which secures it for them.
 // sessionID is the caller's session: one that ended since the gate let the
 // request in links nothing, and one that has proven no way to sign in lately
-// changes none (requireProof). A replaced number is told by mail.
+// changes none (requireProof). An added or replaced number is told
+// by mail.
 func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code string, c Client) (string, error) {
 	if s.sms == nil {
 		return "", apierr.New(apierr.FeatureDisabled)
@@ -668,17 +669,19 @@ func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code
 			return err // taken: the code stays used up
 		}
 		// A linked Telegram account stands on the number it was linked with.
-		if err := tellUnlinked(ctx, q)(q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone})); err != nil {
+		gone, err := q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone})
+		if err := tellUnlinked(ctx, q)(gone, err); err != nil {
 			return err
 		}
 		if err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID}); err != nil {
 			return fmt.Errorf("link the number: %w", err)
 		}
-		if methods.phone == nil || *methods.phone == phone {
-			return nil // added, or put in the place of a number nobody had proven
-		}
 		masked := platform.MaskPhone(phone)
-		return s.tellByMail(ctx, tx, userID, mailPhoneChanged, nil, &masked)
+		change := accountChange{Kind: mailPhoneChanged, Detail: &masked, TelegramUnlinked: len(gone) > 0}
+		if methods.phone == nil { // none before, or one nobody had proven
+			change.Kind = mailPhoneAdded
+		}
+		return s.tellByMail(ctx, tx, userID, change)
 	})
 	if isUniqueViolation(err, "User_phone_key") {
 		// Another account took the number between the check and the

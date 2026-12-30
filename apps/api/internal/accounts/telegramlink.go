@@ -227,7 +227,7 @@ func (s *Service) VerifyTelegramLink(ctx context.Context, caller Session, code s
 		if err := q.AddLinkedNotice(ctx, store.AddLinkedNoticeParams{UserID: caller.UserID, Key: "linked:" + row.ID}); err != nil {
 			return fmt.Errorf("tell the Telegram account: %w", err)
 		}
-		return s.tellByMail(ctx, tx, caller.UserID, mailTelegramLinked, nil, nil)
+		return s.tellByMail(ctx, tx, caller.UserID, accountChange{Kind: mailTelegramLinked})
 	})
 	if err != nil || !wrong {
 		s.giveBack(ctx, hits)
@@ -275,7 +275,7 @@ func (s *Service) UnlinkTelegram(ctx context.Context, caller Session, smsOn bool
 			return err
 		}
 		unlinked = true
-		return s.tellByMail(ctx, tx, caller.UserID, mailTelegramUnlinked, nil, nil)
+		return s.tellByMail(ctx, tx, caller.UserID, accountChange{Kind: mailTelegramUnlinked})
 	})
 	if err == nil && unlinked {
 		s.log.InfoContext(ctx, "telegram: account unlinked in the profile", "userId", caller.UserID)

@@ -19,6 +19,7 @@ import (
 
 // The kinds of a mail, as stored.
 const (
+	mailPhoneAdded       = "phone_added"
 	mailPhoneChanged     = "phone_changed"
 	mailEmailChanged     = "email_changed"
 	mailTelegramLinked   = "telegram_linked"
@@ -30,6 +31,9 @@ const (
 var (
 	accountMailSubject = i18n.T("Lookly: kirish usuli o‘zgardi", "Lookly: a sign-in method has changed", "Lookly: способ входа изменён")
 	accountMailLines   = map[string]i18n.Text{
+		mailPhoneAdded: i18n.T("Lookly hisobingizga telefon raqami qo‘shildi: %s.",
+			"A phone number was added to your Lookly account: %s.",
+			"К вашему аккаунту Lookly добавлен номер телефона: %s."),
 		mailPhoneChanged: i18n.T("Lookly hisobingizning telefon raqami o‘zgartirildi. Yangi raqam: %s.",
 			"The phone number of your Lookly account was changed. The new number: %s.",
 			"Номер телефона вашего аккаунта Lookly изменён. Новый номер: %s."),
@@ -43,6 +47,11 @@ var (
 			"The Telegram account was unlinked from your Lookly account.",
 			"Telegram отвязан от вашего аккаунта Lookly."),
 	}
+	// accountMailUnlinked follows when the linked Telegram account, which stands
+	// on the number, went with the change.
+	accountMailUnlinked = i18n.T(" Shu bilan birga hisobingizdan Telegram uzildi.",
+		" The Telegram account was unlinked from your account with it.",
+		" Вместе с этим от вашего аккаунта отвязан Telegram.")
 	accountMailNote = i18n.T("Agar bu siz bo‘lsangiz, hech narsa qilish shart emas.",
 		"If it was you, there is nothing to do.", "Если это были вы, ничего делать не нужно.")
 	// Whoever still has a way in uses it; the owner of a replaced address may
@@ -52,25 +61,38 @@ var (
 		"Если это были не вы: войдите в приложение, в разделе «Способы входа» выйдите на других устройствах и проверьте способы входа. Если войти не получается, сразу напишите в поддержку: контакты есть на экране входа в приложении.")
 )
 
-// AccountMail is the message of a kind in lang.
-func AccountMail(to, kind, detail string, lang i18n.Lang) mail.Message {
+// AccountMail is the message of a kind in lang. telegramUnlinked: the change
+// unlinked the Telegram account too.
+func AccountMail(to, kind, detail string, telegramUnlinked bool, lang i18n.Lang) mail.Message {
 	line := accountMailLines[kind]
 	if detail != "" {
 		line = line.Format(detail)
 	}
+	text := line.In(lang)
+	if telegramUnlinked {
+		text += accountMailUnlinked.In(lang)
+	}
 	return codeMessage(to, accountMailSubject.In(lang), []string{
-		mailHello.In(lang), line.In(lang), accountMailNote.In(lang), accountMailAlarm.In(lang),
+		mailHello.In(lang), text, accountMailNote.In(lang), accountMailAlarm.In(lang),
 	})
 }
 
+// accountChange is a change to tell of: SendTo the address it replaced (nil:
+// the confirmed one the account has), Detail what the account has now, masked.
+type accountChange struct {
+	Kind             string
+	SendTo, Detail   *string
+	TelegramUnlinked bool
+}
+
 // tellByMail leaves a mail about a change of the user's account inside its
-// transaction: to the address it replaced (to), or else to the confirmed one
-// the account has; nothing when there is none, or the server sends no mail.
-func (s *Service) tellByMail(ctx context.Context, tx pgx.Tx, userID, kind string, to, detail *string) error {
+// transaction; nothing when there is nobody to tell, or the server sends no
+// mail.
+func (s *Service) tellByMail(ctx context.Context, tx pgx.Tx, userID string, change accountChange) error {
 	if !s.mailEnabled {
 		return nil
 	}
-	id, err := store.New(tx).AddAccountMail(ctx, store.AddAccountMailParams{ID: platform.NewID(), UserID: userID, Kind: kind, SendTo: to, Detail: detail})
+	id, err := store.New(tx).AddAccountMail(ctx, store.AddAccountMailParams{ID: platform.NewID(), UserID: userID, Kind: change.Kind, SendTo: change.SendTo, Detail: change.Detail, TelegramUnlinked: change.TelegramUnlinked})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err != nil {
@@ -96,7 +118,7 @@ func (m *CodeMailer) SendAccountMail(ctx context.Context, mailID string) error {
 	if row.Detail != nil {
 		detail = *row.Detail
 	}
-	if err := m.sender.Send(ctx, AccountMail(row.SendTo, row.Kind, detail, storedLang(i18n.Lang(row.Language)))); err != nil {
+	if err := m.sender.Send(ctx, AccountMail(row.SendTo, row.Kind, detail, row.TelegramUnlinked, storedLang(i18n.Lang(row.Language)))); err != nil {
 		return fmt.Errorf("send account mail %s: %w", mailID, mail.HideRecipient(err, row.SendTo))
 	}
 	if err := q.DeleteAccountMail(ctx, mailID); err != nil {

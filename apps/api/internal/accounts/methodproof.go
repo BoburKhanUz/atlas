@@ -93,19 +93,21 @@ func requireProof(ctx context.Context, q *store.Queries, caller Session) error {
 
 // MethodProof is what a session has to do before it changes the ways to sign
 // in. Phone and Email are where a code can be sent now (nil: nowhere).
+// Telegram: signing in again through the linked account would prove it.
 type MethodProof struct {
 	Required     bool
 	Phone, Email *string
 	Telegram     bool
 }
 
-// MethodProof reads it. smsOn: SMS sign-in works now.
-func (s *Service) MethodProof(ctx context.Context, caller Session, smsOn bool) (MethodProof, error) {
+// MethodProof reads it. smsOn, telegramOn: signing in by SMS, and through the
+// bot, works for this client now.
+func (s *Service) MethodProof(ctx context.Context, caller Session, smsOn, telegramOn bool) (MethodProof, error) {
 	methods, err := methodsOf(ctx, store.New(s.pool), caller)
 	if err != nil {
 		return MethodProof{}, err
 	}
-	out := MethodProof{Required: methods.proofNeeded(), Telegram: methods.telegram}
+	out := MethodProof{Required: methods.proofNeeded(), Telegram: methods.telegram && telegramOn}
 	if smsOn {
 		out.Phone = methods.phone
 	}

@@ -443,7 +443,7 @@ func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, t time.Time, row 
 // linkProven links the Telegram account to an account there was before, whose
 // owner is told by mail.
 func (s *Service) linkProven(ctx context.Context, tx pgx.Tx, out telegramSignIn, row store.LockTelegramSignInRow) (telegramSignIn, error) {
-	if err := s.tellByMail(ctx, tx, out.user.ID, mailTelegramLinked, nil, nil); err != nil {
+	if err := s.tellByMail(ctx, tx, out.user.ID, accountChange{Kind: mailTelegramLinked}); err != nil {
 		return telegramSignIn{}, err
 	}
 	return out.link(ctx, store.New(tx), row)

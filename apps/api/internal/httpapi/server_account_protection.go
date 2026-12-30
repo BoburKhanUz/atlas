@@ -30,7 +30,7 @@ func (s *Server) GetMethodProof(ctx context.Context, _ contract.GetMethodProofRe
 	if err != nil {
 		return nil, err
 	}
-	proof, err := s.s.Accounts.MethodProof(ctx, caller, s.smsSignInOn(ctx))
+	proof, err := s.s.Accounts.MethodProof(ctx, caller, s.smsSignInOn(ctx), s.telegramSignInOn(ctx))
 	if err != nil {
 		return nil, err
 	}

@@ -15,11 +15,12 @@ VALUES (sqlc.arg(user_id), 'unlinked', 'unlinked:' || (extract(epoch FROM sqlc.a
         sqlc.arg(telegram_id)::bigint, atlas_now() + interval '1 hour')
 ON CONFLICT ("userId", key) DO NOTHING;
 
--- name: AddEmailChangedNotice :exec
--- A word to the linked Telegram account that the account's address is another
--- one now, whatever becomes of the link. The caller holds the user's row.
+-- name: AddEmailNotice :exec
+-- A word to the linked Telegram account that the account has a first address
+-- (kind email_added) or another one (email_changed) now, whatever becomes of
+-- the link. The caller holds the user's row.
 INSERT INTO "TelegramNotice" ("userId", kind, key, "telegramId", "expiresAt")
-SELECT t."userId", 'email_changed', 'email-changed:' || (extract(epoch FROM atlas_now()) * 1000)::bigint, t."telegramId", atlas_now() + interval '1 hour'
+SELECT t."userId", sqlc.arg(kind), 'email-changed:' || (extract(epoch FROM atlas_now()) * 1000)::bigint, t."telegramId", atlas_now() + interval '1 hour'
   FROM "TelegramAccount" t WHERE t."userId" = sqlc.arg(user_id) AND t."blockedAt" IS NULL
 ON CONFLICT ("userId", key) DO NOTHING;
 
@@ -133,7 +134,7 @@ ON CONFLICT ("userId", key) DO NOTHING;
 SELECT n.id FROM "TelegramNotice" n
  WHERE n.state = 'waiting' AND n."dueAt" <= atlas_now() AND n."expiresAt" > atlas_now()
    AND (n.kind <> 'premium_end' OR extract(hour FROM atlas_now() + interval '5 hours') BETWEEN 9 AND 20)
- ORDER BY array_position(ARRAY['linked', 'sign_in', 'email_changed', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
+ ORDER BY array_position(ARRAY['linked', 'sign_in', 'email_added', 'email_changed', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
  LIMIT sqlc.arg(row_limit);
 
 -- name: TelegramNoticeToSend :one

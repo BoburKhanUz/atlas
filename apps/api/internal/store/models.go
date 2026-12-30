@@ -11,12 +11,13 @@ import (
 )
 
 type AccountMail struct {
-	ID        string
-	UserId    string
-	Kind      string
-	SendTo    string
-	Detail    *string
-	CreatedAt time.Time
+	ID               string
+	UserId           string
+	Kind             string
+	SendTo           string
+	Detail           *string
+	TelegramUnlinked bool
+	CreatedAt        time.Time
 }
 
 type AdminAuditLog struct {

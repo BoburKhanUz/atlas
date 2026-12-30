@@ -6851,7 +6851,7 @@ type MethodProof struct {
 	// Required A change of the ways to sign in would be refused now with METHOD_PROOF_REQUIRED.
 	Required bool `json:"required"`
 
-	// Telegram A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null.
+	// Telegram A Telegram account is linked and this client can sign in through it now: signing in through it again is a proof too, the only one while phone and email are null.
 	Telegram bool `json:"telegram"`
 }
 

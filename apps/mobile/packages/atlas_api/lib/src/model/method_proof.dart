@@ -14,7 +14,7 @@ part 'method_proof.g.dart';
 /// * [required_] - A change of the ways to sign in would be refused now with METHOD_PROOF_REQUIRED.
 /// * [phone] - The account's confirmed number, when a code can be sent to it now; null otherwise.
 /// * [email] - The account's confirmed e-mail address, when a code can be sent to it now; null otherwise.
-/// * [telegram] - A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null.
+/// * [telegram] - A Telegram account is linked and this client can sign in through it now: signing in through it again is a proof too, the only one while phone and email are null.
 @BuiltValue()
 abstract class MethodProof implements Built<MethodProof, MethodProofBuilder> {
   /// A change of the ways to sign in would be refused now with METHOD_PROOF_REQUIRED.
@@ -29,7 +29,7 @@ abstract class MethodProof implements Built<MethodProof, MethodProofBuilder> {
   @BuiltValueField(wireName: r'email')
   String? get email;
 
-  /// A Telegram account is linked: signing in through it again is a proof too, the only one while phone and email are null.
+  /// A Telegram account is linked and this client can sign in through it now: signing in through it again is a proof too, the only one while phone and email are null.
   @BuiltValueField(wireName: r'telegram')
   bool get telegram;
 

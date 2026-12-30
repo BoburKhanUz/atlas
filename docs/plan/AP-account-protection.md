@@ -26,11 +26,13 @@ every other device out.
   tries; once. It is bound to the family and to the number or address, and is over when the account
   no longer has that. SMS and mails, and wrong codes, count against the limits of the sign-in codes,
   together with them: a proof is no other way to spend SMS.
-- **The refusal** is `METHOD_PROOF_REQUIRED` (403). An older app shows its text, which works there:
-  sign out, sign in again with a code or through Telegram, and make the change within 10 minutes.
+- **The refusal** is `METHOD_PROOF_REQUIRED` (403). An older app shows its text: update the app, or
+  write to support. It does not say to sign out: who cannot sign in again would lose the account.
 - **Telegram is no code here.** The bot's codes belong to a sign-in or to a link; a third kind would
   need its own attempt, webhook step and texts. An account with only Telegram signs out and in again
-  through Telegram, which is a proof; the app says so. The same goes for an account whose confirmed
+  through Telegram, which is a proof; the app says so, while signing in through Telegram works for
+  that client (the owner's switches, the iPhone's own among them, and a bot that works). Otherwise it
+  names support instead. The same goes for an account whose confirmed
   channels are switched off.
 - Linking a first way in proves nothing for the next one: the second needs the proof.
 
@@ -50,7 +52,8 @@ needs no proof, since it only takes access away. There is no list of devices.
 | What happened | By mail | In Telegram |
 |---|---|---|
 | the address was replaced | the **old** address, if it had been confirmed | the linked account (`email_changed`) |
-| the number was replaced | the confirmed address | the account that loses the link with it ("unlinked", as before) |
+| a first address was added | nobody: there is no other address | the linked account (`email_added`) |
+| a first number was added, or the number was replaced; the mail also says when Telegram went with it | the confirmed address | the account that loses the link with it ("unlinked", as before) |
 | Telegram was linked: in the profile, or at a sign-in to an account there was before | the confirmed address | the new one ("linked", as before) |
 | Telegram was unlinked: in the profile, or by a new password | the confirmed address | the one unlinked, as before |
 
@@ -59,7 +62,7 @@ needs no proof, since it only takes access away. There is no list of devices.
 - The change keeps a row (`AccountMail`) and queues its job in its own transaction; the job
   (`account_mail`) sends it and removes the row. A mail server that does not answer delays the mail,
   never the change. The job carries the row's id, no address.
-- Nothing is sent by SMS (cost), nothing for a first number or address, and nothing without a
+- Nothing is sent by SMS (cost), and no mail without a
   confirmed address or a mail server. An account that its owner takes over (`secureForOwner`,
   `secureByNumber`) is not told: whoever had it before is not its owner.
 
@@ -68,7 +71,9 @@ needs no proof, since it only takes access away. There is no list of devices.
 A reset by link or by code on an account whose address nobody had confirmed is that address's first
 confirmation, as a sign-in with an e-mailed code is: the number and the Telegram account linked by
 whoever registered it go, every session ends, and the consent step is asked for again
-(`secureForOwner`). On a confirmed account a reset is as before.
+(`secureForOwner`). On a confirmed account a reset is as before. An account an admin blocked gets the
+new password and keeps its number and its Telegram account, whatever the address: taken off it, they
+could make a new one. The answer is the same, and the block is told at the sign-in.
 
 ## The API
 
@@ -82,8 +87,8 @@ whoever registered it go, every session ends, and the consent step is asked for 
 `METHOD_PROOF_REQUIRED` is new at `phone/code`, `phone/verify`, `email/code`, `email/verify`,
 `password`, `DELETE telegram`, `telegram/link` and `telegram/link/verify`.
 
-Migration 00031: `SessionFamily."provenAt"`, `MethodProof`, `AccountMail`, and the notice kind
-`email_changed`. Sessions made before it have proven nothing. An older server ignores all of it.
+Migration 00031: `SessionFamily."provenAt"`, `MethodProof`, `AccountMail`, and the notice kinds
+`email_added` and `email_changed`. Sessions made before it have proven nothing. An older server ignores all of it.
 
 ## The app
 

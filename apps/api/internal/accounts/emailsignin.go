@@ -376,8 +376,8 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // number when the address is another than the registered one. sessionID is the
 // caller's session: one that ended since the gate let the request in links
 // nothing, and one that has proven no way to sign in lately changes none
-// (requireProof). A confirmed address that is replaced is told, with the linked
-// Telegram account.
+// (requireProof). A confirmed address that is replaced is told, and the linked
+// Telegram account of a first or another address.
 func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
 	if !s.mailEnabled {
 		return "", apierr.New(apierr.FeatureDisabled)
@@ -446,7 +446,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 			families, err = secureForOwner(ctx, tx, t, userID, caller, *user.Email != email)
 			return err
 		}
-		if user.Email == nil || *user.Email == email {
+		if user.Email == nil {
+			// The first address: nobody can be told by mail but whoever added it.
+			return tellTelegramOfEmail(ctx, q, userID, "email_added")
+		}
+		if *user.Email == email {
 			return nil
 		}
 		if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
@@ -455,11 +459,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
 		}
-		if err := q.AddEmailChangedNotice(ctx, userID); err != nil {
-			return fmt.Errorf("tell the Telegram account of the new address: %w", err)
+		if err := tellTelegramOfEmail(ctx, q, userID, "email_changed"); err != nil {
+			return err
 		}
 		masked := platform.MaskEmail(email)
-		return s.tellByMail(ctx, tx, userID, mailEmailChanged, user.Email, &masked)
+		return s.tellByMail(ctx, tx, userID, accountChange{Kind: mailEmailChanged, SendTo: user.Email, Detail: &masked})
 	})
 	// Another account took the address between the check and the update.
 	if taken || isUniqueViolation(err, "User_email_key") {
@@ -476,4 +480,14 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		s.log.InfoContext(ctx, "e-mail address confirmed for the first time, the account secured for its owner", "userId", userID, "families", families)
 	}
 	return email, nil
+}
+
+// tellTelegramOfEmail leaves the linked Telegram account, if there is one, a
+// word that the account has an address (email_added), or another one
+// (email_changed).
+func tellTelegramOfEmail(ctx context.Context, q *store.Queries, userID, kind string) error {
+	if err := q.AddEmailNotice(ctx, store.AddEmailNoticeParams{Kind: kind, UserID: userID}); err != nil {
+		return fmt.Errorf("tell the Telegram account of the new address: %w", err)
+	}
+	return nil
 }

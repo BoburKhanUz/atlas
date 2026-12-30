@@ -568,9 +568,8 @@ func TestAnAccountConfirmedWhileTheSignInWaitedKeepsWhatItHas(t *testing.T) {
 
 // The first confirmation in the profile secures the account as the sign-in
 // does. The thief registered the address and linked their number; the owner
-// has the password by a reset of an earlier server, which confirmed nothing,
-// and confirms the address in the profile. The owner's session stays; the thief's number opens
-// the account no more. A code sent to another address says nothing about the
+// is signed in with the password and confirms the address in the profile. The
+// owner's session stays; the thief's number opens the account no more. A code sent to another address says nothing about the
 // registered one, so then the number stays, and everything else goes as well.
 func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 	t.Parallel()

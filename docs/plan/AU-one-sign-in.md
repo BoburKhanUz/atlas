@@ -47,7 +47,8 @@ secures the account for whoever confirms it, in one transaction:
   profile keeps the session that made it);
 - the password and the phone number are removed, and the reset links and codes and the unused link
   codes are deleted. Without this a number that somebody else linked would open the account for
-  good. Since AP (`AP-account-protection.md`) a password reset by mail is such a first confirmation too. The number stays when the address confirmed is not
+  good. A password reset by mail is such a first confirmation too (`AP-account-protection.md`). The
+  number stays when the address confirmed is not
   the one the account was registered with: a code sent to another mailbox proves nothing about the
   registered one, and whoever knows the password could otherwise lock the owner out of a number
   they had proven by SMS;
