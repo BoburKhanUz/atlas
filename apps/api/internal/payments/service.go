@@ -1,7 +1,8 @@
 // Package payments takes the website's Premium payments (B11,
 // docs/plan/B11.md): an order at the current price, Click's SHOP API
-// (prepare and complete) and Payme's Merchant API (JSON-RPC) that pay it,
-// and the Premium a paid order gives.
+// (prepare and complete), Payme's Merchant API (JSON-RPC) and PayX's
+// invoices that pay it, and the Premium a paid order gives. The ways' keys
+// are connected in the admin panel (docs/plan/PX-payment-keys.md).
 //
 // Every callback is idempotent: the provider's transaction id is unique, the
 // order and the transaction are locked while a callback changes them, and an
@@ -10,6 +11,7 @@
 package payments
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,15 +24,10 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/config"
 	"lookly/internal/platform"
 	"lookly/internal/store"
 	"lookly/internal/subscriptions"
-)
-
-// Providers.
-const (
-	Click = "click"
-	Payme = "payme"
 )
 
 // How long an order can be paid: Click's payment page is open for a day,
@@ -43,15 +40,6 @@ const (
 	paymeTimeout = 12 * time.Hour
 )
 
-// Keys are the providers' configuration (config.Payments).
-type Keys struct {
-	ClickServiceID, ClickMerchantID, ClickSecretKey, ClickCheckoutURL string
-	PaymeMerchantID, PaymeKey, PaymeCheckoutURL                       string
-	// PublicBaseURL is the website's origin: the providers send the buyer
-	// back to its return page.
-	PublicBaseURL string
-}
-
 // BillingSource is the payments' settings in force.
 type BillingSource interface {
 	Billing(ctx context.Context) appsettings.Billing
@@ -59,43 +47,36 @@ type BillingSource interface {
 
 // Service creates orders and answers the providers.
 type Service struct {
-	pool    *pgxpool.Pool
-	q       *store.Queries
-	keys    Keys
-	billing BillingSource
-	log     *slog.Logger
+	pool      *pgxpool.Pool
+	q         *store.Queries
+	server    Keys
+	paymeTest bool
+	seals     Seals
+	money     Money
+	payx      payxClient
+	billing   BillingSource
+	log       *slog.Logger
+}
+
+// Config is what a Service needs. Server are the keys of the server's own
+// settings, with the checkout addresses and the website's origin. PayXOrigin
+// replaces PayX's (tests).
+type Config struct {
+	Pool       *pgxpool.Pool
+	Server     Keys
+	Seals      Seals
+	Money      Money
+	PayXOrigin string
+	Billing    BillingSource
+	Log        *slog.Logger
 }
 
 // New returns the service.
-func New(pool *pgxpool.Pool, keys Keys, billing BillingSource, log *slog.Logger) *Service {
-	return &Service{pool: pool, q: store.New(pool), keys: keys, billing: billing, log: log}
-}
-
-// Configured says whether a provider has its keys (and the website its
-// origin, for the return page).
-func (s *Service) Configured(provider string) bool {
-	if s.keys.PublicBaseURL == "" {
-		return false
+func New(c Config) *Service {
+	return &Service{
+		pool: c.Pool, q: store.New(c.Pool), server: c.Server, paymeTest: config.PaymeTestCheckout(c.Server.PaymeCheckoutURL), seals: c.Seals, money: c.Money,
+		payx: newPayXClient(cmp.Or(c.PayXOrigin, PayXAPI)), billing: c.Billing, log: c.Log,
 	}
-	switch provider {
-	case Click:
-		return s.keys.ClickSecretKey != ""
-	case Payme:
-		return s.keys.PaymeKey != ""
-	}
-	return false
-}
-
-// Providers are the configured providers, in the order the website shows
-// them.
-func (s *Service) Providers() []string {
-	out := []string{}
-	for _, p := range []string{Click, Payme} {
-		if s.Configured(p) {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // Order is an order as the website shows it.
@@ -125,7 +106,11 @@ func (s *Service) Checkout(ctx context.Context, userID, plan, provider string) (
 	if !b.OnFor(userID) || b.MonthlyTiyin == nil || b.YearlyTiyin == nil {
 		return Order{}, "", apierr.New(apierr.FeatureDisabled)
 	}
-	if !s.Configured(provider) {
+	keys, _, err := s.keysNow(ctx)
+	if err != nil {
+		return Order{}, "", err
+	}
+	if !keys.ready(provider) {
 		return Order{}, "", apierr.New(apierr.PaymentUnavailable)
 	}
 	amount := *b.MonthlyTiyin
@@ -133,8 +118,11 @@ func (s *Service) Checkout(ctx context.Context, userID, plan, provider string) (
 		amount = *b.YearlyTiyin
 	}
 	lifetime := clickOrderLifetime
-	if provider == Payme {
+	switch provider {
+	case Payme:
 		lifetime = paymeOrderLifetime
+	case PayX:
+		lifetime = payxOrderLifetime
 	}
 	row, err := s.q.InsertPaymentOrder(ctx, store.InsertPaymentOrderParams{
 		ID: platform.NewID(), UserID: &userID, Plan: plan, Provider: provider, AmountTiyin: amount, LifetimeMinutes: int32(lifetime / time.Minute),
@@ -142,7 +130,13 @@ func (s *Service) Checkout(ctx context.Context, userID, plan, provider string) (
 	if err != nil {
 		return Order{}, "", fmt.Errorf("payments: make the order: %w", err)
 	}
-	return orderOf(row.ID, row.Plan, row.Provider, row.AmountTiyin, row.State, false, row.CreatedAt, row.PaidAt), s.checkoutURL(row), nil
+	link := checkoutURL(keys, row)
+	if provider == PayX {
+		if link, err = s.payxCheckout(ctx, keys, row); err != nil {
+			return Order{}, "", err
+		}
+	}
+	return orderOf(row.ID, row.Plan, row.Provider, row.AmountTiyin, row.State, false, row.CreatedAt, row.PaidAt), link, nil
 }
 
 func orderOf(id, plan, provider string, amount int64, state string, expired bool, created time.Time, paid *time.Time) Order {
@@ -150,28 +144,38 @@ func orderOf(id, plan, provider string, amount int64, state string, expired bool
 }
 
 // returnURL is the website's page the provider sends the buyer back to.
-func (s *Service) returnURL(orderID string) string {
-	return s.keys.PublicBaseURL + "/premium/return?order=" + url.QueryEscape(orderID)
+func (k Keys) returnURL(orderID string) string {
+	return k.PublicBaseURL + "/premium/return?order=" + url.QueryEscape(orderID)
 }
 
-// checkoutURL is the provider's payment page for the order, as each
-// provider's documentation builds it.
-func (s *Service) checkoutURL(o store.PaymentOrder) string {
-	if o.Provider == Click {
+// checkoutURL is Click's or Payme's payment page for the order, as each
+// provider's documentation builds it; "" for PayX, whose page comes with the
+// invoice (payxCheckout).
+func checkoutURL(k Keys, o store.PaymentOrder) string {
+	switch o.Provider {
+	case PayX:
+		return ""
+	case Click:
 		q := url.Values{
-			"service_id": {s.keys.ClickServiceID}, "merchant_id": {s.keys.ClickMerchantID}, "amount": {formatSom(o.AmountTiyin)},
-			"transaction_param": {o.ID}, "return_url": {s.returnURL(o.ID)},
+			"service_id": {k.ClickServiceID}, "merchant_id": {k.ClickMerchantID}, "amount": {formatSom(o.AmountTiyin)},
+			"transaction_param": {o.ID}, "return_url": {k.returnURL(o.ID)},
 		}
-		return s.keys.ClickCheckoutURL + "?" + q.Encode()
+		return k.ClickCheckoutURL + "?" + q.Encode()
 	}
 	// Payme: base64 of "m=<merchant>;ac.order_id=<order>;a=<tiyin>;c=<return>".
-	params := fmt.Sprintf("m=%s;ac.order_id=%s;a=%d;l=uz;c=%s", s.keys.PaymeMerchantID, o.ID, o.AmountTiyin, s.returnURL(o.ID))
-	return s.keys.PaymeCheckoutURL + "/" + base64Std(params)
+	params := fmt.Sprintf("m=%s;ac.order_id=%s;a=%d;l=uz;c=%s", k.PaymeMerchantID, o.ID, o.AmountTiyin, k.returnURL(o.ID))
+	return k.PaymeCheckoutURL + "/" + base64Std(params)
 }
 
-// OrderOf is one of the user's orders; ok is false for none.
+// OrderOf is one of the user's orders; ok is false for none. PayX is asked
+// about one of its own that is not known to be paid.
 func (s *Service) OrderOf(ctx context.Context, userID, orderID string) (Order, bool, error) {
-	row, err := s.q.PaymentOrderOfUser(ctx, store.PaymentOrderOfUserParams{ID: orderID, UserID: userID})
+	key := store.PaymentOrderOfUserParams{ID: orderID, UserID: userID}
+	row, err := s.q.PaymentOrderOfUser(ctx, key)
+	if err == nil && row.Provider == PayX && row.State == "pending" {
+		s.askPayX(ctx, row.ID)
+		row, err = s.q.PaymentOrderOfUser(ctx, key)
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Order{}, false, nil

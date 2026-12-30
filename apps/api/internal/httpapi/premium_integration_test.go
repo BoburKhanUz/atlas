@@ -401,9 +401,12 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	got := a.adminPayments(token)
 	a.is(got, http.StatusOK, "")
 	want := `{"audience":"off","audienceStored":"off","counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"freeWardrobeItems":10,` +
+		`"keys":{"click":{"connectable":true,"connectedAt":null,"ready":true,"source":"server","test":false},` +
+		`"payme":{"connectable":true,"connectedAt":null,"ready":true,"source":"server","test":true},` +
+		`"payx":{"connectable":true,"connectedAt":null,"ready":false,"source":"none","test":false}},` +
 		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"purchaseCheck":3,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"purchaseCheck":20,"stylistChat":50}},` +
 		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"buyingAdvisor":true,"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
-		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"testAccounts":[],"trialDays":7,"yearlyTiyin":null}`
+		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true,"payx":false},"testAccounts":[],"trialDays":7,"yearlyTiyin":null}`
 	if section(t, got, "payments") != want {
 		t.Errorf("payments\n got %s\nwant %s", section(t, got, "payments"), want)
 	}

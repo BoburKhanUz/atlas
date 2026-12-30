@@ -944,6 +944,25 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."SmsGateway"`:                                 `0`,
 		`table public."SmsGateway"`:                                `r`,
 	})
+	// 00033_payment_keys: the payment ways connected in the admin panel, and
+	// PayX (PX).
+	maps.Copy(want, map[string]string{
+		`column public."PaymentKeys"."connectedAt"`:                                  `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."PaymentKeys".keys`:                                           `text not null`,
+		`column public."PaymentKeys".provider`:                                       `text not null`,
+		`column public."PaymentTransaction"."checkTime"`:                             `bigint`,
+		`constraint public."PaymentKeys"."PaymentKeys_keys_check"`:                   `CHECK (((keys ~~ 'v1.%'::text) AND (char_length(keys) <= 4000)))`,
+		`constraint public."PaymentKeys"."PaymentKeys_pkey"`:                         `PRIMARY KEY (provider)`,
+		`constraint public."PaymentKeys"."PaymentKeys_provider_check"`:               `CHECK ((provider = ANY (ARRAY['click'::text, 'payme'::text, 'payx'::text])))`,
+		`constraint public."PaymentOrder"."PaymentOrder_provider_check"`:             `CHECK ((provider = ANY (ARRAY['click'::text, 'payme'::text, 'payx'::text])))`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_provider_check"`: `CHECK ((provider = ANY (ARRAY['click'::text, 'payme'::text, 'payx'::text])))`,
+		`constraint public."Subscription"."Subscription_source_check"`:               `CHECK ((source = ANY (ARRAY['trial'::text, 'click'::text, 'payme'::text, 'payx'::text, 'google_play'::text, 'app_store'::text])))`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_source_check"`:     `CHECK ((source = ANY (ARRAY['trial'::text, 'click'::text, 'payme'::text, 'payx'::text, 'google_play'::text, 'app_store'::text])))`,
+		`index public."PaymentKeys_pkey"`:                                            `CREATE UNIQUE INDEX "PaymentKeys_pkey" ON public."PaymentKeys" USING btree (provider)`,
+		`index public."PaymentTransaction_payx_open_idx"`:                            `CREATE INDEX "PaymentTransaction_payx_open_idx" ON public."PaymentTransaction" USING btree ("createTime") WHERE ((provider = 'payx'::text) AND (state = 1))`,
+		`rows public."PaymentKeys"`:                                                  `0`,
+		`table public."PaymentKeys"`:                                                 `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2953,6 +2972,53 @@ func TestTheSmsGatewayMigrationKeepsOneRowAndRollsBack(t *testing.T) {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	if _, err := p.UpTo(ctx, 32); err != nil {
+		t.Fatalf("migrate up again: %v", err)
+	}
+}
+
+func TestThePaymentKeysMigrationKeepsOneRowAWayAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 33)
+	exec := func(sql string) error {
+		_, err := pool.Exec(ctx, sql)
+		return err
+	}
+	const put = `INSERT INTO "PaymentKeys" (provider, keys) VALUES `
+	if err := exec(put + `('payx', 'v1.sealed')`); err != nil {
+		t.Fatal(err)
+	}
+	for name, sql := range map[string]string{
+		"keys in the clear":  put + `('click', '{"secretKey":"clear"}')`,
+		"an unknown way":     put + `('uzcard', 'v1.sealed')`,
+		"a way's second row": put + `('payx', 'v1.sealed')`,
+	} {
+		if exec(sql) == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	const order = `INSERT INTO "PaymentOrder" (id, plan, provider, "amountTiyin", state, "createdAt", "expiresAt") VALUES ('o1', 'monthly', 'payx', 4900000, 'pending', now(), now())`
+	if err := exec(order); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	// A recorded payment way is never dropped to undo the migration.
+	if _, err := p.DownTo(ctx, 32); err == nil {
+		t.Fatal("rolled back over an order of PayX")
+	}
+	if err := exec(`SELECT 1 FROM "PaymentKeys"`); err != nil {
+		t.Fatalf("a refused roll back changed something: %v", err)
+	}
+	if err := exec(`DELETE FROM "PaymentOrder"`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 32); err != nil {
+		t.Fatal(err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 32)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 33); err != nil {
 		t.Fatalf("migrate up again: %v", err)
 	}
 }

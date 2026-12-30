@@ -28,6 +28,7 @@ var servedByHand = map[string]string{
 	"clickPrepare":           "Click's protocol: a form in, Click's error codes out",
 	"clickComplete":          "Click's protocol: a form in, Click's error codes out",
 	"paymeMerchantApi":       "Payme's JSON-RPC: every answer HTTP 200 with Payme's error codes",
+	"payxPaymentCompleted":   "PayX's signed call: answers of its own, never the error envelope",
 	"googlePlayNotification": "a Pub/Sub push checked against Google's OIDC token",
 	"appStoreNotification":   "an App Store notification checked against Apple's signature",
 	// Telegram reads the status and, in a 200, a call to make

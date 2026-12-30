@@ -68,7 +68,7 @@ The owner asked for the SMS service to be set and switched in the panel too
 follows this record: typed by a Super Admin with a new code, sealed under a label of its own in
 the one row of `SmsGateway`, and in no answer, log line or audit entry. It is the second and
 last exception to "secrets live only in the server's environment"; another needs a decision of
-its own. The gateway's address is not settable in the panel, so a stolen session cannot have
+its own (the payment ways have one: ADR 0027). The gateway's address is not settable in the panel, so a stolen session cannot have
 the key or the codes sent elsewhere. A setting of the server's environment still works while no
 gateway is connected.
 

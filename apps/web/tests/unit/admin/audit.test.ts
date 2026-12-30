@@ -42,6 +42,9 @@ describe('an audit entry’s details', () => {
     expect(auditDetails('telegram.connected', {})).toEqual([])
   })
   it('the SMS service: the daily limit, and the number a test SMS went to', () => {
+    expect(auditDetails('payments.way_connected', { test: true })).toEqual(['Sinov to‘lovlari'])
+    expect(auditDetails('payments.way_connected', { test: false })).toEqual(['Haqiqiy to‘lovlar'])
+    expect(auditDetails('payments.way_connected', {})).toEqual([])
     expect(auditDetails('sms.connected', { perDay: 50 })).toEqual(['Kunlik chegara: 50'])
     expect(auditDetails('sms.limit_changed', { perDay: 200, oldPerDay: 50 })).toEqual(['Kunlik chegara: 200', 'Oldingisi: 50'])
     expect(auditDetails('sms.test_message_sent', { phone: '+99890*****67' })).toEqual(['Raqam: +99890*****67'])

@@ -42,7 +42,7 @@ files (`MAIL_OUTBOX_DIR`, default `./storage/mail-outbox`); nothing is sent.
 Premium (B11, `docs/plan/B11.md`) is off until the admin panel turns payments
 on, for the test accounts or for everyone (ADR 0023). Each payment way has its own variables (`LOOKLY_CLICK_*`,
 `LOOKLY_PAYME_*`, `LOOKLY_GOOGLE_*`, `LOOKLY_APPLE_*`, listed in
-`docs/architecture/backend.md`); a way without its keys is not offered and its
+`docs/architecture/backend.md`), or its keys from the admin panel (below); a way without its keys is not offered and its
 callbacks are refused. Tests never call Click, Payme, Google or Apple: their
 requests are written by the tests and the stores are answered by local fakes
 (`internal/stores/storestest`).
@@ -66,6 +66,11 @@ panel and needs a `PUBLIC_BASE_URL` that Telegram can reach (https). Tests and
 development never call Telegram: `LOOKLY_TELEGRAM_API_URL` points the server at a
 stand-in (`apps/web/e2e/telegram-fake.mjs` is one) and is refused in staging and
 production.
+
+Click, Payme and PayX are connected in the admin panel (`docs/plan/PX-payment-keys.md`,
+ADR 0027) or, Click and Payme, by the settings; PayX needs a `PUBLIC_BASE_URL` it can reach.
+Tests and development never call PayX: `LOOKLY_PAYX_API_URL` points the server at a stand-in
+(`apps/web/e2e/payx-fake.mjs` is one) and is refused in staging and production.
 
 AI content reports (R4, `docs/plan/R4.md`: a user reports an AI text or the colour
 profile, admins review it in "Shikoyatlar") need no configuration and call no AI. They

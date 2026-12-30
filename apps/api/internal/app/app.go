@@ -190,6 +190,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	subs := subscriptions.New(pool, appPolicy, log)
 	tiers := subscriptions.Tiers{S: subs}
 	quotas := quota.New(pool, monitor, log, quota.WithTiers(tiers))
+	pay := newPayments(cfg, pool, subs, log)
 	storeService, err := newStores(cfg, subs, log)
 	if err != nil {
 		return nil, fmt.Errorf("stores: %w", err)
@@ -262,11 +263,10 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminSettings:   adminSettings,
 		Subscriptions:   subs,
 		Stores:          storeService,
-		Payments: payments.New(pool, payments.Keys{
-			ClickServiceID: cfg.Payments.ClickServiceID, ClickMerchantID: cfg.Payments.ClickMerchantID, ClickSecretKey: cfg.Payments.ClickSecretKey,
-			ClickCheckoutURL: cfg.Payments.ClickCheckoutURL, PaymeMerchantID: cfg.Payments.PaymeMerchantID, PaymeKey: cfg.Payments.PaymeKey,
-			PaymeCheckoutURL: cfg.Payments.PaymeCheckoutURL, PublicBaseURL: cfg.PublicBaseURL,
-		}, subs, log),
+		Payments:        pay,
+		AdminPaymentKeys: admin.NewPaymentKeys(admin.PaymentKeysConfig{
+			Service: adminAccounts, Limiter: limiter, Codes: admins, Seals: paymentSeals(cfg), Ways: pay,
+		}),
 		ConsentLimiter: limiter,
 		BillingLimiter: limiter,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
@@ -654,6 +654,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), texts legal
 			// no limits and no colour profile.
 			Morning: outfits.New(pool, forecasts, nil, nil, nil, log).Morning, Log: log,
 		}),
+		PayX:            newPayments(cfg, pool, premium, log),
 		Cleanup:         maintenance.New(pool),
 		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
 		CodeMailer:      accounts.NewCodeMailer(pool, sender, cfg.JWTSecret, log),
@@ -864,4 +865,22 @@ func CheckAnalyzer(env config.Env, c vision.AnalyzerConfig) vision.AnalyzerConfi
 	c.Strict = true
 	c.MockAllowed = env == config.Development || env == config.Test
 	return c
+}
+
+// paymentSeals seals the payment ways' keys connected in the admin panel.
+func paymentSeals(cfg config.Config) payments.Seals {
+	return payments.NewSeals(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys})
+}
+
+// newPayments is the website's payments: the ways connected in the admin
+// panel, or those of the server's settings.
+func newPayments(cfg config.Config, pool *pgxpool.Pool, billing payments.BillingSource, log *slog.Logger) *payments.Service {
+	p := cfg.Payments
+	return payments.New(payments.Config{
+		Pool: pool, Seals: paymentSeals(cfg), Money: payments.MoneyOf(cfg.Env), PayXOrigin: p.PayXOrigin, Billing: billing, Log: log,
+		Server: payments.Keys{
+			ClickServiceID: p.ClickServiceID, ClickMerchantID: p.ClickMerchantID, ClickSecretKey: p.ClickSecretKey, ClickCheckoutURL: p.ClickCheckoutURL,
+			PaymeMerchantID: p.PaymeMerchantID, PaymeKey: p.PaymeKey, PaymeCheckoutURL: p.PaymeCheckoutURL, PublicBaseURL: cfg.PublicBaseURL,
+		},
+	})
 }

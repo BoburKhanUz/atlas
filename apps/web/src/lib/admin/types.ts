@@ -81,7 +81,7 @@ export type AuditEntry = {
   at: string
   actor: { kind: 'admin' | 'command' | 'server' | 'unknown'; id: string | null; name: string | null; email: string }
   action: AuditAction
-  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot' | 'sms_gateway'; id: string | null; label: string | null } | null
+  target: { type: 'user' | 'admin' | 'setting' | 'telegram_bot' | 'sms_gateway' | 'payment_way'; id: string | null; label: string | null } | null
   details: Record<string, unknown>
   ip: string | null
 }
@@ -324,6 +324,11 @@ export type PaymentsAudience = 'off' | 'listed' | 'everyone'
 /** contact is masked; null: the account no longer exists. */
 export type AdminPaymentsTestAccount = { id: string; contact: string | null }
 
+/** The website's payment ways, whose keys are connected in the panel (docs/plan/PX-payment-keys.md). */
+export type PaymentWay = 'click' | 'payme' | 'payx'
+/** source: by whom it is connected; ready: whether it can be paid with; connectable: whether this server may take it at all. */
+export type AdminPaymentWay = { source: 'none' | 'panel' | 'server'; ready: boolean; test: boolean; connectable: boolean; connectedAt: string | null }
+
 /** GET /payments: the payments' settings as saved, the payment ways the server has keys for, the counts. */
 export type AdminPayments = {
   /** Whom payments are on for now; audienceStored is what was saved (staging never sells to everyone). */
@@ -336,7 +341,8 @@ export type AdminPayments = {
   limits: { free: AdminTierLimits; premium: AdminTierLimits }
   freeWardrobeItems: number
   premiumOnly: AdminPremiumOnly
-  providers: { click: boolean; payme: boolean; googlePlay: boolean; appStore: boolean }
+  providers: { click: boolean; payme: boolean; payx: boolean; googlePlay: boolean; appStore: boolean }
+  keys: Record<PaymentWay, AdminPaymentWay>
   counts: { premiumUsers: number; trialUsers: number; refunded: number }
   policy: PolicyState
 }

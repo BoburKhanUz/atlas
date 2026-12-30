@@ -12,7 +12,7 @@ type Status = {
   worker: { state: State; leaderUntil: string | null; beatAt: string | null }
   storage: { state: State; checkMs: number | null; checkedAt: string }
   openai: { state: State; calls: number; failed: number; medianMs: number | null }
-  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads' | 'stylist_end_abandoned_answers' | 'telegram_webhook_check' | 'telegram_notices'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
+  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads' | 'stylist_end_abandoned_answers' | 'telegram_webhook_check' | 'telegram_notices' | 'payx_check'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
   queue: { waiting: number; retrying: number; failed24h: number }
   versions: { server: string; schema: number; minAppVersion: string | null; android: string | null; ios: string | null }
   appPolicy: { state: State; policy: 'ok' | 'stale' | 'unavailable'; since: string | null; invalidKeys: string[] }
@@ -27,6 +27,7 @@ const JOB: Record<Status['jobs'][number]['kind'], string> = {
   stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
   telegram_webhook_check: 'Telegram bot aloqasini tekshirish',
   telegram_notices: 'Telegram bildirishnomalarini yuborish',
+  payx_check: 'PayX to‘lovlarini tekshirish',
 }
 const isStatus = (url: string) => new URL(url).pathname === '/api/admin/v1/status'
 

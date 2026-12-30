@@ -79,6 +79,10 @@ A real payment never gives Premium on staging, and staging sends nobody to a rea
 | Payme with any checkout but its test one, or with keys and no checkout set | `LOOKLY_PAYME_CHECKOUT_URL: must be Payme's test checkout on staging ...` |
 | Any Click key (Click has no test checkout) | `LOOKLY_CLICK_SERVICE_ID: Click has no test checkout: not on staging ...` |
 
+Keys connected in the admin panel follow the same rule (ADR 0027): staging refuses Click there,
+sends Payme's buyers to the test checkout, and takes only a PayX key whose payments PayX itself
+marks as tests; production refuses such a key.
+
 A real Google Play purchase is no setting: staging asks Google about the purchase and
 refuses one Google does not mark as a test, whatever the app says
 (`TestGooglePurchasesAreTakenByTheirKind`). Not decidable by the server: Payme's test and
@@ -152,14 +156,15 @@ Differences from staging:
   which names what is missing (never a value) and stops the setup. A staging file whose
   backup destination ends in `/production` is refused the same way.
 - Payment keys are not asked: real payments stay off (H1, Phase 1), and the stack passes
-  no payment setting to the containers yet. `internal/config`'s other production rules
+  no payment setting to the containers; Click, Payme and PayX are connected in the admin
+  panel (ADR 0027). `internal/config`'s other production rules
   are met by the stack itself (`sslmode=disable` on the stack's private network, log
   level `info`); Apple's root fingerprint and app id are needed only once the App Store
   is turned on, with the owner's approval.
 - Run again on production, the setup updates the server and can restart the live stack
   (CLAUDE.md rule 8): it asks for the domain to be typed first.
 - Payme's cabinet has a test key and a live key, and nothing in the key tells them apart:
-  once payments are turned on, production's `LOOKLY_PAYME_KEY` is the **live** cabinet key
+  once payments are turned on, production's Payme key (the panel's or `LOOKLY_PAYME_KEY`) is the **live** cabinet key
   only, never the test one. With the test key on production, real payments fail, and a test
   payment, made with no real money, could give real Premium: the server cannot see the
   mistake. After every change of this key the small real payment below is made again.
@@ -178,14 +183,15 @@ on, and the payment itself is a second approval. In order, each with the owner p
    until it is, no Premium sale starts (owner, 2026-12-24).
 3. The owner approves turning payments on for the check. In the admin panel's settings the
    owner's own account goes on the list of test accounts, and payments are turned on for
-   the listed accounts only, never for everyone (ADR 0023). The stack must also pass the
-   payment settings to the containers, which it does not yet.
-4. The owner enters the live Payme key on the server, never in a chat.
+   the listed accounts only, never for everyone (ADR 0023).
+4. The owner connects the live Payme key in the admin panel ("To‘lov usullari"), never in a chat.
 5. One payment of the smallest plan from the owner's account, then its refund from Payme's
    cabinet: Premium starts after the payment and ends after the refund, and the amounts in
    the admin panel and in Payme's cabinet agree.
 6. Click is not covered by this: it has no test checkout, so its first payment would be a
    real one. Before Click is offered the owner decides on the same check for it.
+   PayX with its live key needs the same check, except that its refund is not announced:
+   Premium is ended by hand on the user's card (`docs/plan/PX-payment-keys.md`).
 7. The result goes to `docs/plan/H1.md`, section 8. Opening sales is a separate approval.
 
 ## GitHub's `production` environment (before the first Deploy to production)

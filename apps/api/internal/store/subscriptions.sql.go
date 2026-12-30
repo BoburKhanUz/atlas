@@ -226,13 +226,13 @@ func (q *Queries) RevokeSubscription(ctx context.Context, id string) (Subscripti
 
 const runningWebsiteSubscriptionsOfUser = `-- name: RunningWebsiteSubscriptionsOfUser :many
 SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt", environment, "storePurchasedAt", "storeOrderedAt", "storePurchasedSignedAt" FROM "Subscription"
- WHERE "userId" = $1::text AND source IN ('click', 'payme') AND state = 'active'
+ WHERE "userId" = $1::text AND source IN ('click', 'payme', 'payx') AND state = 'active'
    AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
  ORDER BY "startsAt", id
    FOR UPDATE
 `
 
-// The user's website-paid grants (Click, Payme) that give Premium now or
+// The user's website-paid grants (Click, Payme, PayX) that give Premium now or
 // later, locked until the transaction ends.
 func (q *Queries) RunningWebsiteSubscriptionsOfUser(ctx context.Context, userID string) ([]Subscription, error) {
 	rows, err := q.db.Query(ctx, runningWebsiteSubscriptionsOfUser, userID)

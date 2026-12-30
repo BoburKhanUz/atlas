@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { BadgeCheck, CreditCard, Crown, FlaskConical, Gauge, ListChecks, Users, Wallet } from 'lucide-react'
+import { CreditCard, Crown, FlaskConical, Gauge, ListChecks, Users, Wallet } from 'lucide-react'
 import { adminGet, adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, tashkentDate } from '@/lib/admin/format'
 import { GRANT_STATE_LABELS, POLICY_STATE_LABELS, PREMIUM_FEATURE_LABELS, SUBSCRIPTION_PLAN_LABELS, SUBSCRIPTION_SOURCE_LABELS, type GrantState, type PremiumFeature, type SubscriptionSource } from '@/lib/admin/labels'
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
 import { FilterSelect, Nobody, Pager, pageOf, pick, useListAddress } from './list'
 import { Row, Switch } from './settings-fields'
+import { PaymentWaysCard } from './payment-ways'
 import { AdminPage, useAdmin } from './shell'
 import { CARD, Card, Field, FormError, LoadError, Notice, Note, Pill, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -416,28 +417,6 @@ function FeaturesCard({ payments, editable, onSaved }: CardProps) {
   )
 }
 
-function ProvidersCard({ payments }: { payments: AdminPayments }) {
-  const t = useTranslations('admin.payments')
-  const ways = [
-    ['click', 'Click'],
-    ['payme', 'Payme'],
-    ['googlePlay', 'Google Play'],
-    ['appStore', 'App Store'],
-  ] as const
-  return (
-    <Card title={t('providersTitle')} icon={BadgeCheck}>
-      <dl>
-        {ways.map(([key, name]) => (
-          <Row key={key} label={name}>
-            <Pill tone={payments.providers[key] ? 'success' : 'muted'}>{payments.providers[key] ? t('connected') : t('noKeys')}</Pill>
-          </Row>
-        ))}
-      </dl>
-      <Note>{t('providersNote')}</Note>
-    </Card>
-  )
-}
-
 function Subscriptions() {
   const t = useTranslations('admin.payments')
   const params = useSearchParams()
@@ -543,7 +522,7 @@ function Body({ payments, update }: { payments: AdminPayments; update: (p: Admin
         <LimitsCard payments={payments} editable={editable} onSaved={saved} />
         <div className="flex flex-col gap-4">
           <FeaturesCard payments={payments} editable={editable} onSaved={saved} />
-          <ProvidersCard payments={payments} />
+          <PaymentWaysCard payments={payments} editable={editable} onSaved={saved} />
         </div>
       </div>
       <Subscriptions />

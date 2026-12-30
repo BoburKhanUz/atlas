@@ -80,6 +80,9 @@ type Services struct {
 	// AdminSMS connects and manages the SMS gateway
 	// (docs/plan/SP-sms-panel.md).
 	AdminSMS *admin.SMS
+	// AdminPaymentKeys connects the website's payment ways
+	// (docs/plan/PX-payment-keys.md).
+	AdminPaymentKeys *admin.PaymentKeys
 	// AdminTelegram connects and manages the Telegram bot; Telegram takes
 	// the bot's updates (docs/plan/TG-telegram-bot.md).
 	AdminTelegram *admin.Telegram
@@ -90,7 +93,7 @@ type Services struct {
 	AdminAccounts *admin.Accounts
 	// Subscriptions keeps the users' Premium (B11); Stores verifies the
 	// app stores' purchases and notifications; Payments takes the
-	// website's Click and Payme payments.
+	// website's Click, Payme and PayX payments.
 	Subscriptions *subscriptions.Service
 	Stores        *stores.Service
 	Payments      *payments.Service

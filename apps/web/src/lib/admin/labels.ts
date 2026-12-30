@@ -54,6 +54,7 @@ export const JOB_LABELS = {
   stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
   telegram_webhook_check: 'Telegram bot aloqasini tekshirish',
   telegram_notices: 'Telegram bildirishnomalarini yuborish',
+  payx_check: 'PayX to‘lovlarini tekshirish',
 } as const
 export type JobKind = keyof typeof JOB_LABELS
 
@@ -93,6 +94,8 @@ export const AUDIT_ACTION_LABELS = {
   'sms.limit_changed': 'SMS kunlik chegarasi o‘zgartirildi',
   'sms.disconnected': 'SMS xizmati uzildi',
   'sms.test_message_sent': 'Sinov SMS yuborildi',
+  'payments.way_connected': 'To‘lov usuli ulandi',
+  'payments.way_disconnected': 'To‘lov usuli uzildi',
   'user.premium_ended': 'Foydalanuvchi Premiumi tugatildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
@@ -203,6 +206,7 @@ export const SUBSCRIPTION_SOURCE_LABELS = {
   trial: 'Bepul sinov',
   click: 'Click',
   payme: 'Payme',
+  payx: 'PayX',
   google_play: 'Google Play',
   app_store: 'App Store',
 } as const

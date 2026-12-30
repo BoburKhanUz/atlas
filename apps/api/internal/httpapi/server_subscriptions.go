@@ -71,7 +71,7 @@ func (s *Server) take(ctx context.Context, hit ratelimit.Hit) error {
 // store and is not told of the website's payment ways).
 func appSource(v subscriptions.Source) contract.EntitlementSource {
 	switch v {
-	case subscriptions.Click, subscriptions.Payme:
+	case subscriptions.Click, subscriptions.Payme, subscriptions.PayX:
 		return contract.EntitlementSourceWebsite
 	}
 	return contract.EntitlementSource(v)
@@ -327,11 +327,15 @@ func (s *Server) GetBillingPlans(ctx context.Context, _ contract.GetBillingPlans
 		Providers: []contract.BillingPlansResponseProviders{},
 	}
 	if on {
+		ways, err := s.s.Payments.Providers(ctx)
+		if err != nil {
+			return nil, err
+		}
 		body.PremiumFeatures = featuresBody(subscriptions.PremiumFeatures(policy))
 		body.MonthlyTiyin = nullable.NewNullableWithValue(int(*b.MonthlyTiyin))
 		body.YearlyTiyin = nullable.NewNullableWithValue(int(*b.YearlyTiyin))
 		body.PremiumLimits = nullable.NewNullableWithValue(limitsBody(subscriptions.PremiumLimits(b)))
-		for _, p := range s.s.Payments.Providers() {
+		for _, p := range ways {
 			body.Providers = append(body.Providers, contract.BillingPlansResponseProviders(p))
 		}
 	}
@@ -410,6 +414,10 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 	if err != nil {
 		return contract.AdminPayments{}, err
 	}
+	ways, err := s.s.Payments.Ways(ctx)
+	if err != nil {
+		return contract.AdminPayments{}, err
+	}
 	tier := func(t appsettings.Tier) contract.AdminTierLimits {
 		return contract.AdminTierLimits{
 			StylistChat: b.Limit(t, appsettings.LimitStylistChat), OutfitExplanation: b.Limit(t, appsettings.LimitOutfitExplanation),
@@ -435,7 +443,8 @@ func (s *Server) adminPayments(ctx context.Context, all appsettings.Settings) (c
 		out.TestAccounts = append(out.TestAccounts, contract.AdminPaymentsTestAccount{Id: a.ID, Contact: nullableOf(a.Contact, func(v string) string { return v })})
 	}
 	out.Limits.Free, out.Limits.Premium = tier(appsettings.TierFree), tier(appsettings.TierPremium)
-	out.Providers.Click, out.Providers.Payme = s.s.Payments.Configured(payments.Click), s.s.Payments.Configured(payments.Payme)
+	out.Providers.Click, out.Providers.Payme, out.Providers.Payx = ways[payments.Click].Ready, ways[payments.Payme].Ready, ways[payments.PayX].Ready
+	out.Keys.Click, out.Keys.Payme, out.Keys.Payx = paymentWayBody(ways[payments.Click]), paymentWayBody(ways[payments.Payme]), paymentWayBody(ways[payments.PayX])
 	out.Providers.GooglePlay, out.Providers.AppStore = s.s.Stores.GoogleConfigured(), s.s.Stores.AppleConfigured()
 	out.Counts.PremiumUsers, out.Counts.TrialUsers, out.Counts.Refunded = int(counts.PremiumUsers), int(counts.TrialUsers), int(counts.Refunded)
 	return out, nil

@@ -1,6 +1,6 @@
 # 0018. Premium is bought on the website with a user sign-in; the app sells through its store
 
-- Status: accepted; amended by 0023 (payments are on for an audience; the plans depend on the signed-in account)
+- Status: accepted; amended by 0023 (payments are on for an audience; the plans depend on the signed-in account) and 0027 (PayX, keys from the panel, sign-in with a code)
 - Date: 2026-12-23
 - Decided by: the owner (B11 decisions of 2026-12-23); recorded by the B11 work
 - Amends: ADR 0012 (the website gains one signed-in page)
@@ -50,9 +50,8 @@ name the account it pays for, so the website must know who the buyer is.
   called.
 - Website subscriptions do not renew by themselves (Click and Payme take a
   one-off payment); the buyer pays again for another period.
-- `/premium` signs in with a password only. Accounts made by a code have none (AU), so the page
-  needs the code sign-in before payments open: `docs/plan/AU-one-sign-in.md`, "Open, before
-  release".
+- Accounts made by a code have no password (AU): since ADR 0027 `/premium` signs in with a code
+  as the app does, and keeps the password for the older accounts.
 
 ## Alternatives considered
 

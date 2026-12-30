@@ -22,7 +22,7 @@ const (
 	// which names the users who pay.
 	ActionSubscriptionsListed = "subscriptions.listed"
 	// ActionUserPremiumEnded: a Super Admin ended a user's website-paid
-	// Premium now (a Click or Payme refund made outside the system).
+	// Premium now (a Click, Payme or PayX refund made outside the system).
 	ActionUserPremiumEnded = "user.premium_ended"
 )
 

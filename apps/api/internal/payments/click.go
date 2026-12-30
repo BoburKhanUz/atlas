@@ -64,7 +64,7 @@ func answer(r clickRequest, code int) ClickAnswer {
 
 // readClick reads and checks a callback's form: every field present, the
 // signature right (compared in constant time), the action the endpoint's.
-func (s *Service) readClick(form url.Values, action string) (clickRequest, int) {
+func readClick(k Keys, form url.Values, action string) (clickRequest, int) {
 	r := clickRequest{
 		rawTransID: form.Get("click_trans_id"), serviceID: form.Get("service_id"), orderID: form.Get("merchant_trans_id"),
 		rawPrepareID: form.Get("merchant_prepare_id"), amount: form.Get("amount"), action: form.Get("action"),
@@ -77,14 +77,14 @@ func (s *Service) readClick(form url.Values, action string) (clickRequest, int) 
 	}
 	// Signed as the form's action is signed; then the action must be the
 	// endpoint's.
-	signed := r.rawTransID + r.serviceID + s.keys.ClickSecretKey + r.orderID
+	signed := r.rawTransID + r.serviceID + k.ClickSecretKey + r.orderID
 	if r.action == clickActionComplete {
 		signed += r.rawPrepareID
 	}
 	signed += r.amount + r.action + r.signTime
 	sum := md5.Sum([]byte(signed)) //nolint:gosec // Click's protocol
 	want := hex.EncodeToString(sum[:])
-	if subtle.ConstantTimeCompare([]byte(strings.ToLower(r.sig)), []byte(want)) != 1 || r.serviceID != s.keys.ClickServiceID {
+	if subtle.ConstantTimeCompare([]byte(strings.ToLower(r.sig)), []byte(want)) != 1 || r.serviceID != k.ClickServiceID {
 		return r, clickSignFailed
 	}
 	if r.action != action {
@@ -104,16 +104,21 @@ func (s *Service) readClick(form url.Values, action string) (clickRequest, int) 
 // ClickPrepare answers Click's prepare: the order can be paid with this
 // amount; Click's transaction is recorded (merchant_prepare_id).
 func (s *Service) ClickPrepare(ctx context.Context, form url.Values) ClickAnswer {
-	if s.keys.ClickSecretKey == "" {
+	keys, _, err := s.keysNow(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "click: prepare failed", "error", err)
+		return ClickAnswer{Error: clickUpdateFailed, ErrorNote: clickNotes[clickUpdateFailed]}
+	}
+	if keys.ClickSecretKey == "" {
 		return ClickAnswer{Error: clickBadRequest, ErrorNote: clickNotes[clickBadRequest]}
 	}
-	r, code := s.readClick(form, clickActionPrepare)
+	r, code := readClick(keys, form, clickActionPrepare)
 	if code != clickOK {
 		return answer(r, code)
 	}
 	out := answer(r, clickOK)
 	billing := s.billing.Billing(ctx)
-	err := s.inTx(ctx, func(q *store.Queries) error {
+	err = s.inTx(ctx, func(q *store.Queries) error {
 		order, err := q.LockPaymentOrder(ctx, r.orderID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -196,10 +201,15 @@ func (s *Service) ClickPrepare(ctx context.Context, form url.Values) ClickAnswer
 // ClickComplete answers Click's complete: a successful payment pays the
 // order and gives its Premium once; Click's error cancels the attempt.
 func (s *Service) ClickComplete(ctx context.Context, form url.Values) ClickAnswer {
-	if s.keys.ClickSecretKey == "" {
+	keys, _, err := s.keysNow(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "click: complete failed", "error", err)
+		return ClickAnswer{Error: clickUpdateFailed, ErrorNote: clickNotes[clickUpdateFailed]}
+	}
+	if keys.ClickSecretKey == "" {
 		return ClickAnswer{Error: clickBadRequest, ErrorNote: clickNotes[clickBadRequest]}
 	}
-	r, code := s.readClick(form, clickActionComplete)
+	r, code := readClick(keys, form, clickActionComplete)
 	if code != clickOK {
 		return answer(r, code)
 	}

@@ -1,20 +1,18 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { CircleCheck, Crown, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api-client'
-import { formatSom } from '@/lib/format'
+import { formatPhone, formatSom } from '@/lib/format'
 import {
+  PROVIDER_NAMES,
   currentUser,
   fetchPlans,
   perMonth,
   safePaymentUrl,
-  signIn,
   signOut,
   startCheckout,
   type BillingPlans,
@@ -24,10 +22,11 @@ import {
 } from '@/lib/premium'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
+import { Alert, SignInForm } from './sign-in-form'
 
 /**
  * lookly.uz/premium (docs/plan/B11.md, ADR 0018): Premium bought on the
- * website with Click or Payme by a user signed in with e-mail and password.
+ * website with Click, Payme or PayX by a signed-in user.
  * The phone app never links here: it sells through its store. While
  * payments are off the page says Premium is not on sale yet; while they are
  * on for the test accounts only (ADR 0023) it says so to everyone but them,
@@ -55,60 +54,8 @@ export function PremiumShell({ children }: { children: ReactNode }) {
   )
 }
 
-function Alert({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-      {children}
-    </p>
-  )
-}
-
-function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
-  const t = useTranslations('premium')
-  const tErrors = useTranslations('errors')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await signIn(email.trim(), password)
-      onSignedIn()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : tErrors('network'))
-    }
-    setBusy(false)
-  }
-  return (
-    <section aria-labelledby="sign-in-title" className="surface-card flex flex-col gap-4 p-6">
-      <h2 id="sign-in-title" className="text-xl font-bold">
-        {t('signInTitle')}
-      </h2>
-      <p className="text-sm text-muted-foreground">{t('signInText')}</p>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="premium-email">{t('email')}</Label>
-          <Input id="premium-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="premium-password">{t('password')}</Label>
-          <Input id="premium-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        {error && <Alert>{error}</Alert>}
-        <Button type="submit" className="h-11" disabled={busy}>
-          {busy ? t('busy') : t('signIn')}
-        </Button>
-      </form>
-      <p className="text-sm text-muted-foreground">{t('phoneNote')}</p>
-    </section>
-  )
-}
-
-function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser; onError: (message: string | null) => void; onSignedOut: () => void }) {
+/** user: null where the page does not know whose session it is. */
+export function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser | null; onError: (message: string | null) => void; onSignedOut: () => void }) {
   const t = useTranslations('premium')
   const tErrors = useTranslations('errors')
   return (
@@ -126,14 +73,14 @@ function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser; onE
       className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
     >
       <LogOut aria-hidden className="size-4" />
-      {t('signOut', { account: accountOf(user) })}
+      {user ? t('signOut', { account: accountOf(user) }) : t('signOutHere')}
     </button>
   )
 }
 
-const accountOf = (user: SignedInUser) => user.email ?? user.phone ?? ''
+const accountOf = (user: SignedInUser) => user.email ?? (user.phone ? formatPhone(user.phone) : '')
 
-/** While Premium is not on sale to the caller; signInAsked: opened as /premium?signin, by a test account. */
+/** While Premium is not on sale to the caller (who can always sign out here); signInAsked: opened as /premium?signin, by a test account. */
 function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null; signInAsked: boolean; onChanged: () => void }) {
   const t = useTranslations('premium')
   const [error, setError] = useState<string | null>(null)
@@ -142,7 +89,7 @@ function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null
       <section className="surface-card flex flex-col gap-3 p-6">
         <h2 className="text-xl font-bold">{t('notOnSaleTitle')}</h2>
         <p className="text-muted-foreground">{t('notOnSaleText')}</p>
-        {signInAsked && user && (
+        {user && (
           <div className="flex flex-wrap items-center gap-x-4">
             <p>{t('signedInAs', { account: accountOf(user) })}</p>
             <SignOutButton user={user} onError={setError} onSignedOut={onChanged} />
@@ -158,6 +105,23 @@ function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null
   )
 }
 
+/** An account that cannot buy yet: its birth date or consent is still to be given, which the app asks for, or it is of someone under 18. */
+function FinishInApp({ user, onSignedOut }: { user: SignedInUser; onSignedOut: () => void }) {
+  const t = useTranslations('premium')
+  const [error, setError] = useState<string | null>(null)
+  const under = user.ageStatus === 'under_age'
+  return (
+    <section aria-labelledby="finish-title" className="surface-card flex flex-col gap-3 p-6">
+      <h2 id="finish-title" className="text-xl font-bold">
+        {t(under ? 'underAgeTitle' : 'finishTitle')}
+      </h2>
+      <p>{t(under ? 'underAgeText' : 'finishText', { account: accountOf(user) })}</p>
+      <SignOutButton user={user} onError={setError} onSignedOut={onSignedOut} />
+      {error && <Alert>{error}</Alert>}
+    </section>
+  )
+}
+
 function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: SignedInUser; onSignedOut: () => void }) {
   const t = useTranslations('premium')
   const tErrors = useTranslations('errors')
@@ -165,14 +129,22 @@ function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: Sig
   const [provider, setProvider] = useState<Provider | null>(plans.providers[0] ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A page the browser kept while the buyer was away is as it was left: it is loaded anew, at its address.
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => e.persisted && window.location.reload()
+    window.addEventListener('pageshow', shown)
+    return () => window.removeEventListener('pageshow', shown)
+  }, [])
   const pay = async () => {
     if (!provider || busy) return
     setBusy(true)
     setError(null)
     try {
-      const { paymentUrl } = await startCheckout(plan, provider)
+      const { order, paymentUrl } = await startCheckout(plan, provider)
       const link = safePaymentUrl(paymentUrl)
       if (!link) throw new ApiError(t('badLink'), 'BAD_LINK')
+      // PayX is told no address to send the buyer back to: "back" from its page opens the order's state.
+      if (provider === 'payx') window.history.replaceState(null, '', routes.premiumReturn(order.id))
       window.location.assign(link)
       return
     } catch (err) {
@@ -218,7 +190,7 @@ function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: Sig
             {plans.providers.map((p) => (
               <label key={p} className={choice(provider === p)}>
                 <input type="radio" name="provider" value={p} checked={provider === p} onChange={() => setProvider(p)} className="mt-1 size-4 accent-primary" />
-                <span className="font-semibold">{p === 'click' ? 'Click' : 'Payme'}</span>
+                <span className="font-semibold">{PROVIDER_NAMES[p]}</span>
               </label>
             ))}
           </div>
@@ -228,7 +200,8 @@ function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: Sig
       <Button type="button" className="h-12 text-base" disabled={busy || !provider} onClick={pay}>
         {busy ? t('busy') : t('pay')}
       </Button>
-      <p className="text-sm text-muted-foreground">{t('payNote')}</p>
+      {provider && <p className="text-sm text-muted-foreground">{t('payNote', { way: PROVIDER_NAMES[provider] })}</p>}
+      {provider === 'payx' && <p className="text-sm text-muted-foreground">{t('payxNote')}</p>}
     </section>
   )
 }
@@ -303,7 +276,9 @@ export function PremiumPage() {
       {loaded.state === 'ready' && loaded.plans.enabled && (
         <>
           <Offer plans={loaded.plans} />
-          {loaded.user ? <Checkout plans={loaded.plans} user={loaded.user} onSignedOut={reload} /> : <SignInForm onSignedIn={reload} />}
+          {!loaded.user && <SignInForm onSignedIn={reload} />}
+          {loaded.user?.consentRequired && <FinishInApp user={loaded.user} onSignedOut={reload} />}
+          {loaded.user && !loaded.user.consentRequired && <Checkout plans={loaded.plans} user={loaded.user} onSignedOut={reload} />}
         </>
       )}
     </PremiumShell>

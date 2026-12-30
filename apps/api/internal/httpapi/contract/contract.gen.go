@@ -481,6 +481,8 @@ const (
 	AiBudgetWarningSent     AdminAuditAction = "ai.budget_warning_sent"
 	AiReportOpened          AdminAuditAction = "ai_report.opened"
 	AiReportReviewed        AdminAuditAction = "ai_report.reviewed"
+	PaymentsWayConnected    AdminAuditAction = "payments.way_connected"
+	PaymentsWayDisconnected AdminAuditAction = "payments.way_disconnected"
 	SettingChanged          AdminAuditAction = "setting.changed"
 	SmsConnected            AdminAuditAction = "sms.connected"
 	SmsDisconnected         AdminAuditAction = "sms.disconnected"
@@ -535,6 +537,10 @@ func (e AdminAuditAction) Valid() bool {
 	case AiReportOpened:
 		return true
 	case AiReportReviewed:
+		return true
+	case PaymentsWayConnected:
+		return true
+	case PaymentsWayDisconnected:
 		return true
 	case SettingChanged:
 		return true
@@ -615,6 +621,7 @@ func (e AdminAuditListPageSize) Valid() bool {
 // Defines values for AdminAuditTargetType.
 const (
 	AdminAuditTargetTypeAdmin       AdminAuditTargetType = "admin"
+	AdminAuditTargetTypePaymentWay  AdminAuditTargetType = "payment_way"
 	AdminAuditTargetTypeSetting     AdminAuditTargetType = "setting"
 	AdminAuditTargetTypeSmsGateway  AdminAuditTargetType = "sms_gateway"
 	AdminAuditTargetTypeTelegramBot AdminAuditTargetType = "telegram_bot"
@@ -625,6 +632,8 @@ const (
 func (e AdminAuditTargetType) Valid() bool {
 	switch e {
 	case AdminAuditTargetTypeAdmin:
+		return true
+	case AdminAuditTargetTypePaymentWay:
 		return true
 	case AdminAuditTargetTypeSetting:
 		return true
@@ -909,6 +918,48 @@ func (e AdminOutfitStatisticsSeriesUnit) Valid() bool {
 	}
 }
 
+// Defines values for AdminPaymentDisconnectRequestProvider.
+const (
+	AdminPaymentDisconnectRequestProviderClick AdminPaymentDisconnectRequestProvider = "click"
+	AdminPaymentDisconnectRequestProviderPayme AdminPaymentDisconnectRequestProvider = "payme"
+	AdminPaymentDisconnectRequestProviderPayx  AdminPaymentDisconnectRequestProvider = "payx"
+)
+
+// Valid indicates whether the value is a known member of the AdminPaymentDisconnectRequestProvider enum.
+func (e AdminPaymentDisconnectRequestProvider) Valid() bool {
+	switch e {
+	case AdminPaymentDisconnectRequestProviderClick:
+		return true
+	case AdminPaymentDisconnectRequestProviderPayme:
+		return true
+	case AdminPaymentDisconnectRequestProviderPayx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminPaymentWaySource.
+const (
+	AdminPaymentWaySourceNone   AdminPaymentWaySource = "none"
+	AdminPaymentWaySourcePanel  AdminPaymentWaySource = "panel"
+	AdminPaymentWaySourceServer AdminPaymentWaySource = "server"
+)
+
+// Valid indicates whether the value is a known member of the AdminPaymentWaySource enum.
+func (e AdminPaymentWaySource) Valid() bool {
+	switch e {
+	case AdminPaymentWaySourceNone:
+		return true
+	case AdminPaymentWaySourcePanel:
+		return true
+	case AdminPaymentWaySourceServer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminPaymentsPolicy.
 const (
 	AdminPaymentsPolicyOk          AdminPaymentsPolicy = "ok"
@@ -1006,6 +1057,7 @@ func (e AdminSmsSource) Valid() bool {
 const (
 	AiBudgetCheck                 AdminStatusJobKind = "ai_budget_check"
 	MaintenanceCleanup            AdminStatusJobKind = "maintenance_cleanup"
+	PayxCheck                     AdminStatusJobKind = "payx_check"
 	StorageSweep                  AdminStatusJobKind = "storage_sweep"
 	StylistEndAbandonedAnswers    AdminStatusJobKind = "stylist_end_abandoned_answers"
 	TelegramNotices               AdminStatusJobKind = "telegram_notices"
@@ -1019,6 +1071,8 @@ func (e AdminStatusJobKind) Valid() bool {
 	case AiBudgetCheck:
 		return true
 	case MaintenanceCleanup:
+		return true
+	case PayxCheck:
 		return true
 	case StorageSweep:
 		return true
@@ -1453,6 +1507,7 @@ func (e AiReportReason) Valid() bool {
 const (
 	BillingPlansResponseProvidersClick BillingPlansResponseProviders = "click"
 	BillingPlansResponseProvidersPayme BillingPlansResponseProviders = "payme"
+	BillingPlansResponseProvidersPayx  BillingPlansResponseProviders = "payx"
 )
 
 // Valid indicates whether the value is a known member of the BillingPlansResponseProviders enum.
@@ -1461,6 +1516,8 @@ func (e BillingPlansResponseProviders) Valid() bool {
 	case BillingPlansResponseProvidersClick:
 		return true
 	case BillingPlansResponseProvidersPayme:
+		return true
+	case BillingPlansResponseProvidersPayx:
 		return true
 	default:
 		return false
@@ -1504,6 +1561,7 @@ func (e CheckoutRequestPlan) Valid() bool {
 const (
 	CheckoutRequestProviderClick CheckoutRequestProvider = "click"
 	CheckoutRequestProviderPayme CheckoutRequestProvider = "payme"
+	CheckoutRequestProviderPayx  CheckoutRequestProvider = "payx"
 )
 
 // Valid indicates whether the value is a known member of the CheckoutRequestProvider enum.
@@ -1512,6 +1570,8 @@ func (e CheckoutRequestProvider) Valid() bool {
 	case CheckoutRequestProviderClick:
 		return true
 	case CheckoutRequestProviderPayme:
+		return true
+	case CheckoutRequestProviderPayx:
 		return true
 	default:
 		return false
@@ -2158,6 +2218,7 @@ func (e PaymentOrderPlan) Valid() bool {
 const (
 	PaymentOrderProviderClick PaymentOrderProvider = "click"
 	PaymentOrderProviderPayme PaymentOrderProvider = "payme"
+	PaymentOrderProviderPayx  PaymentOrderProvider = "payx"
 )
 
 // Valid indicates whether the value is a known member of the PaymentOrderProvider enum.
@@ -2166,6 +2227,8 @@ func (e PaymentOrderProvider) Valid() bool {
 	case PaymentOrderProviderClick:
 		return true
 	case PaymentOrderProviderPayme:
+		return true
+	case PaymentOrderProviderPayx:
 		return true
 	default:
 		return false
@@ -3330,6 +3393,7 @@ const (
 	SubscriptionSourceClick      SubscriptionSource = "click"
 	SubscriptionSourceGooglePlay SubscriptionSource = "google_play"
 	SubscriptionSourcePayme      SubscriptionSource = "payme"
+	SubscriptionSourcePayx       SubscriptionSource = "payx"
 	SubscriptionSourceTrial      SubscriptionSource = "trial"
 )
 
@@ -3343,6 +3407,8 @@ func (e SubscriptionSource) Valid() bool {
 	case SubscriptionSourceGooglePlay:
 		return true
 	case SubscriptionSourcePayme:
+		return true
+	case SubscriptionSourcePayx:
 		return true
 	case SubscriptionSourceTrial:
 		return true
@@ -5050,6 +5116,21 @@ type AdminBlockResponse struct {
 	Block AdminUserBlock `json:"block"`
 }
 
+// AdminClickKeysRequest Click's keys, as its cabinet shows them.
+type AdminClickKeysRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once.
+	Code string `json:"code"`
+
+	// MerchantId The merchant's id: digits.
+	MerchantId string `json:"merchantId"`
+
+	// SecretKey The secret key. Stored sealed; never given back, logged or audited.
+	SecretKey string `json:"secretKey"`
+
+	// ServiceId The service's id: digits.
+	ServiceId string `json:"serviceId"`
+}
+
 // AdminClientErrorBucket defines model for AdminClientErrorBucket.
 type AdminClientErrorBucket struct {
 	// Reports Reports received in the bucket.
@@ -5254,7 +5335,7 @@ type AdminDeleteUserRequest struct {
 
 // AdminEndPremiumRequest defines model for AdminEndPremiumRequest.
 type AdminEndPremiumRequest struct {
-	// Reason Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log.
+	// Reason Why the Premium is ended (for example, the Click, Payme or PayX refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log.
 	Reason string `json:"reason"`
 }
 
@@ -5487,6 +5568,61 @@ type AdminPasswordRequest struct {
 	NewPassword string `json:"newPassword"`
 }
 
+// AdminPayXKeysRequest PayX's keys, as its cabinet shows them.
+type AdminPayXKeysRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once.
+	Code string `json:"code"`
+
+	// Token The project's token: a sandbox project's on a test server, a live one's in production. Stored sealed; never given back, logged or audited.
+	Token string `json:"token"`
+
+	// WebhookSecret The project's webhook secret, when it has one; left out, PayX signs its calls with the token. Stored sealed; never given back, logged or audited.
+	WebhookSecret *string `json:"webhookSecret,omitempty"`
+}
+
+// AdminPaymeKeysRequest Payme's keys, as its cabinet shows them.
+type AdminPaymeKeysRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once.
+	Code string `json:"code"`
+
+	// Key The key: the test one on a test server, the live one otherwise. Stored sealed; never given back, logged or audited.
+	Key string `json:"key"`
+
+	// MerchantId The cash register's id: 24 characters.
+	MerchantId string `json:"merchantId"`
+}
+
+// AdminPaymentDisconnectRequest Which payment way to disconnect.
+type AdminPaymentDisconnectRequest struct {
+	// Code The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once.
+	Code     string                                `json:"code"`
+	Provider AdminPaymentDisconnectRequestProvider `json:"provider"`
+}
+
+// AdminPaymentDisconnectRequestProvider defines model for AdminPaymentDisconnectRequest.Provider.
+type AdminPaymentDisconnectRequestProvider string
+
+// AdminPaymentWay How one payment way of the website is connected.
+type AdminPaymentWay struct {
+	// Connectable Whether this server may take the way's payments at all: a test server never takes Click's, which has no test payments.
+	Connectable bool `json:"connectable"`
+
+	// ConnectedAt When it was connected here; null unless source is panel.
+	ConnectedAt nullable.Nullable[time.Time] `json:"connectedAt"`
+
+	// Ready Whether it can be paid with. false with panel: the keys can no longer be opened, or take payments this server does not, and must be entered again.
+	Ready bool `json:"ready"`
+
+	// Source panel: connected here; server: by the server's own settings, used while nothing is connected here; none: not connected.
+	Source AdminPaymentWaySource `json:"source"`
+
+	// Test Its payments are tests that move no money.
+	Test bool `json:"test"`
+}
+
+// AdminPaymentWaySource panel: connected here; server: by the server's own settings, used while nothing is connected here; none: not connected.
+type AdminPaymentWaySource string
+
 // AdminPayments defines model for AdminPayments.
 type AdminPayments struct {
 	// Audience Whom payments are on for now: off until both prices are set, and off on staging when everyone is stored.
@@ -5500,7 +5636,19 @@ type AdminPayments struct {
 		TrialUsers   int `json:"trialUsers"`
 	} `json:"counts"`
 	FreeWardrobeItems int `json:"freeWardrobeItems"`
-	Limits            struct {
+
+	// Keys How the website's payment ways are connected (docs/plan/PX-payment-keys.md). The keys are never in an answer.
+	Keys struct {
+		// Click How one payment way of the website is connected.
+		Click AdminPaymentWay `json:"click"`
+
+		// Payme How one payment way of the website is connected.
+		Payme AdminPaymentWay `json:"payme"`
+
+		// Payx How one payment way of the website is connected.
+		Payx AdminPaymentWay `json:"payx"`
+	} `json:"keys"`
+	Limits struct {
 		Free    AdminTierLimits `json:"free"`
 		Premium AdminTierLimits `json:"premium"`
 	} `json:"limits"`
@@ -5518,6 +5666,7 @@ type AdminPayments struct {
 		Click      bool `json:"click"`
 		GooglePlay bool `json:"googlePlay"`
 		Payme      bool `json:"payme"`
+		Payx       bool `json:"payx"`
 	} `json:"providers"`
 
 	// TestAccounts The test accounts: payments are on for them while the audience is listed, and only their test purchases (Apple's Sandbox, Google's test purchases) are taken and give Premium.
@@ -5787,7 +5936,7 @@ type AdminSmsTestRequest struct {
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices).
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), the bot's notifications (telegram_notices), and the question to PayX whether its open invoices were paid (payx_check).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -5795,7 +5944,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices).
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), the bot's notifications (telegram_notices), and the question to PayX whether its open invoices were paid (payx_check).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
@@ -5816,7 +5965,7 @@ type AdminSubscriptionEvent struct {
 	EndsAt nullable.Nullable[time.Time] `json:"endsAt"`
 	Kind   AdminSubscriptionEventKind   `json:"kind"`
 
-	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+	// Source What gave the Premium: the free trial, a website payment (Click, Payme, PayX) or a store subscription.
 	Source SubscriptionSource `json:"source"`
 
 	// Test Of a store's test purchase.
@@ -5846,7 +5995,7 @@ type AdminSubscriptionRow struct {
 	Phone     nullable.Nullable[string] `json:"phone"`
 	Plan      SubscriptionPlan          `json:"plan"`
 
-	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+	// Source What gave the Premium: the free trial, a website payment (Click, Payme, PayX) or a store subscription.
 	Source   SubscriptionSource     `json:"source"`
 	StartsAt time.Time              `json:"startsAt"`
 	State    AdminSubscriptionState `json:"state"`
@@ -8109,7 +8258,7 @@ type SubscriptionResponse struct {
 	Subscription SubscriptionEntitlement `json:"subscription"`
 }
 
-// SubscriptionSource What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+// SubscriptionSource What gave the Premium: the free trial, a website payment (Click, Payme, PayX) or a store subscription.
 type SubscriptionSource string
 
 // SubscriptionState none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
@@ -8726,6 +8875,18 @@ type PutAdminPaymentsAudienceJSONRequestBody = AdminPaymentsAudienceRequest
 // PutAdminPaymentsFeaturesJSONRequestBody defines body for PutAdminPaymentsFeatures for application/json ContentType.
 type PutAdminPaymentsFeaturesJSONRequestBody = AdminPaymentsFeaturesRequest
 
+// PutAdminClickKeysJSONRequestBody defines body for PutAdminClickKeys for application/json ContentType.
+type PutAdminClickKeysJSONRequestBody = AdminClickKeysRequest
+
+// DisconnectAdminPaymentKeysJSONRequestBody defines body for DisconnectAdminPaymentKeys for application/json ContentType.
+type DisconnectAdminPaymentKeysJSONRequestBody = AdminPaymentDisconnectRequest
+
+// PutAdminPaymeKeysJSONRequestBody defines body for PutAdminPaymeKeys for application/json ContentType.
+type PutAdminPaymeKeysJSONRequestBody = AdminPaymeKeysRequest
+
+// PutAdminPayXKeysJSONRequestBody defines body for PutAdminPayXKeys for application/json ContentType.
+type PutAdminPayXKeysJSONRequestBody = AdminPayXKeysRequest
+
 // PutAdminPaymentsLimitsJSONRequestBody defines body for PutAdminPaymentsLimits for application/json ContentType.
 type PutAdminPaymentsLimitsJSONRequestBody = AdminPaymentsLimitsRequest
 
@@ -9242,6 +9403,18 @@ type ServerInterface interface {
 	// PutAdminPaymentsFeatures Save which features are Premium-only
 	// (PUT /api/admin/v1/payments/features)
 	PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request)
+	// PutAdminClickKeys Connect Click
+	// (PUT /api/admin/v1/payments/keys/click)
+	PutAdminClickKeys(w http.ResponseWriter, r *http.Request)
+	// DisconnectAdminPaymentKeys Disconnect a payment way
+	// (POST /api/admin/v1/payments/keys/disconnect)
+	DisconnectAdminPaymentKeys(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymeKeys Connect Payme
+	// (PUT /api/admin/v1/payments/keys/payme)
+	PutAdminPaymeKeys(w http.ResponseWriter, r *http.Request)
+	// PutAdminPayXKeys Connect PayX
+	// (PUT /api/admin/v1/payments/keys/payx)
+	PutAdminPayXKeys(w http.ResponseWriter, r *http.Request)
 	// PutAdminPaymentsLimits Save the limits per tier
 	// (PUT /api/admin/v1/payments/limits)
 	PutAdminPaymentsLimits(w http.ResponseWriter, r *http.Request)
@@ -10268,6 +10441,62 @@ func (siw *ServerInterfaceWrapper) PutAdminPaymentsFeatures(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutAdminPaymentsFeatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminClickKeys operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminClickKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminClickKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectAdminPaymentKeys operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectAdminPaymentKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectAdminPaymentKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPaymeKeys operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymeKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymeKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPayXKeys operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPayXKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPayXKeys(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13139,6 +13368,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/payments", wrapper.GetAdminPayments)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/audience", wrapper.PutAdminPaymentsAudience)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/test-accounts", wrapper.PutAdminPaymentsTestAccounts)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/keys/click", wrapper.PutAdminClickKeys)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/keys/payme", wrapper.PutAdminPaymeKeys)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/keys/payx", wrapper.PutAdminPayXKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/payments/keys/disconnect", wrapper.DisconnectAdminPaymentKeys)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/prices", wrapper.PutAdminPaymentsPrices)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/limits", wrapper.PutAdminPaymentsLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/features", wrapper.PutAdminPaymentsFeatures)
@@ -15521,6 +15754,512 @@ func (response PutAdminPaymentsFeatures500JSONResponse) VisitPutAdminPaymentsFea
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeysRequestObject struct {
+	Body *PutAdminClickKeysJSONRequestBody
+}
+
+type PutAdminClickKeysResponseObject interface {
+	VisitPutAdminClickKeysResponse(w http.ResponseWriter) error
+}
+
+type PutAdminClickKeys200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminClickKeys200JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys400JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys400JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys401JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys401JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys403JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys403JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys409JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys409JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys413JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys413JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminClickKeys429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminClickKeys429ResponseHeaders
+}
+
+func (response PutAdminClickKeys429JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminClickKeys500JSONResponse ErrorResponse
+
+func (response PutAdminClickKeys500JSONResponse) VisitPutAdminClickKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeysRequestObject struct {
+	Body *DisconnectAdminPaymentKeysJSONRequestBody
+}
+
+type DisconnectAdminPaymentKeysResponseObject interface {
+	VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error
+}
+
+type DisconnectAdminPaymentKeys200JSONResponse AdminPaymentsResponse
+
+func (response DisconnectAdminPaymentKeys200JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys400JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys400JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys401JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys401JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys403JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys403JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys409JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys409JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys413JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys413JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DisconnectAdminPaymentKeys429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DisconnectAdminPaymentKeys429ResponseHeaders
+}
+
+func (response DisconnectAdminPaymentKeys429JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectAdminPaymentKeys500JSONResponse ErrorResponse
+
+func (response DisconnectAdminPaymentKeys500JSONResponse) VisitDisconnectAdminPaymentKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeysRequestObject struct {
+	Body *PutAdminPaymeKeysJSONRequestBody
+}
+
+type PutAdminPaymeKeysResponseObject interface {
+	VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymeKeys200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymeKeys200JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys400JSONResponse ErrorResponse
+
+func (response PutAdminPaymeKeys400JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys401JSONResponse ErrorResponse
+
+func (response PutAdminPaymeKeys401JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys403JSONResponse ErrorResponse
+
+func (response PutAdminPaymeKeys403JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys413JSONResponse ErrorResponse
+
+func (response PutAdminPaymeKeys413JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymeKeys429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymeKeys429ResponseHeaders
+}
+
+func (response PutAdminPaymeKeys429JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymeKeys500JSONResponse ErrorResponse
+
+func (response PutAdminPaymeKeys500JSONResponse) VisitPutAdminPaymeKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeysRequestObject struct {
+	Body *PutAdminPayXKeysJSONRequestBody
+}
+
+type PutAdminPayXKeysResponseObject interface {
+	VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPayXKeys200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPayXKeys200JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys400JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys400JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys401JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys401JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys403JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys403JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys413JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys413JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPayXKeys429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPayXKeys429ResponseHeaders
+}
+
+func (response PutAdminPayXKeys429JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys500JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys500JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPayXKeys503JSONResponse ErrorResponse
+
+func (response PutAdminPayXKeys503JSONResponse) VisitPutAdminPayXKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -31380,6 +32119,18 @@ type StrictServerInterface interface {
 	// PutAdminPaymentsFeatures Save which features are Premium-only
 	// (PUT /api/admin/v1/payments/features)
 	PutAdminPaymentsFeatures(ctx context.Context, request PutAdminPaymentsFeaturesRequestObject) (PutAdminPaymentsFeaturesResponseObject, error)
+	// PutAdminClickKeys Connect Click
+	// (PUT /api/admin/v1/payments/keys/click)
+	PutAdminClickKeys(ctx context.Context, request PutAdminClickKeysRequestObject) (PutAdminClickKeysResponseObject, error)
+	// DisconnectAdminPaymentKeys Disconnect a payment way
+	// (POST /api/admin/v1/payments/keys/disconnect)
+	DisconnectAdminPaymentKeys(ctx context.Context, request DisconnectAdminPaymentKeysRequestObject) (DisconnectAdminPaymentKeysResponseObject, error)
+	// PutAdminPaymeKeys Connect Payme
+	// (PUT /api/admin/v1/payments/keys/payme)
+	PutAdminPaymeKeys(ctx context.Context, request PutAdminPaymeKeysRequestObject) (PutAdminPaymeKeysResponseObject, error)
+	// PutAdminPayXKeys Connect PayX
+	// (PUT /api/admin/v1/payments/keys/payx)
+	PutAdminPayXKeys(ctx context.Context, request PutAdminPayXKeysRequestObject) (PutAdminPayXKeysResponseObject, error)
 	// PutAdminPaymentsLimits Save the limits per tier
 	// (PUT /api/admin/v1/payments/limits)
 	PutAdminPaymentsLimits(ctx context.Context, request PutAdminPaymentsLimitsRequestObject) (PutAdminPaymentsLimitsResponseObject, error)
@@ -32468,6 +33219,130 @@ func (sh *strictHandler) PutAdminPaymentsFeatures(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutAdminPaymentsFeaturesResponseObject); ok {
 		if err := validResponse.VisitPutAdminPaymentsFeaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminClickKeys operation middleware
+func (sh *strictHandler) PutAdminClickKeys(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminClickKeysRequestObject
+
+	var body PutAdminClickKeysJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminClickKeys(ctx, request.(PutAdminClickKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminClickKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminClickKeysResponseObject); ok {
+		if err := validResponse.VisitPutAdminClickKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectAdminPaymentKeys operation middleware
+func (sh *strictHandler) DisconnectAdminPaymentKeys(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectAdminPaymentKeysRequestObject
+
+	var body DisconnectAdminPaymentKeysJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisconnectAdminPaymentKeys(ctx, request.(DisconnectAdminPaymentKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectAdminPaymentKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectAdminPaymentKeysResponseObject); ok {
+		if err := validResponse.VisitDisconnectAdminPaymentKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPaymeKeys operation middleware
+func (sh *strictHandler) PutAdminPaymeKeys(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymeKeysRequestObject
+
+	var body PutAdminPaymeKeysJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymeKeys(ctx, request.(PutAdminPaymeKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymeKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymeKeysResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymeKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPayXKeys operation middleware
+func (sh *strictHandler) PutAdminPayXKeys(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPayXKeysRequestObject
+
+	var body PutAdminPayXKeysJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPayXKeys(ctx, request.(PutAdminPayXKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPayXKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPayXKeysResponseObject); ok {
+		if err := validResponse.VisitPutAdminPayXKeysResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

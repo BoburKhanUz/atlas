@@ -689,7 +689,9 @@
           "sms.connected",
           "sms.limit_changed",
           "sms.disconnected",
-          "sms.test_message_sent"
+          "sms.test_message_sent",
+          "payments.way_connected",
+          "payments.way_disconnected"
         ],
         "description": "An action the audit log records."
       },
@@ -867,7 +869,8 @@
               "admin",
               "setting",
               "telegram_bot",
-              "sms_gateway"
+              "sms_gateway",
+              "payment_way"
             ]
           },
           "id": {
@@ -6916,9 +6919,10 @@
               "wardrobe_remove_rejected_uploads",
               "stylist_end_abandoned_answers",
               "telegram_webhook_check",
-              "telegram_notices"
+              "telegram_notices",
+              "payx_check"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), and the bot's notifications (telegram_notices)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers), the question to Telegram whether the bot's webhook works (telegram_webhook_check), the bot's notifications (telegram_notices), and the question to PayX whether its open invoices were paid (payx_check)."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -9706,10 +9710,11 @@
           "trial",
           "click",
           "payme",
+          "payx",
           "google_play",
           "app_store"
         ],
-        "description": "What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription."
+        "description": "What gave the Premium: the free trial, a website payment (Click, Payme, PayX) or a store subscription."
       },
       "SubscriptionPlan": {
         "type": "string",
@@ -10140,7 +10145,8 @@
               "type": "string",
               "enum": [
                 "click",
-                "payme"
+                "payme",
+                "payx"
               ]
             },
             "description": "The payment ways the server is configured for; empty while payments are off."
@@ -10166,7 +10172,8 @@
             "type": "string",
             "enum": [
               "click",
-              "payme"
+              "payme",
+              "payx"
             ]
           }
         }
@@ -10199,7 +10206,8 @@
             "type": "string",
             "enum": [
               "click",
-              "payme"
+              "payme",
+              "payx"
             ]
           },
           "amountTiyin": {
@@ -10484,6 +10492,37 @@
           }
         }
       },
+      "PayXWebhookRequest": {
+        "type": "object",
+        "description": "PayX's payment.completed event. Only invoice_uuid is used; what was paid is asked of PayX.",
+        "required": [
+          "event",
+          "invoice_uuid"
+        ],
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "invoice_uuid": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "payer_reference": {
+            "type": "string"
+          },
+          "is_sandbox": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "integer"
+          }
+        }
+      },
       "WebhookError": {
         "type": "object",
         "additionalProperties": false,
@@ -10620,6 +10659,7 @@
           "freeWardrobeItems",
           "premiumOnly",
           "providers",
+          "keys",
           "counts",
           "policy"
         ],
@@ -10708,6 +10748,7 @@
             "required": [
               "click",
               "payme",
+              "payx",
               "googlePlay",
               "appStore"
             ],
@@ -10719,11 +10760,35 @@
               "payme": {
                 "type": "boolean"
               },
+              "payx": {
+                "type": "boolean"
+              },
               "googlePlay": {
                 "type": "boolean"
               },
               "appStore": {
                 "type": "boolean"
+              }
+            }
+          },
+          "keys": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "click",
+              "payme",
+              "payx"
+            ],
+            "description": "How the website's payment ways are connected (docs/plan/PX-payment-keys.md). The keys are never in an answer.",
+            "properties": {
+              "click": {
+                "$ref": "#/components/schemas/AdminPaymentWay"
+              },
+              "payme": {
+                "$ref": "#/components/schemas/AdminPaymentWay"
+              },
+              "payx": {
+                "$ref": "#/components/schemas/AdminPaymentWay"
               }
             }
           },
@@ -10833,6 +10898,170 @@
             }
           }
         }
+      },
+      "AdminPaymentWay": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How one payment way of the website is connected.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "none",
+              "panel",
+              "server"
+            ],
+            "description": "panel: connected here; server: by the server's own settings, used while nothing is connected here; none: not connected."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether it can be paid with. false with panel: the keys can no longer be opened, or take payments this server does not, and must be entered again."
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Its payments are tests that move no money."
+          },
+          "connectable": {
+            "type": "boolean",
+            "description": "Whether this server may take the way's payments at all: a test server never takes Click's, which has no test payments."
+          },
+          "connectedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was connected here; null unless source is panel."
+          }
+        },
+        "required": [
+          "source",
+          "ready",
+          "test",
+          "connectable",
+          "connectedAt"
+        ]
+      },
+      "AdminClickKeysRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Click's keys, as its cabinet shows them.",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The service's id: digits."
+          },
+          "merchantId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The merchant's id: digits."
+          },
+          "secretKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512,
+            "description": "The secret key. Stored sealed; never given back, logged or audited."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once."
+          }
+        },
+        "required": [
+          "serviceId",
+          "merchantId",
+          "secretKey",
+          "code"
+        ]
+      },
+      "AdminPaymeKeysRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Payme's keys, as its cabinet shows them.",
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The cash register's id: 24 characters."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512,
+            "description": "The key: the test one on a test server, the live one otherwise. Stored sealed; never given back, logged or audited."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once."
+          }
+        },
+        "required": [
+          "merchantId",
+          "key",
+          "code"
+        ]
+      },
+      "AdminPayXKeysRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "PayX's keys, as its cabinet shows them.",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512,
+            "description": "The project's token: a sandbox project's on a test server, a live one's in production. Stored sealed; never given back, logged or audited."
+          },
+          "webhookSecret": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 512,
+            "description": "The project's webhook secret, when it has one; left out, PayX signs its calls with the token. Stored sealed; never given back, logged or audited."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once."
+          }
+        },
+        "required": [
+          "token",
+          "code"
+        ]
+      },
+      "AdminPaymentDisconnectRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Which payment way to disconnect.",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "click",
+              "payme",
+              "payx"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change where payments go. A code works once."
+          }
+        },
+        "required": [
+          "provider",
+          "code"
+        ]
       },
       "AdminPaymentsPricesRequest": {
         "type": "object",
@@ -11158,7 +11387,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
+            "description": "Why the Premium is ended (for example, the Click, Payme or PayX refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
           }
         }
       },
@@ -30539,6 +30768,69 @@
         }
       }
     },
+    "/api/v1/payments/payx": {
+      "post": {
+        "operationId": "payxPaymentCompleted",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "PayX: an invoice was paid",
+        "description": "X-PayX-Signature: sha256= and the HMAC-SHA256 of X-PayX-Timestamp, a dot and the raw body, with the project's webhook secret (or its token), compared in constant time; the timestamp is within five minutes of now. The call is only a hint: the server asks PayX for the invoice before anything is paid. Served by hand.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayXWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Handled (or not ours to handle)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Signed, but not an event that can be read"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not signed by PayX, too old, or PayX is not connected"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not handled: PayX calls again"
+          }
+        }
+      }
+    },
     "/api/v1/payments/google/rtdn": {
       "post": {
         "operationId": "googlePlayNotification",
@@ -31020,6 +31312,545 @@
             ]
           }
         }
+      }
+    },
+    "/api/admin/v1/payments/keys/click": {
+      "put": {
+        "description": "Connects Click with its keys, in place of those there. Click has no way to check them: a wrong key shows at the first payment. 409 on a test server, which takes no real money. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
+        "operationId": "putAdminClickKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminClickKeysRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Payments' settings as they now are"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Connect Click"
+      }
+    },
+    "/api/admin/v1/payments/keys/payme": {
+      "put": {
+        "description": "Connects Payme with its keys, in place of those there. A test server uses them with Payme's test checkout. Payme has no way to check them: a wrong key shows at the first payment. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
+        "operationId": "putAdminPaymeKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymeKeysRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Payments' settings as they now are"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Connect Payme"
+      }
+    },
+    "/api/admin/v1/payments/keys/payx": {
+      "put": {
+        "description": "Connects PayX with its keys, in place of those there. The authenticator's code is checked first, then the token is tried by making one small invoice nobody is sent to: VALIDATION_ERROR on field `token` when PayX refuses it, or when its payments are tests and this server takes real ones (or the other way round); PAYMENT_UNAVAILABLE when PayX does not answer, does not make the invoice, or does not say whether it is a test. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
+        "operationId": "putAdminPayXKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPayXKeysRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Payments' settings as they now are"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYMENT_UNAVAILABLE",
+            "x-error-codes": [
+              "PAYMENT_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Connect PayX"
+      }
+    },
+    "/api/admin/v1/payments/keys/disconnect": {
+      "post": {
+        "description": "Removes a way's keys; the server's own settings, if they have some, are used again. A payment under way can then no longer be confirmed. 409 when the way is not connected here. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
+        "operationId": "disconnectAdminPaymentKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentDisconnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Payments' settings as they now are"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Disconnect a payment way"
       }
     },
     "/api/admin/v1/payments/prices": {
@@ -31590,7 +32421,7 @@
     },
     "/api/admin/v1/users/{id}/subscription/end": {
       "post": {
-        "description": "A Super Admin ends the user's website-paid Premium now (a Click or Payme refund made outside the system): every Click or Payme grant that gives Premium now or later is taken back (event revoked). A store subscription is refunded through its store and is not touched. CONFLICT when the user holds no website-paid Premium. Audited (user.premium_ended) with the reason. Counts with block, unblock and delete against the 30 an hour per admin.",
+        "description": "A Super Admin ends the user's website-paid Premium now (a Click, Payme or PayX refund made outside the system): every Click, Payme or PayX grant that gives Premium now or later is taken back (event revoked). A store subscription is refunded through its store and is not touched. CONFLICT when the user holds no website-paid Premium. Audited (user.premium_ended) with the reason. Counts with block, unblock and delete against the 30 an hour per admin.",
         "operationId": "endAdminUserPremium",
         "parameters": [
           {

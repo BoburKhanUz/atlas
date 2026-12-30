@@ -240,8 +240,7 @@ Migration 00027 adds a column the old release does not read.
 
 ## Open, before release
 
-- **The website's `/premium` signs in only with a password** (`premium-page.tsx`, ADR 0018), so an
-  account without one cannot buy there. The page needs the code sign-in before payments open.
+- Done with `PX-payment-keys.md`: the website's `/premium` signs in with a code too.
 - **The store reviewers' demo account signs in with a password** (`play-store-listing-uz.md`,
   `deploy/demo/README.md`), which the new app does not offer. It needs a way in before the first
   store submission; how is the owner's decision (`mobile-release-readiness.md`).
