@@ -232,8 +232,10 @@ func TestWorkerCancelsAJobStillRunningAfterTheGracePeriod(t *testing.T) {
 	}
 
 	w := startWorker(t, pool, map[string]string{"LOOKLY_SHUTDOWN_GRACE": "1s"})
+	// By its kind: other jobs start with the worker too, and stopping while only
+	// one of those runs cuts nothing off.
 	waitFor(t, "the cleanup to be running", func() bool {
-		return count(t, pool, `SELECT count(*) FROM river.river_job WHERE state = 'running'`) == 1
+		return count(t, pool, `SELECT count(*) FROM river.river_job WHERE state = 'running' AND kind = 'maintenance_cleanup'`) == 1
 	})
 	code, took := w.stopAndWait(t)
 	if code != 1 {
