@@ -66,7 +66,7 @@ func (s *Service) AdminUser(ctx context.Context, userID string) (Status, []Event
 	return st, events, nil
 }
 
-// EndWebsitePremium takes back every website-paid grant (Click, Payme) of
+// EndWebsitePremium takes back every website-paid grant (Click, Payme, PayX) of
 // the user that gives Premium now or later: a Super Admin's action after a
 // refund made outside the system. ended is how many; a store subscription
 // is the store's to refund and is not touched. The caller holds the user's

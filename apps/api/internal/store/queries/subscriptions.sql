@@ -113,10 +113,10 @@ SELECT "storeToken" FROM "SubscriptionAccount" WHERE "userId" = sqlc.arg(user_id
 SELECT "userId" FROM "SubscriptionAccount" WHERE "storeToken" = sqlc.arg(store_token);
 
 -- name: RunningWebsiteSubscriptionsOfUser :many
--- The user's website-paid grants (Click, Payme) that give Premium now or
+-- The user's website-paid grants (Click, Payme, PayX) that give Premium now or
 -- later, locked until the transaction ends.
 SELECT * FROM "Subscription"
- WHERE "userId" = sqlc.arg(user_id)::text AND source IN ('click', 'payme') AND state = 'active'
+ WHERE "userId" = sqlc.arg(user_id)::text AND source IN ('click', 'payme', 'payx') AND state = 'active'
    AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
  ORDER BY "startsAt", id
    FOR UPDATE;

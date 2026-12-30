@@ -210,6 +210,8 @@ type apiOptions struct {
 	google      *storestest.Google
 	apple       *storestest.AppleChain
 	paymentKeys *payments.Keys
+	// payxAt is the stand-in of PayX's API.
+	payxAt string
 	// storeConfig is the stores' configuration as config.Load reads it for
 	// a server environment (storeConfigFor): what the environment decides
 	// (Google's test purchases, the App Store's environment, app id and
@@ -306,10 +308,13 @@ type api struct {
 	picker *outfits.Picker
 	// messenger sends the Telegram bot's messages of the sign-ins (TG2).
 	messenger *telegram.Messenger
-	// subs keeps the users' Premium (B11).
+	// subs keeps the users' Premium (B11); payments takes the website's.
 	subs     *subscriptions.Service
-	sessions *session.Service
-	gate     *httpapi.Gate
+	payments *payments.Service
+	// paymentSeals seals the payment ways' keys.
+	paymentSeals payments.Seals
+	sessions     *session.Service
+	gate         *httpapi.Gate
 	// policy is the app's policy in force; appSettings saves the settings.
 	policy      *apppolicy.Cache
 	appSettings *admin.SettingsService
@@ -478,6 +483,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if o.paymentKeys != nil {
 		paymentKeys = *o.paymentKeys
 	}
+	a.paymentSeals = payments.NewSeals(sealing.Keys{Active: key})
+	a.payments = payments.New(payments.Config{
+		Pool: pool, Server: paymentKeys, Seals: a.paymentSeals, Money: payments.MoneyOf(o.settingsEnv()), PayXOrigin: o.payxAt, Billing: a.subs, Log: log,
+	})
 	telegramKeys := sealing.Keys{Active: key}
 	if o.telegramKeys != nil {
 		telegramKeys = *o.telegramKeys
@@ -535,10 +544,11 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, log, o)),
 		Settings:        appsettings.New(pool, log, o.settingsEnv()),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
-		Subscriptions:  a.subs,
-		Stores:         testStores(t, a.subs, o, log),
-		Payments:       payments.New(pool, paymentKeys, a.subs, log),
-		BillingLimiter: limiter,
+		Subscriptions:    a.subs,
+		Stores:           testStores(t, a.subs, o, log),
+		Payments:         a.payments,
+		AdminPaymentKeys: admin.NewPaymentKeys(admin.PaymentKeysConfig{Service: a.admins, Limiter: limiter, Codes: a.admin, Seals: a.paymentSeals, Ways: a.payments}),
+		BillingLimiter:   limiter,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure, Policy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion)}
 	a.handler = httpapi.New(server, log, a.gate)

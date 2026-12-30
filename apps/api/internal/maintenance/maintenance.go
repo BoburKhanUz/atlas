@@ -54,6 +54,7 @@ type Report struct {
 	ExpiredTelegramLinks        int64
 	OldTelegramNotices          int64
 	EndedAdminSessions          int64
+	StalePayXTransactions       int64
 	StalePaymentOrders          int64
 }
 
@@ -83,6 +84,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("expiredTelegramLinks", r.ExpiredTelegramLinks),
 		slog.Int64("oldTelegramNotices", r.OldTelegramNotices),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
+		slog.Int64("stalePayXTransactions", r.StalePayXTransactions),
 		slog.Int64("stalePaymentOrders", r.StalePaymentOrders),
 	)
 }
@@ -211,6 +213,11 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete ended admin sessions", func() (err error) {
 				r.EndedAdminSessions, err = q.DeleteEndedAdminSessions(ctx)
+				return err
+			}},
+			// Before the orders: an order with a transaction stays.
+			{"delete stale PayX transactions", func() (err error) {
+				r.StalePayXTransactions, err = q.DeleteStalePayXTransactions(ctx)
 				return err
 			}},
 			{"delete stale payment orders", func() (err error) {

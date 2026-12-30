@@ -216,6 +216,11 @@ var periodic = []periodicJob{
 		// Not unique, as the cleanup: a run that finds another at it ends.
 		return TelegramNoticesArgs{}, &river.InsertOpts{Queue: NoticesQueue, MaxAttempts: 1}
 	}},
+	{PayXCheckInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: two runs at once never ask about the
+		// same invoice.
+		return PayXCheckArgs{}, &river.InsertOpts{MaxAttempts: 1}
+	}},
 }
 
 // Scheduled are the jobs NewClient runs on a schedule, with their
@@ -237,9 +242,11 @@ type Workers struct {
 	// owners of a changed way to sign in (AP).
 	CodeMailer *accounts.CodeMailer
 	Invites    *admin.InviteMailer
-	Storage    OwnerPurger
-	Sweeper    *wardrobe.Sweeper
-	Budget     *admin.BudgetWarner
+	// PayX asks PayX about the invoices not known to be paid.
+	PayX    PayXChecker
+	Storage OwnerPurger
+	Sweeper *wardrobe.Sweeper
+	Budget  *admin.BudgetWarner
 	// Analyses analyse accepted uploads; AnalysisTimeout bounds one
 	// attempt (AnalysisTimeout of the vision provider's limit).
 	Analyses        Analyser
@@ -347,6 +354,9 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &telegramNoticesWorker{notifier: w.Notices}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &payxCheckWorker{checker: w.PayX}); err != nil {
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{

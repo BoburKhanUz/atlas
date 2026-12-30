@@ -274,7 +274,7 @@ func TestTheContractDocumentsMaintenanceWhereTheGateChecks(t *testing.T) {
 		"GET /api/v1/media/{key}", "GET /api/v1/openapi.json", "POST /api/v1/auth/logout", "POST /api/v1/auth/refresh",
 		"POST /api/v1/client-errors",
 		"POST /api/v1/payments/apple/notifications", "POST /api/v1/payments/click/complete", "POST /api/v1/payments/click/prepare",
-		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme",
+		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme", "POST /api/v1/payments/payx",
 		"POST /api/v1/telegram/webhook",
 	}
 	if !slices.Equal(app, want) {

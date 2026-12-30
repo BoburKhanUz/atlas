@@ -1,5 +1,5 @@
--- The website's payments (B11, docs/plan/B11.md): orders and the Click and
--- Payme transactions that pay them. Money is integer tiyin; the times the
+-- The website's payments (B11, docs/plan/B11.md; PayX, PX-payment-keys.md):
+-- orders and the Click, Payme and PayX transactions that pay them. Money is integer tiyin; the times the
 -- providers read back are milliseconds since 1970 on the database clock.
 
 -- name: PaymentNowMillis :one
@@ -88,8 +88,38 @@ SELECT t.*, o.id AS order_ref
  ORDER BY t."providerTime", t.id
  LIMIT 5000;
 
+-- name: ClaimPayXCheckOfOrder :one
+-- The invoice of an order not known to be paid, when PayX was not asked
+-- about it in the last ten seconds: the one caller that gets it asks.
+UPDATE "PaymentTransaction" SET "checkTime" = (extract(epoch FROM atlas_now()) * 1000)::bigint
+ WHERE provider = 'payx' AND state = 1 AND "orderId" = sqlc.arg(order_id)
+   AND ("checkTime" IS NULL OR "checkTime" <= (extract(epoch FROM atlas_now()) * 1000)::bigint - 10000)
+RETURNING "externalId";
+
+-- name: ClaimNextPayXCheck :one
+-- The oldest invoice of the last three days that is due to be asked about,
+-- for the worker: the longer ago it was made, the more seldom (an eighth of
+-- its age, at least a minute, after the last time).
+UPDATE "PaymentTransaction" t SET "checkTime" = n.now_ms
+  FROM (SELECT (extract(epoch FROM atlas_now()) * 1000)::bigint AS now_ms) n
+ WHERE t.id = (
+       SELECT d.id FROM "PaymentTransaction" d
+        WHERE d.provider = 'payx' AND d.state = 1 AND d."createTime" > n.now_ms - 3 * 86400000::bigint
+          AND coalesce(d."checkTime", d."createTime") + greatest(60000, (n.now_ms - d."createTime") / 8) <= n.now_ms
+        ORDER BY d."createTime", d.id
+        LIMIT 1
+          FOR UPDATE SKIP LOCKED)
+RETURNING t."externalId";
+
+-- name: DeleteStalePayXTransactions :execrows
+-- PayX invoices nobody paid, a month after they were made: with PayX every
+-- checkout makes one. Their orders go next (DeleteStalePaymentOrders).
+DELETE FROM "PaymentTransaction"
+ WHERE provider = 'payx' AND state = 1 AND "createTime" < (extract(epoch FROM atlas_now() - interval '30 days') * 1000)::bigint;
+
 -- name: DeleteStalePaymentOrders :execrows
--- Unpaid orders no provider ever touched, a month after they were made.
+-- Unpaid orders without a provider's transaction, a month after they were
+-- made.
 DELETE FROM "PaymentOrder" o
  WHERE o.state = 'pending' AND o."createdAt" < (atlas_now() AT TIME ZONE 'UTC') - interval '30 days'
    AND NOT EXISTS (SELECT 1 FROM "PaymentTransaction" t WHERE t."orderId" = o.id);

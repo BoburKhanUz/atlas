@@ -893,3 +893,31 @@ func TestOldProofsAndUnsentAccountMailsAreDeleted(t *testing.T) {
 		t.Errorf("left: %s", got)
 	}
 }
+
+// With PayX every checkout makes an invoice: one nobody paid goes a month
+// later with its order; a paid one and Click's stay.
+func TestUnpaidPayXInvoicesAMonthOldAreDeletedWithTheirOrders(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	ctx := context.Background()
+	add := func(id, provider, orderState string, state, days int) {
+		t.Helper()
+		d.exec(`INSERT INTO "PaymentOrder" (id, plan, provider, "amountTiyin", state, "createdAt", "expiresAt", "paidAt")
+			SELECT $1, 'monthly', $2, 100, $3, atlas_now() - make_interval(days => $4), atlas_now(), CASE WHEN $3 = 'paid' THEN atlas_now() END`, id, provider, orderState, days)
+		d.exec(`INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime", "performTime")
+			SELECT $2, $1::text, $1::text, 100, $3::smallint, (extract(epoch FROM atlas_now() - make_interval(days => $4)) * 1000)::bigint, CASE WHEN $3::smallint = 2 THEN 5 END`, id, provider, state, days)
+	}
+	add("old", "payx", "pending", 1, 31)
+	add("new", "payx", "pending", 1, 29)
+	add("paid", "payx", "paid", 2, 31)
+	add("click", "click", "pending", 1, 31)
+	report, err := maintenance.New(d.pool).Cleanup(ctx)
+	if err != nil || report.StalePayXTransactions != 1 || report.StalePaymentOrders != 1 {
+		t.Fatalf("%v, %+v", err, report)
+	}
+	for _, table := range []string{`SELECT string_agg(id, ',' ORDER BY id) FROM "PaymentOrder"`, `SELECT string_agg("orderId", ',' ORDER BY "orderId") FROM "PaymentTransaction"`} {
+		if got := d.ids(table); got != "click,new,paid" {
+			t.Errorf("left %s", got)
+		}
+	}
+}

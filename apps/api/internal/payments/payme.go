@@ -88,7 +88,7 @@ type paymeParams struct {
 
 // authorized checks Payme's Basic authorization (login Paycom, the merchant
 // key) in constant time.
-func (s *Service) authorized(header string) bool {
+func paymeAuthorized(key, header string) bool {
 	given, ok := strings.CutPrefix(header, "Basic ")
 	if !ok {
 		return false
@@ -98,7 +98,7 @@ func (s *Service) authorized(header string) bool {
 		return false
 	}
 	// Equal-length digests: the comparison's time says nothing of the key.
-	a, b := sha256.Sum256(raw), sha256.Sum256([]byte("Paycom:"+s.keys.PaymeKey))
+	a, b := sha256.Sum256(raw), sha256.Sum256([]byte("Paycom:"+key))
 	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
@@ -116,7 +116,13 @@ func (s *Service) Payme(ctx context.Context, authorization string, body []byte) 
 	if len(req.ID) > 0 && len(req.ID) <= 64 {
 		out.ID = req.ID
 	}
-	if s.keys.PaymeKey == "" || !s.authorized(authorization) {
+	keys, _, err := s.keysNow(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "payme: a call failed", "error", err)
+		out.Error = paymeError(paymeSystemError, "")
+		return out
+	}
+	if keys.PaymeKey == "" || !paymeAuthorized(keys.PaymeKey, authorization) {
 		out.Error = paymeError(paymeUnauthorized, "")
 		return out
 	}
@@ -138,7 +144,6 @@ func (s *Service) Payme(ctx context.Context, authorization string, body []byte) 
 	var (
 		result any
 		perr   *PaymeError
-		err    error
 	)
 	switch req.Method {
 	case "CheckPerformTransaction":
@@ -154,8 +159,8 @@ func (s *Service) Payme(ctx context.Context, authorization string, body []byte) 
 	case "GetStatement":
 		result, perr, err = s.paymeStatement(ctx, p)
 	default:
-		// ChangePassword included: the key lives in the environment, never
-		// in the database, and is changed by the operator.
+		// ChangePassword included: the key is changed in the admin panel (or
+		// the server's settings), never by a call.
 		out.Error = paymeError(paymeMethodNotFound, req.Method)
 		return out
 	}

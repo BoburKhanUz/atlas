@@ -14,7 +14,7 @@ const cancelPaymentTransaction = `-- name: CancelPaymentTransaction :one
 UPDATE "PaymentTransaction"
    SET state = CASE WHEN state = 2 THEN -2 ELSE -1 END, "cancelTime" = $1, reason = $2
  WHERE id = $3 AND state IN (1, 2)
-RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason
+RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime"
 `
 
 type CancelPaymentTransactionParams struct {
@@ -39,8 +39,63 @@ func (q *Queries) CancelPaymentTransaction(ctx context.Context, arg CancelPaymen
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
+}
+
+const claimNextPayXCheck = `-- name: ClaimNextPayXCheck :one
+UPDATE "PaymentTransaction" t SET "checkTime" = n.now_ms
+  FROM (SELECT (extract(epoch FROM atlas_now()) * 1000)::bigint AS now_ms) n
+ WHERE t.id = (
+       SELECT d.id FROM "PaymentTransaction" d
+        WHERE d.provider = 'payx' AND d.state = 1 AND d."createTime" > n.now_ms - 3 * 86400000::bigint
+          AND coalesce(d."checkTime", d."createTime") + greatest(60000, (n.now_ms - d."createTime") / 8) <= n.now_ms
+        ORDER BY d."createTime", d.id
+        LIMIT 1
+          FOR UPDATE SKIP LOCKED)
+RETURNING t."externalId"
+`
+
+// The oldest invoice of the last three days that is due to be asked about,
+// for the worker: the longer ago it was made, the more seldom (an eighth of
+// its age, at least a minute, after the last time).
+func (q *Queries) ClaimNextPayXCheck(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, claimNextPayXCheck)
+	var externalId string
+	err := row.Scan(&externalId)
+	return externalId, err
+}
+
+const claimPayXCheckOfOrder = `-- name: ClaimPayXCheckOfOrder :one
+UPDATE "PaymentTransaction" SET "checkTime" = (extract(epoch FROM atlas_now()) * 1000)::bigint
+ WHERE provider = 'payx' AND state = 1 AND "orderId" = $1
+   AND ("checkTime" IS NULL OR "checkTime" <= (extract(epoch FROM atlas_now()) * 1000)::bigint - 10000)
+RETURNING "externalId"
+`
+
+// The invoice of an order not known to be paid, when PayX was not asked
+// about it in the last ten seconds: the one caller that gets it asks.
+func (q *Queries) ClaimPayXCheckOfOrder(ctx context.Context, orderID string) (string, error) {
+	row := q.db.QueryRow(ctx, claimPayXCheckOfOrder, orderID)
+	var externalId string
+	err := row.Scan(&externalId)
+	return externalId, err
+}
+
+const deleteStalePayXTransactions = `-- name: DeleteStalePayXTransactions :execrows
+DELETE FROM "PaymentTransaction"
+ WHERE provider = 'payx' AND state = 1 AND "createTime" < (extract(epoch FROM atlas_now() - interval '30 days') * 1000)::bigint
+`
+
+// PayX invoices nobody paid, a month after they were made: with PayX every
+// checkout makes one. Their orders go next (DeleteStalePaymentOrders).
+func (q *Queries) DeleteStalePayXTransactions(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStalePayXTransactions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteStalePaymentOrders = `-- name: DeleteStalePaymentOrders :execrows
@@ -49,7 +104,8 @@ DELETE FROM "PaymentOrder" o
    AND NOT EXISTS (SELECT 1 FROM "PaymentTransaction" t WHERE t."orderId" = o.id)
 `
 
-// Unpaid orders no provider ever touched, a month after they were made.
+// Unpaid orders without a provider's transaction, a month after they were
+// made.
 func (q *Queries) DeleteStalePaymentOrders(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteStalePaymentOrders)
 	if err != nil {
@@ -104,7 +160,7 @@ const insertPaymentTransaction = `-- name: InsertPaymentTransaction :one
 INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime")
 VALUES ($1, $2, $3, $4, 1, $5,
         $6)
-RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason
+RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime"
 `
 
 type InsertPaymentTransactionParams struct {
@@ -138,12 +194,13 @@ func (q *Queries) InsertPaymentTransaction(ctx context.Context, arg InsertPaymen
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }
 
 const livePaymentTransactionOfOrder = `-- name: LivePaymentTransactionOfOrder :one
-SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason FROM "PaymentTransaction" WHERE "orderId" = $1 AND state IN (1, 2)
+SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime" FROM "PaymentTransaction" WHERE "orderId" = $1 AND state IN (1, 2)
 `
 
 // The order's attempt in progress or done (state 1 or 2), when there is one.
@@ -162,6 +219,7 @@ func (q *Queries) LivePaymentTransactionOfOrder(ctx context.Context, orderID str
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }
@@ -211,7 +269,7 @@ func (q *Queries) LockPaymentOrder(ctx context.Context, id string) (LockPaymentO
 }
 
 const lockPaymentTransaction = `-- name: LockPaymentTransaction :one
-SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason FROM "PaymentTransaction" WHERE provider = $1 AND "externalId" = $2 FOR UPDATE
+SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime" FROM "PaymentTransaction" WHERE provider = $1 AND "externalId" = $2 FOR UPDATE
 `
 
 type LockPaymentTransactionParams struct {
@@ -236,12 +294,13 @@ func (q *Queries) LockPaymentTransaction(ctx context.Context, arg LockPaymentTra
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }
 
 const lockPaymentTransactionByID = `-- name: LockPaymentTransactionByID :one
-SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason FROM "PaymentTransaction" WHERE id = $1 FOR UPDATE
+SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime" FROM "PaymentTransaction" WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockPaymentTransactionByID(ctx context.Context, id int64) (PaymentTransaction, error) {
@@ -259,6 +318,7 @@ func (q *Queries) LockPaymentTransactionByID(ctx context.Context, id int64) (Pay
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }
@@ -302,7 +362,7 @@ func (q *Queries) MarkPendingPaymentOrderCancelled(ctx context.Context, id strin
 }
 
 const paymeStatement = `-- name: PaymeStatement :many
-SELECT t.id, t.provider, t."externalId", t."orderId", t."amountTiyin", t.state, t."providerTime", t."createTime", t."performTime", t."cancelTime", t.reason, o.id AS order_ref
+SELECT t.id, t.provider, t."externalId", t."orderId", t."amountTiyin", t.state, t."providerTime", t."createTime", t."performTime", t."cancelTime", t.reason, t."checkTime", o.id AS order_ref
   FROM "PaymentTransaction" t JOIN "PaymentOrder" o ON o.id = t."orderId"
  WHERE t.provider = 'payme' AND t."providerTime" BETWEEN $1::bigint AND $2::bigint
  ORDER BY t."providerTime", t.id
@@ -326,6 +386,7 @@ type PaymeStatementRow struct {
 	PerformTime  *int64
 	CancelTime   *int64
 	Reason       *int32
+	CheckTime    *int64
 	OrderRef     string
 }
 
@@ -353,6 +414,7 @@ func (q *Queries) PaymeStatement(ctx context.Context, arg PaymeStatementParams) 
 			&i.PerformTime,
 			&i.CancelTime,
 			&i.Reason,
+			&i.CheckTime,
 			&i.OrderRef,
 		); err != nil {
 			return nil, err
@@ -370,8 +432,8 @@ const paymentNowMillis = `-- name: PaymentNowMillis :one
 SELECT (extract(epoch FROM atlas_now()) * 1000)::bigint AS now_ms
 `
 
-// The website's payments (B11, docs/plan/B11.md): orders and the Click and
-// Payme transactions that pay them. Money is integer tiyin; the times the
+// The website's payments (B11, docs/plan/B11.md; PayX, PX-payment-keys.md):
+// orders and the Click, Payme and PayX transactions that pay them. Money is integer tiyin; the times the
 // providers read back are milliseconds since 1970 on the database clock.
 func (q *Queries) PaymentNowMillis(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, paymentNowMillis)
@@ -434,7 +496,7 @@ func (q *Queries) PaymentOrderOfUser(ctx context.Context, arg PaymentOrderOfUser
 }
 
 const paymentTransactionByExternal = `-- name: PaymentTransactionByExternal :one
-SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason FROM "PaymentTransaction" WHERE provider = $1 AND "externalId" = $2
+SELECT id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime" FROM "PaymentTransaction" WHERE provider = $1 AND "externalId" = $2
 `
 
 type PaymentTransactionByExternalParams struct {
@@ -458,6 +520,7 @@ func (q *Queries) PaymentTransactionByExternal(ctx context.Context, arg PaymentT
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }
@@ -465,7 +528,7 @@ func (q *Queries) PaymentTransactionByExternal(ctx context.Context, arg PaymentT
 const performPaymentTransaction = `-- name: PerformPaymentTransaction :one
 UPDATE "PaymentTransaction" SET state = 2, "performTime" = $1
  WHERE id = $2 AND state = 1
-RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason
+RETURNING id, provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime", "performTime", "cancelTime", reason, "checkTime"
 `
 
 type PerformPaymentTransactionParams struct {
@@ -488,6 +551,7 @@ func (q *Queries) PerformPaymentTransaction(ctx context.Context, arg PerformPaym
 		&i.PerformTime,
 		&i.CancelTime,
 		&i.Reason,
+		&i.CheckTime,
 	)
 	return i, err
 }

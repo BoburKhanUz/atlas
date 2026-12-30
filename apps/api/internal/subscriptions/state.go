@@ -20,6 +20,7 @@ const (
 	Trial      Source = "trial"
 	Click      Source = "click"
 	Payme      Source = "payme"
+	PayX       Source = "payx"
 	GooglePlay Source = "google_play"
 	AppStore   Source = "app_store"
 )

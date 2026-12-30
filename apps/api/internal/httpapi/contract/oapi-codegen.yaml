@@ -159,6 +159,10 @@ output-options:
     - getAdminSms
     - putAdminSms
     - disconnectAdminSms
+    - putAdminClickKeys
+    - putAdminPaymeKeys
+    - putAdminPayXKeys
+    - disconnectAdminPaymentKeys
     - sendAdminSmsTestMessage
     - getAdminTelegram
     - putAdminTelegram

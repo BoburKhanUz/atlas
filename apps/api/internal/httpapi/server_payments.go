@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"lookly/internal/payments"
 	"lookly/internal/stores"
 )
 
@@ -17,17 +18,19 @@ const (
 	clickPrepareRoute  = "POST /api/v1/payments/click/prepare"
 	clickCompleteRoute = "POST /api/v1/payments/click/complete"
 	paymeRoute         = "POST /api/v1/payments/payme"
+	payxRoute          = "POST /api/v1/payments/payx"
 	googleRTDNRoute    = "POST /api/v1/payments/google/rtdn"
 	appleNotifyRoute   = "POST /api/v1/payments/apple/notifications"
 )
 
-var paymentRoutes = []string{clickPrepareRoute, clickCompleteRoute, paymeRoute, googleRTDNRoute, appleNotifyRoute}
+var paymentRoutes = []string{clickPrepareRoute, clickCompleteRoute, paymeRoute, payxRoute, googleRTDNRoute, appleNotifyRoute}
 
 // handPayments registers the callbacks on mux.
 func (s *Server) handPayments(mux *http.ServeMux) {
 	mux.HandleFunc(clickPrepareRoute, s.clickCallback(false))
 	mux.HandleFunc(clickCompleteRoute, s.clickCallback(true))
 	mux.HandleFunc(paymeRoute, s.paymeCallback)
+	mux.HandleFunc(payxRoute, s.payxCallback)
 	mux.HandleFunc(googleRTDNRoute, s.googleNotification)
 	mux.HandleFunc(appleNotifyRoute, s.appleNotification)
 }
@@ -70,6 +73,36 @@ func (s *Server) paymeCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	providerAnswer(w, r, http.StatusOK, s.s.Payments.Payme(r.Context(), r.Header.Get("Authorization"), body))
+}
+
+// payxCallback takes PayX's call that an invoice was paid: any answer but a
+// 2xx makes PayX call again.
+func (s *Server) payxCallback(w http.ResponseWriter, r *http.Request) {
+	log := infoFrom(r.Context()).log
+	body, err := io.ReadAll(r.Body)
+	switch {
+	case err != nil:
+		err = payments.ErrPayXCall // too large or cut
+	case s.s.Payments == nil:
+		err = payments.ErrPayXSignature
+	default:
+		err = s.s.Payments.PayXPaid(r.Context(), payments.PayXCall{
+			Timestamp: r.Header.Get("X-PayX-Timestamp"), Signature: r.Header.Get("X-PayX-Signature"), Body: body,
+		})
+	}
+	switch {
+	case err == nil:
+		providerAnswer(w, r, http.StatusOK, map[string]bool{"ok": true})
+	case errors.Is(err, payments.ErrPayXSignature):
+		log.Warn("payx: a call refused", "error", err)
+		providerAnswer(w, r, http.StatusUnauthorized, webhookError{"unauthorized"})
+	case errors.Is(err, payments.ErrPayXCall):
+		log.Warn("payx: a call refused", "error", err)
+		providerAnswer(w, r, http.StatusBadRequest, webhookError{"bad_request"})
+	default:
+		log.Error("payx: a call not handled", "error", err)
+		providerAnswer(w, r, http.StatusServiceUnavailable, webhookError{"unavailable"})
+	}
 }
 
 type webhookError struct {

@@ -292,6 +292,12 @@ type PasswordResetToken struct {
 	ExpiresAt time.Time
 }
 
+type PaymentKeys struct {
+	Provider    string
+	Keys        string
+	ConnectedAt time.Time
+}
+
 type PaymentOrder struct {
 	ID             string
 	UserId         *string
@@ -318,6 +324,7 @@ type PaymentTransaction struct {
 	PerformTime  *int64
 	CancelTime   *int64
 	Reason       *int32
+	CheckTime    *int64
 }
 
 type PhoneCode struct {

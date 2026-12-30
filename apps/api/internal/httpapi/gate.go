@@ -307,6 +307,7 @@ var routes = map[string]routeRule{
 	clickPrepareRoute:                   {access: public, versionExempt: true, maintenanceExempt: true},
 	clickCompleteRoute:                  {access: public, versionExempt: true, maintenanceExempt: true},
 	paymeRoute:                          {access: public, versionExempt: true, maintenanceExempt: true},
+	payxRoute:                           {access: public, versionExempt: true, maintenanceExempt: true},
 	googleRTDNRoute:                     {access: public, versionExempt: true, maintenanceExempt: true},
 	appleNotifyRoute:                    {access: public, versionExempt: true, maintenanceExempt: true},
 
@@ -371,6 +372,10 @@ var routes = map[string]routeRule{
 	"PUT /api/admin/v1/payments/audience":            {access: superAdminSession, body: AdminPaymentsAudienceBody, versionExempt: true},
 	"PUT /api/admin/v1/payments/test-accounts":       {access: superAdminSession, body: AdminPaymentsTestAccountsBody, versionExempt: true},
 	"PUT /api/admin/v1/payments/prices":              {access: superAdminSession, body: AdminPaymentsPricesBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/keys/click":          {access: superAdminSession, body: AdminClickKeysBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/keys/payme":          {access: superAdminSession, body: AdminPaymeKeysBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/keys/payx":           {access: superAdminSession, body: AdminPayXKeysBody, versionExempt: true},
+	"POST /api/admin/v1/payments/keys/disconnect":    {access: superAdminSession, body: AdminPaymentDisconnectBody, versionExempt: true},
 	"PUT /api/admin/v1/payments/limits":              {access: superAdminSession, body: AdminPaymentsLimitsBody, versionExempt: true},
 	"PUT /api/admin/v1/payments/features":            {access: superAdminSession, body: AdminPaymentsFeaturesBody, versionExempt: true},
 	"GET /api/admin/v1/subscriptions":                {access: adminSession, query: AdminSubscriptionsQuery, versionExempt: true},

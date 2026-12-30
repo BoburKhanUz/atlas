@@ -289,8 +289,14 @@ func TestStagingRefusesRealPayments(t *testing.T) {
 	// A staging server with no payment way starts, as today.
 	vars := with(nil)
 	vars["LOOKLY_ENV"] = "staging"
-	if _, err := config.Load(env(vars)); err != nil {
+	c, err := config.Load(env(vars))
+	if err != nil {
 		t.Errorf("staging without payments: %v", err)
+	}
+	// Payme's keys may be connected in the admin panel: the buyer is then
+	// sent to the test checkout, never to the live one.
+	if c.Payments.PaymeCheckoutURL != "https://checkout.test.paycom.uz" {
+		t.Errorf("Payme's checkout on staging, not named: %q", c.Payments.PaymeCheckoutURL)
 	}
 }
 
@@ -393,5 +399,24 @@ func TestProductionPinsEachCheckoutToTheLiveOrigin(t *testing.T) {
 		if err != nil || tc.read(c.Payments) != tc.staging {
 			t.Errorf("%s=%s on staging: %v, %q", tc.name, tc.staging, err, tc.read(c.Payments))
 		}
+	}
+}
+
+// PayX's token goes to PayX alone on a deployed server: only a test may name
+// a stand-in.
+func TestPayXsAddressIsForTestsOnly(t *testing.T) {
+	t.Parallel()
+	const name, address = "LOOKLY_PAYX_API_URL", "http://127.0.0.1:8099"
+	for _, where := range []string{"production", "staging"} {
+		if _, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": where, name: "https://payx.example.com"}))); err == nil || !strings.Contains(err.Error(), name+": is for development and tests only") {
+			t.Errorf("%s: %v", where, err)
+		}
+	}
+	c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "test", name: address})))
+	if err != nil || c.Payments.PayXOrigin != address {
+		t.Errorf("test: %v, %q", err, c.Payments.PayXOrigin)
+	}
+	if _, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "test", name: "payx"}))); err == nil {
+		t.Error("took an address that is none")
 	}
 }

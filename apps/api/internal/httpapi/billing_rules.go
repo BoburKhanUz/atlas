@@ -3,14 +3,17 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
 	"strconv"
 
+	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/i18n"
+	"lookly/internal/payments"
 )
 
 // The messages of the Premium bodies (B11).
@@ -140,7 +143,7 @@ func CheckoutBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	out := map[string]any{}
 	v.requiredChoice(out, "plan", []string{"monthly", "yearly"}, msgPlan)
-	v.requiredChoice(out, "provider", []string{"click", "payme"}, msgProvider)
+	v.requiredChoice(out, "provider", payments.All, msgProvider)
 	return v.result(out)
 }
 
@@ -272,7 +275,7 @@ func AdminSubscriptionsQuery(query url.Values) (url.Values, *apierr.Error) {
 	}
 	section := map[string]any{}
 	v.choice(section, "state", []string{"trial", "active", "expired", "refunded"}, false)
-	v.choice(section, "source", []string{"trial", "click", "payme", "google_play", "app_store"}, false)
+	v.choice(section, "source", []string{"trial", "click", "payme", "payx", "google_play", "app_store"}, false)
 	out := url.Values{}
 	for _, name := range []string{"state", "source"} {
 		if value, ok := section[name].(string); ok {
@@ -290,4 +293,53 @@ func AdminSubscriptionsQuery(query url.Values) (url.Values, *apierr.Error) {
 		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
 	}
 	return out, nil
+}
+
+// paymentKeysBody is the body of a payment way's connection: the named
+// members of the way's cabinet, those of optional only when they are given,
+// and the authenticator's code. Whether they are right is the service's
+// check.
+func paymentKeysBody(raw []byte, message map[string]i18n.Text, optional ...string) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for _, name := range slices.Sorted(maps.Keys(message)) {
+		m := message[name]
+		rule := textRule{optional: slices.Contains(optional, name), typeMessage: m, trim: true, checks: []check{minLength(1, m), maxLength(512, m)}}
+		if value := v.optionalText(name, rule); value != nil {
+			out[name] = *value
+		}
+	}
+	out["code"], _ = v.text("code", adminCodeRule)
+	return v.result(out)
+}
+
+// AdminClickKeysBody is the body of PUT /api/admin/v1/payments/keys/click.
+func AdminClickKeysBody(raw []byte) ([]byte, *apierr.Error) {
+	return paymentKeysBody(raw, map[string]i18n.Text{"serviceId": admin.MsgClickID, "merchantId": admin.MsgClickID, "secretKey": admin.MsgPaymentKey})
+}
+
+// AdminPaymeKeysBody is the body of PUT /api/admin/v1/payments/keys/payme.
+func AdminPaymeKeysBody(raw []byte) ([]byte, *apierr.Error) {
+	return paymentKeysBody(raw, map[string]i18n.Text{"merchantId": admin.MsgPaymeID, "key": admin.MsgPaymentKey})
+}
+
+// AdminPayXKeysBody is the body of PUT /api/admin/v1/payments/keys/payx.
+func AdminPayXKeysBody(raw []byte) ([]byte, *apierr.Error) {
+	return paymentKeysBody(raw, map[string]i18n.Text{"token": admin.MsgPaymentKey, "webhookSecret": admin.MsgPaymentKey}, "webhookSecret")
+}
+
+// AdminPaymentDisconnectBody is the body of POST
+// /api/admin/v1/payments/keys/disconnect.
+func AdminPaymentDisconnectBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	v.requiredChoice(out, "provider", payments.All, msgProvider)
+	out["code"], _ = v.text("code", adminCodeRule)
+	return v.result(out)
 }

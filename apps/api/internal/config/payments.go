@@ -20,8 +20,9 @@ import (
 // Each way is optional: a way whose variables are all unset is not
 // configured, and the server neither offers it nor accepts its calls. A way
 // set only in part stops the server: a half-set key is a mistake, never a
-// way to run without it. The keys come from the environment only and are
-// never printed.
+// way to run without it. The keys are never printed. Click's and Payme's
+// are used while the admin panel has none of its own, and PayX's are
+// connected there only (docs/plan/PX-payment-keys.md).
 type Payments struct {
 	// Click (SHOP API): the service and merchant ids of the cabinet and
 	// the secret key that signs Click's callbacks.
@@ -35,6 +36,11 @@ type Payments struct {
 	PaymeMerchantID  string
 	PaymeKey         string // secret
 	PaymeCheckoutURL string
+
+	// PayXOrigin is where PayX's API is reached (LOOKLY_PAYX_API_URL): "" is
+	// PayX's own. A stand-in for the tests; refused on a deployed server,
+	// whose token would go there.
+	PayXOrigin string
 
 	// Google Play: the app's package, the service account the server asks
 	// the Play Developer API as (its key file), and what the Pub/Sub push
@@ -136,6 +142,14 @@ var (
 // checkout is refused.
 var paymeTestCheckouts = []string{"https://checkout.test.paycom.uz", "https://test.paycom.uz"}
 
+// PaymeTestCheckout says whether url is one of Payme's test checkouts.
+func PaymeTestCheckout(url string) bool { return slices.Contains(paymeTestCheckouts, url) }
+
+// ValidClickID and ValidPaymeID say whether v can be an id of the Click
+// cabinet (a service's or a merchant's) or a merchant id of the Payme one.
+func ValidClickID(v string) bool { return clickID.MatchString(v) }
+func ValidPaymeID(v string) bool { return paymeID.MatchString(v) }
+
 const paymeStagingRefusal = "must be Payme's test checkout on staging (https://checkout.test.paycom.uz or https://test.paycom.uz): staging takes no real money, and empty means the live checkout"
 
 // loadPayments reads the payment ways. readFile reads a key file (os.ReadFile
@@ -197,15 +211,30 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 		// real Premium (P0-E). Staging takes the test checkouts only.
 		if origin, err := parseServiceOrigin(v, env, defaultPaymeCheckoutURL); err != nil {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "%v", err)
-		} else if env == Staging && !slices.Contains(paymeTestCheckouts, origin) {
+		} else if env == Staging && !PaymeTestCheckout(origin) {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "%s", paymeStagingRefusal)
 		} else if env == Production && origin != defaultPaymeCheckoutURL {
 			fail("LOOKLY_PAYME_CHECKOUT_URL", "must be %s (Payme's live checkout) in production; a test checkout takes no real money (leave it empty for the live one)", defaultPaymeCheckoutURL)
 		} else {
 			p.PaymeCheckoutURL = origin
 		}
-	} else if env == Staging && (hasPaymeMerchant || hasKey) {
-		fail("LOOKLY_PAYME_CHECKOUT_URL", "%s", paymeStagingRefusal)
+	} else if env == Staging {
+		if hasPaymeMerchant || hasKey {
+			fail("LOOKLY_PAYME_CHECKOUT_URL", "%s", paymeStagingRefusal)
+		}
+		// The keys may be connected in the admin panel: staging never
+		// sends a buyer to the live checkout.
+		p.PaymeCheckoutURL = paymeTestCheckouts[0]
+	}
+	if v, ok := value("LOOKLY_PAYX_API_URL"); ok {
+		origin, err := parsePublicBaseURL(v, env)
+		switch {
+		case env == Production || env == Staging:
+			fail("LOOKLY_PAYX_API_URL", "is for development and tests only: PayX's token is sent to it")
+		case err != nil:
+			fail("LOOKLY_PAYX_API_URL", "%v", err)
+		}
+		p.PayXOrigin = origin
 	}
 
 	// Google Play.
