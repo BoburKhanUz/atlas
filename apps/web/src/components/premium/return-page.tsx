@@ -12,7 +12,8 @@ import { routes } from '@/lib/routes'
 import { PremiumShell } from './premium-page'
 
 /**
- * lookly.uz/premium/return?order=…: where Click and Payme send the user back.
+ * lookly.uz/premium/return?order=…: where Click and Payme send the user back, and where
+ * "back" from PayX leads.
  * The order's state is the server's (paid only once the provider confirmed
  * it to the server, never from the address): it is asked again every few
  * seconds while it is pending, for up to two minutes.

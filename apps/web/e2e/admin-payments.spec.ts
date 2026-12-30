@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { signedInSuperAdmin } from './admin-helpers'
+import { accessible, nextCode, signedInSuperAdmin, wrongCode } from './admin-helpers'
 import { registerViaApi, uniqueUser } from './helpers'
 
 // Obuna va to‘lovlar (docs/plan/B11.md): whom payments are on for, the test accounts, the prices, the limits of each tier, the Premium-only
@@ -31,8 +31,8 @@ test.describe('admin: subscriptions and payments', () => {
     await expect(card.getByTestId('payments-state')).toHaveText('O‘chirilgan')
     await expect(save).toBeDisabled()
     // The suite's server has no provider keys.
-    for (const name of ['Click', 'Payme', 'Google Play', 'App Store']) await expect(region(page, 'To‘lov usullari').getByText(name)).toBeVisible()
-    await expect(region(page, 'To‘lov usullari').getByText('Kalitlar yo‘q')).toHaveCount(4)
+    for (const name of ['Click', 'Payme', 'PayX', 'Google Play', 'App Store']) await expect(region(page, 'To‘lov usullari').getByText(name, { exact: true })).toBeVisible()
+    await expect(region(page, 'To‘lov usullari').getByText('Kalitlar yo‘q')).toHaveCount(5)
 
     // A price outside the range is refused on the page.
     const prices = region(page, 'Narxlar')
@@ -225,5 +225,72 @@ test.describe('admin: subscriptions and payments', () => {
       await page.setViewportSize({ width, height: 900 })
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, `axe at ${width}`).toEqual([])
     }
+  })
+
+  test('PayX is connected with its key, which PayX is asked about first, and disconnected; payments stay off', async ({ page }) => {
+    test.setTimeout(240_000) // each confirmation needs a new authenticator code: up to half a minute each
+    const TOKEN = 'payx_e2e_stand_in_token_0001'
+    const admin = await signedInSuperAdmin(page, 'payment-ways')
+    await page.goto('/admin/payments')
+    const ways = region(page, 'To‘lov usullari')
+    const payx = ways.getByRole('listitem', { name: 'PayX' })
+    await expect(payx.getByText('Kalitlar yo‘q')).toBeVisible()
+    await expect(ways.getByRole('button', { name: /uzish$/ })).toHaveCount(0)
+
+    // Click's window: its own fields and the two addresses its cabinet asks for.
+    await ways.getByRole('button', { name: 'Click: kalitlarni ulash' }).click()
+    const click = page.getByRole('dialog', { name: 'Click: kalitlarni ulash' })
+    for (const path of ['prepare', 'complete']) await expect(click).toContainText(`${new URL(page.url()).origin}/api/v1/payments/click/${path}`)
+    await expect(click.getByLabel('Secret key')).toHaveAttribute('type', 'password')
+    await expect(click.getByRole('button', { name: 'Ulash', exact: true })).toBeDisabled()
+    await click.getByRole('button', { name: 'Bekor qilish' }).last().click()
+
+    // A key PayX does not take and a wrong code are said in the dialog, and nothing is saved.
+    await payx.getByRole('button', { name: 'PayX: kalitlarni ulash' }).click()
+    const dialog = page.getByRole('dialog', { name: 'PayX: kalitlarni ulash' })
+    const submit = dialog.getByRole('button', { name: 'Ulash', exact: true })
+    await expect(dialog).toContainText('/api/v1/payments/payx')
+    await dialog.getByLabel('Loyiha kaliti').fill('payx_not_the_key_of_any_project')
+    await dialog.getByLabel('Tasdiqlash kodi').fill(wrongCode(admin))
+    await accessible(page)
+    await submit.click()
+    await expect(dialog.getByRole('alert')).toContainText('PayX bu kalitni qabul qilmadi')
+    await dialog.getByLabel('Loyiha kaliti').fill(` ${TOKEN} `)
+    await submit.click()
+    await expect(dialog.getByRole('alert')).toContainText('Kod noto‘g‘ri')
+    await dialog.getByLabel('Tasdiqlash kodi').fill(await nextCode(admin))
+    await submit.click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('status').filter({ hasText: 'PayX ulandi' })).toBeVisible()
+    await expect(payx.getByText('Sinov rejimida ulangan')).toBeVisible()
+    await expect(region(page, 'To‘lovlar').getByTestId('payments-state')).toHaveText('O‘chirilgan')
+    expect(await page.content()).not.toContain(TOKEN)
+    await accessible(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // An Admin sees the ways and changes nothing.
+    await page.route('**/api/admin/v1/me', async (route) => {
+      const real = (await (await route.fetch()).json()) as { admin: Record<string, unknown> }
+      await route.fulfill({ json: { admin: { ...real.admin, role: 'admin' } } })
+    })
+    await page.reload()
+    await expect(payx.getByText('Sinov rejimida ulangan')).toBeVisible()
+    await expect(ways.getByRole('button')).toHaveCount(0)
+    await page.unroute('**/api/admin/v1/me')
+    await page.reload()
+
+    await payx.getByRole('button', { name: 'PayX: uzish' }).click()
+    const leave = page.getByRole('dialog', { name: 'PayX: uzish' })
+    await leave.getByLabel('Tasdiqlash kodi').fill(await nextCode(admin))
+    await leave.getByRole('button', { name: 'Uzish', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'PayX uzildi' })).toBeVisible()
+    await expect(payx.getByText('Kalitlar yo‘q')).toBeVisible()
+
+    await page.goto('/admin/audit?action=payments.way_connected')
+    await expect(page.getByRole('cell', { name: 'To‘lov usuli ulandi' }).first()).toBeVisible()
+    await expect(page.getByText('Sinov to‘lovlari').first()).toBeVisible()
+    expect(await page.content()).not.toContain(TOKEN)
   })
 })

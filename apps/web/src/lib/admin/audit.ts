@@ -148,6 +148,7 @@ export function auditDetails(action: AuditAction, details: Record<string, unknow
       lines.push('Natijasi noma’lum: SMS borgan bo‘lishi mumkin')
     }
   }
+  if (action === 'payments.way_connected' && typeof rest.test === 'boolean') lines.push(take('test') ? 'Sinov to‘lovlari' : 'Haqiqiy to‘lovlar')
   if (action === 'subscriptions.listed') {
     const page = take('page')
     const source = take('source')

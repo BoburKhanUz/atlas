@@ -3,7 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import uz from '../../../messages/uz.json'
 import { ApiError } from '@/lib/api-client'
-import { PREMIUM_FEATURES, currentUser, orderIdOf, perMonth, safePaymentUrl, signOut, startCheckout } from '@/lib/premium'
+import { PREMIUM_FEATURES, currentUser, orderIdOf, perMonth, requestCode, safePaymentUrl, signInWays, signOut, startCheckout, verifyCode } from '@/lib/premium'
 
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
 
@@ -19,10 +19,11 @@ describe('the website’s Premium checkout', () => {
     for (const f of sent) expect(labels[f], f).toMatch(/\S/)
     expect(Object.keys(labels)).toEqual(sent)
   })
-  it('sends the browser only to Click’s or Payme’s https page', () => {
+  it('sends the browser only to a payment way’s own https page', () => {
     expect(safePaymentUrl('https://my.click.uz/services/pay?service_id=1&amount=49000.00')).toBe('https://my.click.uz/services/pay?service_id=1&amount=49000.00')
     expect(safePaymentUrl('https://checkout.paycom.uz/bT0xMjM=')).toBe('https://checkout.paycom.uz/bT0xMjM=')
-    for (const bad of ['http://my.click.uz/services/pay', 'https://evil.example/pay', 'javascript:alert(1)', 'https://my.click.uz.evil.example/', 'not a url']) expect(safePaymentUrl(bad)).toBeNull()
+    expect(safePaymentUrl('https://payx.uz/pay/1f2e')).toBe('https://payx.uz/pay/1f2e')
+    for (const bad of ['http://payx.uz/pay/1', 'https://backend.payx.uz/pay/1', 'http://my.click.uz/services/pay', 'https://evil.example/pay', 'javascript:alert(1)', 'https://my.click.uz.evil.example/', 'not a url']) expect(safePaymentUrl(bad)).toBeNull()
   })
   it('the yearly price a month, rounded down to a whole so‘m', () => {
     expect(perMonth(49_000_000)).toBe(4_083_300)
@@ -58,5 +59,31 @@ describe('the website’s Premium checkout', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(401, { error: 'Avval tizimga kiring.', code: 'UNAUTHORIZED' })))
     expect(await currentUser()).toBeNull()
     await expect(startCheckout('yearly', 'payme')).rejects.toBeInstanceOf(ApiError)
+  })
+  it('the ways to sign in are the server’s, the number first; the password is always there', async () => {
+    const answered = (features: unknown) => vi.stubGlobal('fetch', vi.fn(async () => json(200, { features })))
+    answered({ smsSignIn: true, emailSignIn: true })
+    expect(await signInWays()).toEqual(['phone', 'email', 'password'])
+    answered({ smsSignIn: false, emailSignIn: true })
+    expect(await signInWays()).toEqual(['email', 'password'])
+    answered(undefined)
+    expect(await signInWays()).toEqual(['password'])
+    vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: 'x', code: 'INTERNAL' })))
+    expect(await signInWays()).toEqual(['password'])
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
+    expect(await signInWays()).toEqual(['password'])
+  })
+  it('a code is asked for and tried at the way’s own address; a refusal is the server’s words', async () => {
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init: RequestInit) => {
+        calls.push(`${init.method} ${path} ${init.body}`)
+        return path.endsWith('/code') ? json(200, { phone: '+998901234567', expiresInSeconds: 300, resendAfterSeconds: 60 }) : json(400, { error: 'Kod noto‘g‘ri', code: 'PHONE_CODE_INVALID' })
+      }),
+    )
+    expect(await requestCode('phone', '+998901234567')).toEqual({ to: '+998901234567', resendAfterSeconds: 60 })
+    await expect(verifyCode('phone', '+998901234567', '123456')).rejects.toMatchObject({ message: 'Kod noto‘g‘ri', code: 'PHONE_CODE_INVALID' })
+    expect(calls).toEqual(['POST /api/v1/auth/phone/code {"phone":"+998901234567"}', 'POST /api/v1/auth/phone/verify {"phone":"+998901234567","code":"123456"}'])
   })
 })

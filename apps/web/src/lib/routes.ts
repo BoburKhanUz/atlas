@@ -9,4 +9,5 @@ export const routes = {
   privacy: () => '/privacy',
   terms: () => '/terms',
   premium: () => '/premium',
+  premiumReturn: (orderId: string) => `/premium/return?order=${encodeURIComponent(orderId)}`,
 } as const
