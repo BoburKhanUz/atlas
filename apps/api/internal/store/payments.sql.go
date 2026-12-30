@@ -70,14 +70,12 @@ func (q *Queries) ClaimNextPayXCheck(ctx context.Context) (string, error) {
 const claimPayXCheckOfOrder = `-- name: ClaimPayXCheckOfOrder :one
 UPDATE "PaymentTransaction" SET "checkTime" = (extract(epoch FROM atlas_now()) * 1000)::bigint
  WHERE provider = 'payx' AND state = 1 AND "orderId" = $1
-   AND "createTime" > (extract(epoch FROM atlas_now()) * 1000)::bigint - 3 * 86400000::bigint
    AND ("checkTime" IS NULL OR "checkTime" <= (extract(epoch FROM atlas_now()) * 1000)::bigint - 10000)
 RETURNING "externalId"
 `
 
 // The invoice of an order not known to be paid, when PayX was not asked
-// about it in the last ten seconds: the one caller that gets it asks. Not
-// about one older than three days, as the worker.
+// about it in the last ten seconds: the one caller that gets it asks.
 func (q *Queries) ClaimPayXCheckOfOrder(ctx context.Context, orderID string) (string, error) {
 	row := q.db.QueryRow(ctx, claimPayXCheckOfOrder, orderID)
 	var externalId string

@@ -369,7 +369,8 @@ func (s *Service) askPayX(ctx context.Context, orderID string) {
 // CheckPayX asks about the invoices that are due, the newest first (the
 // worker's job). One PayX gives no answer about is left for a later run; when
 // several in a row are, the run ends. That is logged and no failure of the
-// job: the worker is well.
+// job: the worker is well. A key PayX refuses is one: it stays so until
+// somebody connects PayX again, and the system status shows it.
 func (s *Service) CheckPayX(ctx context.Context) error {
 	keys, _, err := s.keysNow(ctx)
 	if err != nil || keys.PayXToken == "" {
@@ -389,7 +390,7 @@ func (s *Service) CheckPayX(ctx context.Context) error {
 		}
 		err = s.settlePayX(ctx, keys, uuid)
 		switch {
-		case errors.Is(err, ErrPayXUnavailable), errors.Is(err, ErrPayXKey), errors.Is(err, ErrPayXTerms):
+		case errors.Is(err, ErrPayXUnavailable), errors.Is(err, ErrPayXTerms):
 			s.log.WarnContext(ctx, "payx: no answer about an invoice", "invoice", uuid, "error", err)
 			if failures++; failures == payxRunFailures {
 				return nil

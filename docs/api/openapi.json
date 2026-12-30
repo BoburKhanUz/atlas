@@ -31579,7 +31579,7 @@
     },
     "/api/admin/v1/payments/keys/payx": {
       "put": {
-        "description": "Connects PayX with its keys, in place of those there. The token is tried first by making one small invoice nobody is sent to: VALIDATION_ERROR on field `token` when PayX refuses it, or when its payments are tests and this server takes real ones (or the other way round); PAYMENT_UNAVAILABLE when PayX does not answer. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
+        "description": "Connects PayX with its keys, in place of those there. The authenticator's code is checked first, then the token is tried by making one small invoice nobody is sent to: VALIDATION_ERROR on field `token` when PayX refuses it, or when its payments are tests and this server takes real ones (or the other way round); PAYMENT_UNAVAILABLE when PayX does not answer, does not make the invoice, or does not say whether it is a test. A Super Admin's. Everything that changes the keys is limited together to 30 attempts an hour per admin.",
         "operationId": "putAdminPayXKeys",
         "requestBody": {
           "content": {

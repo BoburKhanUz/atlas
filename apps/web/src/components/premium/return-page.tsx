@@ -108,7 +108,7 @@ export function ReturnPage() {
           )}
         </section>
       )}
-      {shown.state === 'order' && <SignOutButton user={null} onError={setSignOutError} onSignedOut={() => window.location.assign(routes.premium())} />}
+      {(shown.state === 'order' || (shown.state === 'error' && !shown.signedOut && id !== null)) && <SignOutButton user={null} onError={setSignOutError} onSignedOut={() => window.location.assign(routes.premium())} />}
       {signOutError && <Alert>{signOutError}</Alert>}
     </PremiumShell>
   )

@@ -90,11 +90,9 @@ SELECT t.*, o.id AS order_ref
 
 -- name: ClaimPayXCheckOfOrder :one
 -- The invoice of an order not known to be paid, when PayX was not asked
--- about it in the last ten seconds: the one caller that gets it asks. Not
--- about one older than three days, as the worker.
+-- about it in the last ten seconds: the one caller that gets it asks.
 UPDATE "PaymentTransaction" SET "checkTime" = (extract(epoch FROM atlas_now()) * 1000)::bigint
  WHERE provider = 'payx' AND state = 1 AND "orderId" = sqlc.arg(order_id)
-   AND "createTime" > (extract(epoch FROM atlas_now()) * 1000)::bigint - 3 * 86400000::bigint
    AND ("checkTime" IS NULL OR "checkTime" <= (extract(epoch FROM atlas_now()) * 1000)::bigint - 10000)
 RETURNING "externalId";
 

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -667,6 +668,18 @@ func TestAPayXPaymentIsFoundWithoutItsCall(t *testing.T) {
 	if _, asked := p.payx.count(); asked != before+3 || !strings.Contains(p.logs(), "no answer about an invoice") {
 		t.Errorf("PayX silent: asked %d times", asked-before)
 	}
+	// A key PayX refuses stays refused: the run fails at once, which the system status shows.
+	p.payx.answering(0)
+	_, _, _, refused := p.buy()
+	earlier(refused, 61)
+	p.payx.answering(http.StatusUnauthorized)
+	_, before = p.payx.count()
+	if err := p.payments.CheckPayX(context.Background()); !errors.Is(err, payments.ErrPayXKey) {
+		t.Errorf("a refused key: %v", err)
+	}
+	if _, asked := p.payx.count(); asked != before+1 {
+		t.Errorf("a refused key was tried %d times", asked-before)
+	}
 	p.payx.answering(0)
 	run()
 	// After three days nobody asks any more.
@@ -676,6 +689,14 @@ func TestAPayXPaymentIsFoundWithoutItsCall(t *testing.T) {
 	if _, asked := p.payx.count(); asked != before {
 		t.Error("the worker asked about an invoice of four days ago")
 	}
+	// The buyer's page still does: one paid late is found by it.
+	late, web, order, uuid = p.buy()
+	earlier(uuid, 4*86400)
+	p.payx.set(uuid, obj{"status": "paid"})
+	if got := p.order(web, order).body["order"].(map[string]any); got["state"] != "paid" {
+		t.Errorf("paid on the fourth day: %v", got)
+	}
+	p.tier(late, "premium")
 }
 
 // When the session encryption key is changed in stages, the keys are sealed
