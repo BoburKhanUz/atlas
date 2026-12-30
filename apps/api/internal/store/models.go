@@ -398,22 +398,23 @@ type SessionFamily struct {
 }
 
 type Subscription struct {
-	ID            string
-	UserId        string
-	Source        string
-	Plan          string
-	State         string
-	StartsAt      time.Time
-	EndsAt        time.Time
-	AutoRenew     bool
-	ExternalId    *string
-	ProductId     *string
-	StoreState    *string
-	StoreSignedAt *time.Time
-	RevokedAt     *time.Time
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Environment   string
+	ID               string
+	UserId           string
+	Source           string
+	Plan             string
+	State            string
+	StartsAt         time.Time
+	EndsAt           time.Time
+	AutoRenew        bool
+	ExternalId       *string
+	ProductId        *string
+	StoreState       *string
+	StoreSignedAt    *time.Time
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	Environment      string
+	StorePurchasedAt *time.Time
 }
 
 type SubscriptionAccount struct {

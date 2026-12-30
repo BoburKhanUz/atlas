@@ -887,6 +887,8 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."TelegramNotice"`:                                             `r`,
 		`table public."TelegramNotice_id_seq"`:                                      `S`,
 	})
+	// 00030_store_purchased_at: which App Store transaction a grant is of.
+	want[`column public."Subscription"."storePurchasedAt"`] = `timestamp with time zone`
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2724,5 +2726,54 @@ func TestTheTelegramNotificationsMigrationKeepsTheLinksAndRollsBack(t *testing.T
 	}
 	if _, err := p.UpTo(ctx, 29); err != nil {
 		t.Fatalf("migrate up to 29 again: %v", err)
+	}
+}
+
+// 00030 adds when a grant's App Store transaction was bought. The grants
+// there stay, a server from before it goes on recording, and it rolls back.
+func TestTheStorePurchasedAtMigrationKeepsTheGrantsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 29)
+	p := provider(t, pool)
+	grant := func(id string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "createdAt", "updatedAt")
+			VALUES ($1, 'u1', 'app_store', 'monthly', 'active', now(), now() + interval '1 day', $1, now(), now())`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(where string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM "Subscription" WHERE `+where).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u1', '+998901234567', now())`); err != nil {
+		t.Fatal(err)
+	}
+	grant("before")
+	if _, err := p.UpTo(ctx, 30); err != nil {
+		t.Fatalf("migrate up to 30: %v", err)
+	}
+	grant("by-an-older-server")
+	if n := count(`"storePurchasedAt" IS NULL`); n != 2 {
+		t.Errorf("%d grants without the transaction's time, want 2", n)
+	}
+	if _, err := p.DownTo(ctx, 29); err != nil {
+		t.Fatalf("roll back to 29: %v", err)
+	}
+	if n := count("true"); n != 2 {
+		t.Errorf("%d grants after the roll back, want 2", n)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User"`); err != nil { // the test's own rows
+		t.Fatal(err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 29)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 30); err != nil {
+		t.Fatalf("migrate up to 30 again: %v", err)
 	}
 }

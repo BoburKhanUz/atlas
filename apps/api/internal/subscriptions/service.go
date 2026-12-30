@@ -487,7 +487,8 @@ type StoreWord struct {
 	AutoRenew  bool
 	// StoreState is the store's own word for the state (shown in logs).
 	StoreState string
-	// SignedAt is when the store said it: an older word changes nothing.
+	// SignedAt is when the store said it: an older word (about the same
+	// transaction) changes nothing.
 	SignedAt time.Time
 	// RevokedAt is set when the store took the purchase back (a refund,
 	// a revocation).
@@ -506,6 +507,15 @@ type StoreWord struct {
 	// InGrace: the last charge failed, and the store gives access while it
 	// tries again.
 	InGrace bool
+	// PurchasedAt is when the transaction the word is about was bought
+	// (Apple's: each renewal and change of plan is a transaction of its
+	// own). A word about an older transaction than the recorded one changes
+	// nothing, whenever it was signed. Zero: the word is about the whole
+	// subscription (Google's).
+	PurchasedAt time.Time
+	// NoRenewal: the word says nothing of the renewal or the grace period
+	// (Apple's transaction alone).
+	NoRenewal bool
 }
 
 // ErrPurchaseInUse: the purchase is another user's.
@@ -594,6 +604,11 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		state = "revoked"
 	}
 	signed := w.SignedAt.UTC()
+	var purchased *time.Time
+	if !w.PurchasedAt.IsZero() {
+		at := w.PurchasedAt.UTC()
+		purchased = &at
+	}
 	existing, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(w.Source), Environment: string(w.Environment), ExternalID: &w.ExternalID})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -601,6 +616,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 			ID: platform.NewID(), UserID: userID, Source: string(w.Source), Plan: string(w.Plan), State: state,
 			StartsAt: start, EndsAt: end, AutoRenew: w.AutoRenew && w.RevokedAt == nil, ExternalID: &w.ExternalID,
 			ProductID: &w.ProductID, StoreState: &w.StoreState, StoreSignedAt: &signed, RevokedAt: w.RevokedAt, Environment: string(w.Environment),
+			StorePurchasedAt: purchased,
 		})
 		if isUniqueViolation(err) {
 			return store.Subscription{}, ErrPurchaseInUse // another user's, recorded meanwhile
@@ -622,8 +638,27 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 	if existing.UserId != userID {
 		return store.Subscription{}, ErrPurchaseInUse
 	}
+	// Which transaction is the newer: 0 for the same one, or not known (a
+	// store without transactions, a grant recorded before they were kept).
+	newer := 0
+	if purchased != nil && existing.StorePurchasedAt != nil {
+		newer = purchased.Compare(*existing.StorePurchasedAt)
+	}
+	if newer < 0 {
+		// Also when it is the older transaction's refund: the newer one is
+		// paid for on its own.
+		return existing, nil
+	}
+	if w.NoRenewal && newer == 0 && existing.StorePurchasedAt != nil && w.RevokedAt == nil {
+		// The recorded transaction itself again: the renewal and the grace
+		// period, which it does not carry, stay as they are recorded.
+		if existing.EndsAt.After(end) {
+			end = existing.EndsAt
+		}
+		w.AutoRenew = existing.AutoRenew
+	}
 	var update store.UpdateStoreSubscriptionParams
-	if existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
+	if newer == 0 && existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
 		if !lateGoogleRefund(w, existing) {
 			if w.Source == GooglePlay && w.RevokedAt != nil && existing.State != "revoked" {
 				// A refund read before a word about a later paid period
@@ -646,7 +681,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		update = store.UpdateStoreSubscriptionParams{
 			ID: existing.ID, Plan: existing.Plan, State: "revoked", StartsAt: existing.StartsAt, EndsAt: refundedEnd,
 			AutoRenew: false, ProductID: existing.ProductId, StoreState: &w.StoreState,
-			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt,
+			StoreSignedAt: existing.StoreSignedAt, RevokedAt: w.RevokedAt, StorePurchasedAt: existing.StorePurchasedAt,
 		}
 	} else {
 		revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
@@ -672,7 +707,7 @@ func (s *Service) applyStore(ctx context.Context, q *store.Queries, userID strin
 		update = store.UpdateStoreSubscriptionParams{
 			ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
 			AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: storeState,
-			StoreSignedAt: &signed, RevokedAt: revokedAt,
+			StoreSignedAt: &signed, RevokedAt: revokedAt, StorePurchasedAt: purchased,
 		}
 	}
 	row, err := q.UpdateStoreSubscription(ctx, update)
