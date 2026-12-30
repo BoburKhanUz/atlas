@@ -241,7 +241,8 @@ var table = map[Code]entry{
 	TelegramLastSignIn: {http.StatusConflict, i18n.T("Telegramni uzsangiz, hisobingizga kira olmay qolasiz. Avval email ulang yoki raqamingizni SMS kod bilan tasdiqlang.",
 		"Without Telegram you could not sign in to your account. First link an email or confirm your number with an SMS code.",
 		"Без Telegram вы не сможете войти в аккаунт. Сначала привяжите email или подтвердите номер кодом из SMS.")},
-	// An app older than AP has no step for the proof: a new sign-in is one.
+	// Read only in an app older than AP, which has no step for the proof. It
+	// does not advise signing out: the way back in may be switched off.
 	MethodProofRequired: {http.StatusForbidden, i18n.T("Xavfsizlik uchun avval bu siz ekaningizni tasdiqlash kerak. Ilovani yangilang va qayta urinib ko‘ring. Yordam bermasa, qo‘llab-quvvatlash xizmatiga yozing.",
 		"For your security, you first have to confirm that it is you. Update the app and try again. If that does not help, write to support.",
 		"В целях безопасности сначала нужно подтвердить, что это вы. Обновите приложение и попробуйте снова. Если не поможет, напишите в поддержку.")},

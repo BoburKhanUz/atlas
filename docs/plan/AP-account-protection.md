@@ -65,6 +65,9 @@ needs no proof, since it only takes access away. There is no list of devices.
   never the change. The job carries the row's id, no address.
 - Nothing is sent by SMS (cost), and no mail without a confirmed address or a mail server. An account that its owner takes over (`secureForOwner`,
   `secureByNumber`) is not told: whoever had it before is not its owner.
+  Nor is a Telegram account that stays linked by the number told when an address nobody had confirmed is
+  replaced: that is the new address's first confirmation, which asks for the consent step again, and
+  the bot writes to nobody held there (`TG-telegram-bot.md`).
 
 ### The password reset
 
@@ -74,6 +77,9 @@ whoever registered it go, every session ends, and the consent step is asked for 
 (`secureForOwner`). On a confirmed account a reset is as before. An account an admin blocked gets the
 new password and keeps its number and its Telegram account, whatever the address: taken off it, they
 could make a new one. The answer is the same, and the block is told at the sign-in.
+What a reset would have taken off is not made up for when the block ends: the owner of an unblocked
+account resets the password once more, or unlinks a Telegram account that is not theirs in the
+profile. Support says so when it lifts a block.
 
 ## The API
 
