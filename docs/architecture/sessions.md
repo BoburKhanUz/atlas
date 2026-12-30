@@ -246,6 +246,10 @@ It seals the Telegram bot's token and its webhook's secret too (ADR 0026); both 
 when the token is next used: before removing the old key, open Tizim sozlamalari → Telegram bot once. A token no
 key opens is not lost work: "Tokenni almashtirish" with the bot's token connects it again.
 
+It seals the SMS gateway's key as well (`docs/plan/SP-sms-panel.md`), resealed when it is next
+read: before removing the old key, open Tizim sozlamalari → SMS xizmati once. If no key opens
+it, no SMS is sent until "Kalitni almashtirish" with the gateway's key.
+
 ## Signing in through the Telegram bot
 
 `internal/accounts/telegramsignin.go` (TG2, `docs/plan/TG-telegram-bot.md`) is one transaction too:

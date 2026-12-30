@@ -185,7 +185,8 @@ func (s *Service) VerifyTelegramCode(ctx context.Context, a TelegramAttempt, cod
 // was right, to the number that was shared; the code works together with the
 // attempt only. The limits are the SMS codes' own.
 func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt, c Client) (CodeSent, error) {
-	if s.sms == nil {
+	service, ok := s.smsNow(ctx)
+	if !ok {
 		return CodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
 	var (
@@ -204,7 +205,7 @@ func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt,
 	case row.Expired || !row.Proven:
 		return CodeSent{}, errTelegramOver()
 	}
-	hits, err := s.takeSMSLimits(ctx, *row.Phone, c)
+	hits, err := s.takeSMSLimits(ctx, service, *row.Phone, c)
 	if err != nil {
 		return CodeSent{}, err
 	}
@@ -222,7 +223,7 @@ func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt,
 		}
 		return CodeSent{}, fmt.Errorf("store the code: %w", err)
 	}
-	err = s.sendCode(ctx, purposeTelegram, *row.Phone, code, hits, func(ctx context.Context) error {
+	err = s.sendCode(ctx, service, purposeTelegram, *row.Phone, code, hits, func(ctx context.Context) error {
 		return store.New(s.pool).ClearTelegramSmsCode(ctx, store.ClearTelegramSmsCodeParams{ID: row.ID, CodeHash: hash})
 	})
 	if err != nil {
@@ -237,7 +238,7 @@ func (s *Service) RequestTelegramSMSCode(ctx context.Context, a TelegramAttempt,
 // at an SMS sign-in. The number's first proof secures its account
 // (secureByNumber).
 func (s *Service) VerifyTelegramSMSCode(ctx context.Context, a TelegramAttempt, code string, c Client) (session.User, session.Issued, bool, error) {
-	if s.sms == nil {
+	if !s.SMSAvailable(ctx) {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
 	return s.telegramProof(ctx, a, c, perClient(c, PhoneVerifyPerAddress, PhoneVerifyShared), func(tx pgx.Tx, t time.Time, row store.LockTelegramSignInRow) (telegramSignIn, error) {

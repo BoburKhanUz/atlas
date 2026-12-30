@@ -137,6 +137,17 @@ export function auditDetails(action: AuditAction, details: Record<string, unknow
     if ('grants' in rest) lines.push(`Tugatilgan to‘lovlar: ${shown(take('grants'))}`)
   }
   if (action === 'telegram.connected' && 'replaced' in rest) lines.push(`Oldingi bot: ${shown(take('replaced'))}`)
+  if (action === 'sms.connected' || action === 'sms.limit_changed') {
+    if ('perDay' in rest) lines.push(`Kunlik chegara: ${shown(take('perDay'))}`)
+    if ('oldPerDay' in rest) lines.push(`Oldingisi: ${shown(take('oldPerDay'))}`)
+  }
+  if (action === 'sms.test_message_sent') {
+    if ('phone' in rest) lines.push(`Raqam: ${shown(take('phone'))}`)
+    if (rest.outcome === 'unknown') {
+      take('outcome')
+      lines.push('Natijasi noma’lum: SMS borgan bo‘lishi mumkin')
+    }
+  }
   if (action === 'subscriptions.listed') {
     const page = take('page')
     const source = take('source')

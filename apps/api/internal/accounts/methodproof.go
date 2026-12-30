@@ -131,7 +131,8 @@ func errNoSuchMethod() error { return apierr.New(apierr.Conflict) }
 // the limits of the sign-in codes. An e-mailed one is made by its job and
 // mailed in lang.
 func (s *Service) RequestProofCode(ctx context.Context, caller Session, channel string, lang i18n.Lang, c Client) (ProofCodeSent, error) {
-	if (channel == ProofByPhone && s.sms == nil) || (channel == ProofByEmail && !s.mailEnabled) {
+	service, smsWorks := s.smsNow(ctx)
+	if (channel == ProofByPhone && !smsWorks) || (channel == ProofByEmail && !s.mailEnabled) {
 		return ProofCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
 	methods, err := methodsOf(ctx, store.New(s.pool), caller)
@@ -157,7 +158,7 @@ func (s *Service) RequestProofCode(ctx context.Context, caller Session, channel 
 		return ProofCodeSent{SentTo: *to, ExpiresIn: sent.ExpiresIn, ResendAfter: sent.ResendAfter}, err
 	}
 
-	hits, err := s.takeSMSLimits(ctx, *to, c)
+	hits, err := s.takeSMSLimits(ctx, service, *to, c)
 	if err != nil {
 		return ProofCodeSent{}, err
 	}
@@ -182,7 +183,7 @@ func (s *Service) RequestProofCode(ctx context.Context, caller Session, channel 
 		s.giveBack(ctx, hits)
 		return ProofCodeSent{}, fmt.Errorf("store the code: %w", err)
 	}
-	err = s.sendCode(ctx, purposeProof, *to, code, hits, func(ctx context.Context) error {
+	err = s.sendCode(ctx, service, purposeProof, *to, code, hits, func(ctx context.Context) error {
 		return store.New(s.pool).ClearUnsentProof(ctx, store.ClearUnsentProofParams{ID: id, CodeHash: hash})
 	})
 	if err != nil {

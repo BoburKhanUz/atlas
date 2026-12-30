@@ -112,13 +112,13 @@ before listening. Values that hold credentials are never printed.
 | `SMTP_SECURE` | on for port 465, off otherwise | `1`/`true` (TLS from the first byte) or `0`/`false` (STARTTLS, required unless the host is `localhost`, `127.0.0.1` or `::1`) |
 | `SMTP_USER`, `SMTP_PASSWORD` | none | both or neither; the password is used as given and never printed |
 | `MAIL_OUTBOX_DIR` | `./storage/mail-outbox` | for `outbox`: where messages are written as files |
-| `LOOKLY_SMS_PROVIDER` | none | who sends the SMS sign-in codes (B9, `docs/plan/B9.md`): `fake` (each code is a JSON file in `LOOKLY_SMS_OUTBOX_DIR`, nothing is sent; refused in production), `eskiz` (Eskiz.uz) or `onlinegroup` (the owner's gateway, sms.onlinegroup.uz); unset, there is no provider and sign-in by phone answers `FEATURE_DISABLED` whatever the admin switch says. Any other value stops the server |
+| `LOOKLY_SMS_PROVIDER` | none | who sends the SMS sign-in codes (B9, `docs/plan/B9.md`) while no gateway is connected in the admin panel (`docs/plan/SP-sms-panel.md`): `fake` (each code is a JSON file in `LOOKLY_SMS_OUTBOX_DIR`, nothing is sent; refused in production), `eskiz` (Eskiz.uz) or `onlinegroup` (the owner's gateway, sms.onlinegroup.uz); unset, there is no provider and sign-in by phone answers `FEATURE_DISABLED` whatever the admin switch says. Any other value stops the server |
 | `LOOKLY_SMS_OUTBOX_DIR` | `./storage/sms-outbox` | for `fake`: where the codes are written (made absolute at start; the directory is created `0700`, each file `0600`) |
 | `LOOKLY_SMS_ESKIZ_EMAIL`, `LOOKLY_SMS_ESKIZ_PASSWORD` | none (required for `eskiz`) | the Eskiz cabinet's login; the password is used as given and never printed or logged |
 | `LOOKLY_SMS_ESKIZ_FROM` | none (required for `eskiz`) | the sender name approved in the Eskiz cabinet: a letter or digit, then up to 10 letters, digits, spaces, `.`, `_` or `-` |
 | `LOOKLY_SMS_ONLINEGROUP_API_KEY` | none (required for `onlinegroup`) | the secret key (`sk_...`, scope `sms:send`) of the app made in the gateway's cabinet, sent as `X-API-Key`; used as given, visible ASCII only (no white space), never printed or logged |
-| `LOOKLY_SMS_PER_DAY` | `1000` | the most codes the whole server sends by SMS in a Tashkent day (1 to 1000000), over every number, address and purpose; past it codes by SMS answer `RATE_LIMITED` for everybody until midnight (e-mail and Telegram go on), and the log says `sms.day_ceiling` once at 80 percent and once when it is reached (`docs/deploy/staging.md`) |
-| `LOOKLY_SMS_ONLINEGROUP_BASE_URL` | `https://sms.onlinegroup.uz` | for `onlinegroup`: the gateway's origin; https only (plain http only for a test server on this machine, never in production or staging) |
+| `LOOKLY_SMS_PER_DAY` | `1000` | the most codes the whole server sends by SMS in a Tashkent day (1 to 1000000) unless a gateway connected in the admin panel sets its own limit, over every number, address and purpose; past it codes by SMS answer `RATE_LIMITED` for everybody until midnight (e-mail and Telegram go on), and the log says `sms.day_ceiling` once at 80 percent and once when it is reached (`docs/deploy/staging.md`) |
+| `LOOKLY_SMS_ONLINEGROUP_BASE_URL` | `https://sms.onlinegroup.uz` | for `onlinegroup` and the gateway connected in the admin panel: the gateway's origin; https only (plain http only for a test server on this machine, never in production or staging) |
 | `LOOKLY_CLICK_SERVICE_ID`, `LOOKLY_CLICK_MERCHANT_ID`, `LOOKLY_CLICK_SECRET_KEY` | none | Click, the website's payment way (B11, `docs/plan/B11.md`): the service id and merchant id (digits) and the secret key of the Click cabinet, all three or none (a part stops the server). The key signs and checks `sign_string`; used as given, never printed or logged. Unset, Click is not offered and its callbacks are refused. Staging refuses all of them: Click has no test checkout, and staging takes no real money (owner decision, 2026-12-25) |
 | `LOOKLY_CLICK_CHECKOUT_URL` | `https://my.click.uz/services/pay` | Click's payment page the buyer is sent to: an origin (the path `/services/pay` is added); https only (plain http only for a test server on this machine). Production refuses any other value than `https://my.click.uz/services/pay` (P0-E, `docs/deploy/production.md`) |
 | `LOOKLY_PAYME_MERCHANT_ID`, `LOOKLY_PAYME_KEY` | none | Payme (B11): the merchant id (24 hexadecimal characters) and the cabinet's key, both or none. The key checks the Merchant API's Basic authorization; never printed or logged. Unset, Payme is not offered and its calls are refused |
@@ -1035,6 +1035,13 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   `ai.Allowed` (the cache's `VisionAIAllowed`, `OutfitAIAllowed`) and, when it says no,
   use their non-AI path with the reason `admin_disabled`. `GET /api/v1/app/version`
   sends `features`. `AdminSettings.features` also shows the server's own AI switches.
+- **SMS service** (`admin.SMS`, `sms.Gateway`, `docs/plan/SP-sms-panel.md`): `/api/admin/v1/sms`
+  shows what sends the SMS and connects the owner's gateway with its key and a daily limit
+  (a Super Admin with a fresh code), `/sms/disconnect` removes it and `/sms/test-message` sends
+  one real SMS. The key is sealed in `SmsGateway` (package `sealing`, as the bot's token) and
+  is in no answer, log or audit entry. `sms.Gateway` is what `accounts` asks for the sender and
+  the limit of each code: the panel's gateway, else the server's provider; read at most every
+  15 seconds and at once after a change; a key that cannot be opened sends nothing.
 - **Telegram bot** (`admin.Telegram` and `internal/telegram`, TG1, ADR 0026,
   `docs/plan/TG-telegram-bot.md`): `/api/admin/v1/telegram` shows the bot and connects
   (`PUT`), `/disconnect` removes it (both Super Admin with a new authenticator code),

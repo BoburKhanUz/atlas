@@ -89,6 +89,10 @@ export const AUDIT_ACTION_LABELS = {
   'telegram.disconnected': 'Telegram bot uzildi',
   'telegram.test_link_made': 'Bot sinov chati uchun havola olindi',
   'telegram.test_message_sent': 'Bot sinov xabari yuborildi',
+  'sms.connected': 'SMS xizmati ulandi',
+  'sms.limit_changed': 'SMS kunlik chegarasi o‘zgartirildi',
+  'sms.disconnected': 'SMS xizmati uzildi',
+  'sms.test_message_sent': 'Sinov SMS yuborildi',
   'user.premium_ended': 'Foydalanuvchi Premiumi tugatildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS

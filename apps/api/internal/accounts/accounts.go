@@ -23,6 +23,7 @@ import (
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
+	"lookly/internal/sms"
 	"lookly/internal/store"
 	"lookly/internal/telegram"
 )
@@ -103,12 +104,10 @@ type Config struct {
 	// MailEnabled: e-mail can be sent. Without it a password reset cannot
 	// be asked for.
 	MailEnabled bool
-	// SMS sends the phone sign-in codes (B9); nil when the server has no
-	// provider, and phone sign-in is then unavailable.
-	SMS SMSSender
-	// SMSPerDay is how many codes the whole server sends by SMS in a
-	// Tashkent day (config.SMS.PerDay); none are sent at zero.
-	SMSPerDay int
+	// SMS says what sends the phone sign-in codes now (B9) and how many the
+	// whole server sends in a Tashkent day. While nothing does, phone
+	// sign-in is unavailable.
+	SMS sms.Source
 	// CodeSecret is the server's signing secret: the key of the codes'
 	// hashes is derived from it, and that of the Telegram bot's codes.
 	CodeSecret []byte
@@ -124,8 +123,7 @@ type Service struct {
 	log         *slog.Logger
 	queue       Queue
 	mailEnabled bool
-	sms         SMSSender
-	smsDay      ratelimit.Rule
+	sms         sms.Source
 	codeKey     []byte
 	telegramKey telegram.SignInKey
 
@@ -140,7 +138,6 @@ func New(c Config) *Service {
 	s := &Service{
 		pool: c.Pool, sessions: c.Sessions, limiter: c.Limiter, consent: c.Consent, hasher: c.Hasher, log: c.Log,
 		queue: c.Queue, mailEnabled: c.MailEnabled, sms: c.SMS, codeKey: codeKeyFrom(c.CodeSecret),
-		smsDay:      ratelimit.Rule{Name: "sms:server:day", Limit: c.SMSPerDay},
 		telegramKey: telegram.NewSignInKey(c.CodeSecret),
 	}
 	go s.decoys() // short and bounded: two hashes, then it ends

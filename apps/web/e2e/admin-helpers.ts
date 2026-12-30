@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 /**
  * Admins of the browser suite: made with the server command (`lookly admin
  * create`, as the owner makes the first one), signed in through the pages,
@@ -156,4 +157,10 @@ export function inviteLinksFor(to: string): string[] {
       const url = new URL(m.text.match(/https?:\/\/\S+/)![0])
       return `${url.pathname}${url.hash}`
     })
+}
+
+/** No axe violations, read once the colour changes have ended: axe reads the colours drawn at that moment. */
+export async function accessible(page: Page) {
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)))
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
 }

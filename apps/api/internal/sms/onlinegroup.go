@@ -73,6 +73,11 @@ func NewOnlineGroup(baseURL, apiKey string) *OnlineGroup {
 // named in the wrapping error).
 var ErrOnlineGroupRefused = errors.New("sms: onlinegroup refused the message")
 
+// ErrOnlineGroupKey: it was refused for the key (401 or 403): a wrong or
+// deleted key, or one without the sms:send scope. It comes with
+// ErrOnlineGroupRefused.
+var ErrOnlineGroupKey = errors.New("sms: onlinegroup does not take the key")
+
 // onlineGroupMessage is the body of POST /v1/sms.
 type onlineGroupMessage struct {
 	Phone      string `json:"phone"`
@@ -118,6 +123,9 @@ func (g *OnlineGroup) Send(ctx context.Context, phone, text string) error {
 	case status >= 400 && status <= 499:
 		// The answer's detail is never read: it repeats the number.
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, onlineGroupMaxAnswer))
+		if status == http.StatusUnauthorized || status == http.StatusForbidden {
+			return fmt.Errorf("%w: %w: %w: answered %d", ErrNotSent, ErrOnlineGroupRefused, ErrOnlineGroupKey, status)
+		}
 		return fmt.Errorf("%w: %w: answered %d", ErrNotSent, ErrOnlineGroupRefused, status)
 	}
 	return fmt.Errorf("sms: onlinegroup answered %d: the outcome is unknown", status)

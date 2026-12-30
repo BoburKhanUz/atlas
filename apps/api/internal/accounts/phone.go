@@ -26,12 +26,6 @@ import (
 // Sign-in with a phone number and an SMS code, and linking a number to an
 // account (B9, docs/plan/B9.md; owner decisions of 2026-12-07).
 
-// SMSSender sends one text message (internal/sms); an error wrapping
-// sms.ErrNotSent says the message was definitely not sent.
-type SMSSender interface {
-	Send(ctx context.Context, phone, text string) error
-}
-
 // The code's rules (owner decisions).
 const (
 	PhoneCodeTTL      = 5 * time.Minute
@@ -53,9 +47,10 @@ var (
 	// trusted proxy): one bucket for everybody (B2's rule).
 	SMSSharedDay = ratelimit.Rule{Name: "sms:shared:day", Limit: 200}
 	// Every code by SMS also counts against the whole server's day
-	// (Service.smsDay, LOOKLY_SMS_PER_DAY), for every client and purpose:
+	// (smsServerDay; sms.Current.PerDay), for every client and purpose:
 	// what a day's SMS can cost at most, however many numbers and addresses
-	// ask. smsDayNoted holds each of the log's two lines to one a day.
+	// ask. smsDayNoted holds each of the log's two lines to one a day
+	// for each limit: the panel can raise it during the day.
 	smsDayNoted = ratelimit.Rule{Name: "sms:server:day:noted", Limit: 1}
 
 	// PhoneVerifyPerAddress bounds wrong codes per client address (an IPv6
@@ -108,9 +103,26 @@ type CodeSent struct {
 	ResendAfter time.Duration
 }
 
-// SMSAvailable reports whether the server can send codes at all (a
-// provider is configured).
-func (s *Service) SMSAvailable() bool { return s != nil && s.sms != nil }
+// smsNow is what sends the SMS now. ok is false when nothing does.
+func (s *Service) smsNow(ctx context.Context) (now sms.Current, ok bool) {
+	if s == nil || s.sms == nil {
+		return sms.Current{}, false
+	}
+	now = s.sms.Current(ctx)
+	return now, now.Sender != nil
+}
+
+// SMSAvailable reports whether the server can send codes at all: a gateway
+// is connected in the admin panel, or the server's settings name a provider.
+func (s *Service) SMSAvailable(ctx context.Context) bool {
+	_, ok := s.smsNow(ctx)
+	return ok
+}
+
+// smsServerDay is the whole server's day of SMS.
+func smsServerDay(service sms.Current) ratelimit.Rule {
+	return ratelimit.Rule{Name: "sms:server:day", Limit: service.PerDay}
+}
 
 // codeKeyFrom derives the key of the codes' hashes from the server's
 // signing secret, for this use only (as the rate limiter derives its own).
@@ -161,7 +173,7 @@ func newCode() (string, error) {
 // together (takeSteps); a refused request is counted nowhere, and its answer
 // names the limit reached: the whole server's day last. It returns the hits
 // to give back if the send fails.
-func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]ratelimit.Hit, error) {
+func (s *Service) takeSMSLimits(ctx context.Context, service sms.Current, phone string, c Client) ([]ratelimit.Hit, error) {
 	now, err := store.New(s.pool).PhoneClock(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read the database clock: %w", err)
@@ -174,29 +186,29 @@ func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]
 		{SMSPerNumberResend.For(phone), msgResendTooSoon},
 		{SMSPerNumberDay.ForDay(now, phone), msgNumberDayUsed},
 		{client, msgAddressDayUsed},
-		{s.smsDay.ForDay(now, "all"), msgServerDayUsed},
+		{smsServerDay(service).ForDay(now, "all"), msgServerDayUsed},
 	})
 	if err != nil {
 		return nil, err
 	}
-	s.noteSMSDay(ctx, now, counts[len(counts)-1])
+	s.noteSMSDay(ctx, now, counts[len(counts)-1], service.PerDay)
 	return hits, nil
 }
 
 // noteSMSDay logs, once a Tashkent day each, that the server's codes by SMS
 // are near their ceiling (80 percent) and that they reached it: past it
 // nobody can sign in by SMS until the day ends.
-func (s *Service) noteSMSDay(ctx context.Context, now time.Time, sent int) {
+func (s *Service) noteSMSDay(ctx context.Context, now time.Time, sent, limit int) {
 	state := "near"
 	switch {
-	case sent >= s.smsDay.Limit:
+	case sent >= limit:
 		state = "reached"
-	case sent*100 < s.smsDay.Limit*80:
+	case sent*100 < limit*80:
 		return
 	}
-	first, err := s.limiter.Take(context.WithoutCancel(ctx), smsDayNoted.ForDay(now, state))
+	first, err := s.limiter.Take(context.WithoutCancel(ctx), smsDayNoted.ForDay(now, fmt.Sprintf("%s:%d", state, limit)))
 	if err != nil || first.Allowed { // not known: said again rather than never
-		s.log.WarnContext(ctx, "sms.day_ceiling", "state", state, "sent", sent, "limit", s.smsDay.Limit)
+		s.log.WarnContext(ctx, "sms.day_ceiling", "state", state, "sent", sent, "limit", limit)
 	}
 }
 
@@ -273,10 +285,11 @@ func (s *Service) RequestLinkCode(ctx context.Context, userID, sessionID, phone 
 }
 
 func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessionID string, c Client) (CodeSent, error) {
-	if s.sms == nil {
+	service, ok := s.smsNow(ctx)
+	if !ok {
 		return CodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
-	hits, err := s.takeSMSLimits(ctx, phone, c)
+	hits, err := s.takeSMSLimits(ctx, service, phone, c)
 	if err != nil {
 		return CodeSent{}, err
 	}
@@ -307,7 +320,7 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessi
 		return CodeSent{}, fmt.Errorf("store the code: %w", err)
 	}
 
-	err = s.sendCode(ctx, purpose, phone, code, hits, func(ctx context.Context) error {
+	err = s.sendCode(ctx, service, purpose, phone, code, hits, func(ctx context.Context) error {
 		return store.New(s.pool).DeleteUnsentPhoneCode(ctx, store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash})
 	})
 	if err != nil {
@@ -318,11 +331,11 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID, sessi
 
 // sendCode sends a stored code to phone, counted by hits. One that was
 // definitely not sent is removed (forget) and given back.
-func (s *Service) sendCode(ctx context.Context, purpose, phone, code string, hits []ratelimit.Hit, forget func(context.Context) error) error {
+func (s *Service) sendCode(ctx context.Context, service sms.Current, purpose, phone, code string, hits []ratelimit.Hit, forget func(context.Context) error) error {
 	// Sent in the request, bounded, and not cut short by a client that
 	// stops waiting: what the answer says matches what was sent.
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), smsSendTimeout)
-	err := s.sms.Send(sendCtx, phone, sms.CodeText(code))
+	err := service.Sender.Send(sendCtx, phone, sms.CodeText(code))
 	cancel()
 	if err != nil {
 		outcome := "unknown"
@@ -454,7 +467,7 @@ func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit,
 // Telegram bot made, whose number nobody had proven, is first secured for
 // whoever proves it (secureByNumber).
 func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language i18n.Lang, c Client) (session.User, session.Issued, bool, error) {
-	if s.sms == nil {
+	if !s.SMSAvailable(ctx) {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
 	hits, err := s.takeVerifyTry(ctx, c)
@@ -647,7 +660,7 @@ func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, pro
 // changes none (requireProof). An added or replaced number is told
 // by mail.
 func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code string, c Client) (string, error) {
-	if s.sms == nil {
+	if !s.SMSAvailable(ctx) {
 		return "", apierr.New(apierr.FeatureDisabled)
 	}
 	hits, err := s.takeVerifyTry(ctx, c)

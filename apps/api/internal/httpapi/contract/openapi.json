@@ -685,7 +685,11 @@
           "telegram.connected",
           "telegram.disconnected",
           "telegram.test_link_made",
-          "telegram.test_message_sent"
+          "telegram.test_message_sent",
+          "sms.connected",
+          "sms.limit_changed",
+          "sms.disconnected",
+          "sms.test_message_sent"
         ],
         "description": "An action the audit log records."
       },
@@ -862,7 +866,8 @@
               "user",
               "admin",
               "setting",
-              "telegram_bot"
+              "telegram_bot",
+              "sms_gateway"
             ]
           },
           "id": {
@@ -8336,7 +8341,7 @@
           },
           "serverSms": {
             "type": "boolean",
-            "description": "The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only."
+            "description": "The server can send SMS: a gateway is connected in the admin panel (GET /api/admin/v1/sms) or the server's settings name a provider; without one the phone sign-in stays off whatever the switch says. Read only."
           },
           "emailVerification": {
             "type": "boolean",
@@ -11156,6 +11161,115 @@
             "description": "Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
           }
         }
+      },
+      "AdminSms": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What sends the SMS (docs/plan/SP-sms-panel.md). The gateway's key is never in an answer.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "none",
+              "panel",
+              "server"
+            ],
+            "description": "panel: the gateway connected here; server: the provider of the server's own settings, used while none is connected here; none: nothing sends SMS."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether an SMS can be sent. false with panel: the key was sealed with a key the server no longer has, and must be entered again."
+          },
+          "perDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most SMS the whole server sends in a Tashkent day; null while nothing sends them."
+          },
+          "connectedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the gateway was connected here; null unless source is panel."
+          }
+        },
+        "required": [
+          "source",
+          "ready",
+          "perDay",
+          "connectedAt"
+        ]
+      },
+      "AdminSmsConnectRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The SMS gateway's key and the most SMS a day.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The API key of the gateway's cabinet (sk_...). Left out: the gateway connected keeps its own and only the limit changes. Stored sealed; never given back, logged or audited."
+          },
+          "perDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change the gateway. A code works once."
+          }
+        },
+        "required": [
+          "perDay",
+          "code"
+        ]
+      },
+      "AdminSmsCodeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A confirmation with the authenticator.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The Super Admin's authenticator code: a stolen session alone cannot change the gateway. A code works once."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "AdminSmsTestRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Where the test SMS goes.",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "An Uzbek mobile number."
+          }
+        },
+        "required": [
+          "phone"
+        ]
       },
       "AdminTelegramBot": {
         "type": "object",
@@ -14882,6 +14996,486 @@
           }
         ],
         "summary": "Save the AI budget",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/sms": {
+      "get": {
+        "description": "The gateway connected here, the server's own provider, or nothing.",
+        "operationId": "getAdminSms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSms"
+                }
+              }
+            },
+            "description": "The state"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "What sends the SMS",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      },
+      "put": {
+        "description": "Connects the owner's gateway (sms.onlinegroup.uz) with its key, in place of the one there or of the server's own provider; without a key, changes only the daily limit of the one connected (409 when none is). The gateway is not asked: whether it takes the key shows with a test message. Whether the app offers signing in by SMS stays the smsSignIn switch's. A Super Admin's; an Admin is refused with 403. Everything that changes the gateway is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the key.",
+        "operationId": "putAdminSms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSms"
+                }
+              }
+            },
+            "description": "Connected: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Connect the SMS gateway",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/sms/disconnect": {
+      "post": {
+        "description": "Removes the gateway and its key; the server's own provider, if it has one, sends the codes again. 409 when none is connected here. A Super Admin's. Everything that changes the gateway is limited to 30 an hour per admin together (429); every attempt that reaches the service counts. Audited, without the key.",
+        "operationId": "disconnectAdminSms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSms"
+                }
+              }
+            },
+            "description": "Disconnected: the state as it now is"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Disconnect the SMS gateway",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/sms/test-message": {
+      "post": {
+        "description": "Sends one real SMS, a fixed text, to the number, whether the smsSignIn switch is on or not. 409 when nothing was sent: the gateway refused the key or the message, or could not be reached. At most 5 an hour and 10 a day per admin (one not sent is given back), and it counts against the number's and the whole server's limits as a code does (429). A Super Admin's. Audited, with the number masked, unless nothing was sent.",
+        "operationId": "sendAdminSmsTestMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "The gateway took the message: it is queued, and may still not arrive"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE (FEATURE_DISABLED: nothing sends SMS; SMS_UNAVAILABLE: the gateway did not answer, the SMS may still arrive)",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SMS_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Send a test SMS",
         "tags": [
           "admin"
         ],

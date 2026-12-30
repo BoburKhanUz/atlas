@@ -26,6 +26,7 @@ func AuditActions() []string {
 		ActionAiReportOpened, ActionAiReportReviewed,
 		ActionUserSubscriptionViewed, ActionSubscriptionsListed, ActionUserPremiumEnded,
 		ActionTelegramConnected, ActionTelegramDisconnected, ActionTelegramTestLink, ActionTelegramTestSent,
+		ActionSMSConnected, ActionSMSLimitChanged, ActionSMSDisconnected, ActionSMSTestSent,
 	}
 }
 

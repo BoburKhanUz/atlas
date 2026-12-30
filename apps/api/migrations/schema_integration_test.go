@@ -930,6 +930,20 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."AccountMail"`:                                     `r`,
 		`table public."MethodProof"`:                                     `r`,
 	})
+	// 00032_sms_gateway: the SMS gateway connected in the admin panel (SP).
+	maps.Copy(want, map[string]string{
+		`column public."SmsGateway"."connectedAt"`:                 `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."SmsGateway"."perDay"`:                      `integer not null`,
+		`column public."SmsGateway".id`:                            `smallint not null default 1`,
+		`column public."SmsGateway".key`:                           `text not null`,
+		`constraint public."SmsGateway"."SmsGateway_id_check"`:     `CHECK ((id = 1))`,
+		`constraint public."SmsGateway"."SmsGateway_key_check"`:    `CHECK (((key ~~ 'v1.%'::text) AND (char_length(key) <= 1000)))`,
+		`constraint public."SmsGateway"."SmsGateway_perDay_check"`: `CHECK ((("perDay" >= 1) AND ("perDay" <= 1000000)))`,
+		`constraint public."SmsGateway"."SmsGateway_pkey"`:         `PRIMARY KEY (id)`,
+		`index public."SmsGateway_pkey"`:                           `CREATE UNIQUE INDEX "SmsGateway_pkey" ON public."SmsGateway" USING btree (id)`,
+		`rows public."SmsGateway"`:                                 `0`,
+		`table public."SmsGateway"`:                                `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2909,5 +2923,36 @@ func TestTheAccountProtectionMigrationKeepsTheSessionsAndRollsBack(t *testing.T)
 	var left int
 	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM "MethodProof") + (SELECT count(*) FROM "AccountMail")`).Scan(&left); err != nil || left != 0 {
 		t.Errorf("%d rows left of a deleted account (%v)", left, err)
+	}
+}
+
+// 00032 adds the SMS gateway connected in the admin panel (SP): at most one,
+// its key only sealed.
+func TestTheSmsGatewayMigrationKeepsOneRowAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 32)
+	const put = `INSERT INTO "SmsGateway" (id, key, "perDay") VALUES `
+	for name, sql := range map[string]string{
+		"a key in the clear": put + `(1, 'sk_clear', 50)`,
+		"no SMS a day":       put + `(1, 'v1.sealed', 0)`,
+		"a second gateway":   put + `(2, 'v1.sealed', 50)`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := pool.Exec(ctx, put+`(1, 'v1.sealed', 50)`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.DownTo(ctx, 31); err != nil {
+		t.Fatal(err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 31)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 32); err != nil {
+		t.Fatalf("migrate up again: %v", err)
 	}
 }

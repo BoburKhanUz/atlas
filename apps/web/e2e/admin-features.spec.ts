@@ -62,10 +62,10 @@ test.describe('admin settings: the feature switches', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
   test('three on, the colour profile, the buying advisor, SMS sign-in and the e-mail code off by default; turning one off asks first, naming what users lose, then saves at once with the seven switches', async ({ page }) => {
-    // The server's own AI switches are shown as off here, so the panel's note that the AI needs both is drawn; the
-    // suite's server has no SMS provider, so the SMS switch says so; mail is shown as not configured, so the e-mail
+    // The server's own AI switches are shown as off here, so the panel's note that the AI needs both is drawn; no
+    // SMS service is shown as connected (admin-sms.spec.ts connects one beside this), so the SMS switch says so; mail is shown as not configured, so the e-mail
     // code's switch is locked and says so.
-    const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false }, serverMail: false })
+    const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false }, serverSms: false, serverMail: false })
     await openSettings(page, 'features')
     await expect(card(page).getByRole('switch')).toHaveCount(7)
     for (const name of ON_BY_DEFAULT) await expect(card(page).getByRole('switch', { name })).toBeChecked()
@@ -83,7 +83,7 @@ test.describe('admin settings: the feature switches', () => {
     // Four hints (not the colour profile's, which uses no AI; the buying advisor's, which needs the vision AI) say the AI
     // needs both switches.
     await expect(card(page).getByText('Serverning o‘z AI sozlamasi o‘chiq', { exact: false })).toHaveCount(4)
-    await expect(card(page).getByText('Serverda SMS xizmati sozlanmagan', { exact: false })).toHaveCount(1)
+    await expect(card(page).getByText('SMS xizmati ulanmagan', { exact: false })).toHaveCount(1)
     await expect(card(page).getByRole('button', { name: 'Saqlash' })).toHaveCount(0)
 
     await card(page).getByRole('switch', { name: 'Stilist suhbati' }).click()
@@ -120,7 +120,7 @@ test.describe('admin settings: the feature switches', () => {
     const sent = await answerFeatures(page, { serverSms: true })
     await openSettings(page, 'features-sms')
     // A server with an SMS provider: no note under the switch.
-    await expect(card(page).getByText('Serverda SMS xizmati sozlanmagan', { exact: false })).toHaveCount(0)
+    await expect(card(page).getByText('SMS xizmati ulanmagan', { exact: false })).toHaveCount(0)
     const sms = card(page).getByRole('switch', { name: SMS })
     await expect(sms).not.toBeChecked()
 
@@ -242,7 +242,7 @@ test.describe('admin settings: the feature switches', () => {
     })
     await page.route('**/api/admin/v1/settings', async (route) => {
       const real = (await (await route.fetch()).json()) as Settings
-      await route.fulfill({ json: { ...real, features: { ...real.features, colorProfile: false, serverMail: false } }, headers })
+      await route.fulfill({ json: { ...real, features: { ...real.features, colorProfile: false, serverSms: false, serverMail: false } }, headers })
     })
     await openSettings(page, 'features-admin')
     await expect(card(page).getByRole('switch')).toHaveCount(0)
@@ -250,7 +250,7 @@ test.describe('admin settings: the feature switches', () => {
     await expect(card(page)).toContainText('Rang profili')
     await expect(card(page)).toContainText('O‘chirilgan')
     await expect(card(page)).toContainText(SMS)
-    await expect(card(page)).toContainText('Serverda SMS xizmati sozlanmagan')
+    await expect(card(page)).toContainText('SMS xizmati ulanmagan')
     await expect(card(page)).toContainText(EMAIL)
     await expect(card(page)).toContainText(NO_MAIL)
   })

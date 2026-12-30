@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { BellRing, Bot, ExternalLink, KeyRound, Send } from 'lucide-react'
 import { adminGet, adminSend, errorText } from '@/lib/admin/api'
 import { tashkentDateTime } from '@/lib/admin/format'
 import { botTrouble, NOTICE_SWITCHES, noticeLocked, noticeOn, noticesRequest, signInLocked, signInRequest, SIGN_IN_SWITCHES, type NoticeSwitch, type SignInSwitch } from '@/lib/admin/telegram'
 import type { AdminTelegram, AdminTelegramBot, AdminTelegramTestLink, AdminTelegramWebhook } from '@/lib/admin/types'
+import { CodeForm, useSend, type CodeDialogProps } from './code-form'
 import { Dialog } from './dialog'
 import { Row, Switch } from './settings-fields'
 import { Card, Field, FormDone, FormError, LoadError, Note, Notice, Pill, PrimaryButton, Skeleton } from './ui'
@@ -391,82 +392,7 @@ function TestCard({ bot, onState }: { bot: AdminTelegramBot; onState: (next: Adm
   )
 }
 
-/** A dialog's form that ends in the authenticator's code; its fields are gone when it closes (the token with them). */
-function CodeForm({
-  ready,
-  busy,
-  error,
-  submitLabel,
-  tone,
-  onSubmit,
-  onCancel,
-  children,
-}: {
-  ready: boolean
-  busy: boolean
-  error: string | null
-  submitLabel: string
-  tone?: 'destructive'
-  onSubmit: (code: string) => void
-  onCancel: () => void
-  children: ReactNode
-}) {
-  const t = useTranslations('admin.settings')
-  const [code, setCode] = useState('')
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    onSubmit(code)
-  }
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      {children}
-      <Field
-        label={t('bot.code')}
-        hint={t('bot.codeHint')}
-        value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-      />
-      <FormError message={error} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <PrimaryButton type="button" variant="outline" onClick={onCancel} disabled={busy}>
-          {t('cancel')}
-        </PrimaryButton>
-        <PrimaryButton type="submit" variant={tone ?? 'default'} disabled={!ready || code.length !== 6 || busy}>
-          {submitLabel}
-        </PrimaryButton>
-      </div>
-    </form>
-  )
-}
-
-/** Sends a dialog's request: busy meanwhile, the refusal kept for the form, the new state given on success. */
-function useSend(onClose: () => void, onDone: (next: AdminTelegram) => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const close = () => {
-    setError(null)
-    onClose()
-  }
-  const send = async (method: 'PUT' | 'POST', path: string, body: unknown) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const next = await adminSend<AdminTelegram>(method, path, body)
-      close()
-      onDone(next)
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, close, send }
-}
-
-type DialogProps = { open: boolean; onClose: () => void; onDone: (next: AdminTelegram) => void }
+type DialogProps = CodeDialogProps<AdminTelegram>
 
 function ConnectDialog({ open, title, username, onClose, onDone }: DialogProps & { title: string; username: string }) {
   const { busy, error, close, send } = useSend(onClose, onDone)

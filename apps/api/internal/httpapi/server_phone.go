@@ -16,7 +16,7 @@ import (
 // smsSignInOn: the owner's switch is on (off by default and while no
 // policy has been read) and the server has an SMS provider.
 func (s *Server) smsSignInOn(ctx context.Context) bool {
-	return s.features(ctx).SMSSignInOn && s.s.Accounts.SMSAvailable()
+	return s.features(ctx).SMSSignInOn && s.s.Accounts.SMSAvailable(ctx)
 }
 
 func (s *Server) requireSMS(ctx context.Context) error {

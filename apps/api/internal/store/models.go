@@ -420,6 +420,13 @@ type SessionFamily struct {
 	ProvenAt          *time.Time
 }
 
+type SmsGateway struct {
+	ID          int16
+	Key         string
+	PerDay      int32
+	ConnectedAt time.Time
+}
+
 type Subscription struct {
 	ID                     string
 	UserId                 string

@@ -30,6 +30,11 @@ module and binary). The product name users see is **Lookly**.
    feature called done. No test may be skipped, disabled or weakened to get green.
 8. **Production and user data:** deploying to production, running migrations there,
    restoring or moving backups, and changing storage need the owner's go-ahead each time.
+   **The server of `lookly.uz` also runs the owner's other projects** (owner, 2026-12-30).
+   Before a command there, think of them: a restart (`reboot`, Docker), `/opt/edge`, the
+   firewall, ports, memory, disk and any clean-up touch them too. Say so to the owner first,
+   look at what is there, keep a copy of a shared file before replacing it, and never
+   remove or prune anything that is not Lookly's.
 9. **Tests while working** (owner decision, 2026-12-29): run only the tests of what
    changed; never repeat a run that passed on unchanged code; one full run at the end of
    the work, on the finished code (`lookly-testing`, "How much to run").

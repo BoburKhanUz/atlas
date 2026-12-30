@@ -40,6 +40,10 @@ func CodeText(code string) string {
 	return fmt.Sprintf("Lookly kodingiz: %s. Uni hech kimga bermang.", code)
 }
 
+// TestText is the message an admin sends to check the gateway
+// (docs/plan/SP-sms-panel.md); one SMS part.
+const TestText = "Lookly: sinov xabari. SMS xizmati ulangan."
+
 // New returns the sender the configuration asks for, or nil when it names
 // no provider (phone sign-in is then unavailable whatever the admin switch
 // says).

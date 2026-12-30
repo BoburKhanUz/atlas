@@ -164,11 +164,14 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	})
 	consent := legal.NewService(pool)
 	limiter := ratelimit.New(pool, cfg.JWTSecret)
+	// Phone sign-in (B9): the gateway connected in the admin panel, or the
+	// provider of the server's settings; none sends nothing.
+	smsKeys := sms.NewKeys(sealing.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys})
+	smsGateway := sms.NewGateway(sms.GatewayConfig{Pool: pool, Keys: smsKeys, Server: cfg.SMS, Log: log})
 	users := accounts.New(accounts.Config{
 		Pool: pool, Sessions: sessions, Limiter: limiter, Consent: consent, Hasher: auth.Bcrypt{}, Log: log,
 		Queue: queue, MailEnabled: cfg.Mail.Enabled(),
-		// Phone sign-in (B9): no sender when no provider is configured.
-		SMS: sms.New(cfg.SMS), SMSPerDay: cfg.SMS.PerDay, CodeSecret: cfg.JWTSecret,
+		SMS: smsGateway, CodeSecret: cfg.JWTSecret,
 	})
 	forecasts := weather.New(pool, weatherProvider(cfg), limiter, log)
 	// The AI: every call (and every colour analysis) told to the monitoring
@@ -209,6 +212,9 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Log:     log,
 	})
 	server := httpapi.NewServer(httpapi.Services{
+		AdminSMS: admin.NewSMS(admin.SMSConfig{
+			Service: adminAccounts, Limiter: limiter, Codes: admins, Keys: smsKeys, Gateway: smsGateway, Tester: users,
+		}),
 		AdminTelegram: newAdminTelegram(cfg, adminAccounts, limiter, admins, adminSettings, log),
 		Telegram: telegram.NewWebhook(telegram.WebhookConfig{
 			Pool: pool, Limiter: limiter, Site: cfg.PublicBaseURL, Support: SupportContact(settings), Log: log,

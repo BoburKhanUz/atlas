@@ -156,6 +156,10 @@ output-options:
     - correctPurchaseCheck
     - retryPurchaseCheck
     - addPurchaseCheckToWardrobe
+    - getAdminSms
+    - putAdminSms
+    - disconnectAdminSms
+    - sendAdminSmsTestMessage
     - getAdminTelegram
     - putAdminTelegram
     - disconnectAdminTelegram
