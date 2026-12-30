@@ -124,7 +124,7 @@ A composition the user rejected in the last 30 days goes below every other candi
 - **Quota:** one `outfit_explanation` unit per request (daily limit 10, Uzbekistan day, `AiUsage`).
   - Limit reached or quota store error → no choice (`pickId` null), never 429.
   - Two of the user's choices already waiting (`outfits.MaxPendingPicksPerUser`) → no choice (`pickId` null); the unit is given back (`too_many_pending`).
-  - Provider error, timeout or invalid output → the unit is refunded.
+  - Provider error or timeout → the unit is refunded. Invalid output → refunded within the three refused answers a day that give their unit back (`quota.RefusedRefunds`, all AI features together).
 - **What the model sees:** candidates as `O1…On`, with attributes only (slot, category, subcategory, colours, pattern, material, style, formality, sleeves); the weather band; the occasion; nothing of the user's colour profile, and no reason or score made from one. It never sees ids, images, notes, brands or location.
 - **Output (strict JSON schema):** `{selectedCandidate, ranking, explanation, needsMoreInfo}`. The validator requires:
   - known references only;

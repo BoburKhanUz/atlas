@@ -5,7 +5,8 @@
 //
 // The day is the calendar day in Uzbekistan (UTC+5), on the database's
 // clock. A caller charges before it asks a provider and refunds when the
-// provider did no work for the user.
+// provider did not answer; an answer the server refused gives the unit back
+// RefusedRefunds times a day (GiveBack).
 package quota
 
 import (
@@ -47,6 +48,32 @@ func Limited() []ai.Feature {
 func Limit(feature ai.Feature) (limit int, ok bool) {
 	l, ok := limits[feature]
 	return int(l), ok
+}
+
+// RefusedRefunds is how many units a user's day gives back, over all the AI
+// features together, for answers the provider gave and the server refused
+// (malformed, ungrounded after the correction, filtered). The provider was
+// paid for them, so past this number the unit stays used: a user's paid
+// calls a day are bounded by the features' limits and this.
+const RefusedRefunds = 3
+
+// refusedCounter is the "feature" of the row that counts them. It is no
+// feature: it is never charged, and Limited does not name it.
+const refusedCounter = "refused_answer"
+
+// GiveBack gives the unit of a piece of work that ended without an answer
+// back to the day it was taken from, inside the transaction that ends the
+// work (q): so once, however often its job runs. refused: the provider
+// answered and the server refused the answer; the unit then goes back only
+// within RefusedRefunds. It says whether the unit went back.
+func GiveBack(ctx context.Context, q *store.Queries, userID string, feature ai.Feature, day pgtype.Date, refused bool) (bool, error) {
+	if !refused {
+		err := q.RefundAIUsage(ctx, store.RefundAIUsageParams{UserId: userID, Feature: string(feature), Day: day})
+		return err == nil, err
+	}
+	return q.RefundRefusedAIUsage(ctx, store.RefundRefusedAIUsageParams{
+		ID: platform.NewID(), UserID: userID, Counter: refusedCounter, Day: day, MaxRefunds: RefusedRefunds, Feature: string(feature),
+	})
 }
 
 // refundTimeout bounds a refund, which does not end with its request.

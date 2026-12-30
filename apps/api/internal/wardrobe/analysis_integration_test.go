@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -510,5 +511,28 @@ func (w *analysisWorld) waitFor(sql string) {
 			w.t.Fatalf("never: %s", sql)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Answers that cannot be used give the unit back three times a day; the
+// next ones keep it. An upload the provider did not answer about still
+// gives its unit back.
+func TestUploadsWithUnusableAnswersGiveTheirUnitsBackThreeTimesADay(t *testing.T) {
+	t.Parallel()
+	unusable := refused(&vision.Failure{Kind: vision.AIUnavailable, Refund: vision.InvalidOutput, Final: true, Answered: true})
+	down := refused(&vision.Failure{Kind: vision.AIUnavailable, Refund: "provider_unavailable"})
+	w := newAnalysisWorld(t, unusable, unusable, unusable, unusable, unusable, down)
+	for i, want := range []int{0, 0, 0, 1, 2, 2} {
+		id := "c" + strconv.Itoa(i)
+		w.upload(id, true)
+		if err := w.analyses.Analyse(context.Background(), id, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.state(id); got != "failed ai_unavailable" || w.used() != want {
+			t.Errorf("upload %d: %s, %d units used, want %d", i+1, got, w.used(), want)
+		}
+	}
+	if len(w.events.events) != 4 {
+		t.Errorf("events %v", w.events.events)
 	}
 }

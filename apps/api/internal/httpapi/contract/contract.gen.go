@@ -7884,7 +7884,7 @@ type StylistOutfit struct {
 	SavedOutfitId nullable.Nullable[string] `json:"savedOutfitId"`
 }
 
-// StylistReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+// StylistReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back, except past the third answer a day that the AI gave and the server refused; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
 type StylistReplyState string
 
 // StylistUserMessage defines model for StylistUserMessage.
@@ -7895,7 +7895,7 @@ type StylistUserMessage struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Id        string    `json:"id"`
 
-	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back, except past the third answer a day that the AI gave and the server refused; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
 	ReplyState StylistReplyState `json:"replyState"`
 }
 

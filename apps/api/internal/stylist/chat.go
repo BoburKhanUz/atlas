@@ -202,21 +202,31 @@ func ground(answer Answer, built Built) (text string, ids []string, err error) {
 // unanswered is a turn the model did not answer usably: reason is the
 // monitoring's code; again says whether asking again may answer (the
 // provider failed or the time ran out), not when the model's answer broke
-// the contract (it answered and may have billed it).
+// the contract (it answered and may have billed it). answered says the
+// provider gave an answer the server refused: the unit goes back within
+// quota.RefusedRefunds.
 type unanswered struct {
-	reason string
-	again  bool
+	reason          string
+	again, answered bool
 }
 
 func (u *unanswered) Error() string { return "stylist: no answer: " + u.reason }
 
-// refundReason is the reason a unit goes back after the turn's failure.
-func refundReason(err error) string {
+// refund is how the unit a message holds goes back: reason is the
+// monitoring's ("": it stays used); refused, that the provider gave an
+// answer the server refused (quota.GiveBack).
+type refund struct {
+	reason  string
+	refused bool
+}
+
+// refundOf is how the unit goes back after the turn's failure.
+func refundOf(err error) refund {
 	var u *unanswered
 	if errors.As(err, &u) {
-		return u.reason
+		return refund{reason: u.reason, refused: u.answered}
 	}
-	return "internal_error"
+	return refund{reason: "internal_error"}
 }
 
 // admission is a turn allowed to ask the model: charge is the day's unit
@@ -279,11 +289,11 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 	stopped := func(err error) (turn, error) {
 		if errors.Is(err, ai.ErrNotPermitted) {
 			request("disabled", ai.ConsentMissing, false)
-			return turn{}, &unanswered{reason: ai.ConsentMissing, again: false}
+			return turn{}, &unanswered{reason: ai.ConsentMissing, again: false, answered: corrected}
 		}
 		s.c.Log.WarnContext(ctx, "stylist: the user's consent could not be read", "err", err.Error())
 		request(Unavailable, ai.ConsentUnread, false)
-		return turn{}, &unanswered{reason: ai.ConsentUnread, again: true}
+		return turn{}, &unanswered{reason: ai.ConsentUnread, again: true, answered: corrected}
 	}
 
 	if mock {
@@ -302,11 +312,12 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 	}
 
 	// unavailable: no usable answer; again says whether asking again may
-	// give one.
+	// give one. The provider answered when it gave the answer refused last,
+	// or the one before its correction.
 	unavailable := func(reason string, again bool) (turn, error) {
 		s.c.Log.WarnContext(ctx, "ai.stylist.failed", "provider", provider, "model", model, "version", PromptVersion, "reason", reason)
 		request(Unavailable, reason, false)
-		return turn{}, &unanswered{reason: reason, again: again}
+		return turn{}, &unanswered{reason: reason, again: again, answered: corrected || !again}
 	}
 
 	deadline := started.Add(s.c.Deadline)

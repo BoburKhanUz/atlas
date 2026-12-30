@@ -23,7 +23,8 @@ import (
 // becomes the item with the same id, or is rejected (no single garment), or,
 // once the job's last attempt has failed, is left failed for the user to try
 // again. The unit of the day's quota the upload holds is given back in that
-// transaction when the analysis did not use it.
+// transaction when the analysis did not use it (quota.GiveBack: within a
+// daily bound when the provider answered, but its answer cannot be used).
 
 // The reasons an upload ends without an item ("WardrobeUpload".reason).
 const (
@@ -93,7 +94,7 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 		// Nothing to analyse, now or later: the sweep never removes an
 		// upload's files, so this is a fault to see in the log.
 		a.c.Log.ErrorContext(ctx, "wardrobe: an upload's stored picture is missing", "uploadId", uploadID, "userId", up.UserId)
-		return a.end(ctx, up, UploadRejected, ReasonImageRejected, false, "upload_missing_picture")
+		return a.end(ctx, up, UploadRejected, ReasonImageRejected, unused("upload_missing_picture"))
 	}
 	if err != nil {
 		return a.retry(ctx, up, last, fmt.Errorf("wardrobe: read the upload's picture: %w", err))
@@ -109,18 +110,17 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 	case err == nil:
 		written = a.done(ctx, up, analysis)
 	case errors.As(err, &failure) && failure.Kind == vision.NotAGarment:
-		written = a.end(ctx, up, UploadRejected, failure.Subject, failure.Billable, "not_a_garment")
+		written = a.end(ctx, up, UploadRejected, failure.Subject, unitOf(failure, "not_a_garment"))
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
-		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
+		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, unitOf(failure, "image_rejected"))
 	case errors.As(err, &failure) && failure.Final:
 		// Nothing may be sent for the user (a consent withdrawn since), or
 		// the provider answered, but the answer cannot be used (not the
 		// expected JSON, or a broken contract): asked again on every
 		// attempt, it would bill each answer (a photo made to derail the
-		// model costs one analysis, not six). The upload ends failed now,
-		// with its unit back, as before the analysis moved to the worker;
+		// model costs one analysis, not six). The upload ends failed now;
 		// the user may try again.
-		written = a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, failure.Refund)
+		written = a.end(ctx, up, UploadFailed, ReasonAIUnavailable, unitOf(failure, "analysis_failed"))
 	default:
 		// The AI failed, a processing slot did not come free, or the server
 		// failed: worth trying again.
@@ -161,7 +161,7 @@ func (a *Analyses) EndAbandoned(ctx context.Context, limit int) (int, error) {
 			return ended, err
 		}
 		reason := ReasonAIUnavailable
-		err := a.inUpload(ctx, up, false, "analysis_abandoned", func(ctx context.Context, q *store.Queries) error {
+		err := a.inUpload(ctx, up, unused("analysis_abandoned"), func(ctx context.Context, q *store.Queries) error {
 			// A retry or a new job may have come between the read and the lock.
 			still, err := q.WardrobeUploadStillAbandoned(ctx, store.WardrobeUploadStillAbandonedParams{ID: up.ID, Before: before})
 			if err != nil {
@@ -197,22 +197,37 @@ func (a *Analyses) retry(ctx context.Context, up store.WardrobeUpload, last bool
 	a.c.Log.WarnContext(ctx, "wardrobe: an upload's analysis failed for the last time", "uploadId", up.ID, "err", cause.Error())
 	var failure *vision.Failure
 	errors.As(cause, &failure)
-	return a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, refundOf(failure, "analysis_failed"))
+	return a.end(ctx, up, UploadFailed, ReasonAIUnavailable, unitOf(failure, "analysis_failed"))
 }
 
-// refundOf is why a unit goes back after the failure: what the failure
-// says, else otherwise.
-func refundOf(failure *vision.Failure, otherwise string) string {
-	if failure != nil && failure.Refund != "" {
-		return failure.Refund
+// unit is what becomes of the unit an upload or a check holds when it ends:
+// used, it stays; otherwise it goes back (quota.GiveBack), refund being the
+// monitoring's reason. refused: the provider gave an answer that cannot be
+// used, so it goes back within the day's bound only.
+type unit struct {
+	used, refused bool
+	refund        string
+}
+
+// unused is a unit that goes back for reason.
+func unused(reason string) unit { return unit{refund: reason} }
+
+// unitOf is what becomes of the unit after the failure (nil: none of the
+// analyzer's); its reason is the failure's own, else otherwise.
+func unitOf(failure *vision.Failure, otherwise string) unit {
+	if failure == nil {
+		return unused(otherwise)
 	}
-	return otherwise
+	u := unit{used: failure.Billable, refused: failure.Answered, refund: failure.Refund}
+	if u.refund == "" {
+		u.refund = otherwise
+	}
+	return u
 }
 
-// end ends the upload without an item; used says whether the analysis used
-// the unit it holds (when not, it is given back, with refund as the reason).
-func (a *Analyses) end(ctx context.Context, up store.WardrobeUpload, state, reason string, used bool, refund string) error {
-	return a.inUpload(ctx, up, used, refund, func(ctx context.Context, q *store.Queries) error {
+// end ends the upload without an item.
+func (a *Analyses) end(ctx context.Context, up store.WardrobeUpload, state, reason string, u unit) error {
+	return a.inUpload(ctx, up, u, func(ctx context.Context, q *store.Queries) error {
 		return q.EndWardrobeUpload(ctx, store.EndWardrobeUploadParams{ID: up.ID, State: state, Reason: &reason})
 	})
 }
@@ -220,7 +235,7 @@ func (a *Analyses) end(ctx context.Context, up store.WardrobeUpload, state, reas
 // done makes the upload the item the analysis describes, under the same id,
 // and removes the upload.
 func (a *Analyses) done(ctx context.Context, up store.WardrobeUpload, analysis vision.Analysis) error {
-	return a.inUpload(ctx, up, analysis.Used, "mock_analysis", func(ctx context.Context, q *store.Queries) error {
+	return a.inUpload(ctx, up, unit{used: analysis.Used, refund: "mock_analysis"}, func(ctx context.Context, q *store.Queries) error {
 		if _, err := q.InsertWardrobeItem(ctx, analysedItem(up.ID, up.UserId, analysis)); err != nil {
 			return err
 		}
@@ -233,9 +248,9 @@ func (a *Analyses) done(ctx context.Context, up store.WardrobeUpload, analysis v
 
 // inUpload runs write in a transaction that holds the user and the upload,
 // still analysing, in that order (the order of an account's deletion), and
-// gives the upload's unit back in it when it was not used. An account or an
+// in it gives the upload's unit back, as u says. An account or an
 // upload removed meanwhile ends it without writing.
-func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used bool, refund string, write func(ctx context.Context, q *store.Queries) error) error {
+func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, u unit, write func(ctx context.Context, q *store.Queries) error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createTimeout)
 	defer cancel()
 	refunded := false
@@ -251,11 +266,11 @@ func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used b
 		if err := write(ctx, q); err != nil {
 			return err
 		}
-		if used || !locked.ChargedDay.Valid {
+		if u.used || !locked.ChargedDay.Valid {
 			return nil
 		}
-		refunded = true
-		return q.RefundAIUsage(ctx, store.RefundAIUsageParams{UserId: up.UserId, Feature: string(ai.ClothingAnalysis), Day: locked.ChargedDay})
+		refunded, err = quota.GiveBack(ctx, q, up.UserId, ai.ClothingAnalysis, locked.ChargedDay, u.refused)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		a.c.Log.InfoContext(ctx, "wardrobe: an upload was removed during its analysis", "uploadId", up.ID)
@@ -265,7 +280,7 @@ func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used b
 		return fmt.Errorf("wardrobe: end the upload's analysis: %w", err)
 	}
 	if refunded {
-		a.c.Events.RecordQuota(ctx, ai.ClothingAnalysis, "", "refunded", refund)
+		a.c.Events.RecordQuota(ctx, ai.ClothingAnalysis, "", "refunded", u.refund)
 	}
 	return nil
 }

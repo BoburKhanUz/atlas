@@ -61,8 +61,11 @@ type Failure struct {
 	// not the expected JSON, or broke the contract). The provider may have
 	// charged us for it, so asking again is no free retry: a job does not
 	// repeat it (a photo made to derail the model costs one analysis). The
-	// user's unit still goes back (not Billable).
+	// user's unit still goes back (not Billable), within the day's bound.
 	Final bool
+	// Answered: the provider answered, and the server refused its answer.
+	// The unit then goes back only within quota.RefusedRefunds.
+	Answered bool
 }
 
 func (f *Failure) Error() string {
@@ -435,7 +438,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 		}
 		reason := "provider_" + string(providerErr.Kind)
 		a.request(ctx, provider, started, AIUnavailable, reason, false)
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: reason, Final: providerErr.Billed()}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: reason, Final: providerErr.Billed(), Answered: providerErr.Billed()}
 	}
 	model := result.Metadata.Model
 
@@ -444,7 +447,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 	if err != nil {
 		a.request(ctx, provider, started, AIUnavailable, InvalidOutput, false)
 		a.c.Log.WarnContext(ctx, "ai.vision.invalid_output", "provider", provider, "model", model, "version", AnalysisVersion, "reason", err.Error())
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: InvalidOutput, Final: true}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: InvalidOutput, Final: true, Answered: true}
 	}
 	if !interpretation.Garment {
 		a.request(ctx, provider, started, NotAGarment, interpretation.Subject, true)

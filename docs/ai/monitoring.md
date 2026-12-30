@@ -74,7 +74,7 @@ All events carry `environment` (`production`, `development`, `test` or `unknown`
 | `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` (the server's switch), `admin_disabled` (the admin panel's switch, P1.4; clothing analysis and outfit explanations), `rollout_not_selected` or `consent_missing` (A1: a consent is not in force, or the account is blocked or not an adult's; when it ended between two requests of the work, the first one has its own `ai.call`); no charge; info level, not a failure), `internal_error` |
 | `reason` | code | why: `provider_<errorCode>`, `malformed_output`, `ungrounded_after_correction`, `invalid_output`, `invalid_after_correction_<reason>`, `deadline`, `quota_exceeded`, `quota_error`, `consent_error` (the consents could not be read, so nothing was sent; a job tries again), `too_many_pending` (outfit: two of the user's choices already waiting; outcome `fallback`, the unit given back), `mock_provider`, `content_filtered`, `unprocessable_image`, a vision subject (`multiple_garments`, …), `internal_error` |
 | `corrected` | boolean | the single correction ran (stylist: ungrounded references; outfit: any invalid answer) |
-| `billable` | boolean | the request consumed **and kept** a quota unit |
+| `billable` | boolean | the request consumed **and kept** a quota unit for an answer the user got; a refused answer is `false`, also when its unit stays used (the day's three given back are spent) |
 | `latencyMs` | number | total feature time (preparation, quota, provider, validation, correction) |
 
 ### `ai.quota` — one per quota decision (no user id)
@@ -126,12 +126,13 @@ Per feature × provider:
 - request latency p50/p95/p99;
 - quota charged, rejected, refunded and store errors, plus the rejection rate.
 
-Quota semantics are **unchanged**; the events only make them visible:
+The events make the quota's decisions visible:
 
 | Situation | Events |
 |---|---|
 | Real-provider success | `ai.quota charged` + `ai.request ok billable=true` |
 | Provider/validation failure | `charged` → `refunded <reason>` + `ai.request … billable=false` |
+| Validation failure past the day's three given back (`quota.RefusedRefunds`) | `charged` only (the unit stays used) + `ai.request … billable=false` |
 | Limit reached | `ai.quota rejected` + `ai.request quota_exceeded` (outfit: `fallback quota_exceeded`); no `ai.call` |
 | Invalid request (400) | no `ai.*` event at all (rejected before the AI service; never charged) |
 | Idempotent replay | `ai.request replay billable=false`; no `ai.call`, no `ai.quota` |

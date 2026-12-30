@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/ai"
+	"lookly/internal/quota"
 	"lookly/internal/storage"
 	"lookly/internal/store"
 	"lookly/internal/vision"
@@ -52,7 +53,7 @@ func (a *CheckAnalyses) Analyse(ctx context.Context, checkID string, last bool) 
 	master, err := a.c.Images.Get(ctx, check.StorageKey)
 	if errors.Is(err, storage.ErrNotFound) {
 		a.c.Log.ErrorContext(ctx, "wardrobe: a purchase check's stored picture is missing", "checkId", checkID, "userId", check.UserId)
-		return a.end(ctx, check, CheckRejected, ReasonImageRejected, false, "check_missing_picture")
+		return a.end(ctx, check, CheckRejected, ReasonImageRejected, unused("check_missing_picture"))
 	}
 	if err != nil {
 		return a.retry(ctx, check, last, fmt.Errorf("wardrobe: read the purchase check's picture: %w", err))
@@ -66,14 +67,14 @@ func (a *CheckAnalyses) Analyse(ctx context.Context, checkID string, last bool) 
 	case err == nil:
 		written = a.done(ctx, check, analysis)
 	case errors.As(err, &failure) && failure.Kind == vision.NotAGarment:
-		written = a.end(ctx, check, CheckRejected, failure.Subject, failure.Billable, "not_a_garment")
+		written = a.end(ctx, check, CheckRejected, failure.Subject, unitOf(failure, "not_a_garment"))
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
-		written = a.end(ctx, check, CheckRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
+		written = a.end(ctx, check, CheckRejected, ReasonImageRejected, unitOf(failure, "image_rejected"))
 	case errors.As(err, &failure) && failure.Final:
 		// An answer that cannot be used, or the AI refused (the owner's
 		// switch, the rollout, the user's consent): asking again would not
 		// help.
-		written = a.end(ctx, check, CheckFailed, ReasonAIUnavailable, false, failure.Refund)
+		written = a.end(ctx, check, CheckFailed, ReasonAIUnavailable, unitOf(failure, "analysis_failed"))
 	default:
 		return a.retry(ctx, check, last, err)
 	}
@@ -104,7 +105,7 @@ func (a *CheckAnalyses) EndAbandoned(ctx context.Context, limit int) (int, error
 			return ended, err
 		}
 		reason := ReasonAIUnavailable
-		err := a.inCheck(ctx, check, false, "analysis_abandoned", func(ctx context.Context, q *store.Queries) error {
+		err := a.inCheck(ctx, check, unused("analysis_abandoned"), func(ctx context.Context, q *store.Queries) error {
 			still, err := q.PurchaseCheckStillAbandoned(ctx, store.PurchaseCheckStillAbandonedParams{ID: check.ID, Before: before})
 			if err != nil {
 				return err
@@ -135,13 +136,12 @@ func (a *CheckAnalyses) retry(ctx context.Context, check store.PurchaseCheck, la
 	a.c.Log.WarnContext(ctx, "wardrobe: a purchase check's analysis failed for the last time", "checkId", check.ID, "err", cause.Error())
 	var failure *vision.Failure
 	errors.As(cause, &failure)
-	return a.end(ctx, check, CheckFailed, ReasonAIUnavailable, false, refundOf(failure, "analysis_failed"))
+	return a.end(ctx, check, CheckFailed, ReasonAIUnavailable, unitOf(failure, "analysis_failed"))
 }
 
-// end ends the check without attributes; used says whether the analysis
-// used the unit it holds.
-func (a *CheckAnalyses) end(ctx context.Context, check store.PurchaseCheck, state, reason string, used bool, refund string) error {
-	return a.inCheck(ctx, check, used, refund, func(ctx context.Context, q *store.Queries) error {
+// end ends the check without attributes.
+func (a *CheckAnalyses) end(ctx context.Context, check store.PurchaseCheck, state, reason string, u unit) error {
+	return a.inCheck(ctx, check, u, func(ctx context.Context, q *store.Queries) error {
 		return q.EndPurchaseCheck(ctx, store.EndPurchaseCheckParams{ID: check.ID, State: state, Reason: &reason})
 	})
 }
@@ -149,7 +149,7 @@ func (a *CheckAnalyses) end(ctx context.Context, check store.PurchaseCheck, stat
 // done writes the analysis's attributes to the check, ready.
 func (a *CheckAnalyses) done(ctx context.Context, check store.PurchaseCheck, analysis vision.Analysis) error {
 	item := analysedItem(check.ID, check.UserId, analysis)
-	return a.inCheck(ctx, check, analysis.Used, "mock_analysis", func(ctx context.Context, q *store.Queries) error {
+	return a.inCheck(ctx, check, unit{used: analysis.Used, refund: "mock_analysis"}, func(ctx context.Context, q *store.Queries) error {
 		return q.ReadyPurchaseCheck(ctx, store.ReadyPurchaseCheckParams{
 			ID: check.ID, Category: &item.Category, Subcategory: item.Subcategory, Colors: item.Colors, Pattern: item.Pattern,
 			Material: item.Material, SleeveLength: item.SleeveLength, Fit: item.Fit, Style: item.Style, Season: item.Season,
@@ -162,9 +162,9 @@ func (a *CheckAnalyses) done(ctx context.Context, check store.PurchaseCheck, ana
 
 // inCheck runs write in a transaction that holds the user and the check,
 // still analysing, in that order (the order of an account's deletion), and
-// gives the check's unit back in it when it was not used. An account or a
+// in it gives the check's unit back, as u says. An account or a
 // check removed meanwhile ends it without writing.
-func (a *CheckAnalyses) inCheck(ctx context.Context, check store.PurchaseCheck, used bool, refund string, write func(ctx context.Context, q *store.Queries) error) error {
+func (a *CheckAnalyses) inCheck(ctx context.Context, check store.PurchaseCheck, u unit, write func(ctx context.Context, q *store.Queries) error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createTimeout)
 	defer cancel()
 	refunded := false
@@ -180,11 +180,11 @@ func (a *CheckAnalyses) inCheck(ctx context.Context, check store.PurchaseCheck, 
 		if err := write(ctx, q); err != nil {
 			return err
 		}
-		if used || !locked.ChargedDay.Valid {
+		if u.used || !locked.ChargedDay.Valid {
 			return nil
 		}
-		refunded = true
-		return q.RefundAIUsage(ctx, store.RefundAIUsageParams{UserId: check.UserId, Feature: string(ai.PurchaseCheck), Day: locked.ChargedDay})
+		refunded, err = quota.GiveBack(ctx, q, check.UserId, ai.PurchaseCheck, locked.ChargedDay, u.refused)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		a.c.Log.InfoContext(ctx, "wardrobe: a purchase check was removed during its analysis", "checkId", check.ID)
@@ -194,7 +194,7 @@ func (a *CheckAnalyses) inCheck(ctx context.Context, check store.PurchaseCheck, 
 		return fmt.Errorf("wardrobe: end the purchase check's analysis: %w", err)
 	}
 	if refunded {
-		a.c.Events.RecordQuota(ctx, ai.PurchaseCheck, "", "refunded", refund)
+		a.c.Events.RecordQuota(ctx, ai.PurchaseCheck, "", "refunded", u.refund)
 	}
 	return nil
 }

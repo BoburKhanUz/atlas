@@ -260,8 +260,8 @@ func TestAStoredPictureIsAnalysedWithTheAdmissionsUnit(t *testing.T) {
 
 // A refusal of the stored picture says whether the provider looked at it
 // (the unit stays used) or not (the caller gives it back), and whether the
-// provider answered, so that asking again is no free retry (final); it
-// never charges or refunds by itself.
+// provider answered, so that asking again is no free retry (final,
+// answered); it never charges or refunds by itself.
 func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -288,7 +288,7 @@ func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 		if c.billable {
 			refund = ""
 		}
-		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable || f.Refund != refund || f.Final != c.final {
+		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable || f.Refund != refund || f.Final != c.final || f.Answered != c.final {
 			t.Errorf("%s: %+v", name, f)
 		}
 		if p.quotas.used != 0 || p.quotas.refunds != 0 {
@@ -414,7 +414,7 @@ func TestAStoredPictureIsNotSentWithoutTheUsersConsent(t *testing.T) {
 	p := newParts(t, everyone, output(t, jeansAnswer()))
 	p.consented = func(user string) (bool, error) { return user != "u1", nil }
 	_, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t)})
-	if f := failureOf(t, err); f.Kind != vision.AIUnavailable || f.Billable || !f.Final || f.Refund != ai.ConsentMissing {
+	if f := failureOf(t, err); f.Kind != vision.AIUnavailable || f.Billable || !f.Final || f.Refund != ai.ConsentMissing || f.Answered {
 		t.Errorf("without the consent: %+v", f)
 	}
 	if len(p.monitor.requests) != 1 || p.monitor.requests[0].Outcome != "disabled" || p.monitor.requests[0].Reason != ai.ConsentMissing || p.monitor.requests[0].Billable {

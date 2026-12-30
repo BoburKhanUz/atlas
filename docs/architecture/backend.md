@@ -568,7 +568,7 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
   upload into the item with the same id (done), marks it rejected (not one garment, or
   a picture the provider refused) or failed: after its last attempt, or at once when
   the provider's answer cannot be used, because it broke the contract or was not the
-  expected JSON (it may have billed it, so it is not asked again). The unit is given back in the same transaction when it was not used.
+  expected JSON (it may have billed it, so it is not asked again). The unit is given back in the same transaction when it was not used, within the daily bound of refused answers (*Quotas*).
   `GET /wardrobe/uploads` lists what is not an item yet; `POST
   /wardrobe/uploads/{id}/retry` analyses a failed upload again (with the same limit of
   ten analysing); `DELETE /wardrobe/items/{id}` also removes an upload, locking the user
@@ -796,7 +796,16 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   at once (tested with 80 against 30). The day is the calendar day in Tashkent
   (UTC+5) on the database clock. `Charge` answers with the time until the next day
   for `Retry-After`; `Refund` gives a unit back to the day it was taken from, never
-  below zero, and is made even when the request has ended.
+  below zero, and is made even when the request has ended. Work that ends in the
+  worker gives its unit back in the transaction that ends it (`quota.GiveBack`),
+  once however often the job runs. When the provider did not answer (network, 429,
+  5xx, a timeout, configuration) or nothing was sent, the unit always goes back.
+  When it **answered and the server refused the answer** (malformed, filtered text,
+  ungrounded or invalid after the one correction, an unusable garment analysis, or
+  a refused answer whose correction got none), the provider was paid: at most
+  `quota.RefusedRefunds` (3) such units go back per user and Tashkent day, over all
+  AI features together (the `refused_answer` row of `AiUsage`); after that the unit
+  stays used. So a user's paid work a day is bounded by the limits plus three.
 - **Rollout** (`ai.Eligible`): a feature's switch, then the allowlist (SHA-256 digests
   of user ids, never the ids), then the user's stable bucket (0 to 99) against the
   percentage. The buckets and digests are the Next.js server's
@@ -820,7 +829,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   carries `pickId`. The job asks the model to choose one of the engine's candidates
   (O1…On: catalog values only, never ids) and explain it; one correction after an
   invalid answer. The choice ends `done` (the `tempId`, and the explanation when it
-  follows the Uzbek output policy) or `none` with the unit given back once.
+  follows the Uzbek output policy) or `none` with the unit given back once (a refused answer's within the daily bound, *Quotas*).
   `GET /api/v1/outfits/picks/{id}` reads it for its user for a day (404 otherwise); the
   hourly cleanup clears it after a day. The mock, the rollout, the switch, the quota or
   two of the user's choices already waiting give no choice (`pickId` null): generation never fails because of it.
@@ -854,7 +863,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
     failure worth trying again is returned for the next attempt; a malformed or
     filtered answer, a contract-breaking one, the last attempt, or the stylist
     switched off meanwhile ends the message `failed` and gives its unit back,
-    once, in the same transaction. The worker reads the switch from its own
+    once, in the same transaction (refused answers within their daily bound, *Quotas*). The worker reads the switch from its own
     cache (`apppolicy`, 15 s), so a job that starts within 15 s of the switch
     going off may still be answered; the same holds for the stylist's choice.
     The rollout is judged at admission only: a job already queued when a user

@@ -783,3 +783,19 @@ func TestAnAccountDeletedWhileItsChoiceWaits(t *testing.T) {
 		}
 	})
 }
+
+// Choices the server always refuses cost a bounded number of units a day:
+// ten, and the three that refused answers give back. The user still gets
+// the engine's outfits, with no choice.
+func TestChoicesAlwaysRefusedAreBounded(t *testing.T) {
+	t.Parallel()
+	w := newPickWorld(t, pickOptions{}, saysText(`{"selectedCandidate":"O1"}`))
+	for range 13 {
+		w.generated(true)
+		w.pickAll()
+	}
+	w.generated(false)
+	if asked := len(w.provider.asked()); asked != 2*13 || w.choicesToday() != 10 {
+		t.Errorf("asked %d times, %d counted", asked, w.choicesToday())
+	}
+}
