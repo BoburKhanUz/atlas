@@ -118,6 +118,25 @@ func TestTheAutomaticMarkOfAGenerationIsABoolean(t *testing.T) {
 	}
 }
 
+// The item an outfit is to be made around is an id like any other, or null.
+func TestTheItemOfAGenerationIsAnID(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{
+		`{"itemId":" c1 "}`: `{"itemId":"c1"}`,
+		`{"itemId":null}`:   `{"itemId":null}`,
+		`{}`:                `{}`,
+	} {
+		if got, err := httpapi.OutfitGenerateBody([]byte(body)); err != nil || string(got) != want {
+			t.Errorf("%s: %s %v, want %s", body, got, err, want)
+		}
+	}
+	for _, body := range []string{`{"itemId":""}`, `{"itemId":7}`, `{"itemId":"` + strings.Repeat("a", 65) + `"}`, `{"itemId":"a\u0000"}`} {
+		if got, err := httpapi.OutfitGenerateBody([]byte(body)); err == nil || err.Code != "VALIDATION_ERROR" || err.Details[0].Path != "itemId" {
+			t.Errorf("%s: %s %+v, want a refusal of itemId", body, got, err)
+		}
+	}
+}
+
 // The canonical coordinates are what the cache key is made from: a
 // coordinate written in another way is the same coordinate.
 func TestCoordinatesAreWrittenOneWay(t *testing.T) {

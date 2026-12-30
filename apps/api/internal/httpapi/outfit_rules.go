@@ -210,6 +210,11 @@ func OutfitGenerateBody(raw []byte) ([]byte, *apierr.Error) {
 	v.put(out, "lon", numRule{nullable: true, bounded: true, min: -180, max: 180})
 	v.put(out, "seed", numRule{})
 	v.put(out, "topN", numRule{whole: true, bounded: true, min: 1, max: 5})
+	if isNull(v.members["itemId"]) {
+		out["itemId"] = nil
+	} else if id, ok := v.text("itemId", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
+		out["itemId"] = id
+	}
 	v.boolean(out, "automatic")
 	return v.result(out)
 }
