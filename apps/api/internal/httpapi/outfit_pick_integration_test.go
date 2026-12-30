@@ -783,3 +783,53 @@ func TestAnAccountDeletedWhileItsChoiceWaits(t *testing.T) {
 		}
 	})
 }
+
+// Choices the server always refuses cost a bounded number of units a day:
+// ten, and the three that refused answers give back. The user still gets
+// the engine's outfits, with no choice.
+func TestChoicesAlwaysRefusedAreBounded(t *testing.T) {
+	t.Parallel()
+	w := newPickWorld(t, pickOptions{}, saysText(`{"selectedCandidate":"O1"}`))
+	for range 13 {
+		w.generated(true)
+		w.pickAll()
+	}
+	w.generated(false)
+	if asked := len(w.provider.asked()); asked != 2*13 || w.choicesToday() != 10 {
+		t.Errorf("asked %d times, %d counted", asked, w.choicesToday())
+	}
+}
+
+// An attempt whose choice was refused counts however the job ends: a later
+// attempt with no answer, or an abandoned choice, gives the unit back only
+// within the day's bound.
+func TestARefusedChoiceOfAnEarlierAttemptIsBounded(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, end := range map[string]func(w *pickWorld, id string) error{
+		"the last attempt has no answer": func(w *pickWorld, id string) error { return w.picker.Pick(ctx, id, true) },
+		"abandoned": func(w *pickWorld, id string) error {
+			w.exec(`UPDATE "OutfitGeneration" SET "at" = "at" - interval '11 minutes'`)
+			_, err := w.picker.EndAbandonedPicks(ctx, 10)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newPickWorld(t, pickOptions{}, saysText(`{"selectedCandidate":"O1"}`), failsWith(500))
+			w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('r1', $1, 'refused_answer', (atlas_now() + interval '5 hours')::date, $2, now())`, w.user, quota.RefusedRefunds)
+			id := w.generated(true)
+			w.exec(`DELETE FROM river.river_job WHERE kind = 'outfit_pick'`)
+			if err := w.picker.Pick(ctx, id, false); err == nil {
+				t.Fatal("the first attempt is worth another")
+			}
+			if err := end(w, id); err != nil {
+				t.Fatal(err)
+			}
+			w.chose(id, "none", nil, nil)
+			if w.choicesToday() != 1 {
+				t.Errorf("%d counted; want the unit used", w.choicesToday())
+			}
+		})
+	}
+}

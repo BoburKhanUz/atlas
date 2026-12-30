@@ -246,6 +246,16 @@ for days in 7 14; do
   check "server-env-check takes a backup lock of $days days, and the backup container gets it" sh -c 'deploy/server-env-check.sh deploy/server.env >/dev/null &&
     deploy/compose.sh --profile ops config 2>/dev/null | grep -Eq "LOOKLY_BACKUP_LOCK_DAYS: .?$1.?$"' sh "$days"
 done
+for ceiling in 0 1000001 many -5; do
+  sed "s/^LOOKLY_SMS_PER_DAY=.*/LOOKLY_SMS_PER_DAY=$ceiling/" "$shim_dir/production.env" >deploy/server.env
+  check "server-env-check refuses a daily SMS ceiling of '$ceiling'" sh -c 'out=$(deploy/server-env-check.sh deploy/server.env 2>&1) && exit 1
+    printf "%s" "$out" | grep -qF LOOKLY_SMS_PER_DAY'
+done
+for ceiling in 1 250 1000000; do
+  sed "s/^LOOKLY_SMS_PER_DAY=.*/LOOKLY_SMS_PER_DAY=$ceiling/" "$shim_dir/production.env" >deploy/server.env
+  check "server-env-check takes a daily SMS ceiling of $ceiling, and the API gets it" sh -c 'deploy/server-env-check.sh deploy/server.env >/dev/null &&
+    deploy/compose.sh config api 2>/dev/null | grep -Eq "LOOKLY_SMS_PER_DAY: .?$1.?$"' sh "$ceiling"
+done
 for extra in COMPOSE_PROJECT_NAME=atlas COMPOSE_PROFILES=ops LOOKLY_ENV=staging "export LOOKLY_ENV=staging" "LOOKLY_ENV: staging" \
   "FOO='x' LOOKLY_ENV=staging" 'BAR="y" COMPOSE_PROFILES=ops'; do
   { cat "$shim_dir/production.env"; printf '%s\n' "$extra"; } >deploy/server.env

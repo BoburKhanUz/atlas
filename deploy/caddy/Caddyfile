@@ -10,11 +10,17 @@
 # browsers ignore it over plain http locally. The other security headers are
 # the apps' own (apps/api/internal/httpapi, apps/web/next.config.ts).
 {
-	# Caddy writes the headers of a request it could not pass on into its log.
-	# Telegram's carry the webhook's secret (ADR 0026).
+	# Caddy writes the headers and the address of a request it could not pass on
+	# into its log. Telegram's carry the webhook's secret (ADR 0026); an address
+	# may carry a one-time link's token or a photo link's signature: the path
+	# stays, their values do not (deploy/caddy-log-test.sh).
 	log default {
 		format filter {
 			request>headers>X-Telegram-Bot-Api-Secret-Token delete
+			request>uri query {
+				replace token REDACTED
+				replace sig REDACTED
+			}
 		}
 	}
 	servers {

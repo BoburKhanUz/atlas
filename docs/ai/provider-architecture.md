@@ -117,7 +117,7 @@ The line never contains prompts, user messages, wardrobe data, images, provider 
 
 ## Quota foundation
 
-`apps/api/internal/quota` (`quota.go`, queries in `internal/store/queries/aiusage.sql`) and the `AiUsage` table (first made by the Prisma migration `20261007000000_ai_usage`, now part of `apps/api/migrations/00001_baseline.sql`) hold per-user, per-feature, per-day counters. The day is the calendar day in Uzbekistan (UTC+5) on the database clock.
+`apps/api/internal/quota` (`quota.go`, queries in `internal/store/queries/aiusage.sql`) and the `AiUsage` table (first made by the Prisma migration `20261007000000_ai_usage`, now part of `apps/api/migrations/00001_baseline.sql`) hold per-user, per-feature, per-day counters. The day is the calendar day in Uzbekistan (UTC+5) on the database clock. Refused answers give at most three units a day back, over all features (`docs/architecture/backend.md`, *Quotas*).
 
 | Feature | Daily limit |
 |---|---|

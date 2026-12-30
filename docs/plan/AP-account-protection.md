@@ -25,7 +25,8 @@ every other device out.
 - **The code.** One a family at a time, whichever way it went; 5 minutes by SMS, 10 by e-mail; five
   tries; once. It is bound to the family and to the number or address, and is over when the account
   no longer has that. SMS and mails, and wrong codes, count against the limits of the sign-in codes,
-  together with them: a proof is no other way to spend SMS.
+  together with them, the whole server's daily SMS ceiling (`LOOKLY_SMS_PER_DAY`) included: a proof
+  is no other way to spend SMS.
 - **The refusal** is `METHOD_PROOF_REQUIRED` (403). An older app shows its text: update the app, or
   write to support. It does not say to sign out: who cannot sign in again would lose the account.
 - **Telegram is no code here.** The bot's codes belong to a sign-in or to a link; a third kind would
@@ -62,8 +63,7 @@ needs no proof, since it only takes access away. There is no list of devices.
 - The change keeps a row (`AccountMail`) and queues its job in its own transaction; the job
   (`account_mail`) sends it and removes the row. A mail server that does not answer delays the mail,
   never the change. The job carries the row's id, no address.
-- Nothing is sent by SMS (cost), and no mail without a
-  confirmed address or a mail server. An account that its owner takes over (`secureForOwner`,
+- Nothing is sent by SMS (cost), and no mail without a confirmed address or a mail server. An account that its owner takes over (`secureForOwner`,
   `secureByNumber`) is not told: whoever had it before is not its owner.
 
 ### The password reset

@@ -10,6 +10,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -163,6 +164,8 @@ type apiOptions struct {
 	mailDisabled bool
 	// sms is the SMS provider (B9); nil: the server has none.
 	sms accounts.SMSSender
+	// smsPerDay is the whole server's daily SMS ceiling; 0: 1000.
+	smsPerDay int
 	// queue replaces the job queue (River on the test's database).
 	queue accounts.Queue
 	// checkEnv is the environment the purchase checks' analyzer is made
@@ -383,7 +386,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	users := accounts.New(accounts.Config{
 		Pool: pool, Sessions: a.sessions, Limiter: limiter,
 		Consent: consent, Hasher: hasher, Log: log, Queue: queue, MailEnabled: !o.mailDisabled,
-		SMS: o.sms, CodeSecret: []byte("http-test-secret-http-test-secret-http"),
+		SMS: o.sms, SMSPerDay: cmp.Or(o.smsPerDay, 1000), CodeSecret: []byte("http-test-secret-http-test-secret-http"),
 	})
 	a.limiter = limiter
 	a.images, a.media, a.processor = o.images, o.media, o.processor

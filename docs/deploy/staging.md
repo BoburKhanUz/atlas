@@ -131,6 +131,16 @@ sends it later from its phones' SIM cards; a queued code that is not sent within
 its allowed list (`BLOCKED_NOT_ALLOWED` in its dashboard). A live send needs the
 owner's approval too.
 
+`LOOKLY_SMS_PER_DAY` (empty: 1000) is the most codes the whole server sends by SMS in a
+Tashkent day, for all users and purposes together: with the price of one SMS it is the
+most a day can cost. **The trade-off:** once it is reached, nobody can sign in or link a
+number by SMS until midnight, whoever used it up; the app says to try again tomorrow,
+and e-mail and Telegram sign-in go on (a Telegram sign-in that needs an SMS proof does
+not). So keep it well above a busy day's real use, and raise it (then restart the API)
+when growth needs it. The API's log has one `sms.day_ceiling` warning a day at 80
+percent (`"state":"near"`) and one when it is reached (`"state":"reached"`):
+`sudo deploy/compose.sh logs api | grep sms.day_ceiling`.
+
 ## 3. Start
 
 A server runs the images CI tested and builds nothing, so they must be there first: by the Deploy workflow (above), or by hand from the artifact `images-<commit>` of that commit's CI run (Actions > CI > the run > Artifacts; checked out here must be the same commit):

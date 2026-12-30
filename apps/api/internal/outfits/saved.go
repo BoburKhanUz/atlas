@@ -532,10 +532,18 @@ type GivenFeedback struct {
 
 // GiveFeedback records the user's feedback on an outfit of theirs
 // (ErrNotFound otherwise). "saved" marks the outfit saved and "rejected"
-// unmarks it, in the same transaction.
+// unmarks it, in the same transaction. At most FeedbackPerUser
+// (LimitedError).
 func (s *Service) GiveFeedback(ctx context.Context, userID, outfitID, kind string, note *string) (GivenFeedback, error) {
+	allowed, err := s.limiter.Take(ctx, FeedbackPerUser.For(userID))
+	if err != nil {
+		return GivenFeedback{}, fmt.Errorf("outfits: feedback: count: %w", err)
+	}
+	if !allowed.Allowed {
+		return GivenFeedback{}, &LimitedError{RetryAfter: allowed.RetryAfter}
+	}
 	var given GivenFeedback
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		outfit, err := q.LockOutfitOfUser(ctx, store.LockOutfitOfUserParams{ID: outfitID, UserId: userID})
 		if errors.Is(err, pgx.ErrNoRows) {

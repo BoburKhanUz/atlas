@@ -711,3 +711,22 @@ func TestAnAddedAddressIsToldInTelegram(t *testing.T) {
 		t.Errorf("told: %q", got)
 	}
 }
+
+// The codes of a proof by SMS are of the whole server's day like any other:
+// they use it up, and past it none is sent, while e-mail goes on.
+func TestAProofsSMSIsOfTheServersDay(t *testing.T) {
+	t.Parallel()
+	a, box := phoneAPI(t, apiOptions{smsPerDay: 1})
+	m := a.mobileRegister(nil)
+	id := a.userID(m.email)
+	a.exec(`UPDATE "User" SET "emailVerifiedAt" = atlas_now(), phone = $2, "phoneProven" = true WHERE id = $1`, id, testPhone)
+	a.is(a.askProof(m.accessToken, "phone"), http.StatusOK, "")
+	a.is(a.askCode(secondTestNumber), http.StatusTooManyRequests, apierr.RateLimited)
+	a.afterResend()
+	got := a.askProof(m.accessToken, "phone")
+	a.is(got, http.StatusTooManyRequests, apierr.RateLimited)
+	if got.body["error"] != "Bugun SMS orqali kod yuborib bo‘lmaydi. Ertaga qayta urinib ko‘ring." || box.count() != 1 {
+		t.Errorf("past the ceiling: %s, %d messages", got.raw, box.count())
+	}
+	a.is(a.askProof(m.accessToken, "email"), http.StatusOK, "")
+}

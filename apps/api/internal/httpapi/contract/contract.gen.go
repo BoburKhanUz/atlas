@@ -7949,7 +7949,7 @@ type StylistOutfit struct {
 	SavedOutfitId nullable.Nullable[string] `json:"savedOutfitId"`
 }
 
-// StylistReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+// StylistReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back, except past the third answer a day that the AI gave and the server refused; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
 type StylistReplyState string
 
 // StylistUserMessage defines model for StylistUserMessage.
@@ -7960,7 +7960,7 @@ type StylistUserMessage struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Id        string    `json:"id"`
 
-	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back, except past the third answer a day that the AI gave and the server refused; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
 	ReplyState StylistReplyState `json:"replyState"`
 }
 
@@ -24474,6 +24474,30 @@ func (response SendOutfitFeedback426JSONResponse) VisitSendOutfitFeedbackRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendOutfitFeedback429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendOutfitFeedback429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendOutfitFeedback429ResponseHeaders
+}
+
+func (response SendOutfitFeedback429JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

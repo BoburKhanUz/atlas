@@ -87,6 +87,9 @@ type AppleTransaction struct {
 	Environment           string `json:"environment"`
 	RevocationDate        int64  `json:"revocationDate"`
 	SignedDate            int64  `json:"signedDate"`
+	// IsUpgraded: the user moved to another plan at once, so another
+	// transaction took this one's place.
+	IsUpgraded bool `json:"isUpgraded"`
 }
 
 // AppleRenewal is the part of a JWSRenewalInfoDecodedPayload the server

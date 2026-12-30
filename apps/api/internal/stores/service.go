@@ -256,7 +256,9 @@ func googleWord(sub GoogleSubscription, purchaseToken string, now time.Time, rev
 }
 
 // SubmitApple verifies an App Store transaction the app sends for the user
-// and records it; premium says whether it gives Premium now.
+// and records it; premium says whether it gives Premium now. A transaction
+// an upgrade ended is not recorded: the new plan's own says what the user
+// has.
 func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction string, restored bool) (premium bool, err error) {
 	if err := s.takes(ctx, userID, s.apple != nil); err != nil {
 		return false, err
@@ -274,6 +276,9 @@ func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction str
 	}
 	if err := s.ownedBy(ctx, userID, t.AppAccountToken); err != nil {
 		return false, err
+	}
+	if t.IsUpgraded {
+		return false, nil // a real purchase that gives nothing any more
 	}
 	return s.keeper.ApplyStoreWord(ctx, userID, word, restored)
 }
@@ -299,12 +304,13 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 		StartsAt: time.UnixMilli(start).UTC(), EndsAt: time.UnixMilli(t.ExpiresDate).UTC(),
 		StoreState: "transaction", SignedAt: time.UnixMilli(t.SignedDate).UTC(),
 		Environment: subscriptions.Production, Charge: t.TransactionID,
+		PurchasedAt: time.UnixMilli(t.PurchaseDate).UTC(), NoRenewal: true, Upgraded: t.IsUpgraded,
 	}
 	if t.Environment == appleSandbox {
 		w.Environment = subscriptions.Sandbox
 	}
 	if renewal != nil && renewal.OriginalTransactionID == t.OriginalTransactionID {
-		w.AutoRenew = renewal.AutoRenewStatus == 1
+		w.AutoRenew, w.NoRenewal = renewal.AutoRenewStatus == 1, false
 		w.StoreState = "renewal:" + strconv.Itoa(renewal.AutoRenewStatus)
 		if renewal.SignedDate > t.SignedDate {
 			w.SignedAt = time.UnixMilli(renewal.SignedDate).UTC()
@@ -323,9 +329,10 @@ func appleWord(t AppleTransaction, renewal *AppleRenewal) (subscriptions.StoreWo
 }
 
 // HandleAppleNotification verifies and applies an App Store Server
-// Notification V2. A notification of another app or environment, or of a
-// purchase no user has, changes nothing and is not an error (Apple would
-// retry it). ErrInvalid: not signed by Apple.
+// Notification V2. A notification of another app or environment, of a
+// transaction an upgrade ended (its refund aside), or of a purchase no user
+// has, changes nothing and is not an error (Apple would retry it).
+// ErrInvalid: not signed by Apple.
 func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload string) error {
 	if s.apple == nil {
 		return ErrUnavailable
@@ -357,6 +364,15 @@ func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload str
 	}
 	if err != nil {
 		return err
+	}
+	if t.IsUpgraded {
+		if word.RevokedAt != nil {
+			// Its money went back: it gives nothing more when it is still
+			// the one recorded (the new plan's transaction has not come).
+			_, err = s.keeper.ApplyStoreToKnown(ctx, word)
+			return err
+		}
+		return nil // the new plan's own transaction says what the user has
 	}
 	if n.NotificationType == appleRefundReversed && word.RevokedAt == nil {
 		// Apple took its refund back: the grant comes back.

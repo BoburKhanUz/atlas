@@ -184,7 +184,7 @@ Never recorded: secrets, personal data, images, file names, paths, prompts or re
 
 ## Correction log (future evidence)
 
-- `WardrobeItem.correctionLog` records `{field, from, to, at}`, and the item keeps `analysisProvider`, `analysisModel`, `analysisVersion` and `analyzedAt`. Together these are enough to measure, later, which provider/model/version a user corrected.
+- `WardrobeItem.correctionLog` records `{field, from, to, at}`, and the item keeps `analysisProvider`, `analysisModel`, `analysisVersion` and `analyzedAt`. Together these are enough to measure, later, which provider/model/version a user corrected. An item keeps its latest 100 entries (every attribute corrected nine times); only past that is the AI's first value of an attribute no longer in it.
 - No schema change is needed.
 - This is **evaluation evidence, never automatic training data**. Any use of production corrections needs its own consent and governance review.
 

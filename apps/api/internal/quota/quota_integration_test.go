@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"lookly/internal/dbtest"
 	"lookly/internal/golden"
 	"lookly/internal/quota"
+	"lookly/internal/store"
 	"lookly/migrations"
 )
 
@@ -365,4 +367,80 @@ func TestAStoreFailureIsReportedAndARefundNeverFails(t *testing.T) {
 	if logged := w.log.String(); strings.Count(logged, "\n") != 1 || !strings.Contains(logged, `"level":"ERROR"`) || !strings.Contains(logged, "refund") || strings.Contains(logged, u) {
 		t.Errorf("log: %s", logged)
 	}
+}
+
+// giveBack gives a refused answer's unit back, or not, as the end of a
+// piece of work does.
+func (w *world) giveBack(c quota.Charge, user string, feature ai.Feature, refused bool) bool {
+	w.t.Helper()
+	back, err := quota.GiveBack(context.Background(), store.New(w.pool), user, feature, c.Day(), refused)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return back
+}
+
+// Refused answers give back three units of a user's Tashkent day, over all
+// the features together; past them the unit stays used. Each day and each
+// user has their own three, and a unit goes back to the day it was taken
+// from. A provider that did not answer is not counted among them.
+func TestRefusedAnswersGiveBackThreeUnitsADayOverAllFeatures(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	a, b := w.user("a"), w.user("b")
+	features := []ai.Feature{ai.StylistChat, ai.ClothingAnalysis, ai.PurchaseCheck, ai.OutfitExplanation}
+	for i, f := range features {
+		if back := w.giveBack(w.charge(a, f), a, f, true); back != (i < 3) {
+			t.Errorf("refused answer %d: given back %v", i+1, back)
+		}
+	}
+	if !w.giveBack(w.charge(a, ai.StylistChat), a, ai.StylistChat, false) {
+		t.Error("the provider did not answer, and the unit stayed used")
+	}
+	if !w.giveBack(w.charge(b, ai.StylistChat), b, ai.StylistChat, true) {
+		t.Error("another user's units are not their own")
+	}
+	late := w.charge(a, ai.StylistChat)
+	dbtest.SetClock(t, w.pool, noon.Add(24*time.Hour))
+	if w.giveBack(late, a, ai.StylistChat, true) {
+		t.Error("yesterday's unit was given back past yesterday's three")
+	}
+	if !w.giveBack(w.charge(a, ai.StylistChat), a, ai.StylistChat, true) {
+		t.Error("a new day did not start its own three")
+	}
+	equal(t, "rows", w.rows(a), []row{
+		{"clothing_analysis", "2026-10-07", 0}, {"outfit_explanation", "2026-10-07", 1}, {"purchase_check", "2026-10-07", 0},
+		{"refused_answer", "2026-10-07", 3}, {"stylist_chat", "2026-10-07", 1},
+		{"refused_answer", "2026-10-08", 1}, {"stylist_chat", "2026-10-08", 0},
+	})
+}
+
+// Refused answers at the same moment, of several jobs, still give back
+// exactly three.
+func TestRefusedAnswersAtOnceGiveBackExactlyThree(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	u := w.user("u")
+	var c quota.Charge
+	for range 20 {
+		c = w.charge(u, ai.ClothingAnalysis)
+	}
+	var back atomic.Int32
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			ok, err := quota.GiveBack(context.Background(), store.New(w.pool), u, ai.ClothingAnalysis, c.Day(), true)
+			if err != nil {
+				t.Error(err)
+			}
+			if ok {
+				back.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if back.Load() != 3 {
+		t.Errorf("%d given back", back.Load())
+	}
+	equal(t, "rows", w.rows(u), []row{{"clothing_analysis", "2026-10-07", 17}, {"refused_answer", "2026-10-07", 3}})
 }

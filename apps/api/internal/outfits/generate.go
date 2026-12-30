@@ -40,11 +40,16 @@ const (
 // scores up to 5000 combinations.
 var GeneratePerUser = ratelimit.Rule{Name: "outfits-generate:user", Limit: 20, Window: time.Minute}
 
-// LimitedError: the user has had outfits made too often; RetryAfter says
+// FeedbackPerUser is how often a user may give feedback on outfits: each is
+// a row of its own, and far more than a person gives.
+var FeedbackPerUser = ratelimit.Rule{Name: "outfit-feedback:user", Limit: 60, Window: time.Hour}
+
+// LimitedError: the user has had outfits made too often, or given feedback
+// too often; RetryAfter says
 // how long to wait.
 type LimitedError struct{ RetryAfter time.Duration }
 
-func (e *LimitedError) Error() string { return "outfits: too many generations" }
+func (e *LimitedError) Error() string { return "outfits: too many requests" }
 
 // Forecasts is where the weather of a place comes from (weather.Service).
 type Forecasts interface {

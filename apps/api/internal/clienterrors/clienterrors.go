@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"lookly/internal/ratelimit"
 )
@@ -36,8 +37,16 @@ type Report struct {
 // jsSpace is what JavaScript's \s matches (Go's \s is ASCII only).
 const jsSpace = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
+// What stands between the digits of a phone number.
+const (
+	phoneSpace = `[ \x{a0}().\x{2010}-\x{2015}-]`
+	areaCode   = `(?:20|33|50|55|6[1-9]|7[0-9]|8[78]|9[0-9])`
+	shortSpace = `[ \x{a0}\x{2010}-\x{2015}-]?`
+)
+
 // The scrubbing rules (error-scrub.ts): e-mail addresses, Bearer values,
-// JWTs, URL query strings and long opaque values.
+// JWTs, URL query strings and long opaque values; and, the server's own,
+// phone numbers.
 var (
 	scrubEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	scrubBearer = regexp.MustCompile(`(?i)Bearer[` + jsSpace + `]+[A-Za-z0-9._~+/=-]+`)
@@ -45,6 +54,13 @@ var (
 	urlQuery    = regexp.MustCompile(`(https?://[^` + jsSpace + `?#"'<>]+)\?[^` + jsSpace + `#"'<>]*`)
 	opaque      = regexp.MustCompile(`[A-Za-z0-9_+=-]{32,}`)
 	idSegment   = regexp.MustCompile(`^[A-Za-z0-9_-]{16,}$`)
+
+	// phone is an Uzbek number: +998 (the plus also as a URL writes it) and
+	// nine digits, however they are spaced; or the nine digits alone, spaced
+	// as people write them ("90 123-45-67"), behind a code in use in the
+	// country, so that fewer other numbers look like one.
+	phone = regexp.MustCompile(`((?:\+|%2[Bb])?998)(?:` + phoneSpace + `{0,3}[0-9]){9}|` +
+		`(?:\(` + areaCode + `\)|` + areaCode + `)` + shortSpace + `[0-9]{3}` + shortSpace + `[0-9]{2}` + shortSpace + `[0-9]{2}`)
 
 	// The log's own redaction (log.ts).
 	logBearer      = regexp.MustCompile(`(?i)Bearer[` + jsSpace + `]+[A-Za-z0-9._-]+`)
@@ -57,7 +73,59 @@ func Scrub(s string) string {
 	s = jwt.ReplaceAllLiteralString(s, "[REDACTED_JWT]")
 	s = scrubEmail.ReplaceAllLiteralString(s, "[REDACTED_EMAIL]")
 	s = urlQuery.ReplaceAllString(s, "${1}?[REDACTED]")
-	return opaque.ReplaceAllLiteralString(s, "[REDACTED]")
+	return scrubPhones(opaque.ReplaceAllLiteralString(s, "[REDACTED]"))
+}
+
+// scrubPhones drops Uzbek phone numbers. What stands around a match decides
+// whether it is a number of its own or a part of something else: a longer
+// number, a fraction, an id (Go's regexp has no look-around).
+func scrubPhones(s string) string {
+	var out strings.Builder
+	done := 0 // written to out up to here
+	for from := 0; from < len(s); {
+		m := phone.FindStringSubmatchIndex(s[from:])
+		if m == nil {
+			break
+		}
+		start, end := from+m[0], from+m[1]
+		if !standsAlone(s[:start], s[start:end], s[end:], m[2] >= 0) {
+			_, size := utf8.DecodeRuneInString(s[start:])
+			from = start + size
+			continue
+		}
+		out.WriteString(s[done:start])
+		out.WriteString("[REDACTED_PHONE]")
+		done, from = end, end
+	}
+	return out.String() + s[done:]
+}
+
+// standsAlone reports whether number, found between before and after, is a
+// phone number of its own. With the country code (coded) almost any
+// neighbour may touch it; the nine digits alone need more care.
+func standsAlone(before, number, after string, coded bool) bool {
+	if after != "" && isDigit(after[0]) {
+		return false
+	}
+	if number[0] == '+' || number[0] == '%' {
+		return true
+	}
+	if n := len(before); n > 0 {
+		last := before[n-1]
+		if isWord(last) || (last == '.' && n > 1 && isDigit(before[n-2])) {
+			return false
+		}
+		if !coded && strings.IndexByte("#+-", last) >= 0 {
+			return false
+		}
+	}
+	return coded || after == "" || !isWord(after[0])
+}
+
+func isDigit(b byte) bool { return '0' <= b && b <= '9' }
+
+func isWord(b byte) bool {
+	return isDigit(b) || b == '_' || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z')
 }
 
 // NormalizeRoute is a screen path without its query or fragment, each id
@@ -79,7 +147,7 @@ func redact(s string) string {
 	s = logBearer.ReplaceAllLiteralString(s, "Bearer [REDACTED]")
 	s = jwt.ReplaceAllLiteralString(s, "[REDACTED_JWT]")
 	s = signedURLQuery.ReplaceAllString(s, "${1}[REDACTED]")
-	return scrubEmail.ReplaceAllLiteralString(s, "[REDACTED_EMAIL]")
+	return scrubPhones(scrubEmail.ReplaceAllLiteralString(s, "[REDACTED_EMAIL]"))
 }
 
 // clean is a report as it is logged and stored: every text redacted, the

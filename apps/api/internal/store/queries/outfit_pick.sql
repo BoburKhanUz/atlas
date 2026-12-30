@@ -23,9 +23,15 @@ SELECT g."pickId", g."userId", g."pickAsk" FROM "OutfitGeneration" g
 
 -- name: LockPickToMake :one
 -- The choice, still pending, locked until the transaction ends.
-SELECT g."chargedDay" FROM "OutfitGeneration" g
+SELECT g."chargedDay", g."refusedAnswer" FROM "OutfitGeneration" g
  WHERE g."pickId" = sqlc.arg(pick_id) AND g."pickState" = 'pending'
    FOR UPDATE;
+
+-- name: MarkPickAnswerRefused :exec
+-- An attempt got an answer the server refused and the job goes on: the unit
+-- goes back within the day's bound, however the job ends.
+UPDATE "OutfitGeneration" SET "refusedAnswer" = true
+ WHERE "pickId" = sqlc.arg(pick_id) AND "pickState" = 'pending';
 
 -- name: EndPick :exec
 -- The choice's end: done with the chosen outfit (and its explanation, when

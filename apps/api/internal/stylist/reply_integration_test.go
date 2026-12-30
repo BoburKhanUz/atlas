@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -729,5 +730,131 @@ func TestTwoMessagesAtOnceInAConversationStoreOne(t *testing.T) {
 	}
 	if w.units("u1") != 2 || w.number(`SELECT count(*)::int FROM "AiMessage" WHERE "replyState" = 'answering'`) != 1 {
 		t.Errorf("units %d", w.units("u1"))
+	}
+}
+
+// failWithRetries sends one message and asks for its answer again and again
+// (as "Qayta urinish" does) until the day's limit refuses it, or 60 times;
+// it returns how many answers were tried.
+func (w *world) failWithRetries() int {
+	w.t.Helper()
+	ctx := context.Background()
+	m := w.accept("u1", "Salom", nil).Message
+	for tried := 1; ; tried++ {
+		if err := w.stylist.Answer(ctx, m.ID, true); err != nil {
+			w.t.Fatal(err)
+		}
+		if state, _, _ := w.state(m.ID); state != "failed" {
+			w.t.Fatalf("try %d: %s", tried, state)
+		}
+		_, err := w.stylist.Retry(ctx, "u1", m.ID)
+		var failure *stylist.Failure
+		switch {
+		case errors.As(err, &failure) && failure.Kind == stylist.QuotaExceeded:
+			return tried
+		case err != nil:
+			w.t.Fatal(err)
+		case tried == 60:
+			return tried
+		}
+	}
+}
+
+// A user whose answers the server always refuses costs a bounded number of
+// provider calls a day: the day's ten units, and the three that refused
+// answers give back.
+func TestAnswersAlwaysRefusedCostABoundedNumberOfCalls(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		answer func() (ai.TextResult, error)
+		// calls are the provider's per unit: a correction is a second one.
+		calls  int
+		reason string
+	}{
+		"malformed":        {malformed(), 1, "malformed_output"},
+		"ungrounded twice": {says(map[string]any{"answer": "[W9] kiying.", "referencedItems": []string{"W9"}, "needsMoreInfo": false}), 2, "ungrounded_after_correction"},
+		"filtered": {func() (ai.TextResult, error) {
+			return ai.TextResult{}, &ai.Error{Kind: ai.ContentFiltered, Provider: "openai"}
+		}, 1, "provider_content_filtered"},
+	} {
+		w := newWorld(t, options{}, slices.Repeat([]func() (ai.TextResult, error){c.answer}, 60*c.calls)...)
+		if tried := w.failWithRetries(); tried != 13 {
+			t.Errorf("%s: %d answers tried, want 13", name, tried)
+		}
+		if w.text.calls() != 13*c.calls || w.units("u1") != 10 {
+			t.Errorf("%s: %d calls, %d units", name, w.text.calls(), w.units("u1"))
+		}
+		if got := w.events.refunds(); len(got) != 3 || got[0] != "refunded/"+c.reason {
+			t.Errorf("%s: refunds %v", name, got)
+		}
+	}
+}
+
+// A first answer refused, and its correction not answered: the provider
+// answered, so the unit comes back within the same bound.
+func TestARefusedAnswerWhoseCorrectionFailsIsBoundedToo(t *testing.T) {
+	t.Parallel()
+	ungrounded := says(map[string]any{"answer": "[W9] kiying.", "referencedItems": []string{"W9"}, "needsMoreInfo": false})
+	w := newWorld(t, options{}, slices.Repeat([]func() (ai.TextResult, error){ungrounded, providerDown()}, 60)...)
+	if tried := w.failWithRetries(); tried != 13 {
+		t.Errorf("%d answers tried, want 13", tried)
+	}
+}
+
+// The provider that did not answer costs the user nothing, however often:
+// also after the refused answers' three.
+func TestAProviderThatDidNotAnswerAlwaysGivesTheUnitBack(t *testing.T) {
+	t.Parallel()
+	answers := append(slices.Repeat([]func() (ai.TextResult, error){malformed()}, 4), slices.Repeat([]func() (ai.TextResult, error){providerDown()}, 56)...)
+	w := newWorld(t, options{}, answers...)
+	if tried := w.failWithRetries(); tried != 60 {
+		t.Errorf("%d answers tried, want no limit", tried)
+	}
+	// The fourth malformed answer's unit stayed used, and the retry pending
+	// holds one.
+	if w.units("u1") != 2 {
+		t.Errorf("%d units", w.units("u1"))
+	}
+}
+
+// An attempt whose answer was refused counts however the job ends: a later
+// attempt with no answer, or an abandoned message, gives the unit back only
+// within the day's bound. A new unit, taken by the user's retry, starts
+// clean.
+func TestARefusedAnswerOfAnEarlierAttemptIsBounded(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ungrounded := says(map[string]any{"answer": "[W9] kiying.", "referencedItems": []string{"W9"}, "needsMoreInfo": false})
+	for name, end := range map[string]func(w *world, id string) error{
+		"the last attempt has no answer": func(w *world, id string) error { return w.stylist.Answer(ctx, id, true) },
+		"abandoned": func(w *world, id string) error {
+			w.exec(`UPDATE "AiMessage" SET "askedAt" = atlas_now() - interval '11 minutes'`)
+			w.exec(`DELETE FROM river.river_job`)
+			_, err := w.stylist.EndAbandoned(ctx, 10)
+			return err
+		},
+	} {
+		w := newWorld(t, options{}, ungrounded, providerDown(), providerDown(), providerDown())
+		w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('r1', 'u1', 'refused_answer', (atlas_now() + interval '5 hours')::date, $1, now())`, quota.RefusedRefunds)
+		m := w.accept("u1", "Salom", nil).Message
+		if err := w.stylist.Answer(ctx, m.ID, false); err == nil {
+			t.Fatalf("%s: the first attempt is worth another", name)
+		}
+		if err := end(w, m.ID); err != nil {
+			t.Fatal(err)
+		}
+		if state, _, _ := w.state(m.ID); state != "failed" || w.units("u1") != 1 || len(w.events.refunds()) != 0 {
+			t.Errorf("%s: %s, %d units, refunds %v; want the unit used", name, state, w.units("u1"), w.events.refunds())
+		}
+		if _, err := w.stylist.Retry(ctx, "u1", m.ID); err != nil {
+			t.Fatal(err)
+		}
+		w.text.answers = append(w.text.answers, providerDown())
+		if err := w.stylist.Answer(ctx, m.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if w.units("u1") != 1 || len(w.events.refunds()) != 1 {
+			t.Errorf("%s: the retry with no answer: %d units, refunds %v; want its unit back", name, w.units("u1"), w.events.refunds())
+		}
 	}
 }
