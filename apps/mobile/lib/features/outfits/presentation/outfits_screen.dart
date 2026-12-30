@@ -35,6 +35,9 @@ import 'generate_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_list_controller.dart';
 
+/// The choice of occasions: an ordinary day, chosen from the start, first.
+final _occasions = [GenerateState.everyday, ...outfitOccasions.where((o) => o != GenerateState.everyday)];
+
 /// Obrazlar (owner's canvas, 2026-12-30): outfits for today, the saved ones,
 /// the recent ones and the calendar (G3), switched by a row of tabs.
 class OutfitsScreen extends ConsumerWidget {
@@ -309,14 +312,14 @@ class _SuggestionsState extends ConsumerState<_Suggestions> {
       children: [
         LooklyPillRow(
           pills: [
-            for (final o in outfitOccasions)
+            for (final o in _occasions)
               LooklyPill(key: Key('outfits.occasion.$o'), label: OutfitLabels.occasion(o), selected: s.occasion == o),
           ],
           // A tap makes outfits for it.
           onSelected: generating
               ? null
               : (i) {
-                  final o = outfitOccasions[i];
+                  final o = _occasions[i];
                   final here = result != null && result.outfits.isNotEmpty && s.phase != GeneratePhase.failed;
                   if (o == s.occasion && here) return;
                   c.chooseOccasion(o);

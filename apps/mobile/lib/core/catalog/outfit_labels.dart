@@ -3,7 +3,7 @@ import '../l10n/l10n.dart';
 import '../widgets/lucide_icon.dart';
 
 /// Occasions of the contract (`OutfitGenerateRequest.occasion`).
-const outfitOccasions = ['casual', 'work', 'wedding', 'date', 'travel', 'other'];
+const outfitOccasions = ['work', 'wedding', 'date', 'travel', 'casual', 'other'];
 
 /// Labels, in the app's language, for outfit values of the contract
 /// (unknown values are shown as they are).
