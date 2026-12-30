@@ -65,6 +65,9 @@ type Decision struct {
 	// Refused are the limits that refused the attempt, in the order the
 	// attempt names them (none when allowed).
 	Refused []Refusal
+	// Counts are the attempts counted against each hit in its window, this
+	// one included, in the order the attempt names them (when allowed).
+	Counts []int
 }
 
 // Refusal is a limit that was reached.
@@ -135,12 +138,14 @@ func (l *Limiter) ordered(hits []Hit) []keyed {
 // caller must not let it through.
 func (l *Limiter) Take(ctx context.Context, hits ...Hit) (Decision, error) {
 	var refused []Refusal
+	counts := make([]int, len(hits))
 	err := l.transaction(ctx, func(q *store.Queries) error {
 		for _, b := range l.ordered(hits) {
 			row, err := q.TakeRateLimit(ctx, store.TakeRateLimitParams{Key: b.key, WindowMs: b.hit.Rule.Window.Milliseconds()})
 			if err != nil {
 				return fmt.Errorf("count an attempt (%s): %w", b.hit.Rule.Name, err)
 			}
+			counts[b.index] = int(row.Count)
 			if int(row.Count) > b.hit.Rule.Limit {
 				refused = append(refused, Refusal{Hit: b.index, RetryAfter: row.ResetAt.Sub(row.Now)})
 			}
@@ -161,7 +166,7 @@ func (l *Limiter) Take(ctx context.Context, hits ...Hit) (Decision, error) {
 	case err != nil:
 		return Decision{}, err
 	}
-	return Decision{Allowed: true}, nil
+	return Decision{Allowed: true, Counts: counts}, nil
 }
 
 // errRefused rolls Take's transaction back; it never leaves the package.

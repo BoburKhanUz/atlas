@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/ai"
 	"lookly/internal/platform"
+	"lookly/internal/quota"
 	"lookly/internal/store"
 )
 
@@ -21,7 +22,8 @@ import (
 // the answer and ends the message answered. A failure worth trying again is
 // returned for the job's next attempt; on its last attempt, or when the
 // model's answer broke the contract, the message ends failed. The unit the
-// message holds is given back, once, in the transaction that ends it failed.
+// message holds is given back, once, in the transaction that ends it failed
+// (quota.GiveBack: within a daily bound when the model answered).
 
 // AbandonedAfter is how long after it was sent, or retried, a message still
 // waiting for its answer is taken for abandoned: longer than its job can last
@@ -89,7 +91,7 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	if s.c.Allowed != nil && !s.c.Allowed(ctx) {
 		provider, model := s.c.Client.TextProviderOf(ai.StylistChat)
 		s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Model: model, Outcome: "disabled", Reason: ai.AdminDisabled})
-		return s.fail(ctx, m, ReasonStylistDisabled, ai.AdminDisabled)
+		return s.fail(ctx, m, ReasonStylistDisabled, refund{reason: ai.AdminDisabled})
 	}
 	r := s.requestOf(ctx, m)
 
@@ -122,9 +124,8 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	case errors.As(err, &u) && !u.again:
 		// The provider answered, but broke the contract: asked again on every
 		// attempt, it would bill each answer. Or the user's consent ended.
-		// The message ends failed now, with its unit back; the user may try
-		// again.
-		return s.fail(ctx, m, ReasonAIUnavailable, u.reason)
+		// The message ends failed now; the user may try again.
+		return s.fail(ctx, m, ReasonAIUnavailable, refundOf(err))
 	case err != nil:
 		return s.retry(ctx, m, last, err)
 	}
@@ -138,7 +139,7 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	// The outcome could not be stored: worth trying again (it asks the
 	// provider again), and on the last attempt the message ends failed
 	// rather than waiting for ever.
-	return s.retry(ctx, m, last, s.inMessage(ctx, m, "", func(ctx context.Context, q *store.Queries) error {
+	return s.retry(ctx, m, last, s.inMessage(ctx, m, refund{}, func(ctx context.Context, q *store.Queries) error {
 		at, err := q.CreateAnswer(ctx, store.CreateAnswerParams{ID: platform.NewID(), Content: t.text, MetadataJson: string(meta), AskedID: m.ID})
 		if err != nil {
 			return err
@@ -153,35 +154,52 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 // retry returns a failure worth trying again (nil: none), or, on the last
 // attempt, ends the message failed with its unit back.
 func (s *Service) retry(ctx context.Context, m store.MessageToAnswerRow, last bool, cause error) error {
-	if cause == nil || !last {
+	if cause == nil {
+		return nil
+	}
+	if !last {
+		if refundOf(cause).refused {
+			s.markRefused(ctx, m.ID)
+		}
 		return cause
 	}
 	s.c.Log.WarnContext(ctx, "stylist: an answer failed for the last time", "message", m.ID, "err", cause.Error())
-	return s.fail(ctx, m, ReasonAIUnavailable, refundReason(cause))
+	return s.fail(ctx, m, ReasonAIUnavailable, refundOf(cause))
 }
 
-// fail ends the message failed for reason, giving its unit back (refund is
-// the monitoring's reason).
-func (s *Service) fail(ctx context.Context, m store.MessageToAnswerRow, reason, refund string) error {
-	return s.inMessage(ctx, m, refund, func(ctx context.Context, q *store.Queries) error {
+// markRefused keeps with the message that an attempt got an answer the
+// server refused, for the end of a job that goes on (endIn). A mark that
+// could not be written is logged: the unit then goes back as if no answer
+// had come.
+func (s *Service) markRefused(ctx context.Context, messageID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
+	defer cancel()
+	if err := store.New(s.c.Pool).MarkMessageAnswerRefused(ctx, messageID); err != nil {
+		s.c.Log.ErrorContext(ctx, "stylist: a refused answer could not be marked", "message", messageID, "err", err.Error())
+	}
+}
+
+// fail ends the message failed for reason, giving its unit back.
+func (s *Service) fail(ctx context.Context, m store.MessageToAnswerRow, reason string, back refund) error {
+	return s.inMessage(ctx, m, back, func(ctx context.Context, q *store.Queries) error {
 		return q.EndAskedMessage(ctx, store.EndAskedMessageParams{ID: m.ID, State: ReplyFailed, Reason: &reason})
 	})
 }
 
 // inMessage runs write in a transaction that holds the user and the message,
 // still waiting for its answer, in that order (the order of an account's
-// deletion); refund, when not "", gives the unit the message holds back in
-// it. An account or a message gone, or answered, meanwhile ends it without
-// writing.
-func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(ctx context.Context, q *store.Queries) error) error {
-	_, err := s.endIn(ctx, m, refund, write)
+// deletion), giving the unit the message holds back in it, as back says; an
+// earlier attempt's refused answer makes it a refused one's. An account or a
+// message gone, or answered, meanwhile ends it without writing.
+func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, back refund, write func(ctx context.Context, q *store.Queries) error) error {
+	_, err := s.endIn(ctx, m, back, write)
 	return err
 }
 
 // endIn is inMessage that also says whether write ran: false when the
 // account or the message was gone, or the message answered or ended, by the
 // time it was locked.
-func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(ctx context.Context, q *store.Queries) error) (bool, error) {
+func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, back refund, write func(ctx context.Context, q *store.Queries) error) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
 	defer cancel()
 	refunded := false
@@ -197,11 +215,11 @@ func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund 
 		if err := write(ctx, q); err != nil {
 			return err
 		}
-		if refund == "" || !locked.ChargedDay.Valid {
+		if back.reason == "" || !locked.ChargedDay.Valid {
 			return nil
 		}
-		refunded = true
-		return q.RefundAIUsage(ctx, store.RefundAIUsageParams{UserId: m.UserId, Feature: string(ai.StylistChat), Day: locked.ChargedDay})
+		refunded, err = quota.GiveBack(ctx, q, m.UserId, ai.StylistChat, locked.ChargedDay, back.refused || locked.RefusedAnswer)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.c.Log.InfoContext(ctx, "stylist: a message was removed, answered or ended while its answer was prepared", "message", m.ID)
@@ -211,7 +229,7 @@ func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund 
 		return false, fmt.Errorf("stylist: end the answer: %w", err)
 	}
 	if refunded && s.c.Events != nil {
-		s.c.Events.RecordQuota(ctx, ai.StylistChat, "", "refunded", refund)
+		s.c.Events.RecordQuota(ctx, ai.StylistChat, "", "refunded", back.reason)
 	}
 	return true, nil
 }
@@ -244,7 +262,7 @@ func (s *Service) EndAbandoned(ctx context.Context, limit int) (int, error) {
 		}
 		m := store.MessageToAnswerRow{ID: row.ID, UserId: row.UserId}
 		reason := ReasonAIUnavailable
-		wrote, err := s.endIn(ctx, m, "answer_abandoned", func(ctx context.Context, q *store.Queries) error {
+		wrote, err := s.endIn(ctx, m, refund{reason: "answer_abandoned"}, func(ctx context.Context, q *store.Queries) error {
 			// A retry or a new job may have come between the read and the lock.
 			still, err := q.AskedMessageStillAbandoned(ctx, store.AskedMessageStillAbandonedParams{ID: m.ID, Before: before, StuckSeconds: AbandonedAfter.Seconds()})
 			if err != nil {

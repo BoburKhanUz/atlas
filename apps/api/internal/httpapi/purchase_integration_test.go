@@ -731,3 +731,27 @@ func TestAPicturesResultsHoldAPlaceUntilTheyAreStored(t *testing.T) {
 		}
 	}
 }
+
+// Checks whose answers can never be used are bounded: the day's five units
+// and the three that such answers give back, over all AI features together.
+func TestChecksWithUnusableAnswersAreBounded(t *testing.T) {
+	t.Parallel()
+	w, p := checkProviderWorld(t, says(map[string]any{"subject": "single_garment"}))
+	photo := garmentPhoto(t)
+	// One of the three went to a garment upload.
+	up := w.do(uploadCall(t, w.m, "", filePart("photo.png", "image/png", photo)))
+	w.is(up, http.StatusAccepted, "")
+	w.analyse(up.body["upload"].(map[string]any)["id"].(string))
+	if w.analysesToday() != 0 {
+		t.Fatalf("%d analysis units", w.analysesToday())
+	}
+	for range 7 {
+		if err := w.analyseCheck(w.accepted(photo), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.is(w.do(checkCall(t, w.m, "", filePart("photo.png", "image/png", photo))), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
+	if n := len(p.asked()); n != 8 || w.checksCharged() != 5 {
+		t.Errorf("asked %d times, %d units", n, w.checksCharged())
+	}
+}

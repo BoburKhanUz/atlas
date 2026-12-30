@@ -56,6 +56,14 @@ type Page struct {
 	NextCursor *string
 }
 
+// maxCorrections is how many entries an item's correction log keeps, the
+// latest. The log says which attributes the user corrected (the app no longer
+// asks to check those) and from what (evidence for evaluating the AI,
+// docs/ai/real-data-validation.md). An item has eleven, so a hundred
+// entries hold every one of them corrected nine times; it is read and written
+// with the item, so it must not grow without end.
+const maxCorrections = 100
+
 // removeTimeout bounds the removal of a deleted item's files.
 const removeTimeout = 10 * time.Second
 
@@ -220,7 +228,8 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 }
 
 // appendLog is the item's correction log with the new entries, as JSON
-// text. The entries already there are kept as they are stored.
+// text: the latest maxCorrections of them. The entries already there are kept
+// as they are stored.
 func appendLog(row store.WardrobeItem, made []Correction) (string, error) {
 	var log []json.RawMessage
 	if err := json.Unmarshal([]byte(row.CorrectionLog), &log); err != nil {
@@ -229,6 +238,7 @@ func appendLog(row store.WardrobeItem, made []Correction) (string, error) {
 	for _, c := range made {
 		log = append(log, json.RawMessage(jsonText(c)))
 	}
+	log = log[max(0, len(log)-maxCorrections):]
 	return jsonText(log), nil
 }
 

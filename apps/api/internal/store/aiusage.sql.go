@@ -78,3 +78,48 @@ func (q *Queries) RefundAIUsage(ctx context.Context, arg RefundAIUsageParams) er
 	_, err := q.db.Exec(ctx, refundAIUsage, arg.UserId, arg.Feature, arg.Day)
 	return err
 }
+
+const refundRefusedAIUsage = `-- name: RefundRefusedAIUsage :one
+WITH counted AS (
+  INSERT INTO "AiUsage" AS u ("id", "userId", "feature", "day", "count", "updatedAt")
+  VALUES ($1, $2, $3, $4, 1, atlas_now())
+  ON CONFLICT ("userId", "feature", "day") DO UPDATE
+     SET "count" = u."count" + 1, "updatedAt" = atlas_now()
+   WHERE u."count" < $5::int
+  RETURNING 1
+), refunded AS (
+  UPDATE "AiUsage" AS f SET "count" = f."count" - 1, "updatedAt" = atlas_now()
+   WHERE f."userId" = $2 AND f."feature" = $6 AND f."day" = $4 AND f."count" > 0
+     AND EXISTS (SELECT 1 FROM counted)
+  RETURNING 1
+)
+SELECT EXISTS (SELECT 1 FROM refunded) AS refunded
+`
+
+type RefundRefusedAIUsageParams struct {
+	ID         string
+	UserID     string
+	Counter    string
+	Day        pgtype.Date
+	MaxRefunds int32
+	Feature    string
+}
+
+// Gives one call of a day back for an answer the provider gave and the
+// server refused, while the user's day has fewer than max_refunds of them
+// over all features. They are counted in a row of their own ("feature" is
+// counter) in the same statement: concurrent refunds cannot pass the bound.
+// Says whether the call was given back.
+func (q *Queries) RefundRefusedAIUsage(ctx context.Context, arg RefundRefusedAIUsageParams) (bool, error) {
+	row := q.db.QueryRow(ctx, refundRefusedAIUsage,
+		arg.ID,
+		arg.UserID,
+		arg.Counter,
+		arg.Day,
+		arg.MaxRefunds,
+		arg.Feature,
+	)
+	var refunded bool
+	err := row.Scan(&refunded)
+	return refunded, err
+}

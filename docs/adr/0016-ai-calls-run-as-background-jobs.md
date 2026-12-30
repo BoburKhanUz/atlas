@@ -33,7 +33,9 @@ asks for no choice: it gets the engine's outfits with `pickId` null and takes no
   day's limit, the per-user count at once) and takes the day's unit in the request,
   before the one transaction that stores the work and inserts its job; a failed
   transaction gives the unit back. A job that gives up gives the unit back exactly
-  once, in the transaction that ends the work; a done job keeps it.
+  once, in the transaction that ends the work; a done job keeps it. (Since 2026-12-30
+  an answer the provider gave and the server refused gives the unit back within a daily
+  bound only: `docs/architecture/backend.md`, *Quotas*.)
 - **The clients poll with growing waits** while something waits, and stop when it ends
   or the user moves on (the app: `docs/architecture/mobile-app.md`). There is no push
   notification and no streaming.

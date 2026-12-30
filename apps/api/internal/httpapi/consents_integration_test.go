@@ -498,8 +498,17 @@ func TestAConsentThatEndsBetweenTwoRequestsStopsTheSecond(t *testing.T) {
 			if len(quotas) != 2 || quotas[1]["action"] != "refunded" || (!unread && quotas[1]["reason"] != ai.ConsentMissing) {
 				t.Errorf("quota events %v", quotas)
 			}
-			if n := query[int](a, `SELECT coalesce(sum("count"), 0)::int FROM "AiUsage"`); n != 0 {
+			if n := query[int](a, `SELECT coalesce(sum("count"), 0)::int FROM "AiUsage" WHERE "feature" <> 'refused_answer'`); n != 0 {
 				t.Errorf("%d units still counted", n)
+			}
+			// The answer refused before the correction was asked for is one
+			// of the day's refused answers given back (quota.RefusedRefunds).
+			refused := 0
+			if strings.Contains(t.Name(), "corrected") {
+				refused = 1
+			}
+			if n := query[int](a, `SELECT coalesce(sum("count"), 0)::int FROM "AiUsage" WHERE "feature" = 'refused_answer'`); n != refused {
+				t.Errorf("%d refused answers counted, want %d", n, refused)
 			}
 		}
 		t.Run("a garment photo tried again, "+name, func(t *testing.T) {

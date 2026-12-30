@@ -307,13 +307,23 @@ func (s *Service) Pick(ctx context.Context, userID, id string) (Pick, error) {
 // unchosen is a choice the stylist did not make: reason is the monitoring's;
 // again says whether asking again may give one (a provider that answered,
 // with output that breaks the contract or refused for its content, may have
-// billed it: asking it again is no free retry).
+// billed it: asking it again is no free retry). answered says the provider
+// gave an answer the server refused: the unit goes back within
+// quota.RefusedRefunds.
 type unchosen struct {
-	reason string
-	again  bool
+	reason          string
+	again, answered bool
 }
 
 func (u *unchosen) Error() string { return "outfits: no choice: " + u.reason }
+
+// refund is how the unit a choice holds goes back: reason is the
+// monitoring's ("": it stays used); refused, that the provider gave an
+// answer the server refused (quota.GiveBack).
+type refund struct {
+	reason  string
+	refused bool
+}
 
 // chosen is the stylist's choice: the index of the chosen candidate, and its
 // explanation when its wording may be shown.
@@ -339,31 +349,31 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 	provider, model := p.c.Client.TextProviderOf(ai.OutfitExplanation)
 	if p.c.Allowed != nil && !p.c.Allowed(ctx) {
 		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "disabled", Reason: ai.AdminDisabled})
-		return p.none(ctx, row, PickReasonOutfitDisabled, ai.AdminDisabled)
+		return p.none(ctx, row, PickReasonOutfitDisabled, refund{reason: ai.AdminDisabled})
 	}
 	var ask pickAsk
 	if err := json.Unmarshal(row.PickAsk, &ask); err != nil || len(ask.TempIDs) == 0 {
 		p.c.Log.ErrorContext(ctx, "outfits: what the stylist is asked is not readable; the choice ends none", "pick", pickID)
-		return p.none(ctx, row, PickReasonAIUnavailable, "ask_unreadable")
+		return p.none(ctx, row, PickReasonAIUnavailable, refund{reason: "ask_unreadable"})
 	}
 	if ask.Version != engine.RankingVersion {
 		// Asked before an update of the server. Its context may hold what is
 		// no longer sent (before v3, the user's colour profile): it is never
 		// sent, and the user keeps the engine's outfits.
 		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "outdated_ask"})
-		return p.none(ctx, row, PickReasonAIUnavailable, "outdated_ask")
+		return p.none(ctx, row, PickReasonAIUnavailable, refund{reason: "outdated_ask"})
 	}
 	if provider == config.AIMock {
 		// The development mock makes no choice: the API asks for none with
 		// it; the worker's configuration differs from the API's.
 		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "mock_provider"})
-		return p.none(ctx, row, PickReasonAIUnavailable, "mock_provider")
+		return p.none(ctx, row, PickReasonAIUnavailable, refund{reason: "mock_provider"})
 	}
 	choice, err := p.choose(ctx, ask, provider, model, p.c.Consented.Permit(row.UserId))
 	var u *unchosen
 	switch {
 	case errors.As(err, &u) && !u.again:
-		return p.none(ctx, row, PickReasonAIUnavailable, u.reason)
+		return p.none(ctx, row, PickReasonAIUnavailable, refund{reason: u.reason, refused: u.answered})
 	case err != nil:
 		return p.retry(ctx, row, last, err)
 	}
@@ -373,7 +383,7 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 	// after the model answered), and simpler than keeping the answer between
 	// attempts.
 	state, tempID := PickDone, ask.TempIDs[choice.index]
-	return p.retry(ctx, row, last, p.end(ctx, row, "", func(ctx context.Context, q *store.Queries) error {
+	return p.retry(ctx, row, last, p.end(ctx, row, refund{}, func(ctx context.Context, q *store.Queries) error {
 		return q.EndPick(ctx, store.EndPickParams{State: state, TempID: &tempID, Explanation: choice.explanation, PickID: &pickID})
 	}))
 }
@@ -381,38 +391,55 @@ func (p *Picker) Pick(ctx context.Context, pickID string, last bool) error {
 // retry returns a failure worth trying again (nil: none), or, on the last
 // attempt, ends the choice none with its unit back.
 func (p *Picker) retry(ctx context.Context, row store.PickToMakeRow, last bool, cause error) error {
-	if cause == nil || !last {
-		return cause
+	if cause == nil {
+		return nil
 	}
-	reason := "internal_error"
+	back := refund{reason: "internal_error"}
 	var u *unchosen
 	if errors.As(cause, &u) {
-		reason = u.reason
+		back = refund{reason: u.reason, refused: u.answered}
+	}
+	if !last {
+		if back.refused {
+			p.markRefused(ctx, row.PickId)
+		}
+		return cause
 	}
 	p.c.Log.WarnContext(ctx, "outfits: a choice failed for the last time", "pick", *row.PickId, "err", cause.Error())
-	return p.none(ctx, row, PickReasonAIUnavailable, reason)
+	return p.none(ctx, row, PickReasonAIUnavailable, back)
 }
 
-// none ends the choice none for reason, giving its unit back (refund is the
-// monitoring's reason).
-func (p *Picker) none(ctx context.Context, row store.PickToMakeRow, reason, refund string) error {
-	_, err := p.endIn(ctx, row, refund, func(ctx context.Context, q *store.Queries) error {
+// markRefused keeps with the choice that an attempt got an answer the server
+// refused, for the end of a job that goes on (endIn). A mark that could not
+// be written is logged: the unit then goes back as if no answer had come.
+func (p *Picker) markRefused(ctx context.Context, pickID *string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
+	defer cancel()
+	if err := store.New(p.c.Pool).MarkPickAnswerRefused(ctx, pickID); err != nil {
+		p.c.Log.ErrorContext(ctx, "outfits: a refused answer could not be marked", "pick", *pickID, "err", database.Describe(err))
+	}
+}
+
+// none ends the choice none for reason, giving its unit back.
+func (p *Picker) none(ctx context.Context, row store.PickToMakeRow, reason string, back refund) error {
+	_, err := p.endIn(ctx, row, back, func(ctx context.Context, q *store.Queries) error {
 		return q.EndPick(ctx, store.EndPickParams{State: PickNone, Reason: &reason, PickID: row.PickId})
 	})
 	return err
 }
 
 // end runs write in a transaction that holds the user and the choice, still
-// pending, in that order (the order of an account's deletion); refund, when
-// not "", gives the unit the choice holds back in it. An account or a choice
+// pending, in that order (the order of an account's deletion), giving the
+// unit the choice holds back in it, as back says; an earlier attempt's
+// refused answer makes it a refused one's. An account or a choice
 // gone, or ended, meanwhile ends it without writing.
-func (p *Picker) end(ctx context.Context, row store.PickToMakeRow, refund string, write func(ctx context.Context, q *store.Queries) error) error {
-	_, err := p.endIn(ctx, row, refund, write)
+func (p *Picker) end(ctx context.Context, row store.PickToMakeRow, back refund, write func(ctx context.Context, q *store.Queries) error) error {
+	_, err := p.endIn(ctx, row, back, write)
 	return err
 }
 
 // endIn is end that also says whether write ran.
-func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, refund string, write func(ctx context.Context, q *store.Queries) error) (bool, error) {
+func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, back refund, write func(ctx context.Context, q *store.Queries) error) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
 	defer cancel()
 	refunded := false
@@ -421,18 +448,18 @@ func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, refund stri
 		if _, err := q.LockUser(ctx, row.UserId); err != nil {
 			return err
 		}
-		day, err := q.LockPickToMake(ctx, row.PickId)
+		held, err := q.LockPickToMake(ctx, row.PickId)
 		if err != nil {
 			return err
 		}
 		if err := write(ctx, q); err != nil {
 			return err
 		}
-		if refund == "" || !day.Valid {
+		if back.reason == "" || !held.ChargedDay.Valid {
 			return nil
 		}
-		refunded = true
-		return q.RefundAIUsage(ctx, store.RefundAIUsageParams{UserId: row.UserId, Feature: string(ai.OutfitExplanation), Day: day})
+		refunded, err = quota.GiveBack(ctx, q, row.UserId, ai.OutfitExplanation, held.ChargedDay, back.refused || held.RefusedAnswer)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		p.c.Log.InfoContext(ctx, "outfits: a choice was removed or ended while it was made", "pick", *row.PickId)
@@ -442,7 +469,7 @@ func (p *Picker) endIn(ctx context.Context, row store.PickToMakeRow, refund stri
 		return false, fmt.Errorf("outfits: end the choice: %w", err)
 	}
 	if refunded && p.c.Events != nil {
-		p.c.Events.RecordQuota(ctx, ai.OutfitExplanation, "", "refunded", refund)
+		p.c.Events.RecordQuota(ctx, ai.OutfitExplanation, "", "refunded", back.reason)
 	}
 	return true, nil
 }
@@ -465,7 +492,7 @@ func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string
 	fail := func(reason string, again bool) (chosen, error) {
 		p.c.Log.WarnContext(ctx, "ai.outfit.fallback", "reason", reason, "provider", provider, "model", model, "version", engine.RankingVersion)
 		request("fallback", reason, false)
-		return chosen{}, &unchosen{reason: reason, again: again}
+		return chosen{}, &unchosen{reason: reason, again: again, answered: corrected || !again}
 	}
 
 	refs := engine.RankingRefs(len(ask.TempIDs))
@@ -499,7 +526,7 @@ func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string
 	failure := func(err error) (chosen, error) {
 		if errors.Is(err, ai.ErrNotPermitted) {
 			request("disabled", ai.ConsentMissing, false)
-			return chosen{}, &unchosen{reason: ai.ConsentMissing, again: false}
+			return chosen{}, &unchosen{reason: ai.ConsentMissing, again: false, answered: corrected}
 		}
 		// The budget or the attempt's time ran out during the call: that is
 		// the reason, whatever the interrupted call reports.
@@ -594,7 +621,7 @@ func (p *Picker) EndAbandonedPicks(ctx context.Context, limit int) (int, error) 
 			return ended, err
 		}
 		row := store.PickToMakeRow{PickId: r.PickId, UserId: r.UserId}
-		wrote, err := p.endIn(ctx, row, "pick_abandoned", func(ctx context.Context, q *store.Queries) error {
+		wrote, err := p.endIn(ctx, row, refund{reason: "pick_abandoned"}, func(ctx context.Context, q *store.Queries) error {
 			// A job may have come between the read and the lock.
 			still, err := q.PickStillAbandoned(ctx, store.PickStillAbandonedParams{PickID: row.PickId, AfterSeconds: after})
 			if err != nil {

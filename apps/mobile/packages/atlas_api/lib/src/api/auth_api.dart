@@ -719,7 +719,7 @@ class AuthApi {
   }
 
   /// Send a sign-in code by SMS to an Uzbek phone number
-  /// The same answer whether or not the number has an account. At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).
+  /// The same answer whether or not the number has an account. At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together, and a daily ceiling for the whole server; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).
   ///
   /// Parameters:
   /// * [phoneCodeRequest]

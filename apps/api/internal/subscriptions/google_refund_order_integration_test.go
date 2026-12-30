@@ -488,6 +488,55 @@ func TestAnOlderAppleRevocationStaysOlder(t *testing.T) {
 	}
 }
 
+// The refund of an older App Store transaction than the recorded one changes
+// nothing, and the log says so, naming no transaction. An older word that
+// is no refund logs nothing.
+func TestAnOlderAppleRefundLeavesALogLine(t *testing.T) {
+	t.Parallel()
+	pool, _, user := newStoreWorld(t)
+	var logs bytes.Buffer
+	s := subscriptions.New(pool, unsetPolicy{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	now := time.Now().UTC().Truncate(time.Second)
+	bought := now.AddDate(0, 0, -5)
+	running := subscriptions.StoreWord{
+		Environment: subscriptions.Production, Source: subscriptions.AppStore, ExternalID: "2000000000000005", ProductID: "uz.lookly.premium.monthly", Plan: subscriptions.PlanMonthly,
+		StartsAt: bought, EndsAt: bought.AddDate(0, 0, 30), StoreState: "transaction", SignedAt: now, PurchasedAt: bought, Charge: "2000000000000007",
+	}
+	if _, err := s.ApplyStoreWord(context.Background(), user, running, false); err != nil {
+		t.Fatal(err)
+	}
+	older := running
+	older.PurchasedAt, older.EndsAt, older.SignedAt, older.Charge = bought.AddDate(0, 0, -30), bought, now.Add(time.Second), "2000000000000006"
+	refund := older
+	refund.RevokedAt = &now
+	for _, w := range []subscriptions.StoreWord{older, refund} {
+		if known, err := s.ApplyStoreToKnown(context.Background(), w); err != nil || !known {
+			t.Fatalf("known %v, %v", known, err)
+		}
+	}
+	lines := logLines(logs.String())
+	if len(lines) != 1 {
+		t.Fatalf("log lines %q; want one, for the refund", lines)
+	}
+	var rec struct {
+		Level, Msg, Grant, Source string
+		RefundedAt                time.Time `json:"refundedAt"`
+		RefundedEndsAt            time.Time `json:"refundedEndsAt"`
+		RecordedEndsAt            time.Time `json:"recordedEndsAt"`
+	}
+	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	g := grantOf(t, pool, running.Source, running.ExternalID)
+	if g.state != "active" || rec.Level != "INFO" || !strings.Contains(rec.Msg, "older App Store transaction") || rec.Grant != g.id || rec.Source != "app_store" ||
+		!rec.RefundedAt.Equal(now) || !rec.RefundedEndsAt.Equal(older.EndsAt) || !rec.RecordedEndsAt.Equal(running.EndsAt) {
+		t.Errorf("grant %+v, log line %+v", g, rec)
+	}
+	if strings.Contains(logs.String(), "200000000000000") {
+		t.Errorf("the log names a transaction: %s", logs.String())
+	}
+}
+
 // revokedWords are the words about a purchase Google revoked (a
 // SUBSCRIPTION_REVOKED notification): Google ends the period at the
 // revocation, so the refund's word reads EXPIRED, ending when it was

@@ -91,12 +91,22 @@ func TestEskizSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The password is used exactly as given; the rest is trimmed.
-	if c.SMS != (config.SMS{Provider: config.SMSEskiz, EskizEmail: "cabinet@example.uz", EskizPassword: " eskiz-s3cret key", EskizFrom: "4546"}) || !c.SMS.Enabled() {
+	if c.SMS != (config.SMS{Provider: config.SMSEskiz, EskizEmail: "cabinet@example.uz", EskizPassword: " eskiz-s3cret key", EskizFrom: "4546", PerDay: 1000}) || !c.SMS.Enabled() {
 		t.Errorf("%v", c.SMS)
 	}
 	c, err = config.Load(env(eskiz(map[string]string{"LOOKLY_SMS_ESKIZ_FROM": "Lookly"})))
 	if err != nil || c.SMS.EskizFrom != "Lookly" {
 		t.Errorf("a named sender: %v", err)
+	}
+}
+
+func TestTheDaysSMSCeiling(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]int{"": 1000, "1": 1, " 250 ": 250, "1000000": 1000000} {
+		c, err := config.Load(env(eskiz(map[string]string{"LOOKLY_SMS_PER_DAY": raw})))
+		if err != nil || c.SMS.PerDay != want {
+			t.Errorf("%q: %d, %v; want %d", raw, c.SMS.PerDay, err, want)
+		}
 	}
 }
 
@@ -106,7 +116,7 @@ func TestOnlineGroupSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := config.SMS{Provider: config.SMSOnlineGroup, OnlineGroupAPIKey: "sk_s3cret", OnlineGroupBaseURL: "https://sms.onlinegroup.uz"}
+	want := config.SMS{Provider: config.SMSOnlineGroup, OnlineGroupAPIKey: "sk_s3cret", OnlineGroupBaseURL: "https://sms.onlinegroup.uz", PerDay: 1000}
 	if c.SMS != want || !c.SMS.Enabled() {
 		t.Errorf("%v", c.SMS)
 	}
@@ -137,6 +147,9 @@ func TestSMSRefusals(t *testing.T) {
 		vars    map[string]string
 		message string
 	}{
+		{"no SMS a day", with(map[string]string{"LOOKLY_SMS_PER_DAY": "0"}), "LOOKLY_SMS_PER_DAY: must be a whole number from 1 to 1000000"},
+		{"a daily ceiling that is no number", eskiz(map[string]string{"LOOKLY_SMS_PER_DAY": "many"}), "LOOKLY_SMS_PER_DAY: must be"},
+		{"a daily ceiling past the bound", eskiz(map[string]string{"LOOKLY_SMS_PER_DAY": "1000001"}), "LOOKLY_SMS_PER_DAY: must be"},
 		{"unknown provider", with(map[string]string{"LOOKLY_SMS_PROVIDER": "twilio"}), "LOOKLY_SMS_PROVIDER: must be fake, eskiz or onlinegroup"},
 		{"onlinegroup without a key", with(map[string]string{"LOOKLY_SMS_PROVIDER": "onlinegroup"}), "LOOKLY_SMS_ONLINEGROUP_API_KEY: is not set"},
 		{"onlinegroup with an empty key", onlinegroup(map[string]string{"LOOKLY_SMS_ONLINEGROUP_API_KEY": ""}), "LOOKLY_SMS_ONLINEGROUP_API_KEY: is not set"},

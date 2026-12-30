@@ -306,7 +306,7 @@ jobs:
           deploy/compose.sh deploy/stack.sh deploy/server-env-check.sh deploy/stack-test.sh
           deploy/compose-test.sh deploy/setup-server.sh deploy/remote-deploy.sh deploy/deploy-sudoers.sh
           deploy/remote-deploy-test.sh deploy/setup-server-test.sh deploy/rollback-test.sh deploy/worker-memory-test.sh
-          deploy/github-deploy.sh deploy/github-deploy-test.sh
+          deploy/github-deploy.sh deploy/github-deploy-test.sh deploy/caddy-log-test.sh
       # The API image built above, run as deploy/compose.sh runs it on a server,
       # with throwaway settings from deploy/new-server-env.sh (P0-E). Staging:
       # PostgreSQL, lookly migrate, the API and the worker start and turn healthy
@@ -339,6 +339,8 @@ jobs:
           printf 'staging.example.com {\n\treverse_proxy lookly-caddy:80\n}\n' > "$RUNNER_TEMP/edge/sites/lookly.caddy"
           docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Neither Caddy writes a link's token or signature into its log
+        run: deploy/caddy-log-test.sh
       # The worker analyses four photos at once, of 12 and of 40 megapixels, and the
       # API takes them and refuses costly ones, under the limits a server gives
       # them (deploy/stack.sh); the peaks are in this step's log.

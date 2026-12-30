@@ -74,7 +74,7 @@ All events carry `environment` (`production`, `development`, `test` or `unknown`
 | `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` (the server's switch), `admin_disabled` (the admin panel's switch, P1.4; clothing analysis and outfit explanations), `rollout_not_selected` or `consent_missing` (A1: a consent is not in force, or the account is blocked or not an adult's; when it ended between two requests of the work, the first one has its own `ai.call`); no charge; info level, not a failure), `internal_error` |
 | `reason` | code | why: `provider_<errorCode>`, `malformed_output`, `ungrounded_after_correction`, `invalid_output`, `invalid_after_correction_<reason>`, `deadline`, `quota_exceeded`, `quota_error`, `consent_error` (the consents could not be read, so nothing was sent; a job tries again), `too_many_pending` (outfit: two of the user's choices already waiting; outcome `fallback`, the unit given back), `mock_provider`, `content_filtered`, `unprocessable_image`, a vision subject (`multiple_garments`, …), `internal_error` |
 | `corrected` | boolean | the single correction ran (stylist: ungrounded references; outfit: any invalid answer) |
-| `billable` | boolean | the request consumed **and kept** a quota unit |
+| `billable` | boolean | the request consumed **and kept** a quota unit for an answer the user got; a refused answer is `false`, also when its unit stays used (the day's three given back are spent) |
 | `latencyMs` | number | total feature time (preparation, quota, provider, validation, correction) |
 
 ### `ai.quota` — one per quota decision (no user id)
@@ -126,12 +126,13 @@ Per feature × provider:
 - request latency p50/p95/p99;
 - quota charged, rejected, refunded and store errors, plus the rejection rate.
 
-Quota semantics are **unchanged**; the events only make them visible:
+The events make the quota's decisions visible:
 
 | Situation | Events |
 |---|---|
 | Real-provider success | `ai.quota charged` + `ai.request ok billable=true` |
 | Provider/validation failure | `charged` → `refunded <reason>` + `ai.request … billable=false` |
+| Validation failure past the day's three given back (`quota.RefusedRefunds`) | `charged` only (the unit stays used) + `ai.request … billable=false` |
 | Limit reached | `ai.quota rejected` + `ai.request quota_exceeded` (outfit: `fallback quota_exceeded`); no `ai.call` |
 | Invalid request (400) | no `ai.*` event at all (rejected before the AI service; never charged) |
 | Idempotent replay | `ai.request replay billable=false`; no `ai.call`, no `ai.quota` |
@@ -139,6 +140,12 @@ Quota semantics are **unchanged**; the events only make them visible:
 | Vision `not_a_garment` / provider safety refusal | `billable=true` (the analysis ran; existing semantics) |
 | Stylist answer generated but not stored | `ai.quota refunded storage_failed` |
 | Colour analysis | no quota (deterministic, in-process; Phase 4.3) |
+
+A refused answer counts towards the day's three whichever attempt of the job got it: the
+attempt marks the message or the choice (`refusedAnswer`), and the end of the work reads
+the mark, also when the last attempt got no answer or the work was abandoned. Two cases
+stay outside the bound: a worker that stops between the refused answer and the mark, and a
+good answer that could not be stored (the server's fault, not the answer's).
 
 ## Provider and model visibility
 
@@ -180,7 +187,7 @@ Our own crash monitoring, no third party: the mobile app (`lib/core/logging/cras
 |---|---|
 | `platform`, `appVersion`, `osVersion` | `android` / `ios` / `web`, the build (`0.1.0+1`; web: the package version), the device OS |
 | `kind`, `fatal` | `flutter`, `dart`, `android_java`, `android_native`, `android_anr`, `web_error`, `web_rejection`, `react`; uncaught = fatal (every `android_*` report) |
-| `errorType`, `message`, `stack` | scrubbed on the device and again on the server (`apps/api/internal/clienterrors`, a port of the web's rules in `apps/web/src/lib/error-scrub.ts`): no e-mail address, Bearer value, JWT, URL query or long opaque value |
+| `errorType`, `message`, `stack` | scrubbed on the device and again on the server (`apps/api/internal/clienterrors`, a port of the web's rules in `apps/web/src/lib/error-scrub.ts`): no e-mail address, Bearer value, JWT, URL query or long opaque value; the server also removes Uzbek phone numbers, with or without +998 (a bare 9-digit number that begins like one is removed too) |
 | `route`, `occurredAt` | the screen with ids replaced by `:id` (none for `android_*`); the device clock (for `android_*` the time of the crash) |
 
 No user id or request id ties a report to an account. Limits: each distinct error once per app run or page load, at most 20 per run (10 per page) in batches of 10, and at a start up to 10 Android crashes of earlier runs; the server accepts 30 requests per IP and 300 in total per 10 minutes.

@@ -770,3 +770,91 @@ func TestAPhoneOnlyAccountIsNeverReachedByEmail(t *testing.T) {
 		t.Error("a reset token was made")
 	}
 }
+
+// smsDayLines are the log's lines about the day's SMS ceiling.
+func (a *api) smsDayLines() []string {
+	a.t.Helper()
+	var out []string
+	for _, line := range strings.Split(a.logs(), "\n") {
+		var l struct{ Level, Msg, State string }
+		if json.Unmarshal([]byte(line), &l) == nil && l.Msg == "sms.day_ceiling" {
+			out = append(out, l.Level+" "+l.State)
+		}
+	}
+	return out
+}
+
+// The whole server sends a bounded number of codes a day, whoever asks and
+// for whatever: signing in, linking and the Telegram proof. Past it every
+// request is told to try tomorrow, and nothing is sent or counted; the log
+// says once that the day nears its end, and once that it is reached.
+func TestTheServersSMSDayIsBounded(t *testing.T) {
+	t.Parallel()
+	w := newTGWorld(t, apiOptions{trustProxy: true, smsPerDay: 5})
+	a, box := w.api, w.sms
+	m := a.mobileRegister(nil)
+	clock := startClock(t, a, time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC))
+	from := func(i int, path, bearer string, body map[string]any) answer {
+		return a.do(call{path: path, mobile: true, bearer: bearer, headers: map[string]string{"X-Forwarded-For": "10.0.0." + strconv.Itoa(i)}, body: body})
+	}
+	// The number has an account, so the Telegram sign-in asks for an SMS.
+	a.is(from(1, authCodePath, "", map[string]any{"phone": testPhone}), http.StatusOK, "")
+	a.is(from(1, authVerifyPath, "", map[string]any{"phone": testPhone, "code": box.lastCode(t, testPhone)}), http.StatusCreated, "")
+	clock.add(61 * time.Second)
+	at, code := w.codeFor(500, testPhone)
+	w.is(w.post(tgVerify, at.with(code)), http.StatusConflict, apierr.TelegramProofRequired)
+
+	a.is(from(2, authCodePath, "", map[string]any{"phone": "+998901110001"}), http.StatusOK, "")
+	a.is(from(3, linkCodePath, m.accessToken, map[string]any{"phone": "+998901110002"}), http.StatusOK, "")
+	if got := a.smsDayLines(); len(got) != 0 {
+		t.Errorf("at 3 of 5: %v", got)
+	}
+	a.is(from(4, tgSMSCode, "", at.with("")), http.StatusOK, "")
+	// A send that failed for certain is given back: the ceiling is not
+	// reached by it, and the warning is not repeated.
+	box.failing(sms.ErrNotSent)
+	a.is(from(5, authCodePath, "", map[string]any{"phone": "+998901110003"}), http.StatusServiceUnavailable, apierr.SmsUnavailable)
+	box.failing(nil)
+	a.is(from(5, authCodePath, "", map[string]any{"phone": "+998901110003"}), http.StatusOK, "")
+
+	untilMidnight := strconv.Itoa(int(time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC).Sub(clock.now).Seconds()))
+	for i, c := range []struct {
+		path, bearer string
+		body         map[string]any
+	}{
+		{authCodePath, "", map[string]any{"phone": "+998901110004"}},
+		{linkCodePath, m.accessToken, map[string]any{"phone": "+998901110005"}},
+	} {
+		got := from(6+i, c.path, c.bearer, c.body)
+		a.is(got, http.StatusTooManyRequests, apierr.RateLimited)
+		if got.body["error"] != "Bugun SMS orqali kod yuborib bo‘lmaydi. Ertaga qayta urinib ko‘ring." || got.header.Get("Retry-After") != untilMidnight {
+			t.Errorf("past the ceiling: %s, Retry-After %q", got.raw, got.header.Get("Retry-After"))
+		}
+	}
+	if box.count() != 5 {
+		t.Errorf("%d messages, want 5", box.count())
+	}
+	if got := strings.Join(a.smsDayLines(), ","); got != "WARN near,WARN reached" {
+		t.Errorf("the log says %q", got)
+	}
+	// The next Tashkent day starts its own count.
+	clock.now = time.Date(2026, 12, 7, 19, 0, 1, 0, time.UTC)
+	dbtest.SetClock(t, a.pool, clock.now)
+	a.is(from(6, authCodePath, "", map[string]any{"phone": "+998901110004"}), http.StatusOK, "")
+}
+
+// Requests at the same moment never pass the ceiling together.
+func TestTheServersSMSDayHoldsForRequestsAtOnce(t *testing.T) {
+	t.Parallel()
+	a, box := phoneAPI(t, apiOptions{trustProxy: true, smsPerDay: 5})
+	var wg sync.WaitGroup
+	for i := range 15 {
+		wg.Go(func() {
+			a.do(call{path: authCodePath, mobile: true, headers: map[string]string{"X-Forwarded-For": "10.0.1." + strconv.Itoa(i)}, body: map[string]any{"phone": "+9989022200" + strconv.Itoa(10+i)}})
+		})
+	}
+	wg.Wait()
+	if box.count() != 5 {
+		t.Errorf("%d messages, want 5", box.count())
+	}
+}
