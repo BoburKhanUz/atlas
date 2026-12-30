@@ -27,8 +27,10 @@ class ContactLinkFlow extends ContactCodeFlow {
   String? _unanswered;
 
   @override
-  Future<ContactCodeSent> sendCode(String contact) =>
-      ref.read(contactLinkRepositoryProvider).requestCode(channel, contact);
+  Future<ContactCodeSent> sendCode(String contact) {
+    final repository = ref.read(contactLinkRepositoryProvider);
+    return ref.read(methodProofGateProvider.notifier).proven(() => repository.requestCode(channel, contact));
+  }
 
   @override
   Future<bool> checkCode(String contact, String code) async {
@@ -38,7 +40,8 @@ class ContactLinkFlow extends ContactCodeFlow {
     final alive = ref.keepAlive();
     try {
       try {
-        await ref.read(contactLinkRepositoryProvider).verify(channel, contact, code);
+        final repository = ref.read(contactLinkRepositoryProvider);
+        await ref.read(methodProofGateProvider.notifier).proven(() => repository.verify(channel, contact, code));
       } on ApiFailure catch (f) {
         // The answer was lost, so the code may have been accepted: the
         // profile says. So it does when a code tried again after that is

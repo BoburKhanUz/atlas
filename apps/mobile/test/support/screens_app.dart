@@ -378,6 +378,36 @@ class ScreensApp {
     await go(AtlasRoutes.profileEmailConfirm);
   }
 
+  /// "Bu siz ekaningizni tasdiqlang" (AP) with what the server has in [proof].
+  Future<void> openMethodProof(Map<String, Object?> proof) async {
+    accountContacts(phone: '+998901234567', confirmed: true);
+    h.backend.handlers[supportPath] = (_) =>
+        JsonReply(200, {'email': 'support@lookly.uz', 'telegram': 'lookly_uz', 'faqUrl': null});
+    h.backend.handlers[P.methodProof] = (_) => JsonReply(200, proof);
+    h.backend.handlers[P.methodProofCode] = (_) => JsonReply(200, methodProofCodeJson('phone', '+998901234567'));
+    await go(AtlasRoutes.profileMethodProof);
+  }
+
+  /// Its code step, by SMS.
+  Future<void> openMethodProofCode() async {
+    await openMethodProof(methodProofJson(phone: '+998901234567', email: 'aziza@example.com'));
+    await _press('methodProof.phone');
+  }
+
+  /// "Boshqa qurilmalardan chiqilsinmi?"; [answered], how it went.
+  Future<void> openSignOutOthers({bool answered = false, bool failed = false}) async {
+    await openSignInMethods();
+    h.backend.handlers[P.signOutOthers] = (_) =>
+        failed ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, {'ok': true});
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('signOutOthers')),
+      200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).last,
+    );
+    await _press('signOutOthers');
+    if (answered) await _press('signOutOthers.confirm');
+  }
+
   void accountContacts({required String? phone, required bool confirmed}) {
     h.backend.handlers[P.profile] = (_) =>
         JsonReply(200, profileJson(email: 'aziza@example.com', emailVerified: confirmed, phone: phone));

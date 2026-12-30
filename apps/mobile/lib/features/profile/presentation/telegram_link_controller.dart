@@ -155,7 +155,8 @@ class TelegramLinkController extends Notifier<TelegramLinkState> {
     final turn = _next();
     state = TelegramLinkState(link: state.link, unlinking: true);
     try {
-      final link = await ref.read(telegramLinkRepositoryProvider).unlink();
+      final repository = ref.read(telegramLinkRepositoryProvider);
+      final link = await ref.read(methodProofGateProvider.notifier).proven(repository.unlink);
       if (_outdated(turn)) return (unlinked: false, error: null);
       state = TelegramLinkState(link: link);
       return (unlinked: true, error: null);

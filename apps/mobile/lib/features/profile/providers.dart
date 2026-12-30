@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/contact_code/contact_channel.dart';
 import '../../core/contact_code/contact_code_flow.dart';
 import '../../core/network/providers.dart';
 import '../../core/session/providers.dart';
+import 'data/account_protection_repository.dart';
 import 'data/account_repository.dart';
 import 'data/color_profile_repository.dart';
 import 'data/contact_link_repository.dart';
@@ -12,6 +15,7 @@ import 'data/telegram_link_repository.dart';
 import 'presentation/color_profile_controller.dart';
 import 'presentation/contact_link_flow.dart';
 import 'presentation/delete_account_controller.dart';
+import 'presentation/method_proof_flow.dart';
 import 'presentation/profile_controller.dart';
 import 'presentation/profile_edit_controller.dart';
 import 'presentation/selfie_analysis_controller.dart';
@@ -55,6 +59,18 @@ final contactLinkRepositoryProvider = Provider<ContactLinkRepository>(
 /// its two screens do, so each visit starts afresh.
 final contactLinkFlowProvider = NotifierProvider.autoDispose.family<ContactLinkFlow, ContactCodeState, ContactChannel>(
   ContactLinkFlow.new,
+);
+
+final accountProtectionRepositoryProvider = Provider<AccountProtectionRepository>(
+  (ref) => AccountProtectionRepository(ref.watch(atlasApiClientProvider)),
+);
+
+/// The change of a way to sign in that waits for a proof (AP).
+final methodProofGateProvider = NotifierProvider<MethodProofGate, Completer<bool>?>(MethodProofGate.new);
+
+/// The proof's code, by SMS or e-mail: lives while its page does.
+final methodProofFlowProvider = NotifierProvider.autoDispose.family<MethodProofFlow, ContactCodeState, ContactChannel>(
+  MethodProofFlow.new,
 );
 
 final telegramLinkRepositoryProvider = Provider<TelegramLinkRepository>(

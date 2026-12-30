@@ -39,6 +39,7 @@ const _signInMethodPages = [
   AtlasRoutes.profilePhoneCode,
   AtlasRoutes.profileEmail,
   AtlasRoutes.profileEmailCode,
+  AtlasRoutes.profileMethodProof,
 ];
 
 /// Every route, plus a full-screen route of a later phase.

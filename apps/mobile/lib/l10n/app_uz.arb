@@ -626,6 +626,31 @@
   },
   "signInMethodLink": "Ulash",
   "signInMethodChange": "O‘zgartirish",
+  "errorMethodProofRequired": "Kirish usullarini o‘zgartirishdan oldin bu siz ekaningizni tasdiqlang.",
+  "methodProofTitle": "Bu siz ekaningizni tasdiqlang",
+  "@methodProofTitle": {
+    "description": "The step before a sign-in method changes: a code to a confirmed number or address (docs/plan/AP-account-protection.md)."
+  },
+  "methodProofIntro": "Hisobingizni himoya qilish uchun avval tasdiqlangan raqamingiz yoki emailingizga kod yuboramiz. Keyin o‘zgarish davom etadi.",
+  "methodProofByPhone": "SMS kod olish",
+  "methodProofByEmail": "Emailga kod olish",
+  "methodProofLost": "Kodni ola olmasangiz, kirish usullarini o‘zingiz o‘zgartira olmaysiz. Bizga yozing, yordam beramiz.",
+  "@methodProofLost": {
+    "description": "Under the choice; the support contacts follow it."
+  },
+  "methodProofLostTelegram": "Kodni ola olmasangiz, hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.",
+  "methodProofTelegram": "Hisobingizga hozir faqat Telegram orqali kirasiz. Hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.",
+  "methodProofNone": "Hozir tasdiqlash kodini yubora olmaymiz. Keyinroq urinib ko‘ring yoki bizga yozing.",
+  "methodProofOff": "Kod yuborish hozircha o‘chirilgan. Boshqa usulni tanlang yoki keyinroq urinib ko‘ring.",
+  "signOutOthers": "Boshqa qurilmalardan chiqish",
+  "signOutOthersIntro": "Telefoningizni yo‘qotgan yoki hisobingizga kimdir kirgan deb o‘ylasangiz, bu qurilmadan boshqa hamma joyda hisobdan chiqing.",
+  "signOutOthersTitle": "Boshqa qurilmalardan chiqilsinmi?",
+  "signOutOthersBody": "Boshqa hamma telefon va brauzerlarda hisobingizdan chiqiladi. Ularda qayta kirish uchun yangi kod kerak bo‘ladi. Bu qurilmada hech narsa o‘zgarmaydi.",
+  "signOutOthersConfirm": "Chiqish",
+  "@signOutOthersConfirm": {
+    "description": "The action of the question signOutOthersTitle."
+  },
+  "signOutOthersDone": "Boshqa hamma qurilmalardan chiqildi. Hisobingiz endi faqat shu yerda ochiq.",
   "profileAbout": "Ilova haqida va yordam",
   "profileSignOut": "Chiqish",
   "profileEnterName": "Ismingizni kiriting",

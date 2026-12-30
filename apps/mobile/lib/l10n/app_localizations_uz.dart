@@ -1309,6 +1309,60 @@ class AppLocalizationsUz extends AppLocalizations {
   String get signInMethodChange => 'O‘zgartirish';
 
   @override
+  String get errorMethodProofRequired => 'Kirish usullarini o‘zgartirishdan oldin bu siz ekaningizni tasdiqlang.';
+
+  @override
+  String get methodProofTitle => 'Bu siz ekaningizni tasdiqlang';
+
+  @override
+  String get methodProofIntro =>
+      'Hisobingizni himoya qilish uchun avval tasdiqlangan raqamingiz yoki emailingizga kod yuboramiz. Keyin o‘zgarish davom etadi.';
+
+  @override
+  String get methodProofByPhone => 'SMS kod olish';
+
+  @override
+  String get methodProofByEmail => 'Emailga kod olish';
+
+  @override
+  String get methodProofLost =>
+      'Kodni ola olmasangiz, kirish usullarini o‘zingiz o‘zgartira olmaysiz. Bizga yozing, yordam beramiz.';
+
+  @override
+  String get methodProofLostTelegram =>
+      'Kodni ola olmasangiz, hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.';
+
+  @override
+  String get methodProofTelegram =>
+      'Hisobingizga hozir faqat Telegram orqali kirasiz. Hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.';
+
+  @override
+  String get methodProofNone => 'Hozir tasdiqlash kodini yubora olmaymiz. Keyinroq urinib ko‘ring yoki bizga yozing.';
+
+  @override
+  String get methodProofOff => 'Kod yuborish hozircha o‘chirilgan. Boshqa usulni tanlang yoki keyinroq urinib ko‘ring.';
+
+  @override
+  String get signOutOthers => 'Boshqa qurilmalardan chiqish';
+
+  @override
+  String get signOutOthersIntro =>
+      'Telefoningizni yo‘qotgan yoki hisobingizga kimdir kirgan deb o‘ylasangiz, bu qurilmadan boshqa hamma joyda hisobdan chiqing.';
+
+  @override
+  String get signOutOthersTitle => 'Boshqa qurilmalardan chiqilsinmi?';
+
+  @override
+  String get signOutOthersBody =>
+      'Boshqa hamma telefon va brauzerlarda hisobingizdan chiqiladi. Ularda qayta kirish uchun yangi kod kerak bo‘ladi. Bu qurilmada hech narsa o‘zgarmaydi.';
+
+  @override
+  String get signOutOthersConfirm => 'Chiqish';
+
+  @override
+  String get signOutOthersDone => 'Boshqa hamma qurilmalardan chiqildi. Hisobingiz endi faqat shu yerda ochiq.';
+
+  @override
   String get profileAbout => 'Ilova haqida va yordam';
 
   @override

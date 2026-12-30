@@ -53,6 +53,9 @@ abstract final class AtlasRoutes {
   /// "Kirish usullari" (AU): the account's phone number and e-mail address.
   static const profileSignInMethods = '/profile/sign-in';
 
+  /// The proof before one of them changes (AP).
+  static const profileMethodProof = '/profile/proof';
+
   /// The linked Telegram account and what the Lookly bot sends to it (TG3).
   static const profileTelegram = '/profile/telegram';
 

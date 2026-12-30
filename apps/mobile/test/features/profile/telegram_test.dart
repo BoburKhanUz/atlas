@@ -828,6 +828,75 @@ void main() {
     });
   });
 
+  group('a proof first (AP)', () {
+    /// The server refuses [path] until the code of the proof was right.
+    void protect(_App t, String path, FakeReply Function(SentRequest) then) {
+      var proven = false;
+      t.b
+        ..handlers[P.methodProof] = ((_) => JsonReply(200, methodProofJson(required: !proven)))
+        ..handlers[P.methodProofCode] = ((_) => JsonReply(200, methodProofCodeJson('email', 'eski@test.local')))
+        ..handlers[P.methodProofVerify] = ((_) {
+          proven = true;
+          return JsonReply(200, {'ok': true});
+        })
+        ..handlers[path] = (r) {
+          if (r.method == 'GET' || proven) return then(r);
+          return JsonReply(403, errorBody('METHOD_PROOF_REQUIRED'));
+        };
+    }
+
+    testWidgets('linking: the proof, then Telegram opens by itself', (tester) async {
+      final t = _App(tester);
+      await t.start();
+      protect(t, P.telegramLink, (_) => JsonReply(200, telegramLinkStartJson()));
+      await t.press('telegram.link');
+      expect(t.path, AtlasRoutes.profileMethodProof);
+      expect(t.opened, isEmpty);
+      await t.press('methodProof.email');
+      await t.sendCode();
+      expect(t.path, AtlasRoutes.profileTelegram);
+      expect(t.opened, [_url]);
+      expect(_key('code.field'), findsOneWidget);
+    });
+
+    testWidgets('unlinking: the proof, then it is unlinked; without it, still linked and said why', (tester) async {
+      final t = _App(tester)..notices = telegramNoticesJson();
+      await t.start();
+      protect(t, P.profileTelegram, (r) => r.method == 'DELETE' ? t.unlink() : t.answer());
+      await t.press('telegram.unlink');
+      await t.press('telegram.confirmUnlink');
+      expect(t.path, AtlasRoutes.profileMethodProof);
+      await tester.binding.handlePopRoute();
+      await t.settle();
+      expect(t.path, AtlasRoutes.profileTelegram);
+      expect(t.notices, isNotNull);
+      expect(find.textContaining('bu siz ekaningizni tasdiqlang'), findsOneWidget);
+      expect(_key('telegram.unlink'), findsOneWidget);
+
+      await t.press('telegram.unlink');
+      await t.press('telegram.confirmUnlink');
+      await t.press('methodProof.email');
+      await t.sendCode();
+      expect(t.path, AtlasRoutes.profileTelegram);
+      expect(t.notices, isNull);
+      expect(_key('telegram.link'), findsOneWidget);
+    });
+
+    testWidgets('the page was left before the refusal came: nothing opens and nothing hangs', (tester) async {
+      final t = _App(tester)..notices = telegramNoticesJson();
+      await t.start();
+      protect(t, P.profileTelegram, (r) => r.method == 'DELETE' ? t.unlink() : t.answer());
+      await t.press('telegram.unlink');
+      final gate = await t.pressAndWait('telegram.confirmUnlink', P.profileTelegram);
+      t.app.router.pop();
+      await tester.pump(const Duration(seconds: 1));
+      await t.letThrough(gate, P.profileTelegram);
+      expect(t.path, isNot(AtlasRoutes.profileMethodProof));
+      await t.openPage();
+      expect(_key('telegram.unlink'), findsOneWidget, reason: 'not "unlinking" for ever');
+    });
+  });
+
   group('unlinking', () {
     testWidgets('asked first; cancelled, nothing happens; confirmed, told so', (tester) async {
       final t = _App(tester)..notices = telegramNoticesJson();

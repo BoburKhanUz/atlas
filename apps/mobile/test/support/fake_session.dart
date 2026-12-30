@@ -321,6 +321,10 @@ abstract final class P {
   static const telegramVerify = '/api/v1/auth/telegram/verify';
   static const telegramSmsCode = '/api/v1/auth/telegram/sms-code';
   static const telegramSmsVerify = '/api/v1/auth/telegram/sms-verify';
+  static const methodProof = '/api/v1/profile/method-proof';
+  static const methodProofCode = '/api/v1/profile/method-proof/code';
+  static const methodProofVerify = '/api/v1/profile/method-proof/verify';
+  static const signOutOthers = '/api/v1/profile/sign-out-others';
   static const profileTelegram = '/api/v1/profile/telegram';
   static const telegramLink = '/api/v1/profile/telegram/link';
   static const telegramLinkVerify = '/api/v1/profile/telegram/link/verify';
@@ -354,6 +358,21 @@ Map<String, Object?> legalJson({String version = '2026-10-17-draft', bool draft 
 };
 
 /// GET /api/v1/profile/telegram; linked when [settings] are given.
+/// `GET /profile/method-proof` (AP): what can prove a way to sign in.
+Map<String, Object?> methodProofJson({
+  bool required = true,
+  String? phone = '+998935550011',
+  String? email = 'eski@test.local',
+  bool telegram = false,
+}) => {'required': required, 'phone': phone, 'email': email, 'telegram': telegram};
+
+Map<String, Object?> methodProofCodeJson(String channel, String sentTo) => {
+  'channel': channel,
+  'sentTo': sentTo,
+  'expiresInSeconds': 300,
+  'resendAfterSeconds': 60,
+};
+
 Map<String, Object?> profileTelegramJson({
   Map<String, Object?>? settings,
   bool blocked = false,
