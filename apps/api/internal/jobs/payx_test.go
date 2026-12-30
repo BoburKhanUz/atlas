@@ -25,7 +25,7 @@ func TestThePayXCheckRunsEveryMinuteOnce(t *testing.T) {
 	}
 	for _, p := range periodic {
 		if args, opts := p.args(); args.Kind() == "payx_check" {
-			if opts.MaxAttempts != 1 || p.interval != time.Minute {
+			if opts.MaxAttempts != 1 || opts.Queue != PayXQueue || p.interval != time.Minute {
 				t.Errorf("queued as %+v every %s", opts, p.interval)
 			}
 			return

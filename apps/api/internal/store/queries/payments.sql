@@ -90,14 +90,16 @@ SELECT t.*, o.id AS order_ref
 
 -- name: ClaimPayXCheckOfOrder :one
 -- The invoice of an order not known to be paid, when PayX was not asked
--- about it in the last ten seconds: the one caller that gets it asks.
+-- about it in the last ten seconds: the one caller that gets it asks. Not
+-- about one older than three days, as the worker.
 UPDATE "PaymentTransaction" SET "checkTime" = (extract(epoch FROM atlas_now()) * 1000)::bigint
  WHERE provider = 'payx' AND state = 1 AND "orderId" = sqlc.arg(order_id)
+   AND "createTime" > (extract(epoch FROM atlas_now()) * 1000)::bigint - 3 * 86400000::bigint
    AND ("checkTime" IS NULL OR "checkTime" <= (extract(epoch FROM atlas_now()) * 1000)::bigint - 10000)
 RETURNING "externalId";
 
 -- name: ClaimNextPayXCheck :one
--- The oldest invoice of the last three days that is due to be asked about,
+-- The newest invoice of the last three days that is due to be asked about,
 -- for the worker: the longer ago it was made, the more seldom (an eighth of
 -- its age, at least a minute, after the last time).
 UPDATE "PaymentTransaction" t SET "checkTime" = n.now_ms
@@ -106,7 +108,7 @@ UPDATE "PaymentTransaction" t SET "checkTime" = n.now_ms
        SELECT d.id FROM "PaymentTransaction" d
         WHERE d.provider = 'payx' AND d.state = 1 AND d."createTime" > n.now_ms - 3 * 86400000::bigint
           AND coalesce(d."checkTime", d."createTime") + greatest(60000, (n.now_ms - d."createTime") / 8) <= n.now_ms
-        ORDER BY d."createTime", d.id
+        ORDER BY d."createTime" DESC, d.id
         LIMIT 1
           FOR UPDATE SKIP LOCKED)
 RETURNING t."externalId";

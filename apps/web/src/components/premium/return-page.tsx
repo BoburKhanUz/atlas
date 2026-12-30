@@ -9,7 +9,8 @@ import { ApiError } from '@/lib/api-client'
 import { tashkentDate } from '@/lib/format'
 import { fetchOrder, orderIdOf, type PaymentOrder } from '@/lib/premium'
 import { routes } from '@/lib/routes'
-import { PremiumShell } from './premium-page'
+import { PremiumShell, SignOutButton } from './premium-page'
+import { Alert } from './sign-in-form'
 
 /**
  * lookly.uz/premium/return?order=…: where Click and Payme send the user back, and where
@@ -30,6 +31,7 @@ export function ReturnPage() {
   const id = orderIdOf(useSearchParams().get('order'))
   const [shown, setShown] = useState<Shown>(id ? { state: 'loading' } : { state: 'error', message: t('noOrder'), signedOut: false })
   const [tries, setTries] = useState(0)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
   useEffect(() => {
     if (!id) return
     let alive = true
@@ -106,6 +108,8 @@ export function ReturnPage() {
           )}
         </section>
       )}
+      {shown.state === 'order' && <SignOutButton user={null} onError={setSignOutError} onSignedOut={() => window.location.assign(routes.premium())} />}
+      {signOutError && <Alert>{signOutError}</Alert>}
     </PremiumShell>
   )
 }

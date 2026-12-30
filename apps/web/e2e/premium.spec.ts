@@ -209,9 +209,14 @@ test.describe('the website’s Premium', () => {
     await expect(page.getByRole('main').getByRole('alert')).toContainText('Yana 4 ta urinish')
     expect(sent).toEqual([{ phone: '+998901234567' }, { phone: '+998901234567' }, { phone: '+998901234567', code: '123456' }])
     await page.getByRole('button', { name: 'Boshqa raqam' }).click()
+    // The button pressed is gone each time: the new first field has the focus.
     await expect(page.getByLabel('Telefon raqami')).toHaveValue('90 123 45 67')
+    await expect(page.getByLabel('Telefon raqami')).toBeFocused()
     await page.getByRole('button', { name: 'E-mailga kod olib kirish' }).click()
     await expect(page.getByLabel('E-mail')).toHaveValue('')
+    await expect(page.getByLabel('E-mail')).toBeFocused()
+    await byPassword(page)
+    await expect(page.getByLabel('E-mail')).toBeFocused()
   })
 
   test('PayX: the buyer goes to its page, and “back” shows the order’s state', async ({ page, request }) => {
@@ -234,6 +239,30 @@ test.describe('the website’s Premium', () => {
     await page.goBack()
     await expect(page).toHaveURL(new RegExp(`/premium/return\\?order=${ORDER}$`))
     await expect(page.getByText('To‘lov qabul qilindi. Premium yoqildi!')).toBeVisible()
+    // On a computer others use, the buyer can sign out where the way ends.
+    await page.getByRole('button', { name: 'Hisobdan chiqish' }).click()
+    await expect(page.getByRole('heading', { name: 'Lookly hisobingizga kiring' })).toBeVisible()
+    expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401)
+  })
+
+  test('an account of someone under 18 is told so, and can only sign out', async ({ page, request }) => {
+    const user = await registerViaApi(request, uniqueUser('premium-under'))
+    await page.route('**/api/v1/billing/plans', (route) => route.fulfill({ json: PLANS, headers }))
+    await page.route('**/api/v1/auth/me', async (route) => {
+      const res = await route.fetch()
+      await route.fulfill(res.ok() ? { json: { ...((await res.json()) as object), consentRequired: true, ageStatus: 'under_age' }, headers } : { response: res })
+    })
+    await page.goto('/premium')
+    await byPassword(page)
+    await page.getByLabel('E-mail').fill(user.email)
+    await page.getByLabel('Parol').fill(user.password)
+    await page.getByRole('button', { name: 'Kirish', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Bu hisob bilan Premium olib bo‘lmaydi' })).toBeVisible()
+    await expect(page.getByText('18 yoshdan boshlab')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Avval ilovada yakunlang' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Rejani tanlang' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Chiqish/ })).toBeVisible()
+    await axe(page)
   })
 
   test('a link to anywhere but a payment way’s own page is not followed', async ({ page, request }) => {

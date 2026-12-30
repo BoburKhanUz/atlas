@@ -24,7 +24,8 @@ the bot's token or the SMS key.
 - **The kind of money stays the server's.** No key in the panel makes a staging server take real
   payments or a production server take tests. Addresses are not settable in the panel.
 - **PayX's word is taken only from PayX.** Its webhook is checked and then only prompts the server
-  to ask for the invoice; that answer, its sum and its reference decide.
+  to ask for the invoice; that answer, its sum, its reference and its kind decide. What PayX says
+  is paid is honoured however late: it cannot be refused beforehand, as Click and Payme can.
 - **`/premium` signs in with a code too**, through the app's own endpoints.
 
 ## Consequences

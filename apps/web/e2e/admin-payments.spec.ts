@@ -254,11 +254,13 @@ test.describe('admin: subscriptions and payments', () => {
     await dialog.getByLabel('Tasdiqlash kodi').fill(wrongCode(admin))
     await accessible(page)
     await submit.click()
-    await expect(dialog.getByRole('alert')).toContainText('PayX bu kalitni qabul qilmadi')
-    await dialog.getByLabel('Loyiha kaliti').fill(` ${TOKEN} `)
-    await submit.click()
+    // The code comes first: without it PayX is not even asked.
     await expect(dialog.getByRole('alert')).toContainText('Kod noto‘g‘ri')
     await dialog.getByLabel('Tasdiqlash kodi').fill(await nextCode(admin))
+    await submit.click()
+    await expect(dialog.getByRole('alert')).toContainText('PayX bu kalitni qabul qilmadi')
+    // What PayX refused left the code unused.
+    await dialog.getByLabel('Loyiha kaliti').fill(` ${TOKEN} `)
     await submit.click()
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('status').filter({ hasText: 'PayX ulandi' })).toBeVisible()

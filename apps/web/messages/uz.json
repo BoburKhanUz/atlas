@@ -1061,8 +1061,8 @@
         "readOnly": "Kalitlarni faqat Super Admin ulaydi.",
         "doneConnected": "{way} ulandi",
         "doneDisconnected": "{way} uzildi",
-        "replaceIntro": "Boshqa kassa yoki loyihaning kaliti kiritilsa, hozir to‘lov sahifasida turganlarning to‘lovi tasdiqlanmay qolishi mumkin.",
-        "disconnectIntro": "Kalitlar serverdan o‘chiriladi va bu usulda to‘lov qabul qilinmaydi. Hozir to‘lov sahifasida turganlarning to‘lovi tasdiqlanmay qolishi mumkin. Serverning o‘z sozlamasida shu usulning kalitlari bo‘lsa, ular ishlay boshlaydi. Berilgan Premium saqlanadi.",
+        "replaceIntro": "Boshqa kassa yoki loyihaning kaliti kiritilsa, hozir to‘lov sahifasida turganlarning to‘lovi tasdiqlanmay qolishi mumkin. Eski kabinetda qaytarilgan pul Premiumni o‘zi tugatmaydi: uni foydalanuvchi kartasida qo‘lda tugating.",
+        "disconnectIntro": "Kalitlar serverdan o‘chiriladi va bu usulda to‘lov qabul qilinmaydi. Hozir to‘lov sahifasida turganlarning to‘lovi tasdiqlanmay qolishi mumkin. Serverning o‘z sozlamasida shu usulning kalitlari bo‘lsa, ular ishlay boshlaydi. Berilgan Premium saqlanadi: keyin kabinetda pul qaytarilsa, uni foydalanuvchi kartasida qo‘lda tugating.",
         "intro": {
           "click": "Click kabinetida xizmat ochilgach beriladigan ma’lumotlarni kiriting. Ularni chatga yoki xatga yozmang.",
           "payme": "Payme Business kabinetidagi kassa ma’lumotlarini kiriting. Ularni chatga yoki xatga yozmang.",
@@ -1082,7 +1082,7 @@
           "clickMerchant": "Faqat raqamlar",
           "clickSecret": "Kabinetdagi SECRET_KEY",
           "paymeMerchant": "24 ta belgi",
-          "paymeKey": "Sinov serverida kassaning sinov kaliti (TEST_KEY), haqiqiy serverda asosiy kaliti",
+          "paymeKey": "Sinov serverida kassaning sinov kaliti (TEST_KEY), haqiqiy serverda asosiy kaliti. Haqiqiy serverga TEST_KEY kiritilsa, pulsiz to‘lov ham Premium beradi",
           "payxToken": "Sinov serverida loyihaning sinov kaliti, haqiqiy serverda haqiqiy kaliti",
           "payxWebhook": "Loyihada alohida webhook kaliti berilgan bo‘lsa kiriting, bo‘lmasa bo‘sh qoldiring"
         },
@@ -1164,7 +1164,9 @@
       "password": "E-mail va parol bilan kirish"
     },
     "finishTitle": "Avval ilovada yakunlang",
-    "finishText": "{account} hisobida tug‘ilgan sana va shartlarga rozilik hali yo‘q. Lookly ilovasiga shu hisob bilan kirib ularni kiriting, keyin shu sahifani yangilang.",
+    "finishText": "{account} hisobida hali to‘ldirilmagan ma’lumot bor: tug‘ilgan sana yoki yangi shartlarga rozilik. Lookly ilovasiga shu hisob bilan kirib uni yakunlang, keyin shu sahifani yangilang.",
+    "underAgeTitle": "Bu hisob bilan Premium olib bo‘lmaydi",
+    "underAgeText": "{account} hisobidagi tug‘ilgan sana 18 yoshdan kichik ekanini ko‘rsatadi. Lookly’dan 18 yoshdan boshlab foydalanish mumkin.",
     "email": "E-mail",
     "password": "Parol",
     "signIn": "Kirish",
@@ -1172,6 +1174,7 @@
     "phoneNote": "Telefon raqami bilan kirgan bo‘lsangiz, Premium’ni ilovaning o‘zida oling.",
     "checkoutTitle": "Rejani tanlang",
     "signOut": "Chiqish ({account})",
+    "signOutHere": "Hisobdan chiqish",
     "planLegend": "Reja",
     "plans": {
       "monthly": "Oylik",

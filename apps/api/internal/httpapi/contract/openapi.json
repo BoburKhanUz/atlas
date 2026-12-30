@@ -10965,7 +10965,7 @@
           },
           "secretKey": {
             "type": "string",
-            "minLength": 1,
+            "minLength": 8,
             "maxLength": 512,
             "description": "The secret key. Stored sealed; never given back, logged or audited."
           },
@@ -10995,7 +10995,7 @@
           },
           "key": {
             "type": "string",
-            "minLength": 1,
+            "minLength": 8,
             "maxLength": 512,
             "description": "The key: the test one on a test server, the live one otherwise. Stored sealed; never given back, logged or audited."
           },
@@ -11018,13 +11018,13 @@
         "properties": {
           "token": {
             "type": "string",
-            "minLength": 1,
+            "minLength": 8,
             "maxLength": 512,
             "description": "The project's token: a sandbox project's on a test server, a live one's in production. Stored sealed; never given back, logged or audited."
           },
           "webhookSecret": {
             "type": "string",
-            "minLength": 1,
+            "minLength": 8,
             "maxLength": 512,
             "description": "The project's webhook secret, when it has one; left out, PayX signs its calls with the token. Stored sealed; never given back, logged or audited."
           },

@@ -54,7 +54,8 @@ export function PremiumShell({ children }: { children: ReactNode }) {
   )
 }
 
-function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser; onError: (message: string | null) => void; onSignedOut: () => void }) {
+/** user: null where the page does not know whose session it is. */
+export function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser | null; onError: (message: string | null) => void; onSignedOut: () => void }) {
   const t = useTranslations('premium')
   const tErrors = useTranslations('errors')
   return (
@@ -72,14 +73,14 @@ function SignOutButton({ user, onError, onSignedOut }: { user: SignedInUser; onE
       className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
     >
       <LogOut aria-hidden className="size-4" />
-      {t('signOut', { account: accountOf(user) })}
+      {user ? t('signOut', { account: accountOf(user) }) : t('signOutHere')}
     </button>
   )
 }
 
 const accountOf = (user: SignedInUser) => user.email ?? (user.phone ? formatPhone(user.phone) : '')
 
-/** While Premium is not on sale to the caller; signInAsked: opened as /premium?signin, by a test account. */
+/** While Premium is not on sale to the caller (who can always sign out here); signInAsked: opened as /premium?signin, by a test account. */
 function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null; signInAsked: boolean; onChanged: () => void }) {
   const t = useTranslations('premium')
   const [error, setError] = useState<string | null>(null)
@@ -88,7 +89,7 @@ function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null
       <section className="surface-card flex flex-col gap-3 p-6">
         <h2 className="text-xl font-bold">{t('notOnSaleTitle')}</h2>
         <p className="text-muted-foreground">{t('notOnSaleText')}</p>
-        {signInAsked && user && (
+        {user && (
           <div className="flex flex-wrap items-center gap-x-4">
             <p>{t('signedInAs', { account: accountOf(user) })}</p>
             <SignOutButton user={user} onError={setError} onSignedOut={onChanged} />
@@ -104,16 +105,17 @@ function NotOnSale({ user, signInAsked, onChanged }: { user: SignedInUser | null
   )
 }
 
-/** An account whose birth date and consent are still to be given, which the app asks for. */
+/** An account that cannot buy yet: its birth date or consent is still to be given, which the app asks for, or it is of someone under 18. */
 function FinishInApp({ user, onSignedOut }: { user: SignedInUser; onSignedOut: () => void }) {
   const t = useTranslations('premium')
   const [error, setError] = useState<string | null>(null)
+  const under = user.ageStatus === 'under_age'
   return (
     <section aria-labelledby="finish-title" className="surface-card flex flex-col gap-3 p-6">
       <h2 id="finish-title" className="text-xl font-bold">
-        {t('finishTitle')}
+        {t(under ? 'underAgeTitle' : 'finishTitle')}
       </h2>
-      <p>{t('finishText', { account: accountOf(user) })}</p>
+      <p>{t(under ? 'underAgeText' : 'finishText', { account: accountOf(user) })}</p>
       <SignOutButton user={user} onError={setError} onSignedOut={onSignedOut} />
       {error && <Alert>{error}</Alert>}
     </section>

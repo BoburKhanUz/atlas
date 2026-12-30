@@ -49,6 +49,8 @@ var (
 		"This is a test key, and this server takes only real payments. Enter the PayX project's live key", "Это тестовый ключ, а этот сервер принимает только реальные платежи. Введите боевой ключ проекта PayX")
 	MsgPayXSilent = i18n.T("PayX hozir javob bermadi, shuning uchun kalit tekshirilmadi va saqlanmadi. Birozdan so‘ng qayta urinib ko‘ring",
 		"PayX did not answer, so the key was not checked and not saved. Try again a little later", "PayX не ответил, поэтому ключ не проверен и не сохранён. Попробуйте немного позже")
+	MsgPayXTerms = i18n.T("PayX kalitni tanidi, lekin 10 000 so‘mlik hisob ochmadi, shuning uchun kalit saqlanmadi. Loyihadagi eng kam va eng ko‘p to‘lov chegarasini tekshiring",
+		"PayX knows the key but did not make an invoice of 10,000 so‘m, so the key was not saved. Check the project's lowest and highest payment", "PayX узнал ключ, но не создал счёт на 10 000 сумов, поэтому ключ не сохранён. Проверьте минимальную и максимальную сумму платежа в проекте")
 	MsgClickStaging = i18n.T("Click’da sinov to‘lovi yo‘q, bu server esa faqat sinov to‘lovlarini oladi. Click bu serverda ulanmaydi",
 		"Click has no test payments, and this server takes only test ones. Click cannot be connected on this server", "У Click нет тестовых платежей, а этот сервер принимает только тестовые. Click на этом сервере не подключается")
 	MsgWayNotConnected = i18n.T("Bu to‘lov usuli admin panelda ulanmagan", "This payment way is not connected in the admin panel", "Этот способ оплаты не подключён в админ-панели")
@@ -137,10 +139,16 @@ func (p *PaymentKeys) ConnectPayX(ctx context.Context, who Identity, token, webh
 	case webhookSecret != "" && !payments.ValidSecret(webhookSecret):
 		return invalid("webhookSecret", MsgPaymentKey)
 	}
+	// The code first: a session alone does not make this server call PayX.
+	if err := p.checkCode(ctx, who, code); err != nil {
+		return err
+	}
 	test, err := p.ways.TryPayX(ctx, token)
 	switch {
 	case errors.Is(err, payments.ErrPayXKey):
 		return invalid("token", MsgPayXRefused)
+	case errors.Is(err, payments.ErrPayXTerms):
+		return errors.Join(apierr.With(apierr.PaymentUnavailable, MsgPayXTerms), err)
 	case err != nil:
 		return errors.Join(apierr.With(apierr.PaymentUnavailable, MsgPayXSilent), err)
 	case !p.ways.TakesPayX(test) && test:
@@ -174,6 +182,21 @@ func (p *PaymentKeys) Disconnect(ctx context.Context, who Identity, provider, co
 		}
 		return wayEntry(who, ActionPaymentWayDisconnected, provider, nil), err
 	})
+}
+
+// checkCode says whether the code is right and leaves it unused: the change
+// itself uses it.
+func (p *PaymentKeys) checkCode(ctx context.Context, who Identity, code string) error {
+	tx, err := p.service.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("check the code: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	ok, err := p.codes.UseCodeTx(ctx, tx, who.AdminID, code)
+	if err == nil && !ok {
+		err = invalid("code", MsgWrongCode)
+	}
+	return err
 }
 
 // change makes one change, with its audit entry, once the Super Admin's code

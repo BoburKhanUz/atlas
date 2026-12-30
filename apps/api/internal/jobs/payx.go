@@ -11,6 +11,9 @@ import (
 // that are due (docs/plan/PX-payment-keys.md).
 const PayXCheckInterval = time.Minute
 
+// PayXQueue is the job's own, with one worker: a slow PayX holds up no mail.
+const PayXQueue = "payx"
+
 // PayXChecker asks about them (*payments.Service).
 type PayXChecker interface {
 	CheckPayX(ctx context.Context) error
@@ -34,4 +37,4 @@ func (w *payxCheckWorker) Work(ctx context.Context, _ *river.Job[PayXCheckArgs])
 }
 
 // Timeout bounds one run (River cancels it after this).
-func (w *payxCheckWorker) Timeout(*river.Job[PayXCheckArgs]) time.Duration { return 2 * time.Minute }
+func (w *payxCheckWorker) Timeout(*river.Job[PayXCheckArgs]) time.Duration { return time.Minute }

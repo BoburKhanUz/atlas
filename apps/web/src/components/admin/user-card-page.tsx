@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Ban, BarChart3, CircleCheck, Crown, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { WAYS } from '@/lib/admin/payment-ways'
 import { AdminApiError, adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, formatPhone, normalizeUzPhone, tashkentDateTime } from '@/lib/admin/format'
 import {
@@ -59,7 +60,7 @@ function Tile({ icon: Icon, label, children }: { icon?: LucideIcon; label: strin
 }
 
 /** Sources of a Premium paid on the website: the only one an admin may end (a store refunds its own). */
-const WEBSITE_SOURCES = new Set(['click', 'payme'])
+const WEBSITE_SOURCES = new Set<string>(WAYS)
 
 /** Obuna (B11): the user's Premium and its history; loaded on its own, so the card shows without it. */
 function SubscriptionCard({ userId, onNotice }: { userId: string; onNotice: (n: { tone: 'done' | 'refused'; text: string } | null) => void }) {

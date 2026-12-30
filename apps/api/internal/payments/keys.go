@@ -91,15 +91,21 @@ type (
 	}
 )
 
-// maxSecret is the longest secret taken; the providers' are shorter.
-const maxSecret = 512
+// A secret's length. The providers' are longer than the least and shorter
+// than the most; a shorter one was not copied whole.
+const (
+	minSecret = 8
+	maxSecret = 512
+)
 
 // secretText is a secret as a provider's cabinet shows it: visible ASCII
 // (it is sent as a header, or hashed as it is).
 var secretText = regexp.MustCompile(`^[!-~]+$`)
 
 // ValidSecret says whether s can be a provider's secret.
-func ValidSecret(s string) bool { return len(s) <= maxSecret && secretText.MatchString(s) }
+func ValidSecret(s string) bool {
+	return len(s) >= minSecret && len(s) <= maxSecret && secretText.MatchString(s)
+}
 
 // keysLabel names the keys' use of the session keys (package sealing).
 const keysLabel = "lookly payment keys v1"

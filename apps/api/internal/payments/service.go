@@ -55,13 +55,12 @@ type Service struct {
 	money     Money
 	payx      payxClient
 	billing   BillingSource
-	now       func() time.Time
 	log       *slog.Logger
 }
 
 // Config is what a Service needs. Server are the keys of the server's own
 // settings, with the checkout addresses and the website's origin. PayXOrigin
-// replaces PayX's (tests); Now replaces the clock (tests).
+// replaces PayX's (tests).
 type Config struct {
 	Pool       *pgxpool.Pool
 	Server     Keys
@@ -69,20 +68,15 @@ type Config struct {
 	Money      Money
 	PayXOrigin string
 	Billing    BillingSource
-	Now        func() time.Time
 	Log        *slog.Logger
 }
 
 // New returns the service.
 func New(c Config) *Service {
-	s := &Service{
+	return &Service{
 		pool: c.Pool, q: store.New(c.Pool), server: c.Server, paymeTest: config.PaymeTestCheckout(c.Server.PaymeCheckoutURL), seals: c.Seals, money: c.Money,
-		payx: newPayXClient(cmp.Or(c.PayXOrigin, PayXAPI)), billing: c.Billing, now: c.Now, log: c.Log,
+		payx: newPayXClient(cmp.Or(c.PayXOrigin, PayXAPI)), billing: c.Billing, log: c.Log,
 	}
-	if s.now == nil {
-		s.now = time.Now
-	}
-	return s
 }
 
 // Order is an order as the website shows it.

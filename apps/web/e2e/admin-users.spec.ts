@@ -442,9 +442,14 @@ test.describe('admin users', () => {
       test: false,
       events: [{ kind: 'purchased', source: 'click', endsAt: '2027-01-20T10:00:00Z', at: '2026-12-20T10:00:00Z', test: false }],
     }
-    await page.route(`**/api/admin/v1/users/${id}/subscription`, (route) => route.fulfill({ json: { subscription: paid }, headers: { 'cache-control': 'no-store' } }))
-    await page.goto(`/admin/users/${id}`)
+    let source = 'payx'
+    await page.route(`**/api/admin/v1/users/${id}/subscription`, (route) => route.fulfill({ json: { subscription: { ...paid, source } }, headers: { 'cache-control': 'no-store' } }))
     const obuna = page.getByRole('region', { name: 'Obuna', exact: true })
+    // Every way of the website can be ended here; PayX announces no refund, so it is the only remedy.
+    for (source of ['payx', 'payme', 'click']) {
+      await page.goto(`/admin/users/${id}`)
+      await expect(obuna.getByRole('button', { name: 'Premiumni hozir tugatish' })).toBeVisible()
+    }
     await expect(obuna.getByText('Sinov xaridi')).toHaveCount(0) // paid, not a test purchase
     await obuna.getByRole('button', { name: 'Premiumni hozir tugatish' }).click()
     const dialog = page.getByRole('dialog', { name: 'Premiumni hozir tugatish' })

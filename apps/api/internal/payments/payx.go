@@ -49,6 +49,10 @@ const (
 	payxOrderLifetime = 24 * time.Hour
 	// payxRunLimit is the most invoices one run of the worker asks about.
 	payxRunLimit = 30
+	// payxRunTime is how long a run goes on starting calls, and
+	// payxRunFailures how many in a row may fail before it gives up.
+	payxRunTime     = 45 * time.Second
+	payxRunFailures = 3
 	// The invoice that checks a new token: it is never shown to a buyer.
 	payxTrialSom       = 10_000
 	payxTrialReference = "lookly-key-check"
@@ -58,6 +62,9 @@ const (
 var (
 	ErrPayXKey         = errors.New("payx: the token was refused")
 	ErrPayXUnavailable = errors.New("payx: no usable answer")
+	// ErrPayXTerms: PayX took the token and refused the invoice itself, such
+	// as a sum outside the limits it keeps for the project.
+	ErrPayXTerms = errors.New("payx: the invoice was refused (422): the sum may be outside the project's limits")
 	// ErrPayXSignature: a call that is not PayX's, or too old.
 	ErrPayXSignature = errors.New("payx: the call is not signed by PayX")
 	// ErrPayXCall: a signed call that cannot be read.
@@ -119,6 +126,8 @@ func (c payxClient) do(ctx context.Context, token, method, path string, body any
 		return ErrPayXKey
 	case http.StatusNotFound:
 		return errPayXUnknown
+	case http.StatusUnprocessableEntity:
+		return ErrPayXTerms
 	default:
 		return fmt.Errorf("%w: status %d", ErrPayXUnavailable, res.StatusCode)
 	}
@@ -155,7 +164,9 @@ type payxInvoice struct {
 	Status    string      `json:"status"`
 	Amount    json.Number `json:"amount"`
 	Reference string      `json:"payer_reference"`
-	Sandbox   bool        `json:"is_sandbox"`
+	// Sandbox: a test payment. Nil when PayX does not say, which is taken
+	// for neither.
+	Sandbox *bool `json:"is_sandbox"`
 }
 
 func (c payxClient) invoice(ctx context.Context, token, uuid string) (payxInvoice, error) {
@@ -168,10 +179,22 @@ func (c payxClient) invoice(ctx context.Context, token, uuid string) (payxInvoic
 
 // TryPayX checks a token by making one small invoice nobody is sent to, the
 // only way PayX's API shows both that a token is right and whether its
-// payments are tests. ErrPayXKey: PayX refused it.
+// payments are tests. ErrPayXKey: PayX refused it. The kind is read from the
+// invoice itself, as at a payment.
 func (s *Service) TryPayX(ctx context.Context, token string) (test bool, err error) {
 	made, err := s.payx.create(ctx, token, payxTrialReference, payxTrialSom, "Lookly: kalit tekshiruvi")
-	return made.Sandbox, err
+	var said payxInvoice
+	if err == nil {
+		said, err = s.payx.invoice(ctx, token, made.UUID)
+	}
+	if err == nil && (said.Sandbox == nil || *said.Sandbox != made.Sandbox) {
+		err = fmt.Errorf("%w: it does not say whether the invoice is a test", ErrPayXUnavailable)
+	}
+	if err != nil {
+		s.log.WarnContext(ctx, "payx: a key could not be checked", "error", err)
+		return false, err
+	}
+	return *said.Sandbox, nil
 }
 
 // TakesPayX says whether this server takes the payments of such a token.
@@ -214,30 +237,37 @@ type PayXCall struct {
 	Body                 []byte
 }
 
-// signed checks the call's signature (in constant time) and its age.
-func (c PayXCall) signed(secret string, now time.Time) bool {
+// recent is the signature the call carries, when it has one and is of now:
+// what can be told without the keys.
+func (c PayXCall) recent(now time.Time) (sum []byte, ok bool) {
 	seconds, err := strconv.ParseInt(c.Timestamp, 10, 64)
-	if err != nil {
-		return false
+	if err != nil || now.Sub(time.Unix(seconds, 0)).Abs() > payxWindow {
+		return nil, false
 	}
 	given, ok := strings.CutPrefix(c.Signature, "sha256=")
 	if !ok {
-		return false
+		return nil, false
 	}
-	sum, err := hex.DecodeString(given)
-	if err != nil {
-		return false
-	}
+	sum, err = hex.DecodeString(given)
+	return sum, err == nil
+}
+
+// signedWith checks the signature (in constant time).
+func (c PayXCall) signedWith(secret string, sum []byte) bool {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(c.Timestamp + "."))
 	mac.Write(c.Body)
-	return hmac.Equal(sum, mac.Sum(nil)) && now.Sub(time.Unix(seconds, 0)).Abs() <= payxWindow
+	return hmac.Equal(sum, mac.Sum(nil))
 }
 
 // PayXPaid takes PayX's call that an invoice was paid. nil: handled, or not
 // ours to handle. ErrPayXSignature and ErrPayXCall: refused. Any other
 // error: PayX is to call again.
 func (s *Service) PayXPaid(ctx context.Context, call PayXCall) error {
+	sum, ok := call.recent(time.Now())
+	if !ok {
+		return ErrPayXSignature
+	}
 	keys, _, err := s.keysNow(ctx)
 	if err != nil {
 		return err
@@ -246,7 +276,7 @@ func (s *Service) PayXPaid(ctx context.Context, call PayXCall) error {
 	if secret == "" {
 		secret = keys.PayXToken
 	}
-	if secret == "" || !call.signed(secret, s.now()) {
+	if secret == "" || !call.signedWith(secret, sum) {
 		return ErrPayXSignature
 	}
 	var event struct {
@@ -270,6 +300,9 @@ func (s *Service) settlePayX(ctx context.Context, keys Keys, uuid string) error 
 	seen, err := s.q.PaymentTransactionByExternal(ctx, key)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
+		// The cabinet's trial call, or money for an invoice deleted long ago:
+		// PayX need not call again, but someone may have to look.
+		s.log.WarnContext(ctx, "payx: a payment for an invoice this server does not have: look at it in PayX's cabinet", "invoice", uuid)
 		return nil
 	case err != nil:
 		return fmt.Errorf("payx: read the invoice's record: %w", err)
@@ -284,7 +317,7 @@ func (s *Service) settlePayX(ctx context.Context, keys Keys, uuid string) error 
 		return errPayXUnpaid
 	}
 	paid, ok := parseSom(said.Amount.String())
-	if !ok || paid != seen.AmountTiyin || said.UUID != uuid || said.Reference != seen.OrderId || !s.money.takes(said.Sandbox) {
+	if !ok || paid != seen.AmountTiyin || said.UUID != uuid || said.Reference != seen.OrderId || said.Sandbox == nil || !s.money.takes(*said.Sandbox) {
 		s.log.ErrorContext(ctx, "payx: an invoice was paid otherwise than its order asks: look at it in PayX's cabinet", "orderId", seen.OrderId, "invoice", uuid)
 		return errPayXMismatch
 	}
@@ -333,14 +366,20 @@ func (s *Service) askPayX(ctx context.Context, orderID string) {
 	}
 }
 
-// CheckPayX asks about the invoices that are due (the worker's job). It
-// stops at the first one PayX does not answer: the next run goes on.
+// CheckPayX asks about the invoices that are due, the newest first (the
+// worker's job). One PayX gives no answer about is left for a later run; when
+// several in a row are, the run ends. That is logged and no failure of the
+// job: the worker is well.
 func (s *Service) CheckPayX(ctx context.Context) error {
 	keys, _, err := s.keysNow(ctx)
 	if err != nil || keys.PayXToken == "" {
 		return err
 	}
+	began, failures := time.Now(), 0
 	for range payxRunLimit {
+		if time.Since(began) > payxRunTime {
+			return nil
+		}
 		uuid, err := s.q.ClaimNextPayXCheck(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -348,7 +387,16 @@ func (s *Service) CheckPayX(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("payx: the next invoice to check: %w", err)
 		}
-		if err := s.settlePayX(ctx, keys, uuid); err != nil && !errors.Is(err, errPayXUnpaid) && !errors.Is(err, errPayXMismatch) && !errors.Is(err, errPayXUnknown) {
+		err = s.settlePayX(ctx, keys, uuid)
+		switch {
+		case errors.Is(err, ErrPayXUnavailable), errors.Is(err, ErrPayXKey), errors.Is(err, ErrPayXTerms):
+			s.log.WarnContext(ctx, "payx: no answer about an invoice", "invoice", uuid, "error", err)
+			if failures++; failures == payxRunFailures {
+				return nil
+			}
+		case err == nil, errors.Is(err, errPayXUnpaid), errors.Is(err, errPayXMismatch), errors.Is(err, errPayXUnknown):
+			failures = 0
+		default:
 			return err
 		}
 	}

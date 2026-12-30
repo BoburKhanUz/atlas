@@ -37,8 +37,8 @@ CREATE INDEX "PaymentTransaction_payx_open_idx" ON public."PaymentTransaction" U
 
 -- +goose Down
 -- The keys go with the table: each way is connected again after this. Fails,
--- changing nothing, once a payment by PayX was recorded: what was paid is
--- never dropped to undo a migration.
+-- changing nothing, while there is an order by PayX, paid or not: what was
+-- paid is never dropped to undo a migration.
 SET LOCAL lock_timeout = '5s';
 DROP INDEX public."PaymentTransaction_payx_open_idx";
 ALTER TABLE public."PaymentTransaction"

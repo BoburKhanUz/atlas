@@ -50,7 +50,7 @@ export type PaymentOrder = {
 }
 
 /** consentRequired: the account has no birth date or accepted texts yet, which only the app asks for: it cannot buy. */
-export type SignedInUser = { email: string | null; phone: string | null; consentRequired: boolean }
+export type SignedInUser = { email: string | null; phone: string | null; consentRequired: boolean; ageStatus?: 'ok' | 'missing' | 'under_age' }
 
 async function body(res: Response): Promise<unknown> {
   const text = await res.text()
@@ -108,8 +108,8 @@ export async function fetchPlans(): Promise<BillingPlans> {
 /** The signed-in user, or null when nobody is signed in on this browser. */
 export async function currentUser(): Promise<SignedInUser | null> {
   try {
-    const me = await signedIn<{ user: Omit<SignedInUser, 'consentRequired'>; consentRequired: boolean }>('GET', '/api/v1/auth/me')
-    return { email: me.user.email, phone: me.user.phone, consentRequired: me.consentRequired }
+    const me = await signedIn<{ user: Pick<SignedInUser, 'email' | 'phone'> } & Pick<SignedInUser, 'consentRequired' | 'ageStatus'>>('GET', '/api/v1/auth/me')
+    return { email: me.user.email, phone: me.user.phone, consentRequired: me.consentRequired, ageStatus: me.ageStatus }
   } catch (err) {
     if (err instanceof ApiError && (err.code === 'UNAUTHORIZED' || err.code === 'HTTP_401')) return null
     throw err

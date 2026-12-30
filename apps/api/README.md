@@ -42,7 +42,7 @@ files (`MAIL_OUTBOX_DIR`, default `./storage/mail-outbox`); nothing is sent.
 Premium (B11, `docs/plan/B11.md`) is off until the admin panel turns payments
 on, for the test accounts or for everyone (ADR 0023). Each payment way has its own variables (`LOOKLY_CLICK_*`,
 `LOOKLY_PAYME_*`, `LOOKLY_GOOGLE_*`, `LOOKLY_APPLE_*`, listed in
-`docs/architecture/backend.md`); a way without its keys is not offered and its
+`docs/architecture/backend.md`), or its keys from the admin panel (below); a way without its keys is not offered and its
 callbacks are refused. Tests never call Click, Payme, Google or Apple: their
 requests are written by the tests and the stores are answered by local fakes
 (`internal/stores/storestest`).

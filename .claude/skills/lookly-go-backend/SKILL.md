@@ -58,7 +58,7 @@ apps/api/
     clienterrors/ demo/  the apps' error reports; the store reviewers' demo account (`lookly demo-seed`)
     wardrobestats/       the user's wardrobe statistics and balance
     subscriptions/       Premium: grants (trial, website payment, store), state, what a tier may use
-    payments/            website checkout: orders, Click and Payme callbacks (ADR 0018)
+    payments/            website checkout: orders, keys, Click, Payme and PayX (ADR 0018, 0027)
     stores/              Google Play and App Store verification and server notifications (ADR 0019)
   migrations/            goose SQL migrations, embedded; 00001_baseline = Prisma (Up only)
   testdata/              golden vectors, fixture images

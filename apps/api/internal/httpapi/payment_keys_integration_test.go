@@ -3,6 +3,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -23,6 +24,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/config"
 	"lookly/internal/payments"
+	"lookly/internal/sealing"
 )
 
 // The payment ways connected in the admin panel, and PayX
@@ -42,6 +44,7 @@ type fakePayX struct {
 	*httptest.Server
 	mu       sync.Mutex
 	status   int            // the answer instead of the right one
+	noKind   bool           // invoices do not say whether they are tests
 	payURL   string         // the page instead of the invoice's own
 	invoices map[string]obj // by uuid
 	order    []string       // the uuids, oldest first
@@ -62,7 +65,7 @@ func (f *fakePayX) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	uuid, one := strings.CutPrefix(r.URL.Path, "/api/v1/invoice/")
-	if one && r.Method == http.MethodGet {
+	if one && r.Method == http.MethodGet && f.invoices[uuid]["payer_reference"] != "lookly-key-check" {
 		f.asked = append(f.asked, uuid)
 	}
 	answer := func(status int, body any) {
@@ -82,6 +85,9 @@ func (f *fakePayX) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.invoices[uuid] = obj{
 			"id": 1, "uuid": uuid, "amount": in["amount"], "status": "pending", "is_sandbox": token == payxTestToken,
 			"payer_reference": in["payer_reference"], "description": in["description"], "paid_at": nil, "token": token, "sent": in,
+		}
+		if f.noKind {
+			f.invoices[uuid]["is_sandbox"] = nil
 		}
 		f.order = append(f.order, uuid)
 		out := obj{"uuid": uuid, "pay_url": "https://payx.uz/pay/" + uuid}
@@ -350,6 +356,7 @@ func TestThePaymentKeysAreNotChangedWhenAnythingIsWrong(t *testing.T) {
 		"no Click merchant":          {"click", click(obj{"merchantId": nil}), "merchantId"},
 		"a secret with a gap":        {"click", click(obj{"secretKey": "two words"}), "secretKey"},
 		"an empty secret":            {"click", click(obj{"secretKey": "  "}), "secretKey"},
+		"a secret cut short":         {"click", click(obj{"secretKey": "1234567"}), "secretKey"},
 		"a secret far too long":      {"click", click(obj{"secretKey": strings.Repeat("k", 513)}), "secretKey"},
 		"a wrong code":               {"click", click(obj{"code": otherCode(code)}), "code"},
 		"a Payme id that is not one": {"payme", obj{"merchantId": "m;a=1", "key": testPaymeKey, "code": code}, "merchantId"},
@@ -367,6 +374,14 @@ func TestThePaymentKeysAreNotChangedWhenAnythingIsWrong(t *testing.T) {
 	p.is(p.disconnect("uzcard", code), http.StatusBadRequest, "VALIDATION_ERROR")
 	p.payx.answering(http.StatusBadGateway)
 	wantError(t, p.put("payx", obj{"token": payxTestToken, "code": code}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE", admin.MsgPayXSilent.String())
+	p.payx.answering(http.StatusUnprocessableEntity)
+	wantError(t, p.put("payx", obj{"token": payxTestToken, "code": code}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE", admin.MsgPayXTerms.String())
+	// With a wrong code PayX is not called at all.
+	p.payx.answering(0)
+	wantError(t, p.put("payx", obj{"token": payxTestToken, "code": otherCode(code)}), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
+	if made, _ := p.payx.count(); made != 0 {
+		t.Errorf("PayX made %d invoices", made)
+	}
 	if query[int](p.api, `SELECT count(*)::int FROM "PaymentKeys"`) != 0 || len(p.adminAudit()) != before {
 		t.Fatal("something was changed")
 	}
@@ -414,6 +429,12 @@ func TestAServerTakesOnlyItsOwnKindOfPayments(t *testing.T) {
 
 	production := newKeysPanel(t, apiOptions{env: config.Production})
 	wantError(t, production.put("payx", obj{"token": payxTestToken, "code": production.code()}), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgPayXTest.String())
+	production.payx.noKind = true // neither kind is guessed
+	wantError(t, production.put("payx", obj{"token": payxLiveToken, "code": production.code()}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE", admin.MsgPayXSilent.String())
+	if !strings.Contains(production.logs(), "does not say whether the invoice is a test") {
+		t.Error("why the key was not taken is not in the log")
+	}
+	production.payx.noKind = false
 	production.connectPayX(payxLiveToken, "")
 	if w := way(production.adminPayments(production.token), "payx"); w["ready"] != true || w["test"] != false {
 		t.Errorf("PayX in production: %v", w)
@@ -523,6 +544,9 @@ func TestAPayXCallIsRefusedUnlessPayXSignedIt(t *testing.T) {
 			t.Errorf("%s: %d, want %d", name, got, c.want)
 		}
 	}
+	if !strings.Contains(p.logs(), "1f2e3d4c-0000-1111-2222-999999999999") {
+		t.Error("money for an unknown invoice left no trace")
+	}
 	p.tier(m, "free")
 	if _, asked := p.payx.count(); asked != 0 {
 		t.Errorf("PayX was asked %d times about refused calls", asked)
@@ -558,6 +582,7 @@ func TestAPayXInvoicePaidOtherwiseGivesNothing(t *testing.T) {
 		"cancelled":          {"status": "cancelled"},
 		"a word of its own":  {"status": "PAID"},
 		"nothing of a state": {"status": nil},
+		"nothing of a kind":  {"status": "paid", "is_sandbox": nil},
 	} {
 		m := p.mobileRegister(nil)
 		p.testAccounts(p.token, p.userID(m.email))
@@ -630,19 +655,66 @@ func TestAPayXPaymentIsFoundWithoutItsCall(t *testing.T) {
 	if _, asked := p.payx.count(); asked != before {
 		t.Error("the worker asked again at once")
 	}
-	// PayX silent: the run says so.
-	earlier(gone, 3600)
-	p.payx.answering(http.StatusBadGateway)
-	if err := p.payments.CheckPayX(context.Background()); err == nil {
-		t.Error("a run with no answer reported nothing")
+	// PayX silent: the run gives up after three, and is no failure of the worker.
+	p.audience(p.token, "everyone")
+	for range 4 {
+		_, _, _, uuid := p.buy()
+		earlier(uuid, 61)
 	}
-	// After three days nobody asks any more.
+	p.payx.answering(http.StatusBadGateway)
+	_, before = p.payx.count()
+	run()
+	if _, asked := p.payx.count(); asked != before+3 || !strings.Contains(p.logs(), "no answer about an invoice") {
+		t.Errorf("PayX silent: asked %d times", asked-before)
+	}
 	p.payx.answering(0)
+	run()
+	// After three days nobody asks any more.
 	earlier(gone, 3*86400)
 	_, before = p.payx.count()
 	run()
 	if _, asked := p.payx.count(); asked != before {
 		t.Error("the worker asked about an invoice of four days ago")
+	}
+}
+
+// When the session encryption key is changed in stages, the keys are sealed
+// again with the new one, and the old one can go.
+func TestThePaymentKeysOutliveTheSessionKey(t *testing.T) {
+	t.Parallel()
+	p := newKeysPanel(t, apiOptions{})
+	old, next := sealing.Keys{Active: bytes.Repeat([]byte{1}, 32)}, sealing.Keys{Active: bytes.Repeat([]byte{2}, 32)}
+	staged := sealing.Keys{Active: next.Active, DecryptOnly: [][]byte{old.Active}}
+	for provider, keys := range map[string]any{
+		payments.Click: payments.ClickKeys{ServiceID: "1", MerchantID: "2", SecretKey: testClickSecret},
+		payments.Payme: payments.PaymeKeys{MerchantID: testPaymeMerchant, Key: testPaymeKey},
+		payments.PayX:  payments.PayXKeys{Token: payxTestToken, Test: true},
+	} {
+		sealed, err := payments.NewSeals(old).Seal(provider, keys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.exec(`INSERT INTO "PaymentKeys" (provider, keys) VALUES ($1, $2)`, provider, sealed)
+	}
+	ready := func(keys sealing.Keys) []string {
+		t.Helper()
+		got, err := payments.New(payments.Config{
+			Pool: p.pool, Server: paymentKeysNone, Seals: payments.NewSeals(keys), Money: payments.Money{Real: true, Test: true},
+			PayXOrigin: p.payx.URL, Billing: p.subs, Log: slog.New(slog.DiscardHandler),
+		}).Providers(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := ready(next); len(got) != 0 {
+		t.Fatalf("opened without the key they are sealed with: %v", got)
+	}
+	if got := ready(staged); !slices.Equal(got, payments.All) {
+		t.Fatalf("while both keys are there: %v", got)
+	}
+	if got := ready(next); !slices.Equal(got, payments.All) {
+		t.Errorf("once the old key is gone: %v", got)
 	}
 }
 

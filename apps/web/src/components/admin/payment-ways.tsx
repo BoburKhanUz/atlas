@@ -80,7 +80,7 @@ export function PaymentWaysCard({ payments, editable, onSaved }: Props) {
       {editable &&
         WAYS.map((way) => (
           <div key={way} className="contents">
-            <ConnectDialog way={way} replaces={payments.keys[way].source === 'panel'} {...dialogProps('connect', way)} />
+            <ConnectDialog way={way} replaces={payments.keys[way].source === 'panel'} inUse={payments.keys[way].source !== 'none'} {...dialogProps('connect', way)} />
             <DisconnectDialog way={way} {...dialogProps('disconnect', way)} />
           </div>
         ))}
@@ -90,13 +90,14 @@ export function PaymentWaysCard({ payments, editable, onSaved }: Props) {
 
 type WayDialog = CodeDialogProps<AdminPaymentsResponse> & { way: PaymentWay }
 
-function ConnectDialog({ open, way, replaces, onClose, onDone }: WayDialog & { replaces: boolean }) {
+/** replaces: the panel's keys are changed; inUse: some keys, the panel's or the server's, work now. */
+function ConnectDialog({ open, way, replaces, inUse, onClose, onDone }: WayDialog & { replaces: boolean; inUse: boolean }) {
   const t = useTranslations('admin.payments.ways')
   const { busy, error, close, send } = useSend(onClose, onDone)
   const title = t(replaces ? 'replaceOf' : 'connectOf', { way: WAY_NAMES[way] })
   return (
     <Dialog open={open} title={title} busy={busy} onClose={close}>
-      <ConnectForm way={way} replaces={replaces} busy={busy} error={error} onCancel={close} onSubmit={(body) => void send('PUT', `/payments/keys/${way}`, body)} />
+      <ConnectForm way={way} replaces={replaces} inUse={inUse} busy={busy} error={error} onCancel={close} onSubmit={(body) => void send('PUT', `/payments/keys/${way}`, body)} />
     </Dialog>
   )
 }
@@ -104,6 +105,7 @@ function ConnectDialog({ open, way, replaces, onClose, onDone }: WayDialog & { r
 function ConnectForm({
   way,
   replaces,
+  inUse,
   busy,
   error,
   onCancel,
@@ -111,6 +113,7 @@ function ConnectForm({
 }: {
   way: PaymentWay
   replaces: boolean
+  inUse: boolean
   busy: boolean
   error: string | null
   onCancel: () => void
@@ -122,7 +125,7 @@ function ConnectForm({
   return (
     <CodeForm ready={body !== null} busy={busy} error={error} submitLabel={t(busy ? 'connecting' : replaces ? 'replace' : 'connect')} onCancel={onCancel} onSubmit={(code) => body && onSubmit({ ...body, code })}>
       <p className="text-[15px] text-muted-foreground">{t(`intro.${way}`)}</p>
-      {replaces && <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-[15px] text-warning">{t('replaceIntro')}</p>}
+      {inUse && <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-[15px] text-warning">{t('replaceIntro')}</p>}
       {WAY_FIELDS[way].map(({ name, secret, text }) => (
         <Field
           key={name}
@@ -131,7 +134,6 @@ function ConnectForm({
           type={secret ? 'password' : 'text'}
           autoComplete={secret ? 'new-password' : 'off'}
           spellCheck={false}
-          maxLength={500}
           value={typed[name] ?? ''}
           onChange={(e) => setTyped((now) => ({ ...now, [name]: e.target.value }))}
         />

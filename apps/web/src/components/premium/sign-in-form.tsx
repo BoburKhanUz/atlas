@@ -47,6 +47,8 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   const t = useTranslations('premium')
   const [ways, setWays] = useState<SignInWay[] | null>(null)
   const [way, setWay] = useState<SignInWay>('password')
+  // Once the visitor chose another way, its first field has the focus: the button pressed is gone.
+  const [chosen, setChosen] = useState(false)
   useEffect(() => {
     let alive = true
     void signInWays().then((on) => {
@@ -69,12 +71,20 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         </p>
       ) : (
         <>
-          {way === 'password' ? <PasswordForm onSignedIn={onSignedIn} /> : <CodeSignIn key={way} way={way} onSignedIn={onSignedIn} />}
+          {way === 'password' ? <PasswordForm focus={chosen} onSignedIn={onSignedIn} /> : <CodeSignIn key={way} way={way} focus={chosen} onSignedIn={onSignedIn} />}
           <div className="flex flex-col">
             {ways
               .filter((other) => other !== way)
               .map((other) => (
-                <button key={other} type="button" className={link} onClick={() => setWay(other)}>
+                <button
+                  key={other}
+                  type="button"
+                  className={link}
+                  onClick={() => {
+                    setChosen(true)
+                    setWay(other)
+                  }}
+                >
                   {t(`with.${other}`)}
                 </button>
               ))}
@@ -86,7 +96,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   )
 }
 
-function PasswordForm({ onSignedIn }: { onSignedIn: () => void }) {
+function PasswordForm({ focus, onSignedIn }: { focus: boolean; onSignedIn: () => void }) {
   const t = useTranslations('premium')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -104,7 +114,7 @@ function PasswordForm({ onSignedIn }: { onSignedIn: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="premium-email">{t('email')}</Label>
-          <Input id="premium-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input id="premium-email" type="email" autoComplete="email" autoFocus={focus} required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="premium-password">{t('password')}</Label>
@@ -119,10 +129,11 @@ function PasswordForm({ onSignedIn }: { onSignedIn: () => void }) {
   )
 }
 
-function CodeSignIn({ way, onSignedIn }: { way: CodeWay; onSignedIn: () => void }) {
+function CodeSignIn({ way, focus, onSignedIn }: { way: CodeWay; focus: boolean; onSignedIn: () => void }) {
   const t = useTranslations('premium')
   const [typed, setTyped] = useState('')
   const [sent, setSent] = useState<SentCode | null>(null)
+  const [back, setBack] = useState(false)
   const { busy, error, call } = useCall()
   const phone = way === 'phone'
   const to = phone ? normalizeUzPhone(typed) : typed.trim() || null
@@ -130,7 +141,11 @@ function CodeSignIn({ way, onSignedIn }: { way: CodeWay; onSignedIn: () => void 
     e.preventDefault()
     if (to !== null) void call(async () => setSent(await requestCode(way, to)))
   }
-  if (sent) return <CodeStep way={way} sent={sent} onSent={setSent} onOther={() => setSent(null)} onSignedIn={onSignedIn} />
+  const other = () => {
+    setBack(true)
+    setSent(null)
+  }
+  if (sent) return <CodeStep way={way} sent={sent} onSent={setSent} onOther={other} onSignedIn={onSignedIn} />
   return (
     <>
       <p className="text-sm text-muted-foreground">{t(phone ? 'signInPhoneText' : 'signInEmailText')}</p>
@@ -141,6 +156,7 @@ function CodeSignIn({ way, onSignedIn }: { way: CodeWay; onSignedIn: () => void 
             id="premium-to"
             type={phone ? 'tel' : 'email'}
             autoComplete={phone ? 'tel' : 'email'}
+            autoFocus={focus || back}
             required
             maxLength={phone ? 32 : 255}
             aria-describedby={phone ? 'premium-to-hint' : undefined}
