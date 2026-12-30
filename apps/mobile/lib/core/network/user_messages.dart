@@ -110,6 +110,7 @@ abstract final class UserMessages {
       ApiErrorCode.telegramAlreadyLinked => _l.errorTelegramAlreadyLinked,
       ApiErrorCode.telegramInUse => _l.errorTelegramInUse,
       ApiErrorCode.telegramLastSignIn => _l.errorTelegramLastSignIn,
+      ApiErrorCode.methodProofRequired => _l.errorMethodProofRequired,
       ApiErrorCode.aiConsentRequired => _l.errorAiConsentRequired,
       ApiErrorCode.unknown => null,
     };

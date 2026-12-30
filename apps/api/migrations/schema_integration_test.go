@@ -896,6 +896,40 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."AiMessage"."refusedAnswer"`:             `boolean not null default false`,
 		`column public."OutfitGeneration"."refusedAnswer"`:      `boolean not null default false`,
 	})
+	// 00031_account_protection: when a session proved a way to sign in, the
+	// codes for that, and the mails about a change (AP).
+	maps.Copy(want, map[string]string{
+		`column public."AccountMail"."createdAt"`:                        `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."AccountMail"."sendTo"`:                           `text not null`,
+		`column public."AccountMail"."userId"`:                           `text not null`,
+		`column public."AccountMail"."telegramUnlinked"`:                 `boolean not null default false`,
+		`column public."AccountMail".detail`:                             `text`,
+		`column public."AccountMail".id`:                                 `text not null`,
+		`column public."AccountMail".kind`:                               `text not null`,
+		`column public."MethodProof"."codeHash"`:                         `text`,
+		`column public."MethodProof"."expiresAt"`:                        `timestamp(3) without time zone not null`,
+		`column public."MethodProof"."familyId"`:                         `text not null`,
+		`column public."MethodProof"."sentTo"`:                           `text not null`,
+		`column public."MethodProof".attempts`:                           `integer not null default 0`,
+		`column public."MethodProof".channel`:                            `text not null`,
+		`column public."MethodProof".id`:                                 `text not null`,
+		`column public."SessionFamily"."provenAt"`:                       `timestamp(3) without time zone`,
+		`constraint public."AccountMail"."AccountMail_kind_check"`:       `CHECK ((kind = ANY (ARRAY['phone_added'::text, 'phone_changed'::text, 'email_changed'::text, 'telegram_linked'::text, 'telegram_unlinked'::text])))`,
+		`constraint public."AccountMail"."AccountMail_pkey"`:             `PRIMARY KEY (id)`,
+		`constraint public."AccountMail"."AccountMail_userId_fkey"`:      `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."MethodProof"."MethodProof_channel_check"`:    `CHECK ((channel = ANY (ARRAY['phone'::text, 'email'::text])))`,
+		`constraint public."MethodProof"."MethodProof_familyId_fkey"`:    `FOREIGN KEY ("familyId") REFERENCES "SessionFamily"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."MethodProof"."MethodProof_pkey"`:             `PRIMARY KEY ("familyId")`,
+		`constraint public."TelegramNotice"."TelegramNotice_kind_check"`: `CHECK ((kind = ANY (ARRAY['linked'::text, 'unlinked'::text, 'email_added'::text, 'email_changed'::text, 'sign_in'::text, 'payment'::text, 'premium_end'::text, 'morning'::text, 'analysis'::text])))`,
+		`index public."AccountMail_pkey"`:                                `CREATE UNIQUE INDEX "AccountMail_pkey" ON public."AccountMail" USING btree (id)`,
+		`index public."AccountMail_userId_idx"`:                          `CREATE INDEX "AccountMail_userId_idx" ON public."AccountMail" USING btree ("userId")`,
+		`index public."MethodProof_id_key"`:                              `CREATE UNIQUE INDEX "MethodProof_id_key" ON public."MethodProof" USING btree (id)`,
+		`index public."MethodProof_pkey"`:                                `CREATE UNIQUE INDEX "MethodProof_pkey" ON public."MethodProof" USING btree ("familyId")`,
+		`rows public."AccountMail"`:                                      `0`,
+		`rows public."MethodProof"`:                                      `0`,
+		`table public."AccountMail"`:                                     `r`,
+		`table public."MethodProof"`:                                     `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -2782,5 +2816,98 @@ func TestTheStoreOrderMigrationKeepsTheGrantsAndRollsBack(t *testing.T) {
 	}
 	if _, err := p.UpTo(ctx, 30); err != nil {
 		t.Fatalf("migrate up to 30 again: %v", err)
+	}
+}
+
+// 00031 adds the proof of a session, its codes and the mails about a change
+// (AP). A server from before it keeps signing in, and its sessions have
+// proven nothing. The server's transactions go on while it runs, whichever of
+// the tables they took first.
+func TestTheAccountProtectionMigrationKeepsTheSessionsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 30)
+	p := provider(t, pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	const (
+		user    = `UPDATE "User" SET name = 'x' WHERE id = 'u1'`
+		session = `UPDATE "SessionFamily" SET "revokeReason" = 'x' WHERE id = 'f1'`
+		notice  = `INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt") VALUES ('u1', 'sign_in', gen_random_uuid()::text, now())`
+	)
+	// whileItRuns moves the schema to a version while a transaction of the
+	// server, which began first, works through the tables in that order.
+	whileItRuns := func(move func() error, order ...string) {
+		t.Helper()
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		done := make(chan error, 1)
+		for i, sql := range order {
+			if _, err := tx.Exec(ctx, sql); err != nil {
+				t.Fatalf("the server's transaction: %v", err)
+			}
+			if i == 0 {
+				go func() { done <- move() }()
+			}
+			time.Sleep(200 * time.Millisecond) // the migration is at it
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("the migration: %v", err)
+		}
+	}
+	up := func() error { _, err := p.UpTo(ctx, 31); return err }
+	down := func() error { _, err := p.DownTo(ctx, 30); return err }
+
+	exec(`INSERT INTO "User" (id, email, "updatedAt") VALUES ('u1', 'a@test.local', now())`)
+	const family = `INSERT INTO "SessionFamily" (id, "userId", "clientType", "createdAt", "absoluteExpiresAt") VALUES `
+	exec(family + `('f1', 'u1', 'web', now(), now())`)
+	whileItRuns(up, user, session, notice)
+	exec(family + `('f2', 'u1', 'web', now(), now())`) // as an older server signs in
+	var proven int
+	if err := pool.QueryRow(ctx, `SELECT count("provenAt") FROM "SessionFamily"`).Scan(&proven); err != nil || proven != 0 {
+		t.Errorf("%d sessions have proven something (%v)", proven, err)
+	}
+	const proof = `INSERT INTO "MethodProof" ("familyId", id, channel, "sentTo", "expiresAt") VALUES `
+	const mail = `INSERT INTO "AccountMail" (id, "userId", kind, "sendTo") VALUES `
+	exec(proof + `('f1', 'p1', 'email', 'a@test.local', now())`)
+	exec(mail + `('m1', 'u1', 'email_changed', 'a@test.local')`)
+	exec(`INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt") VALUES ('u1', 'email_changed', 'e', now())`)
+	for name, sql := range map[string]string{
+		"two codes of a session":  proof + `('f1', 'p2', 'phone', '+998901234567', now())`,
+		"a code of no session":    proof + `('f9', 'p3', 'phone', '+998901234567', now())`,
+		"a code by another way":   proof + `('f2', 'p4', 'telegram', '1', now())`,
+		"a mail about nothing":    mail + `('m2', 'u1', 'news', 'a@test.local')`,
+		"a mail about no account": mail + `('m3', 'u9', 'email_changed', 'a@test.local')`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	whileItRuns(down, notice, session, user)
+	exec(`DELETE FROM "User"`) // the test's own rows
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 30)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if err := up(); err != nil {
+		t.Fatalf("migrate up again: %v", err)
+	}
+	exec(`INSERT INTO "User" (id, email, "updatedAt") VALUES ('u1', 'a@test.local', now())`)
+	exec(family + `('f1', 'u1', 'web', now(), now())`)
+	exec(proof + `('f1', 'p1', 'email', 'a@test.local', now())`)
+	exec(mail + `('m1', 'u1', 'email_changed', 'a@test.local')`)
+	exec(`DELETE FROM "User"`)
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM "MethodProof") + (SELECT count(*) FROM "AccountMail")`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d rows left of a deleted account (%v)", left, err)
 	}
 }

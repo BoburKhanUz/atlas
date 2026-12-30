@@ -326,6 +326,7 @@ func TestUnlinkingLeavesAWayIn(t *testing.T) {
 	q, m := w.withEmail()
 	w.links(q, 831)
 	refused("an unconfirmed address", q)
+	w.proves(q.id)
 	w.is(w.confirmEmail(q.bearer, m.email, w.emailLinkCode(q.bearer, m.email)), http.StatusOK, "")
 	// Confirming it for the first time ended a link made before.
 	if w.linkedTo(831) != "" {
@@ -361,6 +362,7 @@ func TestAServerWithoutMailDoesNotCountTheAddress(t *testing.T) {
 	w := newLinkWorld(t, apiOptions{mailDisabled: true})
 	p, _ := w.withEmail()
 	w.exec(`UPDATE "User" SET "emailVerifiedAt" = now() WHERE id = $1`, p.id)
+	w.proves(p.id)
 	w.links(p, 835)
 	w.is(w.as(p, http.MethodDelete, tgProfile, nil), http.StatusConflict, apierr.TelegramLastSignIn)
 }
@@ -399,6 +401,7 @@ func TestTheFirstConfirmationRemovesATelegramOfTheProfile(t *testing.T) {
 	other := w.mobileLoginAs(m.email)
 	w.silent(w.opensLink(846, w.linkOver(person{p.id, other.accessToken})))
 	w.afterResend()
+	w.proves(p.id)
 	email := w.newEmail()
 	w.is(w.confirmEmail(p.bearer, email, w.emailLinkCode(p.bearer, email)), http.StatusOK, "")
 	if w.linkedTo(845) != "" {
@@ -413,6 +416,7 @@ func TestTheFirstConfirmationRemovesATelegramOfTheProfile(t *testing.T) {
 func (w *tgWorld) linkOver(p person) string {
 	w.t.Helper()
 	tg := query[int](w.api, `DELETE FROM "TelegramAccount" WHERE "userId" = $1 RETURNING "telegramId"::int`, p.id)
+	w.proves(p.id)
 	start := w.link(p)
 	w.exec(`INSERT INTO "TelegramAccount" ("telegramId", "userId", "byNumber") VALUES ($1, $2, false)`, tg, p.id)
 	return start

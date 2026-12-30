@@ -97,6 +97,9 @@ const (
 	// the place of another (TG2): whoever was signed in before may not have
 	// been them.
 	ReasonPhoneProven = "phone_proven"
+	// ReasonSignedOutElsewhere: the user signed out of every other device
+	// (AP): the caller's family stays.
+	ReasonSignedOutElsewhere = "signed_out_elsewhere"
 )
 
 // User is the account a session belongs to. An account made by phone
@@ -190,6 +193,10 @@ type StartOptions struct {
 	// family is made only while the account still has it (ErrPhoneChanged
 	// otherwise).
 	Phone *string
+	// Proven: the sign-in was by a code or through Telegram, which is a proof
+	// of a way to sign in for a while (AP, accounts.MethodProofTTL). A
+	// password is none, and a refresh does not renew it.
+	Proven bool
 }
 
 // ErrPasswordChanged: the account's password changed (or the account went)
@@ -264,7 +271,7 @@ func (s *Service) StartIn(ctx context.Context, tx pgx.Tx, t time.Time, user User
 	absolute := t.Add(AbsoluteTTL)
 	familyID, sessionID := platform.NewID(), platform.NewID()
 	if err := q.CreateSessionFamily(ctx, store.CreateSessionFamilyParams{
-		ID: familyID, UserId: user.ID, ClientType: string(o.ClientType), CreatedAt: t, AbsoluteExpiresAt: absolute,
+		ID: familyID, UserID: user.ID, ClientType: string(o.ClientType), CreatedAt: t, AbsoluteExpiresAt: absolute, Proven: o.Proven,
 	}); err != nil {
 		return Issued{}, fmt.Errorf("create session family: %w", err)
 	}

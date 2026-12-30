@@ -974,7 +974,7 @@ class AuthApi {
   }
 
   /// Set a new password with the e-mailed token. Every session of the account is signed out.
-  ///
+  /// On an account whose address was never confirmed it is the address&#39;s first confirmation: the phone number and the linked Telegram account go, and the consent step is asked for again, as at a sign-in with an e-mailed code.
   ///
   /// Parameters:
   /// * [passwordResetRequest]
@@ -1058,7 +1058,7 @@ class AuthApi {
   }
 
   /// Set a new password with the e-mailed code. Every session of the account is signed out.
-  /// The new password rule applies (field &#x60;password&#x60;). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account&#39;s reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link&#39;s limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.
+  /// The new password rule applies (field &#x60;password&#x60;). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account&#39;s reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across every operation that takes an e-mailed code (200 shared without a trusted client address); and every request with a valid body counts against the reset link&#39;s limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked. On an account whose address was never confirmed it is the address&#39;s first confirmation: the phone number and the linked Telegram account go, and the consent step is asked for again, as at a sign-in with an e-mailed code.
   ///
   /// Parameters:
   /// * [passwordResetCodeRequest]

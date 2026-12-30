@@ -119,6 +119,22 @@ func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredMethodProofs = `-- name: DeleteExpiredMethodProofs :execrows
+DELETE FROM "MethodProof" WHERE id IN (
+    SELECT id FROM "MethodProof" WHERE "expiresAt" <= atlas_now() - interval '1 hour' FOR UPDATE SKIP LOCKED)
+`
+
+// The codes that prove a way to sign in (AP), an hour after they expired: the
+// row of one still to be mailed counts as expired. One in use is skipped. No
+// index: the table holds about an hour of them.
+func (q *Queries) DeleteExpiredMethodProofs(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredMethodProofs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredRateLimitBuckets = `-- name: DeleteExpiredRateLimitBuckets :execrows
 DELETE FROM "RateLimitBucket"
  WHERE "key" IN (
@@ -345,6 +361,20 @@ DELETE FROM "TelegramUpdate" WHERE "receivedAt" < atlas_now() - interval '2 days
 // keeps an update it could not deliver for one, so none comes again later.
 func (q *Queries) DeleteOldTelegramUpdates(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldTelegramUpdates)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUnsentAccountMails = `-- name: DeleteUnsentAccountMails :execrows
+DELETE FROM "AccountMail" WHERE "createdAt" <= atlas_now() - interval '1 day'
+`
+
+// The mails about a change of an account (AP) that could not be sent in a
+// day: their job has given up by then. No index, as above.
+func (q *Queries) DeleteUnsentAccountMails(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnsentAccountMails)
 	if err != nil {
 		return 0, err
 	}

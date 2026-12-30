@@ -309,7 +309,7 @@ func (s *Service) telegramProof(ctx context.Context, a TelegramAttempt, c Client
 		if out.refused != nil {
 			return nil
 		}
-		out.issued, err = s.sessions.StartIn(ctx, tx, t, out.user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
+		out.issued, err = s.sessions.StartIn(ctx, tx, t, out.user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, Proven: true})
 		return err
 	}
 	var err error
@@ -423,7 +423,7 @@ func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, t time.Time, row 
 	}
 	earlier, err := q.TelegramOfUser(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return out.link(ctx, q, row)
+		return s.linkProven(ctx, tx, out, row)
 	} else if err != nil {
 		return telegramSignIn{}, fmt.Errorf("look up the earlier Telegram account: %w", err)
 	}
@@ -437,7 +437,16 @@ func (s *Service) signInProven(ctx context.Context, tx pgx.Tx, t time.Time, row 
 	if err := tellUnlinked(ctx, q)(q.UnlinkTelegram(ctx, userID)); err != nil {
 		return telegramSignIn{}, err
 	}
-	return out.link(ctx, q, row)
+	return s.linkProven(ctx, tx, out, row)
+}
+
+// linkProven links the Telegram account to an account there was before, whose
+// owner is told by mail.
+func (s *Service) linkProven(ctx context.Context, tx pgx.Tx, out telegramSignIn, row store.LockTelegramSignInRow) (telegramSignIn, error) {
+	if err := s.tellByMail(ctx, tx, out.user.ID, accountChange{Kind: mailTelegramLinked}); err != nil {
+		return telegramSignIn{}, err
+	}
+	return out.link(ctx, store.New(tx), row)
 }
 
 // signInNew makes the account of a number nobody has, as an SMS sign-in

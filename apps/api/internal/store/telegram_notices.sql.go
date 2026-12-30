@@ -10,6 +10,26 @@ import (
 	"time"
 )
 
+const addEmailNotice = `-- name: AddEmailNotice :exec
+INSERT INTO "TelegramNotice" ("userId", kind, key, "telegramId", "expiresAt")
+SELECT t."userId", $1, 'email-changed:' || (extract(epoch FROM atlas_now()) * 1000)::bigint, t."telegramId", atlas_now() + interval '1 hour'
+  FROM "TelegramAccount" t WHERE t."userId" = $2 AND t."blockedAt" IS NULL
+ON CONFLICT ("userId", key) DO NOTHING
+`
+
+type AddEmailNoticeParams struct {
+	Kind   string
+	UserID string
+}
+
+// A word to the linked Telegram account that the account has a first address
+// (kind email_added) or another one (email_changed) now, whatever becomes of
+// the link. The caller holds the user's row.
+func (q *Queries) AddEmailNotice(ctx context.Context, arg AddEmailNoticeParams) error {
+	_, err := q.db.Exec(ctx, addEmailNotice, arg.Kind, arg.UserID)
+	return err
+}
+
 const addLinkedNotice = `-- name: AddLinkedNotice :exec
 
 INSERT INTO "TelegramNotice" ("userId", kind, key, "expiresAt")
@@ -212,7 +232,7 @@ const dueTelegramNotices = `-- name: DueTelegramNotices :many
 SELECT n.id FROM "TelegramNotice" n
  WHERE n.state = 'waiting' AND n."dueAt" <= atlas_now() AND n."expiresAt" > atlas_now()
    AND (n.kind <> 'premium_end' OR extract(hour FROM atlas_now() + interval '5 hours') BETWEEN 9 AND 20)
- ORDER BY array_position(ARRAY['linked', 'sign_in', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
+ ORDER BY array_position(ARRAY['linked', 'sign_in', 'email_added', 'email_changed', 'unlinked', 'payment', 'premium_end', 'analysis', 'morning'], n.kind), n."dueAt", n.id
  LIMIT $1
 `
 

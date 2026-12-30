@@ -4,18 +4,26 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"lookly/internal/store"
 )
 
 // unlinkProfileTelegram ends what a signed-in session could have left as a
 // way back into the account: its attempt to link a Telegram account, and a
 // linked one that does not stand on the number's proof. For whatever ends
-// the account's sessions for safety. The caller holds the user's row.
-func unlinkProfileTelegram(ctx context.Context, q *store.Queries, userID string) error {
+// the account's sessions for safety. The caller holds the user's row. The
+// owner is told by mail too.
+func (s *Service) unlinkProfileTelegram(ctx context.Context, tx pgx.Tx, userID string) error {
+	q := store.New(tx)
 	if err := q.DeleteTelegramLinkOfUser(ctx, userID); err != nil {
 		return fmt.Errorf("end the user's attempt to link a Telegram account: %w", err)
 	}
-	return tellUnlinked(ctx, q)(q.UnlinkTelegramNotByNumber(ctx, userID))
+	gone, err := q.UnlinkTelegramNotByNumber(ctx, userID)
+	if err := tellUnlinked(ctx, q)(gone, err); err != nil || len(gone) == 0 {
+		return err
+	}
+	return s.tellByMail(ctx, tx, userID, accountChange{Kind: mailTelegramUnlinked})
 }
 
 // tellUnlinked takes what one of the queries that unlink a Telegram account

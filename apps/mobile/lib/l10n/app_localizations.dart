@@ -2577,6 +2577,102 @@ abstract class AppLocalizations {
   /// **'O‘zgartirish'**
   String get signInMethodChange;
 
+  /// No description provided for @errorMethodProofRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish usullarini o‘zgartirishdan oldin bu siz ekaningizni tasdiqlang.'**
+  String get errorMethodProofRequired;
+
+  /// The step before a sign-in method changes: a code to a confirmed number or address (docs/plan/AP-account-protection.md).
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu siz ekaningizni tasdiqlang'**
+  String get methodProofTitle;
+
+  /// No description provided for @methodProofIntro.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizni himoya qilish uchun avval tasdiqlangan raqamingiz yoki emailingizga kod yuboramiz. Keyin o‘zgarish davom etadi.'**
+  String get methodProofIntro;
+
+  /// No description provided for @methodProofByPhone.
+  ///
+  /// In uz, this message translates to:
+  /// **'SMS kod olish'**
+  String get methodProofByPhone;
+
+  /// No description provided for @methodProofByEmail.
+  ///
+  /// In uz, this message translates to:
+  /// **'Emailga kod olish'**
+  String get methodProofByEmail;
+
+  /// Under the choice; the support contacts follow it.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kodni ola olmasangiz, kirish usullarini o‘zingiz o‘zgartira olmaysiz. Bizga yozing, yordam beramiz.'**
+  String get methodProofLost;
+
+  /// No description provided for @methodProofLostTelegram.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kodni ola olmasangiz, hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.'**
+  String get methodProofLostTelegram;
+
+  /// No description provided for @methodProofTelegram.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisobingizga hozir faqat Telegram orqali kirasiz. Hisobdan chiqib, Telegram orqali qayta kiring va 10 daqiqa ichida o‘zgartiring.'**
+  String get methodProofTelegram;
+
+  /// No description provided for @methodProofNone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir tasdiqlash kodini yubora olmaymiz. Keyinroq urinib ko‘ring yoki bizga yozing.'**
+  String get methodProofNone;
+
+  /// No description provided for @methodProofOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kod yuborish hozircha o‘chirilgan. Boshqa usulni tanlang yoki keyinroq urinib ko‘ring.'**
+  String get methodProofOff;
+
+  /// No description provided for @signOutOthers.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa qurilmalardan chiqish'**
+  String get signOutOthers;
+
+  /// No description provided for @signOutOthersIntro.
+  ///
+  /// In uz, this message translates to:
+  /// **'Telefoningizni yo‘qotgan yoki hisobingizga kimdir kirgan deb o‘ylasangiz, bu qurilmadan boshqa hamma joyda hisobdan chiqing.'**
+  String get signOutOthersIntro;
+
+  /// No description provided for @signOutOthersTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa qurilmalardan chiqilsinmi?'**
+  String get signOutOthersTitle;
+
+  /// No description provided for @signOutOthersBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa hamma telefon va brauzerlarda hisobingizdan chiqiladi. Ularda qayta kirish uchun yangi kod kerak bo‘ladi. Bu qurilmada hech narsa o‘zgarmaydi.'**
+  String get signOutOthersBody;
+
+  /// The action of the question signOutOthersTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Chiqish'**
+  String get signOutOthersConfirm;
+
+  /// No description provided for @signOutOthersDone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa hamma qurilmalardan chiqildi. Hisobingiz endi faqat shu yerda ochiq.'**
+  String get signOutOthersDone;
+
   /// No description provided for @profileAbout.
   ///
   /// In uz, this message translates to:

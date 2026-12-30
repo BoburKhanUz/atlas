@@ -66,6 +66,18 @@ DELETE FROM "PhoneCode" WHERE "expiresAt" <= atlas_now() - interval '1 day';
 -- E-mail codes (B9) a day after they expired, as the SMS codes.
 DELETE FROM "EmailCode" WHERE "expiresAt" <= atlas_now() - interval '1 day';
 
+-- name: DeleteExpiredMethodProofs :execrows
+-- The codes that prove a way to sign in (AP), an hour after they expired: the
+-- row of one still to be mailed counts as expired. One in use is skipped. No
+-- index: the table holds about an hour of them.
+DELETE FROM "MethodProof" WHERE id IN (
+    SELECT id FROM "MethodProof" WHERE "expiresAt" <= atlas_now() - interval '1 hour' FOR UPDATE SKIP LOCKED);
+
+-- name: DeleteUnsentAccountMails :execrows
+-- The mails about a change of an account (AP) that could not be sent in a
+-- day: their job has given up by then. No index, as above.
+DELETE FROM "AccountMail" WHERE "createdAt" <= atlas_now() - interval '1 day';
+
 -- name: DeleteExpiredIdempotencyKeys :execrows
 DELETE FROM "IdempotencyKey" WHERE "expiresAt" <= atlas_now();
 

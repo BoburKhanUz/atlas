@@ -15,6 +15,7 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../providers.dart';
 import 'contact_link_flow.dart' show contactLinkOffMessage;
+import 'method_proof_flow.dart' show openMethodProof;
 
 /// Back to "Kirish usullari", closing [channel]'s steps together: a result
 /// handed from one to the other would be lost if the router looked at the
@@ -37,8 +38,10 @@ Future<void> _leave(BuildContext context, ContactChannel channel) async {
 
 /// Both steps: back on "Kirish usullari", told so, once the number or the
 /// address is on the account, or once the server stopped sending these codes.
-/// Both listen; only the one on top acts.
+/// Both listen; only the one on top acts, also when a proof is asked for
+/// ([openMethodProof]).
 void _leaveWhenEnded(BuildContext context, WidgetRef ref, ContactChannel channel) {
+  openMethodProof(context, ref);
   ref.listen(contactLinkFlowProvider(channel).select((s) => s.step), (previous, step) {
     if (step != ContactCodeStep.done || previous == ContactCodeStep.done) return;
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;

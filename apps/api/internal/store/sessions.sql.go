@@ -51,25 +51,30 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const createSessionFamily = `-- name: CreateSessionFamily :exec
-INSERT INTO "SessionFamily" ("id", "userId", "clientType", "createdAt", "absoluteExpiresAt")
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO "SessionFamily" ("id", "userId", "clientType", "createdAt", "absoluteExpiresAt", "provenAt")
+VALUES ($1, $2, $3, $4::timestamp, $5,
+        CASE WHEN $6::boolean THEN $4::timestamp END)
 `
 
 type CreateSessionFamilyParams struct {
 	ID                string
-	UserId            string
+	UserID            string
 	ClientType        string
 	CreatedAt         time.Time
 	AbsoluteExpiresAt time.Time
+	Proven            bool
 }
 
+// proven: the sign-in was by a code or through Telegram
+// (docs/plan/AP-account-protection.md).
 func (q *Queries) CreateSessionFamily(ctx context.Context, arg CreateSessionFamilyParams) error {
 	_, err := q.db.Exec(ctx, createSessionFamily,
 		arg.ID,
-		arg.UserId,
+		arg.UserID,
 		arg.ClientType,
 		arg.CreatedAt,
 		arg.AbsoluteExpiresAt,
+		arg.Proven,
 	)
 	return err
 }

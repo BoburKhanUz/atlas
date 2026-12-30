@@ -71,6 +71,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('TELEGRAM_ALREADY_LINKED', 409, ApiErrorKind.conflict, false),
   ('TELEGRAM_IN_USE', 409, ApiErrorKind.conflict, false),
   ('TELEGRAM_LAST_SIGN_IN', 409, ApiErrorKind.conflict, false),
+  ('METHOD_PROOF_REQUIRED', 403, ApiErrorKind.forbidden, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -137,6 +138,7 @@ void main() {
         409,
         'Bu Telegram boshqa Lookly hisobiga ulangan. Uni o‘sha hisobda uzing yoki boshqa Telegramni ulang.',
       ),
+      ('METHOD_PROOF_REQUIRED', 403, 'Kirish usullarini o‘zgartirishdan oldin bu siz ekaningizni tasdiqlang.'),
       (
         'TELEGRAM_LAST_SIGN_IN',
         409,

@@ -79,6 +79,11 @@ lib/src/model/login_request.dart
 lib/src/model/me_response.dart
 lib/src/model/me_user.dart
 lib/src/model/media_query.dart
+lib/src/model/method_proof.dart
+lib/src/model/method_proof_channel.dart
+lib/src/model/method_proof_code.dart
+lib/src/model/method_proof_code_request.dart
+lib/src/model/method_proof_verify_request.dart
 lib/src/model/mobile_auth_response.dart
 lib/src/model/mobile_logout_request.dart
 lib/src/model/mobile_refresh_request.dart

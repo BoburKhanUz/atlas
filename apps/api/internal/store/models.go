@@ -10,6 +10,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountMail struct {
+	ID               string
+	UserId           string
+	Kind             string
+	SendTo           string
+	Detail           *string
+	TelegramUnlinked bool
+	CreatedAt        time.Time
+}
+
 type AdminAuditLog struct {
 	ID          int64
 	At          time.Time
@@ -206,6 +216,16 @@ type LegalConsent struct {
 	EndedAt         *time.Time
 }
 
+type MethodProof struct {
+	FamilyId  string
+	ID        string
+	Channel   string
+	SentTo    string
+	CodeHash  *string
+	Attempts  int32
+	ExpiresAt time.Time
+}
+
 type Outfit struct {
 	ID              string
 	UserId          string
@@ -397,6 +417,7 @@ type SessionFamily struct {
 	AbsoluteExpiresAt time.Time
 	RevokedAt         *time.Time
 	RevokeReason      *string
+	ProvenAt          *time.Time
 }
 
 type Subscription struct {

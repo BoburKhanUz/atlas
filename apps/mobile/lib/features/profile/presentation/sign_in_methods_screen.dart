@@ -20,13 +20,15 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../providers.dart';
+import 'sign_out_others_card.dart';
 
 /// "Kirish usullari" in the profile (docs/plan/AU-one-sign-in.md): the phone
 /// number and the e-mail address the account signs in with, each with what
 /// can be done about it: link one, change it, or confirm an address never
 /// confirmed. An action shows only while the server can send that code; until
 /// it has said so, the page says that instead of showing the cards. A
-/// method cannot be taken away, so an account never loses its way in.
+/// method cannot be taken away, so an account never loses its way in. Under
+/// them, signing out of the other devices (AP).
 class SignInMethodsScreen extends ConsumerWidget {
   const SignInMethodsScreen({super.key});
 
@@ -97,6 +99,8 @@ class SignInMethodsScreen extends ConsumerWidget {
                           canSend: features.isOn(ContactChannel.email.feature),
                           open: AtlasRoutes.profileEmail,
                         ),
+                        const SizedBox(height: AtlasSpacing.lg),
+                        const SignOutOthersCard(),
                       ],
                     ),
                   ),

@@ -124,6 +124,7 @@ func TestTheOwnersFirstSignInTakesAnUnconfirmedAccountBack(t *testing.T) {
 	id := a.userID(victim)
 	second := a.webLoginAs(victim)
 	a.is(a.confirmLink(thief.accessToken, testPhone, a.askLinkCode(sms, thief.accessToken, testPhone)), http.StatusOK, "")
+	a.proves(id)
 	phoneCode := a.askLinkCode(sms, thief.accessToken, secondTestNumber)
 	emailCode := a.emailLinkCode(thief.accessToken, "ogri@test.local")
 	link, resetCode := a.resetToken(victim), a.resetCode(victim)
@@ -567,9 +568,8 @@ func TestAnAccountConfirmedWhileTheSignInWaitedKeepsWhatItHas(t *testing.T) {
 
 // The first confirmation in the profile secures the account as the sign-in
 // does. The thief registered the address and linked their number; the owner
-// came back by a password reset, which confirms nothing, and confirms the
-// address in the profile. The owner's session stays; the thief's number opens
-// the account no more. A code sent to another address says nothing about the
+// is signed in with the password and confirms the address in the profile. The
+// owner's session stays; the thief's number opens the account no more. A code sent to another address says nothing about the
 // registered one, so then the number stays, and everything else goes as well.
 func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 	t.Parallel()
@@ -581,12 +581,12 @@ func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 			victim := thief.email
 			id := a.userID(victim)
 			a.is(a.confirmLink(thief.accessToken, testPhone, a.askLinkCode(sms, thief.accessToken, testPhone)), http.StatusOK, "")
-			a.is(a.do(resetWith(a.resetToken(victim), newPassword)), http.StatusOK, "")
 			a.afterResend()
-			byPhone := a.phoneSignIn(sms, testPhone) // the hole: the reset left the number
+			byPhone := a.phoneSignIn(sms, testPhone)
 			a.is(byPhone, http.StatusOK, "")
 
-			owner := a.mobileLoginWith(victim, newPassword)
+			owner := a.mobileLoginAs(victim).accessToken
+			a.proves(id)
 			for _, kind := range legal.Kinds {
 				a.is(a.do(changeConsent(mobileSession{accessToken: owner}, string(kind), true)), http.StatusOK, "")
 			}
@@ -611,7 +611,7 @@ func TestTheFirstConfirmationInTheProfileSecuresTheAccount(t *testing.T) {
 			if r := a.revokeReason(a.familyOf(byPhone.text("refreshToken"))); r != "email_confirmed" {
 				t.Errorf("the thief's session ended for %q", r)
 			}
-			if a.loginStatus(address, newPassword) != http.StatusUnauthorized {
+			if a.loginStatus(address, password) != http.StatusUnauthorized {
 				t.Error("the password is left")
 			}
 			a.is(a.do(resetWith(link, nextPassword)), http.StatusBadRequest, apierr.ResetTokenInvalid)
@@ -647,6 +647,8 @@ func TestTheOwnersNumberSurvivesAnotherAddressBeingConfirmed(t *testing.T) {
 	a.is(a.confirmLink(owner.accessToken, testPhone, a.askLinkCode(sms, owner.accessToken, testPhone)), http.StatusOK, "")
 	stranger := a.mobileLoginWith(owner.email, password)
 	const theirs = "begona@test.local"
+	a.is(a.askEmailLink(stranger, theirs), http.StatusForbidden, apierr.MethodProofRequired)
+	a.proves(id) // whatever proved one, the number stays
 	a.is(a.confirmEmail(stranger, theirs, a.emailLinkCode(stranger, theirs)), http.StatusOK, "")
 	a.is(a.me(call{bearer: owner.accessToken, mobile: true}), http.StatusUnauthorized, apierr.Unauthorized)
 

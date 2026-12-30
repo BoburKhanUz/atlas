@@ -669,6 +669,7 @@ func TestLinkingANumberFromTheProfile(t *testing.T) {
 
 	// Linking another number replaces the first; the first is free again.
 	const second = "+998935550011"
+	a.proves(a.userID(m.email))
 	a.is(link(m.accessToken, second), http.StatusOK, "")
 	a.is(confirm(m.accessToken, second, box.lastCode(t, second)), http.StatusOK, "")
 	if query[string](a, `SELECT phone FROM "User" WHERE email = $1`, m.email) != second {

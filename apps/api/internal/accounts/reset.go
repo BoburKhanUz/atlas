@@ -26,7 +26,9 @@ import (
 //   - The reset is one session-protocol transaction: the user's session
 //     families are locked, then the user's row and the token's; the new
 //     password hash is set, the user's links are deleted and every live
-//     family is revoked, so every device signs in again.
+//     family is revoked, so every device signs in again. On an account whose
+//     address nobody had confirmed, it is the address's first confirmation
+//     (resetByMail).
 
 // ResetTokenTTL is how long a reset link works.
 const ResetTokenTTL = 60 * time.Minute
@@ -101,7 +103,8 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string, 
 		if err := session.LockUserFamilies(ctx, tx, id); err != nil {
 			return err
 		}
-		if _, err := q.LockUser(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+		confirmed, err := lockForReset(ctx, q, id)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return errResetTokenInvalid // the account was deleted meanwhile
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
@@ -113,22 +116,8 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string, 
 		} else if err != nil {
 			return fmt.Errorf("lock the reset token: %w", err)
 		}
-		if err := q.SetPasswordHash(ctx, store.SetPasswordHashParams{ID: id, PasswordHash: hash}); err != nil {
-			return fmt.Errorf("set the password: %w", err)
-		}
-		if err := q.DeleteResetTokensOfUser(ctx, id); err != nil {
-			return fmt.Errorf("delete the user's reset tokens: %w", err)
-		}
-		// And the reset codes (B9): a code asked for before the reset must
-		// not set the password again afterwards.
-		if err := q.DeleteResetCodesOfUser(ctx, id); err != nil {
-			return fmt.Errorf("delete the user's reset codes: %w", err)
-		}
-		if err := unlinkProfileTelegram(ctx, q, id); err != nil {
-			return err
-		}
 		userID = id
-		families, err = session.RevokeUserFamilies(ctx, tx, id, t)
+		families, err = s.resetByMail(ctx, tx, t, id, confirmed, hash)
 		return err
 	})
 	if errors.Is(err, errResetTokenInvalid) {
@@ -139,4 +128,63 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string, 
 	}
 	s.log.InfoContext(ctx, "password reset completed", "userId", userID, "families", families)
 	return nil
+}
+
+// lockForReset takes the user's row for a reset, and says whether the
+// account's address was ever confirmed. pgx.ErrNoRows: the account is gone. The
+// caller holds the account's families. A first confirmation may remove the
+// number, a unique key, and takes the row FOR UPDATE; any other reset takes no
+// more than its columns need, and so waits for no session being created.
+func lockForReset(ctx context.Context, q *store.Queries, userID string) (confirmed bool, err error) {
+	if confirmed, err = q.EmailConfirmed(ctx, userID); err != nil {
+		return false, err
+	}
+	if confirmed {
+		_, err = q.LockUser(ctx, userID)
+	} else {
+		_, err = q.LockEmailUser(ctx, userID)
+	}
+	return confirmed, err
+}
+
+// resetByMail gives the account a new password for whoever has its address,
+// which a link or a code mailed there just showed, and signs every device
+// out. When nobody had confirmed the address, this is its first confirmation,
+// and the account is made its owner's alone as at a sign-in (secureForOwner):
+// what whoever registered it linked would else outlive the reset. An account an
+// admin blocked keeps its ways to sign in, as at a sign-in with an e-mailed
+// code: a number or a Telegram account taken off it could make another. The
+// answer is the same; the block is told at the sign-in. The caller holds the
+// account's families and its row (lockForReset). It returns how many families
+// ended.
+func (s *Service) resetByMail(ctx context.Context, tx pgx.Tx, t time.Time, userID string, confirmed bool, hash string) (int, error) {
+	q := store.New(tx)
+	families, err := session.RevokeUserFamilies(ctx, tx, userID, t)
+	if err != nil {
+		return 0, err
+	}
+	blocked, err := q.UserIsBlocked(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("read whether the user is blocked: %w", err)
+	}
+	if !confirmed && !blocked {
+		if _, err := secureForOwner(ctx, tx, t, userID, "", false); err != nil {
+			return 0, err
+		}
+	}
+	if err := q.SetPasswordHash(ctx, store.SetPasswordHashParams{ID: userID, PasswordHash: hash}); err != nil {
+		return 0, fmt.Errorf("set the password: %w", err)
+	}
+	// The links and the codes, whichever of them was used: one asked for
+	// before the reset must not set the password again afterwards.
+	if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
+		return 0, fmt.Errorf("delete the user's reset links: %w", err)
+	}
+	if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
+		return 0, fmt.Errorf("delete the user's reset codes: %w", err)
+	}
+	if blocked {
+		return families, nil
+	}
+	return families, s.unlinkProfileTelegram(ctx, tx, userID)
 }

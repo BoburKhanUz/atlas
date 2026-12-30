@@ -165,6 +165,70 @@ func (w *signInCodeMailWorker) Timeout(*river.Job[SignInCodeMailArgs]) time.Dura
 	return time.Minute
 }
 
+// ProofCodeMailArgs is the job that makes the e-mailed code of a proof's row
+// and mails it (AP, docs/plan/AP-account-protection.md), as
+// SignInCodeMailArgs.
+type ProofCodeMailArgs struct {
+	ProofID  string `json:"proofId"`
+	Language string `json:"language"`
+}
+
+// Kind names the job in River's tables.
+func (ProofCodeMailArgs) Kind() string { return "proof_code_mail" }
+
+// InsertOpts are the job's own defaults.
+func (ProofCodeMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: codeMailMaxAttempts}
+}
+
+type proofCodeMailWorker struct {
+	river.WorkerDefaults[ProofCodeMailArgs]
+	mailer *accounts.CodeMailer
+}
+
+// Work makes and sends one code, as registerCodeMailWorker does.
+func (w *proofCodeMailWorker) Work(ctx context.Context, job *river.Job[ProofCodeMailArgs]) error {
+	return codeMailOutcome(w.mailer.SendProofCode(ctx, job.Args.ProofID, i18n.Lang(job.Args.Language), job.CreatedAt))
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *proofCodeMailWorker) Timeout(*river.Job[ProofCodeMailArgs]) time.Duration {
+	return time.Minute
+}
+
+// accountMailMaxAttempts bounds the attempts at one mail about a change of an
+// account: River's backoff puts the tenth about four hours after the first,
+// inside the day its row is kept.
+const accountMailMaxAttempts = 10
+
+// AccountMailArgs is the job that mails an account's owner that a way to sign
+// in changed (AP). It carries the id of the mail's row, never the address.
+type AccountMailArgs struct {
+	MailID string `json:"mailId"`
+}
+
+// Kind names the job in River's tables.
+func (AccountMailArgs) Kind() string { return "account_mail" }
+
+// InsertOpts are the job's own defaults.
+func (AccountMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: accountMailMaxAttempts}
+}
+
+type accountMailWorker struct {
+	river.WorkerDefaults[AccountMailArgs]
+	mailer *accounts.CodeMailer
+}
+
+// Work sends one mail. An error makes River retry it with backoff, except a
+// recipient the mail server refused for good.
+func (w *accountMailWorker) Work(ctx context.Context, job *river.Job[AccountMailArgs]) error {
+	return codeMailOutcome(w.mailer.SendAccountMail(ctx, job.Args.MailID))
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *accountMailWorker) Timeout(*river.Job[AccountMailArgs]) time.Duration { return time.Minute }
+
 // inviteMailMaxAttempts bounds the attempts at one invite e-mail, as the
 // reset mail's: an invite that cannot leave in a few minutes is better
 // sent again from the Adminlar page than late.
@@ -277,6 +341,20 @@ func (q *Queue) ResetCodeMail(ctx context.Context, userID string) error {
 // commits.
 func (q *Queue) SignInCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error {
 	_, err := q.client.InsertTx(ctx, tx, SignInCodeMailArgs{CodeID: codeID, Language: string(lang)}, nil)
+	return explain(err)
+}
+
+// ProofCodeMailTx queues, inside tx, the making and sending of the e-mailed
+// code of a proof's row in lang: the job exists if and only if tx commits.
+func (q *Queue) ProofCodeMailTx(ctx context.Context, tx pgx.Tx, proofID string, lang i18n.Lang) error {
+	_, err := q.client.InsertTx(ctx, tx, ProofCodeMailArgs{ProofID: proofID, Language: string(lang)}, nil)
+	return explain(err)
+}
+
+// AccountMailTx queues, inside tx, the sending of a mail about a changed way
+// to sign in: the job exists if and only if tx commits.
+func (q *Queue) AccountMailTx(ctx context.Context, tx pgx.Tx, mailID string) error {
+	_, err := q.client.InsertTx(ctx, tx, AccountMailArgs{MailID: mailID}, nil)
 	return explain(err)
 }
 

@@ -24,6 +24,14 @@ var (
 		"Bu Telegram endi Lookly hisobingizga ulanmagan. Buni o‘zingiz qilgan bo‘lsangiz, hech narsa qilish shart emas. Siz qilmagan bo‘lsangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help",
 		"This Telegram is no longer linked to your Lookly account. If you did it yourself, there is nothing to do. If it was not you, check your profile in the Lookly app and write to support: /help",
 		"Этот Telegram больше не привязан к вашему аккаунту Lookly. Если вы сделали это сами, ничего делать не нужно. Если нет, проверьте профиль в приложении Lookly и напишите в поддержку: /help")
+	textEmailAdded = i18n.T(
+		"Lookly hisobingizga email qo‘shildi. Buni o‘zingiz qilgan bo‘lsangiz, hech narsa qilish shart emas. Siz qilmagan bo‘lsangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help",
+		"An email was added to your Lookly account. If you did it yourself, there is nothing to do. If it was not you, check your profile in the Lookly app and write to support: /help",
+		"К вашему аккаунту Lookly добавлен email. Если вы сделали это сами, ничего делать не нужно. Если нет, проверьте профиль в приложении Lookly и напишите в поддержку: /help")
+	textEmailChanged = i18n.T(
+		"Lookly hisobingizning emaili o‘zgartirildi. Buni o‘zingiz qilgan bo‘lsangiz, hech narsa qilish shart emas. Siz qilmagan bo‘lsangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help",
+		"The email of your Lookly account was changed. If you did it yourself, there is nothing to do. If it was not you, check your profile in the Lookly app and write to support: /help",
+		"Email вашего аккаунта Lookly изменён. Если вы сделали это сами, ничего делать не нужно. Если нет, проверьте профиль в приложении Lookly и напишите в поддержку: /help")
 	textSignIn = ending(i18n.T(
 		"Lookly hisobingizga kirildi: %s (Toshkent vaqti).\n\nBu siz bo‘lsangiz, hech narsa qilish shart emas. Bu siz bo‘lmasangiz, Lookly ilovasida profilingizni tekshiring va qo‘llab-quvvatlash xizmatiga yozing: /help",
 		"Someone signed in to your Lookly account: %s (Tashkent time).\n\nIf it was you, there is nothing to do. If it was not, check your profile in the Lookly app and write to support: /help",

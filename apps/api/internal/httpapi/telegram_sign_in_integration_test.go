@@ -1949,6 +1949,7 @@ func TestTheFirstEmailConfirmationRemovesTheStrangersTelegram(t *testing.T) {
 	}
 
 	m, id = stranger(971, secondTestNumber)
+	w.proves(id)
 	other := w.newEmail()
 	w.is(w.confirmEmail(m.accessToken, other, w.emailLinkCode(m.accessToken, other)), http.StatusOK, "")
 	if w.linkedTo(971) != id {

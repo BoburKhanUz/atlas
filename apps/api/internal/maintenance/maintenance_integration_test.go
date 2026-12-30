@@ -868,3 +868,28 @@ func TestTheBotsLinksAndNoticesAreDeleted(t *testing.T) {
 		t.Errorf("notices left: %s", got)
 	}
 }
+
+// The codes that prove a way to sign in go an hour after they expired, and a
+// mail about a change that could not be sent in a day goes too (AP).
+func TestOldProofsAndUnsentAccountMailsAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "User" (id, email, "updatedAt") VALUES ('ap', 'ap@test.local', $1)`, now)
+	d.exec(`INSERT INTO "SessionFamily" (id, "userId", "createdAt", "absoluteExpiresAt") SELECT f, 'ap', $1, $2 FROM unnest(ARRAY['f_old', 'f_new']) f`, now, now.Add(time.Hour))
+	d.exec(`INSERT INTO "MethodProof" ("familyId", id, channel, "sentTo", "expiresAt") VALUES
+		('f_old', 'p_old', 'email', 'ap@test.local', $1), ('f_new', 'p_new', 'email', 'ap@test.local', $2)`, now.Add(-time.Hour), now.Add(-time.Hour+time.Millisecond))
+	d.exec(`INSERT INTO "AccountMail" (id, "userId", kind, "sendTo", "createdAt") VALUES
+		('m_old', 'ap', 'telegram_linked', 'ap@test.local', $1), ('m_new', 'ap', 'telegram_linked', 'ap@test.local', $2)`, now.Add(-24*time.Hour), now.Add(-24*time.Hour+time.Millisecond))
+	dbtest.SetClock(t, d.pool, now)
+	report, err := service(d).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.ExpiredMethodProofs != 1 || report.UnsentAccountMails != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT (SELECT string_agg(id, ',') FROM "MethodProof") || ',' || (SELECT string_agg(id, ',') FROM "AccountMail")`); got != "p_new,m_new" {
+		t.Errorf("left: %s", got)
+	}
+}

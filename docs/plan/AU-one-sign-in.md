@@ -46,8 +46,9 @@ secures the account for whoever confirms it, in one transaction:
 - every other session of the account ends (a sign-in then makes its own; a confirmation in the
   profile keeps the session that made it);
 - the password and the phone number are removed, and the reset links and codes and the unused link
-  codes are deleted. A password reset confirms nothing, so without this a number that somebody
-  else linked would open the account for good. The number stays when the address confirmed is not
+  codes are deleted. Without this a number that somebody else linked would open the account for
+  good. A password reset by mail is such a first confirmation too (`AP-account-protection.md`). The
+  number stays when the address confirmed is not
   the one the account was registered with: a code sent to another mailbox proves nothing about the
   registered one, and whoever knows the password could otherwise lock the owner out of a number
   they had proven by SMS;
@@ -153,7 +154,8 @@ What a stranger can still do, and why it is accepted:
 
 - Password sign-in answers as for a wrong password, after the same work.
 - The password reset works and sets a password: the link and the code go to the account's own
-  mailbox, and older apps have no other way in.
+  mailbox, and older apps have no other way in. For an address nobody had confirmed it is the first
+  confirmation (AP).
 - The password change is refused (`VALIDATION_ERROR`, "Bu hisobda parol o‘rnatilmagan.").
 - Deleting the account never asked for a password.
 - The admin panel shows an account by its e-mail or number, and never says anything about passwords.
@@ -251,8 +253,9 @@ Migration 00027 adds a column the old release does not read.
 ## Out of scope
 
 - Removing the password endpoints (when the older apps are gone).
-- Recovering an account whose number or mailbox its owner lost, and telling the earlier mailbox
-  that the address was replaced.
+- Recovering an account whose number or mailbox its owner lost. (Telling the earlier mailbox that the
+  address was replaced came with AP, `AP-account-protection.md`, as did the proof that a change of a
+  confirmed method needs.)
 - Sign-in through Telegram (`TG-telegram-bot.md`, TG2).
 - Unlinking a number or an address without replacing it.
 

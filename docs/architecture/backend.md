@@ -375,7 +375,8 @@ recorded answer those rules change, and adds vectors for the new rules.
     or nothing), like the link's, with the same answer either way (the reset step itself
     tells a wrong code from none, so it reveals whether the address has an account, as
     registration's `CONFLICT` does); the reset by code is the link reset's transaction with
-    the code in place of the token, and shares its limit of 20 an hour per client address;
+    the code in place of the token, and shares its limit of 20 an hour per client address. Either
+    reset is the first confirmation of an address nobody had confirmed (`resetByMail`, AP);
   - the password change (`POST /profile/password`) checks the present password against the
     account's sign-in limit (a wrong one stays counted) and counts every such check against
     the account's 10 changes an hour, then in one session-protocol
@@ -433,6 +434,16 @@ recorded answer those rules change, and adds vectors for the new rules.
     account and per number, 30 wrong bot codes and unknown attempts an hour per client address (300
     shared), apart from the wrong SMS codes; the SMS proof under the SMS limits;
   - the link (`TelegramAccount`) goes when the account's number goes or changes.
+- **Protecting the ways to sign in** (AP, `docs/plan/AP-account-protection.md`;
+  `accounts/methodproof.go`, `accounts/accountmail.go`):
+  - a change of them, the password included, on an account that has a confirmed one is refused
+    (`METHOD_PROOF_REQUIRED`) unless the session's family proved one in the last 10 minutes:
+    `requireProof`, before anything is spent and again inside the change's transaction;
+  - `GET /profile/method-proof` says whether one is needed and where a code can be sent;
+    `/code` and `/verify` prove with a code, under the limits of the sign-in codes;
+  - `POST /profile/sign-out-others` ends the other session families, 10 times an hour per user;
+  - an added number, a replaced or unlinked way, and a linked Telegram account, is told by mail: the change writes
+    the mail's row (`AccountMail`) and its job in its own transaction.
 - **Telegram in the profile and the bot's notifications** (TG3, "TG3 design" in the same plan;
   `accounts/telegramlink.go`, `telegram/link.go`, `internal/notices`), offered while
   `features.telegramNotifications` is true (the owner's switch, a connected bot, a working webhook):
@@ -499,6 +510,8 @@ library only.
 | `password_reset_mail` | a reset request | makes a link and e-mails it; carries a user id or nothing | 4 |
 | `register_code_mail` | a registration code request, in its transaction (B9) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id only; nothing for an address registered since; a code not sent is ended, and a permanent refusal of the recipient (5xx to RCPT) cancels the job | 4 |
 | `sign_in_code_mail` | a sign-in or link code request, in its transaction (AU) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id and the request's language; nothing for a row that is gone or asks for another address by now; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
+| `proof_code_mail` | a proof's code request, in its transaction (AP) | as `sign_in_code_mail`, for the session family's row in `MethodProof` | 4 |
+| `account_mail` | a changed way to sign in, in its transaction (AP) | mails the row's text to the address in it and removes the row; carries the row's id only; nothing when the account is gone; the cleanup removes a row a day old | 10 |
 | `password_reset_code_mail` | a reset code request (B9) | makes the code, stores its hash and e-mails it; carries a user id or nothing; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
@@ -1259,7 +1272,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
   `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9) and the
   numbers of Telegram updates after 2 days (TG1), attempts to sign in through the bot, or to link in the profile, once they
-  expired (TG2, TG3), the bot's notifications a week after they were over (TG3), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  expired (TG2, TG3), the bot's notifications a week after they were over (TG3), the codes of a proof an hour after they expired and
+  the mails about a changed way to sign in that could not be sent in a day (AP), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

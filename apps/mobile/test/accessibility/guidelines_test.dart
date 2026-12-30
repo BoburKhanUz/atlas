@@ -123,6 +123,31 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('protecting the account: the proof, its code, and signing the others out (AP)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = A11yApp(tester);
+    await app.start();
+    app.h.backend
+      ..script(P.methodProof, [JsonReply(200, methodProofJson())])
+      ..script(P.methodProofCode, [JsonReply(200, methodProofCodeJson('phone', '+998935550011'))])
+      ..script(P.signOutOthers, [
+        JsonReply(200, {'ok': true}),
+      ]);
+    app.container.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true, emailSignIn: true));
+    await app.go(AtlasRoutes.profileMethodProof);
+    await expectGuidelines(tester, 'the choice');
+    await app.tap(find.byKey(const Key('methodProof.phone')));
+    await expectGuidelines(tester, 'the code');
+    await app.go(AtlasRoutes.profileSignInMethods);
+    await app.reveal('signOutOthers');
+    await expectGuidelines(tester, 'the button');
+    await app.tap(find.byKey(const Key('signOutOthers')));
+    await expectGuidelines(tester, 'the question');
+    await app.tap(find.byKey(const Key('signOutOthers.confirm')));
+    await expectGuidelines(tester, 'signed out');
+    semantics.dispose();
+  });
+
   testWidgets('the profile\'s Telegram, each of its states (TG3)', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = A11yApp(tester);

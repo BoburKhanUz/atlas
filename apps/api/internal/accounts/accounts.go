@@ -80,6 +80,12 @@ type Queue interface {
 	// SignInCodeMailTx queues, inside tx, the making and sending of the
 	// code of a sign-in or link code row (AU), as RegisterCodeMailTx.
 	SignInCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error
+	// ProofCodeMailTx queues, inside tx, the making and sending of the
+	// e-mailed code of a proof's row (AP), as RegisterCodeMailTx.
+	ProofCodeMailTx(ctx context.Context, tx pgx.Tx, proofID string, lang i18n.Lang) error
+	// AccountMailTx queues, inside tx, the sending of a mail about a changed
+	// way to sign in (AP): the job exists if and only if tx commits.
+	AccountMailTx(ctx context.Context, tx pgx.Tx, mailID string) error
 	// PurgeImagesTx queues, inside tx, the removal of everything stored for
 	// the user: the job exists if and only if tx commits.
 	PurgeImagesTx(ctx context.Context, tx pgx.Tx, userID string) error
@@ -332,6 +338,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 	// password.
 	issued, err := s.sessions.Start(ctx, user, session.StartOptions{
 		ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, PasswordHash: &hash,
+		Proven: in.EmailCodeRequired, // the code proved the address
 	})
 	if errors.Is(err, session.ErrPasswordChanged) {
 		return session.User{}, session.Issued{}, apierr.With(apierr.Conflict, msgEmailTaken)

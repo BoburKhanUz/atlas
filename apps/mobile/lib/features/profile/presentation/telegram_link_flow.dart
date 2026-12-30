@@ -154,6 +154,9 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
   /// How long the attempt still lasts; null when there is none.
   Duration? timeLeft() => state.attempt?.deadline.difference(_now());
 
+  /// The user proves a way to sign in first when the server asks for it (AP).
+  Future<T> _proven<T>(Future<T> Function() change) => ref.read(methodProofGateProvider.notifier).proven(change);
+
   /// Asks the server for a new linking, in place of an earlier one, and opens
   /// it in Telegram. When it could not start, the state says why.
   Future<void> start() async {
@@ -165,8 +168,9 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
     bool givenUp() => !ref.mounted || _discards != discards;
     // Begun again where the last one ended: that page stays meanwhile.
     state = TelegramLinkFlowState(step: step, starting: true);
+    final repository = ref.read(telegramLinkRepositoryProvider);
     try {
-      final attempt = await ref.read(telegramLinkRepositoryProvider).start(now: _now);
+      final attempt = await _proven(() => repository.start(now: _now));
       if (givenUp()) return;
       // Before Telegram comes to the front: the phone may end the app then.
       await _store.save(user, attempt);
@@ -216,7 +220,8 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
     final user = _user;
     state = TelegramLinkFlowState(attempt: attempt, step: state.step, busy: true);
     try {
-      final link = await ref.read(telegramLinkRepositoryProvider).verify(code);
+      final repository = ref.read(telegramLinkRepositoryProvider);
+      final link = await _proven(() => repository.verify(code));
       if (!ref.mounted || _user != user) return false;
       ref.read(telegramLinkProvider.notifier).replace(link);
       discard();

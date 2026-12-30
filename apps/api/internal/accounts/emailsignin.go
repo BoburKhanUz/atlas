@@ -87,6 +87,9 @@ func (s *Service) RequestEmailLinkCode(ctx context.Context, userID, sessionID, e
 	if current.Email != nil && *current.Email == email && current.Verified {
 		return EmailCodeSent{}, apierr.Validation(MsgEmailAlreadyYours, apierr.Detail{Path: "email", Message: MsgEmailAlreadyYours})
 	}
+	if err := requireProof(ctx, store.New(s.pool), Session{ID: sessionID, UserID: userID}); err != nil {
+		return EmailCodeSent{}, err
+	}
 	return s.askSignInCode(ctx, email, lang, c, func(tx pgx.Tx) (string, error) {
 		if _, err := holdCaller(ctx, tx, sessionID, userID); err != nil {
 			return "", err
@@ -123,23 +126,28 @@ func (s *Service) takeSignInCodeLimits(ctx context.Context, email string, c Clie
 	))
 }
 
-// askSignInCode counts a request for a sign-in or link code and, in one
-// session-protocol transaction, makes its row (ask) and queues the job that
-// mails the code.
+// askSignInCode is askMailedCode for a sign-in or link code: ask makes its
+// row, whose job is queued.
 func (s *Service) askSignInCode(ctx context.Context, email string, lang i18n.Lang, c Client, ask func(pgx.Tx) (string, error)) (EmailCodeSent, error) {
+	return s.askMailedCode(ctx, email, c, func(tx pgx.Tx) error {
+		id, err := ask(tx)
+		if err != nil {
+			return fmt.Errorf("make the code's row: %w", err)
+		}
+		return s.queue.SignInCodeMailTx(ctx, tx, id, lang)
+	})
+}
+
+// askMailedCode counts a request for a code to email and, in one
+// session-protocol transaction, has ask make its row and queue the job that
+// mails the code.
+func (s *Service) askMailedCode(ctx context.Context, email string, c Client, ask func(pgx.Tx) error) (EmailCodeSent, error) {
 	hits, err := s.takeSignInCodeLimits(ctx, email, c)
 	if err != nil {
 		return EmailCodeSent{}, err
 	}
 	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
-		id, err := ask(tx)
-		if err != nil {
-			return fmt.Errorf("make the code's row: %w", err)
-		}
-		if err := s.queue.SignInCodeMailTx(ctx, tx, id, lang); err != nil {
-			return fmt.Errorf("queue the code's mail: %w", err)
-		}
-		return nil
+		return ask(tx)
 	})
 	if err != nil {
 		s.giveBack(ctx, hits) // no row and no job: nothing was done
@@ -191,7 +199,7 @@ func (s *Service) VerifyEmailSignIn(ctx context.Context, email, code string, lan
 		if err != nil || result.blocked {
 			return err // blocked: the code stays used up
 		}
-		issued, err = s.sessions.StartIn(ctx, tx, t, result.user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
+		issued, err = s.sessions.StartIn(ctx, tx, t, result.user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, Proven: true})
 		return err
 	}
 	for range emailSignInAttempts {
@@ -367,7 +375,9 @@ func createEmailAccount(ctx context.Context, q *store.Queries, email string, lan
 // at a sign-in (secureForOwner); the caller's session stays, and so does the
 // number when the address is another than the registered one. sessionID is the
 // caller's session: one that ended since the gate let the request in links
-// nothing.
+// nothing, and one that has proven no way to sign in lately changes none
+// (requireProof). A confirmed address that is replaced is told, and the linked
+// Telegram account of a first or another address.
 func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email, code string, c Client) (string, error) {
 	if !s.mailEnabled {
 		return "", apierr.New(apierr.FeatureDisabled)
@@ -407,6 +417,9 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
 		}
+		if err := requireProof(ctx, q, Session{ID: sessionID, UserID: userID}); err != nil {
+			return err // the code is not looked at, and still works
+		}
 		row, err := q.LockLinkEmailCode(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Email != email) {
 			// No code, or one sent to another address: none for this one
@@ -433,7 +446,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 			families, err = secureForOwner(ctx, tx, t, userID, caller, *user.Email != email)
 			return err
 		}
-		if user.Email == nil || *user.Email == email {
+		if user.Email == nil {
+			// The first address: nobody can be told by mail but whoever added it.
+			return tellTelegramOfEmail(ctx, q, userID, "email_added")
+		}
+		if *user.Email == email {
 			return nil
 		}
 		if err := q.DeleteResetTokensOfUser(ctx, userID); err != nil {
@@ -442,7 +459,11 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		if err := q.DeleteResetCodesOfUser(ctx, userID); err != nil {
 			return fmt.Errorf("delete the user's reset codes: %w", err)
 		}
-		return nil
+		if err := tellTelegramOfEmail(ctx, q, userID, "email_changed"); err != nil {
+			return err
+		}
+		masked := platform.MaskEmail(email)
+		return s.tellByMail(ctx, tx, userID, accountChange{Kind: mailEmailChanged, SendTo: user.Email, Detail: &masked})
 	})
 	// Another account took the address between the check and the update.
 	if taken || isUniqueViolation(err, "User_email_key") {
@@ -459,4 +480,14 @@ func (s *Service) VerifyEmailLink(ctx context.Context, userID, sessionID, email,
 		s.log.InfoContext(ctx, "e-mail address confirmed for the first time, the account secured for its owner", "userId", userID, "families", families)
 	}
 	return email, nil
+}
+
+// tellTelegramOfEmail leaves the linked Telegram account, if there is one, a
+// word that the account has an address (email_added), or another one
+// (email_changed).
+func tellTelegramOfEmail(ctx context.Context, q *store.Queries, userID, kind string) error {
+	if err := q.AddEmailNotice(ctx, store.AddEmailNoticeParams{Kind: kind, UserID: userID}); err != nil {
+		return fmt.Errorf("tell the Telegram account of the new address: %w", err)
+	}
+	return nil
 }

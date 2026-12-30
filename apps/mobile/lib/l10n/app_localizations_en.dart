@@ -1330,6 +1330,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInMethodChange => 'Change';
 
   @override
+  String get errorMethodProofRequired => 'Before you change your sign-in methods, confirm that it’s you.';
+
+  @override
+  String get methodProofTitle => 'Confirm that it’s you';
+
+  @override
+  String get methodProofIntro =>
+      'To protect your account, we first send a code to your confirmed number or email. Then the change goes on.';
+
+  @override
+  String get methodProofByPhone => 'Get an SMS code';
+
+  @override
+  String get methodProofByEmail => 'Get a code by email';
+
+  @override
+  String get methodProofLost =>
+      'If you can’t receive the code, you can’t change your sign-in methods yourself. Write to us and we will help.';
+
+  @override
+  String get methodProofLostTelegram =>
+      'If you can’t receive the code, sign out, sign in through Telegram again and make the change within 10 minutes.';
+
+  @override
+  String get methodProofTelegram =>
+      'Right now you can only sign in to your account through Telegram. Sign out, sign in through Telegram again and make the change within 10 minutes.';
+
+  @override
+  String get methodProofNone => 'We can’t send a confirmation code right now. Try again later or write to us.';
+
+  @override
+  String get methodProofOff => 'Sending codes is switched off for now. Choose the other way or try again later.';
+
+  @override
+  String get signOutOthers => 'Sign out of other devices';
+
+  @override
+  String get signOutOthersIntro =>
+      'If you lost your phone or think someone is in your account, sign out everywhere but on this device.';
+
+  @override
+  String get signOutOthersTitle => 'Sign out of other devices?';
+
+  @override
+  String get signOutOthersBody =>
+      'Your account will be signed out on every other phone and browser. Signing in there again needs a new code. Nothing changes on this device.';
+
+  @override
+  String get signOutOthersConfirm => 'Sign out';
+
+  @override
+  String get signOutOthersDone => 'All other devices are signed out. Your account is now open only here.';
+
+  @override
   String get profileAbout => 'About and help';
 
   @override

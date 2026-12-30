@@ -58,6 +58,7 @@ enum ApiErrorCode {
   telegramAlreadyLinked('TELEGRAM_ALREADY_LINKED', ApiErrorKind.conflict),
   telegramInUse('TELEGRAM_IN_USE', ApiErrorKind.conflict),
   telegramLastSignIn('TELEGRAM_LAST_SIGN_IN', ApiErrorKind.conflict),
+  methodProofRequired('METHOD_PROOF_REQUIRED', ApiErrorKind.forbidden),
   aiConsentRequired('AI_CONSENT_REQUIRED', ApiErrorKind.aiConsentRequired),
   unknown('', ApiErrorKind.unknown);
 

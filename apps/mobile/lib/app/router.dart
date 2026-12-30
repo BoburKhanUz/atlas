@@ -44,6 +44,7 @@ import '../features/premium/presentation/premium_profile_entry.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
 import '../features/profile/presentation/contact_link_screens.dart';
 import '../features/profile/presentation/delete_account_screen.dart';
+import '../features/profile/presentation/method_proof_screen.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
@@ -293,6 +294,7 @@ GoRouter buildRouter({
       path: AtlasRoutes.profileSignInMethods,
       builder: (_, _) => const SignInWaysRecheck(ways: SignInMethodsScreen.ways, child: SignInMethodsScreen()),
     ),
+    atlasFullScreenRoute(path: AtlasRoutes.profileMethodProof, builder: (_, _) => const MethodProofScreen()),
     for (final (link, code, channel) in const [
       (AtlasRoutes.profilePhone, AtlasRoutes.profilePhoneCode, ContactChannel.phone),
       (AtlasRoutes.profileEmail, AtlasRoutes.profileEmailCode, ContactChannel.email),

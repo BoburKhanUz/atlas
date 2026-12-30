@@ -54,6 +54,8 @@ parallel agentlar bilan"). The scope is the owner's B9 decision of 2026-11-25, b
   - the account's reset links and reset codes are deleted;
   - every session family **except the caller's** is revoked (session-protocol lock order);
   - the caller stays signed in, and other devices sign in again.
+- Since AP (`AP-account-protection.md`) an account with a confirmed way to sign in needs a proof of one
+  first (`METHOD_PROOF_REQUIRED`).
 - **Screen** (`m8-password-change.jpg`):
   - fields: present, new and repeat;
   - the two rule checks under the new password;

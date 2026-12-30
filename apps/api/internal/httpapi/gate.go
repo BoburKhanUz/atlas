@@ -227,6 +227,11 @@ var routes = map[string]routeRule{
 	"POST /api/v1/profile/email/verify":     {body: EmailLinkVerifyBody},
 	"POST /api/v1/profile/password":         {body: PasswordChangeBody},
 
+	"POST /api/v1/profile/sign-out-others":     {},
+	"GET /api/v1/profile/method-proof":         {},
+	"POST /api/v1/profile/method-proof/code":   {body: MethodProofCodeBody},
+	"POST /api/v1/profile/method-proof/verify": {body: MethodProofVerifyBody},
+
 	"GET /api/v1/profile/telegram":               {},
 	"DELETE /api/v1/profile/telegram":            {},
 	"POST /api/v1/profile/telegram/link":         {},

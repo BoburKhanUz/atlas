@@ -410,9 +410,10 @@ void main() {
           'TELEGRAM_ALREADY_LINKED',
           'TELEGRAM_IN_USE',
           'TELEGRAM_LAST_SIGN_IN',
+          'METHOD_PROOF_REQUIRED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 59); // 58 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 60); // 59 contract codes + unknown_default_open_api
     });
   });
 }

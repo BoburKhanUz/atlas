@@ -27,6 +27,7 @@ import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../domain/telegram_link.dart';
 import '../providers.dart';
+import 'method_proof_flow.dart' show openMethodProof;
 import 'telegram_link_controller.dart';
 import 'telegram_link_flow.dart';
 import 'telegram_link_steps.dart';
@@ -124,6 +125,7 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
 
   @override
   Widget build(BuildContext context) {
+    openMethodProof(context, ref);
     ref
       ..listen(telegramLinkFlowProvider.select((f) => (f.attempt?.deadline, f.busy)), (_, _) => _watchDeadline())
       ..listen(telegramLinkFlowProvider.select((f) => f.step), (_, step) => _announce(step));

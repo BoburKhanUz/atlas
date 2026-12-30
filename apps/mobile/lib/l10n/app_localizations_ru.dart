@@ -1325,6 +1325,60 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInMethodChange => 'Изменить';
 
   @override
+  String get errorMethodProofRequired => 'Прежде чем менять способы входа, подтвердите, что это вы.';
+
+  @override
+  String get methodProofTitle => 'Подтвердите, что это вы';
+
+  @override
+  String get methodProofIntro =>
+      'Чтобы защитить аккаунт, мы сначала отправим код на ваш подтверждённый номер или эл. почту. Затем изменение продолжится.';
+
+  @override
+  String get methodProofByPhone => 'Получить код по SMS';
+
+  @override
+  String get methodProofByEmail => 'Получить код на эл. почту';
+
+  @override
+  String get methodProofLost =>
+      'Если вы не можете получить код, изменить способы входа самостоятельно нельзя. Напишите нам, мы поможем.';
+
+  @override
+  String get methodProofLostTelegram =>
+      'Если вы не можете получить код, выйдите из аккаунта, снова войдите через Telegram и внесите изменение в течение 10 минут.';
+
+  @override
+  String get methodProofTelegram =>
+      'Сейчас в ваш аккаунт можно войти только через Telegram. Выйдите из аккаунта, снова войдите через Telegram и внесите изменение в течение 10 минут.';
+
+  @override
+  String get methodProofNone => 'Сейчас мы не можем отправить код подтверждения. Попробуйте позже или напишите нам.';
+
+  @override
+  String get methodProofOff => 'Отправка кодов пока отключена. Выберите другой способ или попробуйте позже.';
+
+  @override
+  String get signOutOthers => 'Выйти на других устройствах';
+
+  @override
+  String get signOutOthersIntro =>
+      'Если вы потеряли телефон или думаете, что в аккаунт кто-то вошёл, выйдите из него везде, кроме этого устройства.';
+
+  @override
+  String get signOutOthersTitle => 'Выйти на других устройствах?';
+
+  @override
+  String get signOutOthersBody =>
+      'На всех других телефонах и в браузерах произойдёт выход из аккаунта. Чтобы войти там снова, понадобится новый код. На этом устройстве ничего не изменится.';
+
+  @override
+  String get signOutOthersConfirm => 'Выйти';
+
+  @override
+  String get signOutOthersDone => 'Выход на всех других устройствах выполнен. Теперь аккаунт открыт только здесь.';
+
+  @override
   String get profileAbout => 'О приложении и помощь';
 
   @override

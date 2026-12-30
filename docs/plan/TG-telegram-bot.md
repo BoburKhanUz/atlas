@@ -430,7 +430,9 @@ Lookly account is refused (`TELEGRAM_IN_USE`) and never taken away: it is unlink
 account is deleted. An account that has a Telegram account unlinks it first.
 
 **What it gives.** The link is TG2's (`TelegramAccount`), so it also signs in while that switch is on:
-the plan names "linking from the profile while signed in" as the one more proof. It proves nothing
+the plan names "linking from the profile while signed in" as the one more proof. Since AP
+(`AP-account-protection.md`) linking and unlinking on an account with a confirmed way in need a proof of
+one first, and the account's confirmed address gets a mail about either. It proves nothing
 about a number: `phoneProven` stays as it was.
 
 **When it goes.** As in TG2's table. One row more: a link made in the profile does not stand on the

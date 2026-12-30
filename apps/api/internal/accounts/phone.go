@@ -266,6 +266,9 @@ func (s *Service) RequestLinkCode(ctx context.Context, userID, sessionID, phone 
 	if current != nil && *current == phone {
 		return CodeSent{}, apierr.Validation(MsgPhoneAlreadyYours, apierr.Detail{Path: "phone", Message: MsgPhoneAlreadyYours})
 	}
+	if err := requireProof(ctx, store.New(s.pool), Session{ID: sessionID, UserID: userID}); err != nil {
+		return CodeSent{}, err
+	}
 	return s.requestCode(ctx, purposeLink, phone, userID, sessionID, c)
 }
 
@@ -539,7 +542,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language
 	// The session is made only while the number is still the account's: the
 	// account may have been deleted since, or its address's owner have
 	// taken it back (VerifyEmailSignIn), which takes the number off it.
-	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, Phone: &phone})
+	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, Phone: &phone, Proven: true})
 	if errors.Is(err, session.ErrPhoneChanged) {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.PhoneCodeExpired)
 	} else if err != nil {
@@ -640,7 +643,9 @@ func createPhoneAccount(ctx context.Context, q *store.Queries, phone string, pro
 // goes for an account whose number was never proven too: whoever holds the
 // number signs in to that account by SMS, which secures it for them.
 // sessionID is the caller's session: one that ended since the gate let the
-// request in links nothing.
+// request in links nothing, and one that has proven no way to sign in lately
+// changes none (requireProof). An added or replaced number is told
+// by mail.
 func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code string, c Client) (string, error) {
 	if s.sms == nil {
 		return "", apierr.New(apierr.FeatureDisabled)
@@ -674,6 +679,13 @@ func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
 		}
+		methods, err := methodsOf(ctx, q, Session{ID: sessionID, UserID: userID})
+		if err != nil {
+			return err
+		}
+		if methods.proofNeeded() {
+			return apierr.New(apierr.MethodProofRequired) // the code is not looked at, and still works
+		}
 		row, err := q.LockLinkCode(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = codeExpired
@@ -695,13 +707,19 @@ func (s *Service) VerifyLink(ctx context.Context, userID, sessionID, phone, code
 			return err // taken: the code stays used up
 		}
 		// A linked Telegram account stands on the number it was linked with.
-		if err := tellUnlinked(ctx, q)(q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone})); err != nil {
+		gone, err := q.UnlinkTelegramOfOtherPhone(ctx, store.UnlinkTelegramOfOtherPhoneParams{UserID: userID, Phone: phone})
+		if err := tellUnlinked(ctx, q)(gone, err); err != nil {
 			return err
 		}
 		if err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID}); err != nil {
 			return fmt.Errorf("link the number: %w", err)
 		}
-		return nil
+		masked := platform.MaskPhone(phone)
+		change := accountChange{Kind: mailPhoneChanged, Detail: &masked, TelegramUnlinked: len(gone) > 0}
+		if methods.phone == nil { // none before, or one nobody had proven
+			change.Kind = mailPhoneAdded
+		}
+		return s.tellByMail(ctx, tx, userID, change)
 	})
 	if isUniqueViolation(err, "User_phone_key") {
 		// Another account took the number between the check and the
