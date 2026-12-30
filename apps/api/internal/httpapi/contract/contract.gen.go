@@ -24335,6 +24335,30 @@ func (response SendOutfitFeedback426JSONResponse) VisitSendOutfitFeedbackRespons
 	return err
 }
 
+type SendOutfitFeedback429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendOutfitFeedback429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendOutfitFeedback429ResponseHeaders
+}
+
+func (response SendOutfitFeedback429JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SendOutfitFeedback500JSONResponse ErrorResponse
 
 func (response SendOutfitFeedback500JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {

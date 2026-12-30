@@ -545,7 +545,7 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
 - **Correct**: the item's row is locked, the patch is compared with it by the rules
   ported from the Next.js server (`apps/web/src/lib/wardrobe/corrections.ts`, removed in
   B7.6; git history at e57764f; golden vectors in `testdata/golden/wardrobe.json`), and the changed columns, `wasCorrected`, the
-  appended `correctionLog` and `updatedAt` are written in one statement. A subcategory
+  appended `correctionLog` (its latest 100 entries) and `updatedAt` are written in one statement. A subcategory
   that does not belong to the category the item ends up with is `VALIDATION_ERROR`.
 - **Delete**: the item's rows first (its image rows and outfit entries go by cascade),
   then its files, with a context of their own; a file that cannot be removed is logged
@@ -688,7 +688,8 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
   after the one before, which is the order they are read in.
 - **List** (the 50 newest, all or saved), **read**, **change** (`isSaved`, `name`),
   **delete** (items and feedback go by cascade) and **feedback** (the feedback row and
-  the change of `isSaved` it implies, in one transaction). An outfit of another user is
+  the change of `isSaved` it implies, in one transaction; at most 60 an hour for a user,
+  `RATE_LIMITED` past it). An outfit of another user is
   `NOT_FOUND`.
 - **Answers** are those of the Next.js routes it replaced, member by member, including the members of the
   database row that the contract allows but does not list (`userId`, `reasonsJson`, the

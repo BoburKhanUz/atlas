@@ -640,6 +640,33 @@ func TestSavingWaitsForAnItemThatIsBeingRemoved(t *testing.T) {
 	}
 }
 
+// Feedback is limited for each user: the sixty-first in an hour is told to
+// wait and leaves no row; another user is not affected.
+func TestFeedbackIsLimitedPerUser(t *testing.T) {
+	t.Parallel()
+	a, m, user := wearer(t, apiOptions{})
+	id := a.save(m, map[string]any{"items": casualPieces})
+	dbtest.SetClock(t, a.pool, outfitT0)
+	for range 60 {
+		a.is(a.do(feedbackCall(m, id, map[string]any{"feedback": "liked"})), http.StatusCreated, "")
+	}
+	got := a.do(feedbackCall(m, id, map[string]any{"feedback": "saved"}))
+	a.is(got, http.StatusTooManyRequests, "RATE_LIMITED")
+	if got.header.Get("Retry-After") != "3600" {
+		t.Errorf("Retry-After %q", got.header.Get("Retry-After"))
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "OutfitFeedback" WHERE "userId" = $1`, user); n != 60 {
+		t.Errorf("%d rows, want 60", n)
+	}
+	if a.rowJSON("Outfit", id)["isSaved"].(bool) {
+		t.Error("the refused feedback saved the outfit")
+	}
+	other := a.mobileRegister(nil)
+	a.is(a.do(feedbackCall(other, id, map[string]any{"feedback": "liked"})), http.StatusNotFound, "NOT_FOUND")
+	dbtest.SetClock(t, a.pool, outfitT0.Add(time.Hour+time.Second))
+	a.is(a.do(feedbackCall(m, id, map[string]any{"feedback": "liked"})), http.StatusCreated, "")
+}
+
 // Feedback reads whether the outfit is saved under a lock: a change under
 // way is waited for, and what the feedback does follows from the changed row.
 func TestFeedbackWaitsForAChangeOfTheOutfit(t *testing.T) {
