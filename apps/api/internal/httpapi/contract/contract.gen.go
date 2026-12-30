@@ -6383,7 +6383,7 @@ type AppFeatures struct {
 	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
 	EmailVerification *bool `json:"emailVerification,omitempty"`
 
-	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server can send SMS). Absent (older servers): off.
+	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 	SmsSignIn *bool `json:"smsSignIn,omitempty"`
 
 	// Stylist The stylist chat takes new messages.
