@@ -31,7 +31,7 @@ void main() {
           await screen.open(app);
           expect(tester.takeException(), isNull);
           final scrollables = find.byType(Scrollable);
-          if (scrollables.evaluate().isEmpty) return;
+          if (scrollables.evaluate().isEmpty) return app.close();
           // Down to the end, then back up (a chat starts at its end).
           for (final dy in [-300.0, 300.0]) {
             for (var i = 0; i < 8; i++) {
@@ -41,6 +41,7 @@ void main() {
               expect(tester.takeException(), isNull);
             }
           }
+          await app.close();
         });
       }
     }

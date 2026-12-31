@@ -24,6 +24,7 @@ void main() {
           await screen.open(app);
           expect(tester.takeException(), isNull);
           await expectLater(find.byType(AtlasApp), matchesGoldenFile('screens/$name.png'));
+          await app.close();
         });
       }
     }

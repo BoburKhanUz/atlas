@@ -1106,7 +1106,7 @@
   "telegramToSms": "Sign in with an SMS code",
   "buyingIntro": "Give us a photo of a garment from a shop or the internet. We’ll tell you whether it suits your wardrobe.",
   "buyingCamera": "Take a photo",
-  "buyingLeft": "{count, plural, =1{1 check left today} other{{count} checks left today}}",
+  "buyingLeft": "{count, plural, one{1 check left today} other{{count} checks left today}}",
   "buyingNoneLeft": "Today’s checks are used up. The limit resets at midnight Tashkent time.",
   "buyingRecent": "Recent checks",
   "buyingRecentKept": "Kept for 7 days",

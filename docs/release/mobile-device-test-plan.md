@@ -99,6 +99,9 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | A59 | Telegram, the app ended meanwhile (TG2) | While Telegram is in front, swipe the app away → open it → the same step is there and the code works; the same on the SMS code, with its countdown; after 15 minutes the first sign-in screen instead | NOT TESTED | NOT TESTED | |
 | A60 | Linking Telegram in the profile (TG3) | A server with a connected bot and the notifications on → Profile → "Telegram" → "Telegramni ulash" → Telegram opens on the bot → "Start" → a code arrives; swipe the app away and open it: the code step is there → the code links, and the bot says so. A second Lookly account with the same Telegram: "Bu Telegram band" | NOT TESTED | NOT TESTED | |
 | A61 | What the bot sends (TG3) | Morning outfit on, the time a few minutes ahead in half hours (05:00–12:00) → an outfit arrives; without shoes in the wardrobe none does. Block the bot, open the page: the notice; "Botni ochish" → "Start" → back: the notice is gone. "Uzish" → one last message, that it is unlinked, then none | NOT TESTED | NOT TESTED | |
+| A62 | "Olishga arziydimi?" (BA2.6) | Switch on (Admin → Sozlamalar), at least three clothes in the wardrobe → Home’s tile or "+" → camera, one garment → the photo stays on the waiting page without a jump → a verdict; "Noto‘g‘ri tanidimi?" → another kind → the verdict changes at once and the day’s number does not. The same from the gallery with a screenshot of a shop | NOT TESTED | NOT TESTED | |
+| A63 | The check’s bad paths (BA2.6) | Airplane mode → photo → "Qayta yuborish" sends it once the network is back; "Bekor qilish" while it is analysed; a photo of a room → "Bitta kiyim aniq ko‘rinmadi" → "Qayta suratga olish" opens the camera; swipe the app away while it is analysed → the check is in "Oxirgi tekshiruvlar" | NOT TESTED | NOT TESTED | |
+| A64 | "Sotib oldim" and the switch (BA2.6) | "Sotib oldim, garderobga qo‘sh" → the garment’s page opens, it is in the wardrobe once, and the check says "Garderobda ko‘rish". Switch off in the admin panel, reopen the app: Home has no tile and "+" adds clothes at once | NOT TESTED | NOT TESTED | |
 
 ## iOS
 
@@ -126,6 +129,7 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | I18 | Share an outfit (R2) | A55 on the iPhone; in the share sheet "Save Image" asks once with the photo-library text ("Lookly obraz rasmini Rasmlar (Photos) ilovasiga…") and the picture lands in Photos; deny → the sheet closes, no error | NOT TESTED | |
 | I19 | Sign-in through Telegram (TG2) | With "iPhone’da ham" on: A57–A59 on the iPhone, with Telegram installed and without it (Safari opens); off: no Telegram button | NOT TESTED | |
 | I20 | The profile's Telegram (TG3) | A60 and A61 on the iPhone, with Telegram installed and without it (Safari opens) | NOT TESTED | |
+| I21 | "Olishga arziydimi?" (BA2.6) | A62–A64 on the iPhone; the swipe from the left edge closes the waiting and the verdict pages | NOT TESTED | |
 
 ## Sign-off
 
