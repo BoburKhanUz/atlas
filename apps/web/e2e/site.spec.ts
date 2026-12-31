@@ -21,7 +21,7 @@ test.describe('the website', () => {
     await expect(page.getByText('Sahifa topilmadi')).toBeVisible()
     await page.getByRole('link', { name: 'Bosh sahifaga qaytish' }).click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shaxsiy AI stilistingiz')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Garderobingizdan har kuni tayyor obraz')
   })
 
   test('an uncaught browser error is reported to the Go server, scrubbed, once', async ({ page }) => {
