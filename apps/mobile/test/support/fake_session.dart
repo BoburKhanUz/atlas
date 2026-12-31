@@ -291,6 +291,10 @@ abstract final class P {
   static const wardrobeStats = '/api/v1/wardrobe/stats';
   static const uploads = '/api/v1/wardrobe/uploads';
   static String retryUpload(String id) => '/api/v1/wardrobe/uploads/$id/retry';
+  static const checks = '/api/v1/purchase-checks';
+  static String check(String id) => '$checks/$id';
+  static String checkRetry(String id) => '$checks/$id/retry';
+  static String checkAdd(String id) => '$checks/$id/wardrobe';
   static const weather = '/api/v1/weather/current';
   static const outfits = '/api/v1/outfits';
   static const generate = '/api/v1/outfits/generate';
@@ -493,6 +497,10 @@ class SessionHarness {
     // Accepted uploads are analysed at once: none is left in the list.
     backend.script(P.uploads, [
       JsonReply(200, {'uploads': <Object>[], 'hasMore': false}),
+    ]);
+    // No purchase checks yet (BA2).
+    backend.script(P.checks, [
+      JsonReply(200, {'checks': <Object>[], 'remainingToday': 5}),
     ]);
     // Opening the Stylist tab lists conversations: none by default.
     backend.script(P.conversations, [
