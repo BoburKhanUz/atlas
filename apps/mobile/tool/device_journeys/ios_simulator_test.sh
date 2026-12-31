@@ -17,6 +17,7 @@ echo "flutter $*" >> "$CASE/calls"
 n=$(( $(cat "$CASE/runs" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CASE/runs"
 arguments="$*"; events="${arguments##*json:}"
 event() { echo "{\"test\":{\"id\":1,\"name\":\"$1\"},\"type\":\"testStart\",\"time\":0}" >> "$events"; }
+app() { "$CASE/Runner.app/Runner" "$@" & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"; }
 hang() { sleep 300 & echo "$!" >> "$CASE/children"; wait; }
 read -r -a plan <<< "$PLAN"
 play="${plan[$((n - 1))]}"
@@ -29,6 +30,14 @@ case "$play" in
   fail) event "(setUpAll)"; sleep 7; echo "::group::❌ (setUpAll) (failed)"; exit 79 ;;
   nolaunch) echo "Unable to start the app on the device."; exit 79 ;;
   hang) hang ;;
+  # Misses the first start of the app; the test begins when it starts again.
+  missed | connected)
+    [ "$play" = missed ] || touch "$CASE/connected"
+    app --enable-dart-profiling --verify-entry-points
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do [ -f "$CASE/relaunched" ] && break; sleep 0.5; done
+    event "(setUpAll)"; sleep 1; echo "::group::✅ (setUpAll)"; echo "🎉 5 tests passed."
+    kill "$(cat "$CASE/app")"
+    ;;
   stubborn) trap '' TERM; hang ;;
   lastmoment) trap 'echo "::group::❌ 1 sign up (failed)"; exit 0' TERM; hang ;;
 esac
@@ -41,18 +50,43 @@ echo "xcrun $*" >> "$CASE/calls"
 if [ -n "${STUCK:-}" ]; then sleep 300 & echo "$!" >> "$CASE/children"; wait; fi
 case "$*" in
   *"log show"*) echo "The Dart VM service is listening on http://127.0.0.1:1/" ;;
+  "simctl launch"*)
+    kill "$(cat "$CASE/app")"
+    "$CASE/Runner.app/Runner" "${@:6}" > /dev/null 2>&1 & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"
+    touch "$CASE/relaunched"
+    ;;
   "simctl shutdown UDID-1") [ -n "${STAYS_ON:-}" ] || touch "$CASE/off" ;;
   "simctl list devices") if [ -f "$CASE/off" ]; then echo "iPhone (UDID-1) (Shutdown)"; else echo "iPhone (UDID-1) (Booted)"; fi ;;
 esac
 FAKE
-chmod +x "$work/bin/flutter" "$work/bin/xcrun"
+# ps: the real one, but only this case's app: the cases run at the same time.
+cat > "$work/bin/ps" <<'FAKE'
+#!/usr/bin/env bash
+"$REAL_PS" "$@" | grep -F "$CASE/Runner.app/Runner" || true
+FAKE
+# lsof: an app that listens, and Flutter's connection to it when there is one.
+cat > "$work/bin/lsof" <<'FAKE'
+#!/usr/bin/env bash
+echo "lsof $*" >> "$CASE/calls"
+echo "Runner 1 TCP 127.0.0.1:58339 (LISTEN)"
+if [ -f "$CASE/connected" ]; then echo "Runner 1 TCP 127.0.0.1:58339->127.0.0.1:58340 (ESTABLISHED)"; fi
+FAKE
+# The app: a process under the name a simulator's app has.
+cat > "$work/bin/app" <<'FAKE'
+#!/usr/bin/env bash
+sleep 300 & trap 'kill $!; exit 0' TERM; wait
+FAKE
+chmod +x "$work/bin/"*
+REAL_PS="$(command -v ps)"
+export REAL_PS
 
 start() { # start <case> <plan> [variables...]
   local case="$work/$1" plan="$2"; shift 2
-  mkdir "$case"
+  mkdir -p "$case/Runner.app"
+  cp "$work/bin/app" "$case/Runner.app/Runner"
   (
     code=0
-    env PATH="$work/bin:$PATH" CASE="$case" PLAN="$plan" BUILD_LIMIT=8 START_LIMIT=4 COMMAND_LIMIT=4 POLL=1 "$@" \
+    env PATH="$work/bin:$PATH" CASE="$case" PLAN="$plan" BUILD_LIMIT=8 START_LIMIT=4 HEARD_LIMIT=2 COMMAND_LIMIT=4 POLL=1 "$@" \
       "$script" UDID-1 integration_test/journeys_test.dart --dart-define=A=b > "$case/out" 2>&1 || code=$?
     echo "$code" > "$case/code"
   ) &
@@ -64,6 +98,8 @@ start nolaunch "nolaunch pass"
 start again "hang pass"
 start againfail "hang fail pass"
 start twice "hang hang pass"
+start missed "missed pass" START_LIMIT=20
+start connected "connected pass" START_LIMIT=20
 start stubborn "stubborn pass"
 start lastmoment "lastmoment pass"
 start nobuild "nobuild pass"
@@ -152,6 +188,17 @@ check twice "no test began twice: failure" exited 1
 check twice "no third run" ran 2
 check twice "an error on the run's page" said "::error::No journey began"
 check twice "nothing is left" nothing_left
+
+check missed "the app is launched again with its arguments" \
+  called "simctl launch --terminate-running-process UDID-1 uz.lookly.app --enable-dart-profiling --verify-entry-points"
+check missed "the run goes on" exited 0
+check missed "one run" ran 1
+check missed "a warning on the run's page" said "::warning::Flutter missed"
+check missed "nothing is left" nothing_left
+
+check connected "an app that Flutter talks to is looked at" called lsof
+check connected "and left alone" not called "simctl launch"
+check connected "exit 0" exited 0
 
 check stubborn "a run that ignores being asked to stop is ended" nothing_left
 check stubborn "the second run decides" exited 0

@@ -6,12 +6,18 @@
 #
 # Flutter starts reading the simulator's log and, without waiting for the
 # reader, launches the app; then it waits, with no time limit, for the log line
-# in which the app names its VM service. On a saturated Mac that line can be
-# written before the reader is attached, and `flutter test` then waits forever
-# with no test begun. So a run in which no test has begun START_LIMIT seconds
-# after the build is stopped, and run once more on a restarted simulator.
-# Only then: once a test has begun, or when flutter ends by itself, the result
-# stands, whatever it is. A failed journey is never run again.
+# in which the app names its VM service. On a saturated Mac the app writes that
+# line before the reader hears anything (seen in CI on 2026-12-31: written, and
+# missed, twice in one run), and `flutter test` waits forever with no test
+# begun. So:
+# - an app that has listened for HEARD_LIMIT seconds with nobody connected is
+#   launched again, up to three times: it writes its line again, now that the
+#   reader is there;
+# - a run in which no test has begun START_LIMIT seconds after the build is
+#   stopped, and run once more on a restarted simulator.
+# Both only while no test has begun. Once one has, or when flutter ends by
+# itself, the result stands, whatever it is: a failed journey is never run
+# again.
 set -euo pipefail
 
 udid="${1:?the udid of a booted simulator}"
@@ -20,28 +26,29 @@ shift
 # a responsive server, began up to 4 minutes after the build.
 build_limit="${BUILD_LIMIT:-1200}"
 start_limit="${START_LIMIT:-420}"
+heard_limit="${HEARD_LIMIT:-60}"
 command_limit="${COMMAND_LIMIT:-240}"
 poll="${POLL:-5}"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/ios-journeys.XXXXXX")"
-group="" # the process group that runs now
+group=""         # the process group of the journeys that run now
+command_group="" # and of a command that `limited` runs
 # Each background job gets its own process group, so that a run is stopped with
 # everything it started (dart, xcodebuild, simctl).
 set -m
 
-stop_group() {
-  [ -n "$group" ] || return 0
-  kill -TERM -- "-$group" 2>/dev/null || true
+stop_group() { # stop_group <process group>
+  [ -n "$1" ] || return 0
+  kill -TERM -- "-$1" 2>/dev/null || true
   local i
   for i in 1 2 3 4 5; do
-    kill -0 -- "-$group" 2>/dev/null || break
+    kill -0 -- "-$1" 2>/dev/null || break
     [ "$i" = 5 ] || sleep 1
   done
-  kill -KILL -- "-$group" 2>/dev/null || true
-  wait "$group" 2>/dev/null || true
-  group=""
+  kill -KILL -- "-$1" 2>/dev/null || true
+  wait "$1" 2>/dev/null || true
 }
-trap 'stop_group; rm -rf "$work"' EXIT
+trap 'stop_group "$command_group"; stop_group "$group"; rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
 # In the background, so that Ctrl-C reaches this script: with `set -m` a
@@ -53,18 +60,19 @@ pause() {
 
 limited() { # limited <command...>: fails when it takes over command_limit
   "$@" &
-  group=$!
+  command_group=$!
   local end=$((SECONDS + command_limit)) code=0
-  while kill -0 "$group" 2>/dev/null; do
+  while kill -0 "$command_group" 2>/dev/null; do
     if [ "$SECONDS" -ge "$end" ]; then
       echo "no answer in $command_limit s: $*" >&2
-      stop_group
+      stop_group "$command_group"
+      command_group=""
       return 1
     fi
     pause 1
   done
-  wait "$group" || code=$?
-  group=""
+  wait "$command_group" || code=$?
+  command_group=""
   return "$code"
 }
 
@@ -76,11 +84,41 @@ begun() {
     grep -qE '✅|❌' "$work/run.log"
 }
 
+# Launches the app again, with the arguments Flutter gave it, when it has
+# listened for heard_limit seconds and nobody is connected to it. A simulator's
+# app is a process of the Mac, so ps and lsof see it. Only a clear answer
+# counts (listening, no connection): an app that Flutter talks to is left alone.
+app_pid=""
+app_seen=0
+app_launches=0
+launch_unheard_app() {
+  local found pid arguments
+  # shellcheck disable=SC2009 # pgrep prints no arguments on a Mac
+  found="$(ps -A -o pid=,command= | grep -E '/Runner\.app/Runner( |$)' | grep -v grep | head -n 1 || true)"
+  read -r pid _ <<< "$found"
+  if [ "$pid" != "$app_pid" ]; then
+    app_pid="$pid"
+    app_seen=$SECONDS
+  fi
+  if [ -z "$pid" ] || [ $((SECONDS - app_seen)) -lt "$heard_limit" ] || [ "$app_launches" -ge 3 ]; then return 0; fi
+  limited lsof -nP -a -p "$pid" -iTCP > "$work/connections" || return 0
+  if ! grep -q '(LISTEN)' "$work/connections" || grep -q '(ESTABLISHED)' "$work/connections"; then return 0; fi
+  if begun; then return 0; fi
+  app_launches=$((app_launches + 1))
+  echo "::warning::Flutter missed the app's start; launching the app again ($app_launches)"
+  read -r -a arguments <<< "${found#*/Runner.app/Runner}"
+  # The bundle id is the app's own (ios/Runner.xcodeproj).
+  limited xcrun simctl launch --terminate-running-process "$udid" uz.lookly.app \
+    ${arguments[@]+"${arguments[@]}"} || true
+}
+
 # Runs the journeys. Returns flutter's exit code, 200 when no test began in
 # time after the build, 201 when the build did not end in time.
 journeys() {
   local built="" code=0 late="" started=$SECONDS
   # tee ignores the TERM of stop_group: it writes down what flutter still says.
+  app_pid=""
+  app_launches=0
   : > "$work/run.log"
   : > "$work/events.json"
   (flutter test "$@" -d "$udid" --reporter github --file-reporter "json:$work/events.json" 2>&1 |
@@ -97,10 +135,12 @@ journeys() {
       ps -A -o pid,etime,command | grep -E 'simctl|flutter_tools' | grep -v grep || true
       # Stopped before anything else is looked at: a test that began meanwhile
       # could fail unseen. One that failed while it was stopped still counts.
-      stop_group
+      stop_group "$group"
+      group=""
       if grep -q '❌' "$work/run.log"; then return 1; fi
       return "$late"
     fi
+    if [ -n "$built" ]; then launch_unheard_app; fi
     pause "$poll"
   done
   wait "$group" || code=$?
