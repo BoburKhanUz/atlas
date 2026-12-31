@@ -78,6 +78,32 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$work/interrupted/children" ] && break; 
 kill -TERM "$interrupted"
 code=0; wait "$interrupted" || code=$?
 echo "$code" > "$work/interrupted/code"
+# The same by a key press in a terminal, which signals the terminal's
+# foreground group and not the script alone.
+mkdir "$work/ctrlc"
+env PATH="$work/bin:$PATH" CASE="$work/ctrlc" PLAN=hang START_LIMIT=60 POLL=2 python3 -I - "$script" > "$work/ctrlc/out" 2>&1 <<'TERMINAL' &
+import os, pty, signal, sys, time
+case = os.environ["CASE"]
+pid, terminal = pty.fork()
+if pid == 0:
+    # A shell's background job ignores the interrupt; a run in a terminal does not.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    os.execv(sys.argv[1], [sys.argv[1], "UDID-1", "integration_test/journeys_test.dart"])
+end = time.time() + 20
+while not os.path.exists(case + "/children") and time.time() < end:
+    time.sleep(0.2)
+time.sleep(1)
+os.write(terminal, b"\x03")
+code, end = "still running", time.time() + 20
+while time.time() < end:
+    done, status = os.waitpid(pid, os.WNOHANG)
+    if done:
+        code = os.waitstatus_to_exitcode(status)
+        break
+    time.sleep(0.2)
+with open(case + "/code", "w") as f:
+    f.write(f"{code}\n")
+TERMINAL
 wait
 
 failed=0
@@ -140,6 +166,7 @@ check nobuild "nothing is left" nothing_left
 
 check stuck "a simulator that does not answer: failure" exited 1
 check stuck "no second run" ran 1
+check stuck "the command that did not answer is named" said "no answer in 4 s: xcrun simctl list devices"
 check stuck "nothing is left" nothing_left
 
 check stayson "a simulator that does not go off: failure" exited 1
@@ -147,5 +174,7 @@ check stayson "no second run" ran 1
 
 check interrupted "its exit code" exited 130
 check interrupted "nothing is left" nothing_left
+check ctrlc "its exit code" exited 130
+check ctrlc "nothing is left" nothing_left
 
 exit "$failed"

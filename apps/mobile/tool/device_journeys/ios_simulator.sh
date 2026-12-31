@@ -44,17 +44,24 @@ stop_group() {
 trap 'stop_group; rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
+# In the background, so that Ctrl-C reaches this script: with `set -m` a
+# foreground sleep would take the terminal, and the interrupt, for itself.
+pause() {
+  sleep "$1" &
+  wait "$!"
+}
+
 limited() { # limited <command...>: fails when it takes over command_limit
   "$@" &
   group=$!
   local end=$((SECONDS + command_limit)) code=0
   while kill -0 "$group" 2>/dev/null; do
     if [ "$SECONDS" -ge "$end" ]; then
-      echo "no answer in $command_limit s: $*"
+      echo "no answer in $command_limit s: $*" >&2
       stop_group
       return 1
     fi
-    sleep 1
+    pause 1
   done
   wait "$group" || code=$?
   group=""
@@ -94,7 +101,7 @@ journeys() {
       if grep -q '❌' "$work/run.log"; then return 1; fi
       return "$late"
     fi
-    sleep "$poll"
+    pause "$poll"
   done
   wait "$group" || code=$?
   group=""
