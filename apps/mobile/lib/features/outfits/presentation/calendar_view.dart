@@ -40,6 +40,27 @@ class CalendarTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(calendarControllerProvider);
     final c = ref.read(calendarControllerProvider.notifier);
+    // A day tapped in Home's week: its month, then its sheet once it is read.
+    final wanted = ref.watch(calendarDayProvider);
+    if (wanted != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted || ref.read(calendarDayProvider) != wanted) return;
+        final asked = ref.read(calendarDayProvider.notifier);
+        if (!TickerMode.valuesOf(context).enabled) {
+          asked.done(); // the user went elsewhere: no sheet later, unasked
+          return;
+        }
+        switch (c.openMonthOf(wanted)) {
+          case CalendarStatus.loading:
+            break;
+          case CalendarStatus.failed:
+            asked.done();
+          case CalendarStatus.ready:
+            asked.done();
+            unawaited(showDaySheet(context, wanted));
+        }
+      });
+    }
     Widget boxed(Widget child) => SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
       sliver: SliverToBoxAdapter(child: child),
@@ -597,7 +618,6 @@ class _OutfitTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: LooklyCard(
-        opaque: true,
         padding: const EdgeInsets.all(AtlasSpacing.xs),
         onTap: onTap,
         child: Row(

@@ -1,40 +1,40 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai_report/domain/ai_report.dart';
-import '../../../core/ai_report/presentation/ai_report_action.dart';
+import '../../../core/ai_report/presentation/ai_report_sheet.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/design/weather_visuals.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/subscription/providers.dart';
-import '../../../core/widgets/fitted_title.dart';
-import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/action_sheet.dart';
+import '../../../core/widgets/lookly_bottom_bar.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/outfit_composition.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../../core/widgets/stylist_avatar.dart';
 import '../domain/outfit.dart';
 import '../domain/outfit_share.dart';
 import '../providers.dart';
 import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';
+import 'wear_today_button.dart';
 
-/// A stored outfit (the owner's mockup `design/m5-outfit-detail.png`): its
-/// name, what it is for, the weather and the match; its items, each opening
-/// its own page; why it fits; rename and delete at the top, save or unsave
-/// pinned at the bottom.
+/// A stored outfit (owner's canvas, 2026-12-30): its clothes as one picture,
+/// its name, what it is for and the weather, why it fits, and each garment,
+/// which opens its own page. Saving and sharing are at the top, the rest
+/// ("Yana") in a sheet; "Bugun kiydim" is pinned at the bottom.
 class OutfitDetailScreen extends ConsumerWidget {
   const OutfitDetailScreen({super.key, required this.id});
   final String id;
@@ -82,8 +82,6 @@ class OutfitDetailScreen extends ConsumerWidget {
       body = _Details(
         outfit: outfit,
         onExpired: c.refreshImages,
-        onReported: c.explanationReported,
-        onReportGone: () => unawaited(c.explanationGone()),
         // The item may be corrected or deleted on its page: the outfit is
         // read again on the way back (it stays on screen meanwhile).
         onOpenItem: busy
@@ -99,98 +97,140 @@ class OutfitDetailScreen extends ConsumerWidget {
       canPop: !busy,
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                LooklyTopBar(
-                  title: context.l10n.outfitTitle,
-                  backKey: const Key('outfitDetail.back'),
-                  onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.outfits),
-                  actionSlots: 2,
-                  actions: [
-                    if (outfit != null) ...[
+        // The scaffold's own bar, so that messages stand above the button.
+        bottomNavigationBar: outfit == null
+            ? null
+            : LooklyBottomBar(
+                child: WearTodayButton(
+                  outfitId: outfit.isSaved ? outfit.id : null,
+                  disabled: locked,
+                  save: () async {
+                    await c.setSaved(saved: true);
+                    return context.mounted && (ref.read(provider).outfit?.isSaved ?? false) ? id : null;
+                  },
+                ),
+              ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                backKey: const Key('outfitDetail.back'),
+                onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.outfits),
+                actions: [
+                  if (outfit != null) ...[
+                    RoundIconButton(
+                      key: const Key('outfitDetail.toggleSave'),
+                      glyph: outfit.isSaved ? LucideGlyph.bookmarkFilled : LucideGlyph.bookmark,
+                      label: outfit.isSaved ? context.l10n.outfitUnsave : context.l10n.commonSave,
+                      color: outfit.isSaved ? context.palette.accent : null,
+                      loading: running == OutfitAction.save || running == OutfitAction.unsave,
+                      onPressed: locked ? null : () => c.setSaved(saved: !outfit.isSaved),
+                    ),
+                    // Only an outfit with a photo of at least one item has a
+                    // picture to share.
+                    if (OutfitShare.of(outfit) != null)
                       RoundIconButton(
-                        key: const Key('outfitDetail.rename'),
-                        glyph: LucideGlyph.pencil,
-                        label: context.l10n.outfitRename,
-                        loading: running == OutfitAction.rename,
-                        onPressed: locked ? null : () => _rename(context, c, outfit.name),
+                        key: const Key('outfitDetail.share'),
+                        glyph: LucideGlyph.share,
+                        label: context.l10n.outfitShare,
+                        loading: sharing,
+                        onPressed: locked ? null : () => ref.read(share.notifier).share(outfit),
                       ),
-                      RoundIconButton(
-                        key: const Key('outfitDetail.delete'),
-                        glyph: LucideGlyph.trash,
-                        label: context.l10n.commonDelete,
-                        color: context.palette.error,
-                        loading: running == OutfitAction.delete,
-                        onPressed: locked ? null : () => _delete(context, c),
-                      ),
-                    ],
+                    RoundIconButton(
+                      key: const Key('outfitDetail.more'),
+                      glyph: LucideGlyph.ellipsis,
+                      label: context.l10n.commonMore,
+                      loading: running == OutfitAction.rename || running == OutfitAction.delete,
+                      onPressed: locked ? null : () => _more(context, c, s),
+                    ),
                   ],
-                ),
-                // Content scrolled up fades out under the header, never cut hard.
-                Expanded(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: const [AtlasColors.sheenClear, AtlasColors.ink],
-                      stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
-                    ).createShader(rect),
-                    child: body,
-                  ),
-                ),
-                if (outfit != null)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AtlasSpacing.screen,
-                      AtlasSpacing.xs,
-                      AtlasSpacing.screen,
-                      AtlasSpacing.sm + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Only a saved outfit goes on the calendar.
-                        if (outfit.isSaved) ...[
-                          _TodayWornButton(outfitId: outfit.id, disabled: locked),
-                          const SizedBox(height: AtlasSpacing.xs),
-                        ],
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _SaveButton(
-                                saved: outfit.isSaved,
-                                loading: running == OutfitAction.save || running == OutfitAction.unsave,
-                                onPressed: locked ? null : () => c.setSaved(saved: !outfit.isSaved),
-                              ),
-                            ),
-                            // Only an outfit with a photo of at least one item
-                            // has a picture to share.
-                            if (OutfitShare.of(outfit) != null) ...[
-                              const SizedBox(width: AtlasSpacing.xs),
-                              RoundIconButton(
-                                key: const Key('outfitDetail.share'),
-                                glyph: LucideGlyph.share,
-                                label: context.l10n.outfitShare,
-                                loading: sharing,
-                                onPressed: locked ? null : () => ref.read(share.notifier).share(outfit),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+              Expanded(child: body),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _more(BuildContext context, OutfitDetailController c, OutfitDetailState s) {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    Future<void> feedback(OutfitFeedback kind) async {
+      final failure = await c.feedback(kind);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            failure != null
+                ? l.candidateFeedbackFailed
+                : kind == OutfitFeedback.liked
+                ? l.candidateFeedbackLiked
+                : l.candidateFeedbackDisliked,
+          ),
+        ),
+      );
+    }
+
+    return showActionSheet(context, [
+      SheetAction(
+        key: const Key('outfitDetail.like'),
+        glyph: LucideGlyph.thumbsUp,
+        label: l.candidateLike,
+        selected: s.feedback == OutfitFeedback.liked,
+        onTap: () => unawaited(feedback(OutfitFeedback.liked)),
+      ),
+      SheetAction(
+        key: const Key('outfitDetail.dislike'),
+        glyph: LucideGlyph.thumbsDown,
+        label: l.candidateDislike,
+        selected: s.feedback == OutfitFeedback.disliked,
+        onTap: () => unawaited(feedback(OutfitFeedback.disliked)),
+      ),
+      // Only the stylist's own text, as the server marked it at save.
+      if (s.outfit case final outfit? when outfit.explanation != null && outfit.explanationByStylist)
+        SheetAction(
+          key: Key(outfit.reported ? 'outfitDetail.why.reported' : 'outfitDetail.why.report'),
+          glyph: LucideGlyph.flag,
+          label: outfit.reported ? l.aiReportDone : l.aiReportTitle,
+          selected: outfit.reported,
+          onTap: () {
+            if (!outfit.reported && context.mounted) unawaited(_report(context, c, outfit.id));
+          },
+        ),
+      SheetAction(
+        key: const Key('outfitDetail.rename'),
+        glyph: LucideGlyph.pencil,
+        label: l.outfitRename,
+        onTap: () {
+          if (context.mounted) unawaited(_rename(context, c, s.outfit?.name));
+        },
+      ),
+      SheetAction(
+        key: const Key('outfitDetail.delete'),
+        glyph: LucideGlyph.trash,
+        label: l.commonDelete,
+        danger: true,
+        onTap: () {
+          if (context.mounted) unawaited(_delete(context, c));
+        },
+      ),
+    ]);
+  }
+
+  /// Reporting the stylist's explanation; found gone, the outfit is read
+  /// again.
+  Future<void> _report(BuildContext context, OutfitDetailController c, String id) async {
+    final outcome = await showAiReportSheet(context, AiReportTarget.savedOutfit(id));
+    switch (outcome) {
+      case AiReportOutcome.sent:
+        c.explanationReported();
+      case AiReportOutcome.gone:
+        await c.explanationGone();
+      case null:
+        break;
+    }
   }
 
   Future<void> _rename(BuildContext context, OutfitDetailController c, String? current) async {
@@ -222,108 +262,10 @@ class OutfitDetailScreen extends ConsumerWidget {
   }
 }
 
-/// "Bugun kiydim": puts the outfit on today as worn (replacing another
-/// outfit planned for today); "Bugun kiyildi" when it is, and a tap takes
-/// the mark back (the outfit stays planned for today).
-class _TodayWornButton extends ConsumerWidget {
-  const _TodayWornButton({required this.outfitId, required this.disabled});
-  final String outfitId;
-
-  /// Another change of the outfit is being sent.
-  final bool disabled;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = todayWornProvider(outfitId);
-    final s = ref.watch(provider);
-    final c = ref.read(provider.notifier);
-    final worn = c.wornToday;
-    final label = worn ? context.l10n.outfitWornToday : context.l10n.outfitWearToday;
-    return PillWholeWords(
-      label: label,
-      child: LooklyPillButton(
-        key: const Key('outfitDetail.wornToday'),
-        label: label,
-        semanticLabel: worn ? context.l10n.outfitWornTodayRemove : null,
-        glyph: LucideGlyph.circleCheck,
-        selected: worn,
-        expand: true,
-        loading: s.busy,
-        onPressed: disabled || s.busy || s.locked
-            ? null
-            : () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final router = GoRouter.of(context);
-                final l = context.l10n;
-                final failure = await c.toggle();
-                if (failure != null) {
-                  // Premium-only (B11): the paywall while payments are on.
-                  final offer = failure.needsPremium && ref.read(premiumOfferProvider);
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(failure.userMessage),
-                      action: offer
-                          ? SnackBarAction(
-                              key: const Key('outfitDetail.premium'),
-                              label: l.premiumSeeOffer,
-                              onPressed: () => router.push(AtlasRoutes.premium),
-                            )
-                          : null,
-                    ),
-                  );
-                } else {
-                  unawaited(HapticFeedback.mediumImpact());
-                  messenger.showSnackBar(SnackBar(content: Text(worn ? l.outfitMarkRemoved : l.outfitMarkedWorn)));
-                }
-              },
-      ),
-    );
-  }
-}
-
-/// "Saqlanganlardan olish" / "Saqlash", the white pill pinned at the bottom.
-/// On a narrow phone at large text the label's type shrinks just enough for
-/// "Saqlanganlardan" to stay whole beside the bookmark or the spinner.
-class _SaveButton extends StatelessWidget {
-  const _SaveButton({required this.saved, required this.loading, required this.onPressed});
-  final bool saved;
-  final bool loading;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = saved ? context.l10n.outfitUnsave : context.l10n.commonSave;
-    return PillWholeWords(
-      label: label,
-      child: LooklyPillButton(
-        key: const Key('outfitDetail.toggleSave'),
-        label: label,
-        glyph: saved ? LucideGlyph.bookmarkMinus : LucideGlyph.bookmarkPlus,
-        filled: false,
-        expand: true,
-        loading: loading,
-        onPressed: onPressed,
-      ),
-    );
-  }
-}
-
 class _Details extends StatelessWidget {
-  const _Details({
-    required this.outfit,
-    required this.onExpired,
-    required this.onOpenItem,
-    required this.onReported,
-    required this.onReportGone,
-  });
+  const _Details({required this.outfit, required this.onExpired, required this.onOpenItem});
   final OutfitDetail outfit;
   final VoidCallback onExpired;
-
-  /// The user reported the stylist's explanation.
-  final VoidCallback onReported;
-
-  /// A report found the explanation gone: the outfit is read again.
-  final VoidCallback onReportGone;
 
   /// Null while a change is sent (the page stays as it is).
   final void Function(String itemId)? onOpenItem;
@@ -332,295 +274,148 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final snapshot = outfit.weatherSnapshot;
-    final weather = OutfitLabels.snapshot(temperature: snapshot.temperature, condition: snapshot.condition);
-    final reasons = outfit.reasons;
-    final explanation = outfit.explanation;
+    final t = snapshot.temperature;
+    final condition = snapshot.condition;
+    // A screen reader hears the degrees in words ("minus 4 daraja").
+    String about({required bool spoken}) => [
+      if (outfit.occasion case final o?)
+        o == 'casual' ? OutfitLabels.occasion(o) : context.l10n.outfitFor(OutfitLabels.occasion(o)),
+      if (t != null) spoken ? spokenTemperature(t) : '${t.round()}°',
+      if (condition != null) OutfitLabels.condition(condition).toLowerCase(),
+    ].join(', ');
+    final line = about(spoken: false);
+    final why = [
+      for (final (i, r) in outfit.reasons.indexed) ('outfitDetail.reason.$i', r),
+      if (outfit.explanation case final e?) ('outfitDetail.why', e),
+    ];
+    String nameOf(OutfitDetailItem i) => WardrobeLabels.subcategory(i.item.subcategory ?? i.item.category);
+    Widget picture(OutfitDetailItem i) =>
+        StoredItemImage(image: i.item.coverImage, onExpired: onExpired, fit: BoxFit.contain);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 14, AtlasSpacing.screen, AtlasSpacing.md),
       children: [
-        FittedTitle(
-          outfit.name ?? context.l10n.outfitUnnamed,
-          key: const Key('outfitDetail.name'),
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 30),
-        ),
-        const SizedBox(height: AtlasSpacing.sm),
-        Wrap(
-          spacing: AtlasSpacing.xs,
-          runSpacing: AtlasSpacing.xs,
-          children: [
-            if (outfit.occasion case final o?)
-              _Chip(
-                key: const Key('outfitDetail.chip.occasion'),
-                glyph: OutfitLabels.occasionGlyph(o),
-                label: OutfitLabels.occasion(o),
-              ),
-            if (weather != null)
-              _Chip(
-                key: const Key('outfitDetail.chip.weather'),
-                glyph: OutfitLabels.weatherGlyph(snapshot.condition),
-                label: weather,
-                semanticLabel: context.l10n.outfitWeather(
-                  OutfitLabels.spokenSnapshot(temperature: snapshot.temperature, condition: snapshot.condition) ??
-                      weather,
-                ),
-              ),
-            if (outfit.score case final score?)
-              _Chip(
-                key: const Key('outfitDetail.chip.score'),
-                glyph: LucideGlyph.sparkles,
-                label: context.l10n.outfitMatch(score),
-                semanticLabel: context.l10n.outfitMatchSpoken(score),
-              ),
+        OutfitComposition(
+          height: 290,
+          scale: 1.05,
+          radius: 24,
+          semanticLabel: outfit.items.map(nameOf).join(', '),
+          pieces: [
+            for (final i in outfit.items)
+              OutfitPiece(place: OutfitPlace.of(i.role ?? i.item.category), picture: picture(i)),
           ],
         ),
         const SizedBox(height: AtlasSpacing.md),
-        LooklyCard(
-          padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _CardTitle(glyph: LucideGlyph.shirt, label: context.l10n.outfitClothes),
-              const SizedBox(height: AtlasSpacing.xs),
-              // Every item of the outfit was deleted from the wardrobe (the
-              // outfit's items go with them).
-              if (outfit.items.isEmpty)
-                Padding(
-                  key: const Key('outfitDetail.noItems'),
-                  padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
-                  child: Text(
-                    context.l10n.outfitClothesGone,
-                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                  ),
-                ),
-              for (final (i, item) in outfit.items.indexed) ...[
-                if (i > 0) Divider(height: 1, thickness: 1, color: context.palette.hairline),
-                _ItemRow(
-                  item: item,
-                  onExpired: onExpired,
-                  onTap: onOpenItem == null ? null : () => onOpenItem!(item.item.id),
-                ),
-              ],
-            ],
+        Semantics(
+          header: true,
+          child: Text(
+            outfit.name ?? context.l10n.outfitUnnamed,
+            key: const Key('outfitDetail.name'),
+            style: text.headlineMedium?.copyWith(fontSize: 24, letterSpacing: -0.48),
           ),
         ),
-        if (reasons.isNotEmpty || explanation != null) ...[
-          const SizedBox(height: AtlasCards.gap),
-          LooklyCard(
-            key: const Key('outfitDetail.why'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const StylistAvatar(size: 40),
-                    const SizedBox(width: AtlasSpacing.sm),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          context.l10n.outfitWhy,
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: context.palette.ink,
-                            fontSize: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AtlasSpacing.sm),
-                for (final r in reasons)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xxs),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accentVivid),
-                        const SizedBox(width: AtlasSpacing.sm),
-                        Expanded(
-                          child: Text(r, style: text.bodyLarge?.copyWith(color: context.palette.ink)),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (reasons.isNotEmpty && explanation != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
-                    child: Divider(height: 1, thickness: 1, color: context.palette.hairline),
-                  ),
-                if (explanation != null)
-                  Text(explanation, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
-                // Only the stylist's own text, as the server marked it at save.
-                if (explanation != null && outfit.explanationByStylist)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AiReportAction(
-                        target: AiReportTarget.savedOutfit(outfit.id),
-                        reported: outfit.reported,
-                        keyPrefix: 'outfitDetail.why',
-                        onSent: onReported,
-                        onGone: onReportGone,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+        if (line.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            line,
+            key: const Key('outfitDetail.about'),
+            semanticsLabel: about(spoken: true),
+            style: text.bodyMedium?.copyWith(fontSize: 14),
           ),
         ],
-      ],
-    );
-  }
-}
-
-/// A card's heading: a violet Lucide icon and the title.
-class _CardTitle extends StatelessWidget {
-  const _CardTitle({required this.glyph, required this.label});
-  final LucideGlyph glyph;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        LucideIcon(glyph, size: 24, color: context.palette.accent),
-        const SizedBox(width: AtlasSpacing.xs),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
+        if (why.isNotEmpty) ...[
+          const SizedBox(height: AtlasSpacing.md),
+          for (final (i, (key, r)) in why.indexed)
+            Padding(
+              key: Key(key),
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LucideIcon(LucideGlyph.check, size: 20, stroke: 2.6, color: context.palette.success),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(r, style: text.bodyLarge?.copyWith(fontSize: 15, height: 1.4))),
+                ],
+              ),
             ),
+        ],
+        const SizedBox(height: AtlasSpacing.md),
+        // Every item of the outfit was deleted from the wardrobe (the
+        // outfit's items go with them).
+        if (outfit.items.isEmpty)
+          Text(
+            context.l10n.outfitClothesGone,
+            key: const Key('outfitDetail.noItems'),
+            style: text.bodyMedium?.copyWith(fontSize: 14),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, box) {
+              const gap = AtlasSpacing.xs;
+              final across = MediaQuery.textScalerOf(context).scale(13) > 18 ? 2 : 4;
+              final width = (box.maxWidth - gap * (across - 1)) / across;
+              return Wrap(
+                spacing: gap,
+                runSpacing: AtlasSpacing.sm,
+                children: [
+                  for (final i in outfit.items)
+                    SizedBox(
+                      width: width,
+                      child: _Garment(
+                        key: Key('outfitDetail.item.${i.item.id}'),
+                        name: nameOf(i),
+                        picture: picture(i),
+                        onTap: onOpenItem == null ? null : () => onOpenItem!(i.item.id),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-        ),
       ],
     );
   }
 }
 
-/// One item: its photo on the cut-out colour, its name, what it is in
-/// the outfit and its colours; the whole row opens the item's page.
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.onExpired, required this.onTap});
-  final OutfitDetailItem item;
-  final VoidCallback onExpired;
+/// One garment under the picture: its photo and its name; opens its page.
+class _Garment extends StatelessWidget {
+  const _Garment({super.key, required this.name, required this.picture, required this.onTap});
+  final String name;
+  final Widget picture;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final wardrobeItem = item.item;
-    final name = WardrobeLabels.subcategory(wardrobeItem.subcategory ?? wardrobeItem.category);
-    final parts = [
-      OutfitLabels.role(item.role),
-      wardrobeItem.colors.map(WardrobeLabels.color).join(', '),
-    ].where((x) => x.isNotEmpty);
-    final line = parts.join(' · ');
-    return Semantics(
-      key: Key('outfitDetail.item.${wardrobeItem.id}'),
-      button: true,
-      enabled: onTap != null,
-      label: [name, ...parts].join(', '),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: name,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: InkWell(
+      borderRadius: AtlasRadii.control,
       onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: AtlasRadii.field,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: AtlasRadii.field,
-                  child: ColoredBox(
-                    color: context.palette.cutout,
-                    child: SizedBox.square(
-                      dimension: 64,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AtlasSpacing.xxs),
-                        child: StoredItemImage(
-                          image: wardrobeItem.coverImage,
-                          onExpired: onExpired,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AtlasSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.palette.ink,
-                          fontSize: 17,
-                        ),
-                      ),
-                      if (line.isNotEmpty)
-                        Text(line, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AtlasSpacing.xs),
-                LucideIcon(LucideGlyph.chevronRight, size: 20, color: context.palette.textSecondary),
-              ],
-            ),
+      child: Column(
+        children: [
+          Container(
+            height: 74,
+            alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: context.palette.cutout, borderRadius: AtlasRadii.control),
+            padding: const EdgeInsets.all(AtlasSpacing.xs),
+            child: picture,
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textPrimary),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-/// A small white pill with a violet icon (the mockup's "Ish", weather and
-/// match), read as one label.
-class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.glyph, required this.label, this.semanticLabel});
-  final LucideGlyph glyph;
-  final String label;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: semanticLabel ?? label,
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xs),
-        decoration: BoxDecoration(
-          color: context.palette.surface.withValues(alpha: 0.86),
-          borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          border: Border.all(color: context.palette.surface, width: 1.5),
-          boxShadow: context.shadows.tile,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LucideIcon(glyph, size: 18, color: context.palette.accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 14),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 /// "Obraz nomi": the name in a lavender field with its count, "Saqlash"

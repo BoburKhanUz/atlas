@@ -66,23 +66,13 @@ void main() {
       expect(r.body(), {'kind': 'stylist_answer', 'id': 'm1', 'reason': 'offensive'});
     });
 
-    test('the stylist\'s choice and a saved outfit, with the note trimmed', () async {
+    test('a saved outfit, with the note trimmed', () async {
       final r = Reports();
-      await r.start(const AiReportTarget.outfitChoice('pick-1'));
-      r.ctl(const AiReportTarget.outfitChoice('pick-1')).choose(AiReportReason.dangerous);
-      await r.ctl(const AiReportTarget.outfitChoice('pick-1')).send('  Yomg‘irda yupqa ko‘ylak?  \n');
-      expect(r.body(), {
-        'kind': 'outfit_choice',
-        'id': 'pick-1',
-        'reason': 'dangerous',
-        'note': 'Yomg‘irda yupqa ko‘ylak?',
-      });
-
       const saved = AiReportTarget.savedOutfit('o1');
-      r._sub = r.c.listen(aiReportControllerProvider(saved), (_, _) {});
+      await r.start(saved);
       r.ctl(saved).choose(AiReportReason.other);
-      await r.ctl(saved).send('O‘zbekcha ʻ ’ \' belgilar');
-      expect(r.body(1), {'kind': 'saved_outfit', 'id': 'o1', 'reason': 'other', 'note': 'O‘zbekcha ʻ ’ \' belgilar'});
+      await r.ctl(saved).send('  O‘zbekcha ʻ ’ \' belgilar  \n');
+      expect(r.body(), {'kind': 'saved_outfit', 'id': 'o1', 'reason': 'other', 'note': 'O‘zbekcha ʻ ’ \' belgilar'});
     });
 
     test('the colour profile: its id and the analysis time as the server gave it (UTC)', () async {

@@ -178,7 +178,7 @@ class _Mark extends StatelessWidget {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: selected ? context.palette.accent : context.palette.surface,
-      border: selected ? null : Border.all(color: context.palette.lavenderLine, width: 1.5),
+      border: selected ? null : Border.all(color: context.palette.outline, width: 1.5),
     ),
     child: selected ? Center(child: LucideIcon(LucideGlyph.check, size: 18, color: context.palette.onAccent)) : null,
   );

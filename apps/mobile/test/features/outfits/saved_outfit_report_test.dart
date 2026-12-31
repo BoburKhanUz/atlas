@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/ai_report/presentation/ai_report_sheet.dart';
-import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -21,11 +20,12 @@ Finder _key(String k) => find.byKey(Key(k));
 
 const _path = '/api/v1/outfits/o1';
 
-/// Scrolls the page until "Nega mos?" is built and in view.
-Future<void> _toWhy(WidgetTester tester) async {
-  await tester.scrollUntilVisible(find.text('Nega mos?'), 200, scrollable: find.byType(Scrollable).last);
-  await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
-  await tester.pump();
+/// Opens the "…" menu, where the report is.
+Future<void> _menu(DetailApp app) => app.tap(_key('outfitDetail.more'));
+
+Future<void> _closeMenu(DetailApp app) async {
+  await app.tester.tapAt(const Offset(10, 60));
+  await app.settle();
 }
 
 void main() {
@@ -40,7 +40,7 @@ void main() {
       return reportStored(kind: 'saved_outfit');
     };
     await app.open();
-    await _toWhy(tester);
+    await _menu(app);
     expect(_key('outfitDetail.why.report'), findsOneWidget);
     await app.tap(_key('outfitDetail.why.report'));
     await app.tap(_key('aiReport.reason.dangerous'));
@@ -54,24 +54,26 @@ void main() {
       'note': 'Qishda bunday kiyib bo‘lmaydi.',
     });
     expect(find.text(aiReportSentNotice), findsOneWidget);
+    await _menu(app);
     expect(_key('outfitDetail.why.report'), findsNothing);
     expect(_key('outfitDetail.why.reported'), findsOneWidget);
     // A rename answers the row only: the mark stays.
-    await app.tap(_key('outfitDetail.rename'));
+    await _closeMenu(app);
+    await app.choose('rename');
     await tester.enterText(_key('outfitDetail.nameField'), 'Dushanba');
     await app.tap(_key('outfitDetail.nameSave'));
     expect(app.patches, [
       {'name': 'Dushanba'},
     ]);
-    await _toWhy(tester);
+    await _menu(app);
     expect(_key('outfitDetail.why.reported'), findsOneWidget);
   });
 
   testWidgets('an explanation the server did not mark (the engine\'s, or saved before R4): no button', (tester) async {
     final app = DetailApp(tester);
     await app.open();
-    await _toWhy(tester);
-    expect(find.text('Nega mos?'), findsOneWidget);
+    await app.reveal(_key('outfitDetail.why'));
+    await _menu(app);
     expect(_key('outfitDetail.why.report'), findsNothing);
     expect(find.text('Shikoyat qilish'), findsNothing);
   });
@@ -79,14 +81,14 @@ void main() {
   testWidgets('marked but without an explanation: nothing to report', (tester) async {
     final app = DetailApp(tester)..detail = () => outfitJson(byStylist: true, explanation: null);
     await app.open();
-    await _toWhy(tester);
+    await _menu(app);
     expect(find.text('Shikoyat qilish'), findsNothing);
   });
 
   testWidgets('reported before: the page opens with the mark', (tester) async {
     final app = DetailApp(tester)..detail = () => outfitJson(byStylist: true, reported: true);
     await app.open();
-    await _toWhy(tester);
+    await _menu(app);
     expect(_key('outfitDetail.why.reported'), findsOneWidget);
     expect(_key('outfitDetail.why.report'), findsNothing);
   });
@@ -95,18 +97,23 @@ void main() {
     final app = DetailApp(tester)..detail = () => outfitJson(byStylist: true);
     app.h.backend.script(P.aiReports, [reportAlreadyThere(kind: 'saved_outfit')]);
     await app.open();
-    await _toWhy(tester);
+    await _menu(app);
     await app.tap(_key('outfitDetail.why.report'));
     await app.tap(_key('aiReport.reason.other'));
     await app.tap(_key('aiReport.send'));
+    await _menu(app);
     expect(_key('outfitDetail.why.reported'), findsOneWidget);
+    await _closeMenu(app);
     // Back from a garment's page the outfit is read again; this read still
     // says "reported: false" (it raced the report): the mark stays.
+    // First the notice over the garments goes.
+    await tester.pump(const Duration(seconds: 10));
+    await app.settle();
     final before = app.gets;
     await app.tap(_key('outfitDetail.item.bottom1'));
     await app.tap(_key('item.back'));
     expect(app.gets, before + 1);
-    await _toWhy(tester);
+    await _menu(app);
     expect(_key('outfitDetail.why.reported'), findsOneWidget);
   });
 
@@ -114,7 +121,7 @@ void main() {
     final app = DetailApp(tester)..detail = () => outfitJson(byStylist: true);
     app.h.backend.script(P.aiReports, [reportGone()]);
     await app.open();
-    await _toWhy(tester);
+    await _menu(app);
     final gets = app.gets;
     await app.tap(_key('outfitDetail.why.report'));
     await app.tap(_key('aiReport.reason.wrong'));
@@ -131,9 +138,7 @@ void main() {
     setUpAll(loadAppFonts);
 
     for (final scale in [1.0, 1.6]) {
-      testWidgets('text ×$scale: "Nega mos?" with "Shikoyat qilish" whole, 48 pt, clear of the save pill', (
-        tester,
-      ) async {
+      testWidgets('text ×$scale: the menu with "Shikoyat qilish" whole, 48 pt, on the screen', (tester) async {
         tester.view.physicalSize = const Size(320 * 3, 568 * 3);
         tester.view.devicePixelRatio = 3;
         tester.view.padding = const FakeViewPadding(top: 60);
@@ -144,19 +149,15 @@ void main() {
         final app = DetailApp(tester)..detail = () => outfitJson(byStylist: true);
         await app.open();
         final report = _key('outfitDetail.why.report');
-        await tester.scrollUntilVisible(report, 200, scrollable: find.byType(Scrollable).last);
+        await _menu(app);
         await tester.ensureVisible(report);
         await tester.pump();
         expect(tester.takeException(), isNull);
         final box = tester.getRect(report);
         expect(box.height, greaterThanOrEqualTo(48));
-        expect(box.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
-        expect(box.right, lessThanOrEqualTo(320 - AtlasSpacing.screen + 0.5));
-        expect(
-          box.bottom,
-          lessThanOrEqualTo(tester.getRect(_key('outfitDetail.toggleSave')).top),
-          reason: 'not under the pill',
-        );
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(320));
+        expect(box.bottom, lessThanOrEqualTo(568));
         for (final e in find.descendant(of: report, matching: find.byType(RichText)).evaluate()) {
           final p = e.renderObject! as RenderParagraph;
           expect(p.didExceedMaxLines, isFalse);

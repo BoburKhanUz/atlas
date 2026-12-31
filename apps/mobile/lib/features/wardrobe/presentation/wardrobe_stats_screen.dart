@@ -49,43 +49,40 @@ class WardrobeStatsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: context.l10n.profileWardrobeStats,
-                backKey: const Key('stats.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: switch (stats) {
-                  // A pull to refresh keeps the numbers on screen while it loads.
-                  AsyncValue(:final value?, hasError: false) when value.itemCount == 0 => EmptyStateView(
-                    glyph: LucideGlyph.shirt,
-                    title: context.l10n.statsEmptyTitle,
-                    message: context.l10n.statsEmptyMessage,
-                    actionLabel: context.l10n.wardrobeAddItem,
-                    actionGlyph: LucideGlyph.plus,
-                    onAction: add,
-                  ),
-                  AsyncValue(:final value?, hasError: false) => RefreshIndicator(
-                    color: context.palette.accent,
-                    onRefresh: refresh,
-                    child: _Body(stats: value, onAdd: add),
-                  ),
-                  AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
-                  AsyncError(:final error) => ErrorStateView(
-                    message: error is ApiFailure ? error.userMessage : context.l10n.statsFailed,
-                    onRetry: retry,
-                  ),
-                  _ => const LoadingView(),
-                },
-              ),
-            ],
-          ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: context.l10n.profileWardrobeStats,
+              backKey: const Key('stats.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: switch (stats) {
+                // A pull to refresh keeps the numbers on screen while it loads.
+                AsyncValue(:final value?, hasError: false) when value.itemCount == 0 => EmptyStateView(
+                  glyph: LucideGlyph.shirt,
+                  title: context.l10n.statsEmptyTitle,
+                  message: context.l10n.statsEmptyMessage,
+                  actionLabel: context.l10n.wardrobeAddItem,
+                  actionGlyph: LucideGlyph.plus,
+                  onAction: add,
+                ),
+                AsyncValue(:final value?, hasError: false) => RefreshIndicator(
+                  color: context.palette.accent,
+                  onRefresh: refresh,
+                  child: _Body(stats: value, onAdd: add),
+                ),
+                AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
+                AsyncError(:final error) => ErrorStateView(
+                  message: error is ApiFailure ? error.userMessage : context.l10n.statsFailed,
+                  onRetry: retry,
+                ),
+                _ => const LoadingView(),
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -153,11 +150,7 @@ class _BalanceCard extends StatelessWidget {
     return Container(
       key: const Key('stats.balance'),
       padding: const EdgeInsets.all(AtlasSpacing.md),
-      decoration: BoxDecoration(
-        gradient: context.palette.violetCard,
-        borderRadius: AtlasCards.shape,
-        boxShadow: context.shadows.glow,
-      ),
+      decoration: BoxDecoration(color: context.palette.accentFill, borderRadius: AtlasCards.shape),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -531,8 +524,7 @@ class _Bar extends StatelessWidget {
       child: Container(
         width: box.maxWidth * fraction.clamp(0.0, 1.0),
         decoration: BoxDecoration(
-          color: fill,
-          gradient: fill == null ? context.palette.violetCard : null,
+          color: fill ?? context.palette.accentFill,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
         ),
       ),

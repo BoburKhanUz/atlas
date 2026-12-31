@@ -103,6 +103,35 @@ void main() {
     expect(cal.h.backend.to(P.calendar).last.uri.queryParameters, {'from': '2027-02-01', 'to': '2027-02-28'});
   });
 
+  test('opened for a day: read again once after midnight and after a failure, else shown as it is', () async {
+    final cal = Cal();
+    await cal.open();
+    CalendarDate day(int d) => CalendarDate(2026, 12, d);
+    expect(cal.ctl.openMonthOf(day(9)), CalendarStatus.ready);
+    expect(cal.h.backend.calls(P.calendar), 1);
+
+    cal.now = morning.add(const Duration(days: 1));
+    expect(cal.ctl.openMonthOf(day(11)), CalendarStatus.loading);
+    cal.reads['2026-12-01'] = JsonReply(500, errorBody('INTERNAL_ERROR'));
+    await cal.settle();
+    expect(cal.state.today, day(11));
+    expect(cal.ctl.openMonthOf(day(11)), CalendarStatus.failed, reason: 'one read per request');
+
+    cal.reads.clear();
+    expect(cal.ctl.openMonthOf(day(11)), CalendarStatus.loading);
+    await cal.settle();
+    expect(cal.ctl.openMonthOf(day(11)), CalendarStatus.ready);
+  });
+
+  test('a day waiting for its month is let go on another tab', () {
+    final c = Cal().c;
+    c.read(calendarDayProvider.notifier).open(CalendarDate(2026, 12, 9));
+    c.read(outfitsTabProvider.notifier).show(OutfitsTab.calendar);
+    expect(c.read(calendarDayProvider), isNotNull);
+    c.read(outfitsTabProvider.notifier).show(OutfitsTab.saved);
+    expect(c.read(calendarDayProvider), isNull);
+  });
+
   test('a slow read of a month left behind never replaces the month on screen', () async {
     final cal = Cal();
     final gate = Gate();

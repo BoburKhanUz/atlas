@@ -160,7 +160,7 @@ void main() {
 
   for (final (w, h, top, bottom, scale) in [(390.0, 844.0, 47.0, 34.0, 1.0), (360.0, 740.0, 24.0, 16.0, 1.6)]) {
     testWidgets('$w×$h at text $scale: the header is the other pushed pages\' one — round back button, '
-        'title centred and whole, no capsule', (tester) async {
+        'title whole beside it, no capsule', (tester) async {
       tester.view.physicalSize = Size(w * 3, h * 3);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
@@ -175,7 +175,7 @@ void main() {
       expect(find.descendant(of: bar, matching: find.text('Ilova haqida')), findsOneWidget);
       expect(find.ancestor(of: find.byKey(const Key('about.back')), matching: find.byType(LooklyCard)), findsNothing);
       final title = tester.getRect(find.text('Ilova haqida'));
-      expect(title.center.dx, moreOrLessEquals(w / 2, epsilon: 0.5), reason: 'centred on the screen');
+      expect(title.right, lessThanOrEqualTo(w - 20));
       expect(title.left, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key('about.back'))).right));
       expect(tester.renderObject<RenderParagraph>(find.text('Ilova haqida')).didExceedMaxLines, isFalse);
     });

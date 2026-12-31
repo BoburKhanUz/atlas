@@ -11,10 +11,10 @@ import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/widgets/atlas_brand.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
-import 'package:atlas_mobile/core/widgets/lookly_block_button.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
-import 'package:atlas_mobile/features/auth/presentation/phone_sign_in_art.dart';
 import 'package:atlas_mobile/features/auth/presentation/sign_in_code_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/sign_in_page.dart';
 import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/splash_screen.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
@@ -102,24 +102,24 @@ const _ways = <_Way>[
 void main() {
   group('the sign-in screen', () {
     testWidgets(
-      'SMS sign-in on: the phone screen first, as the mockup: the logo, the picture, a fixed +998; no back, no password and nothing about registration',
+      'SMS sign-in on: the phone screen first: the logo, the garments, a fixed +998; no back, no password and nothing about registration',
       (tester) async {
         final app = SignInApp(tester);
         await app.start();
         expect(find.byType(SignInScreen), findsOneWidget);
-        expect(find.text('Lookly’ga kirish'), findsOneWidget);
+        expect(find.text('Garderobingizdan tayyor obraz'), findsOneWidget);
         expect(find.text('Telefon raqam bilan kirish'), findsNothing);
-        expect(find.text('Raqamingizga SMS kod yuboramiz.'), findsOneWidget);
+        expect(find.text('Kirish yoki ro‘yxatdan o‘tish uchun raqamingizni yozing.'), findsOneWidget);
         final screen = find.byType(SignInScreen);
         expect(find.descendant(of: screen, matching: find.byType(AtlasLogo)), findsOneWidget);
-        expect(find.descendant(of: screen, matching: find.byType(PhoneSignInArt)), findsOneWidget);
+        expect(find.descendant(of: screen, matching: find.byType(SignInGarments)), findsOneWidget);
         expect(
           tester.getTopLeft(find.descendant(of: screen, matching: find.byType(AtlasLogo))).dy,
-          lessThan(tester.getTopLeft(find.byType(PhoneSignInArt)).dy),
+          lessThan(tester.getTopLeft(find.byType(SignInGarments)).dy),
           reason: 'the logo above the picture',
         );
         // +998 shows before anything is typed, in front of the number.
-        final code = find.descendant(of: _key('phone.countryCode'), matching: find.text('+998'));
+        final code = find.text('+998');
         expect(code, findsOneWidget);
         expect(find.text('90 123 45 67'), findsOneWidget, reason: 'the example number as the hint');
         await tester.enterText(_key('phone.number'), '93 555 12 34');
@@ -132,13 +132,8 @@ void main() {
         // Without a visible label the field still says what it is to a screen reader.
         final semantics = tester.ensureSemantics();
         await tester.pump();
-        // The field and the country button are two things to a screen reader,
-        // their labels not run together.
         final field = tester.getSemantics(_key('phone.number')).label;
         expect(field, contains('Telefon raqami'));
-        expect(field, isNot(contains('Davlat kodi')));
-        expect(find.bySemanticsLabel('Davlat kodi: +998, O‘zbekiston'), findsOneWidget);
-        expect(find.bySemanticsLabel(RegExp('Telefon raqami.*Davlat kodi|Davlat kodi.*Telefon raqami')), findsNothing);
         semantics.dispose();
         expect(_key('auth.back'), findsNothing);
         expect(find.textContaining('Ro‘yxatdan', findRichText: true), findsNothing);
@@ -146,73 +141,30 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the mockup\'s order: logo, picture, title, field, "Kod olish", "yoki", "Email bilan kirish", legal line',
-      (tester) async {
-        final app = SignInApp(tester);
-        await app.start();
-        final screen = find.byType(SignInScreen);
-        final order = [
-          find.descendant(of: screen, matching: find.byType(AtlasLogo)),
-          find.byType(PhoneSignInArt),
-          find.text('Lookly’ga kirish'),
-          _key('phone.number'),
-          _key('phone.submit'),
-          find.text('yoki'),
-          _key('phone.toEmail'),
-          _key('phone.legal'),
-        ];
-        for (var i = 1; i < order.length; i++) {
-          expect(
-            tester.getTopLeft(order[i]).dy,
-            greaterThanOrEqualTo(tester.getBottomLeft(order[i - 1]).dy),
-            reason: '${order[i]} below ${order[i - 1]}',
-          );
-        }
-        expect(find.text('Kod olish'), findsOneWidget);
-        expect(find.text('Email bilan kirish'), findsOneWidget);
-        // The number starts a clear gap after the line, as in the mockup.
-        await tester.enterText(_key('phone.number'), '93 555 12 34');
-        await tester.pump();
-        final line = find.descendant(of: _key('phone.number'), matching: find.byType(VerticalDivider));
+    testWidgets('the order: logo, garments, title, field, "Kod olish", "Email bilan kirish", legal line', (
+      tester,
+    ) async {
+      final app = SignInApp(tester);
+      await app.start();
+      final screen = find.byType(SignInScreen);
+      final order = [
+        find.descendant(of: screen, matching: find.byType(AtlasLogo)),
+        find.byType(SignInGarments),
+        find.text('Garderobingizdan tayyor obraz'),
+        _key('phone.number'),
+        _key('phone.submit'),
+        _key('phone.toEmail'),
+        _key('phone.legal'),
+      ];
+      for (var i = 1; i < order.length; i++) {
         expect(
-          tester.getTopLeft(find.byType(EditableText)).dx - tester.getTopRight(line).dx,
-          greaterThanOrEqualTo(AtlasSpacing.md),
+          tester.getTopLeft(order[i]).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(order[i - 1]).dy),
+          reason: '${order[i]} below ${order[i - 1]}',
         );
-      },
-    );
-
-    testWidgets('on a tall phone the backdrop still fills the screen below the page', (tester) async {
-      tester.view.physicalSize = const Size(390 * 3, 1100 * 3);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      final app = SignInApp(tester);
-      await app.start();
-      expect(tester.getSize(_key('phone.backdrop')), const Size(390, 1100));
-    });
-
-    testWidgets('the +998 chevron opens the country sheet: Uzbekistan only, chosen; a tap closes it', (tester) async {
-      final app = SignInApp(tester);
-      await app.start();
-      final semantics = tester.ensureSemantics();
-      await tester.pump();
-      expect(tester.getSemantics(_key('phone.countryCode')).label, 'Davlat kodi: +998, O‘zbekiston');
-      semantics.dispose();
-      await app.tapAndGo(_key('phone.countryCode'));
-      final sheet = _key('phone.countrySheet');
-      expect(sheet, findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('Davlat kodi')), findsOneWidget);
-      final row = _key('phone.country.uz');
-      expect(find.descendant(of: row, matching: find.text('O‘zbekiston')), findsOneWidget);
-      expect(find.descendant(of: row, matching: find.text('+998')), findsOneWidget);
-      expect(
-        find.descendant(of: sheet, matching: find.text('Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.')),
-        findsOneWidget,
-      );
-      await app.tapAndGo(row);
-      expect(sheet, findsNothing);
-      expect(find.byType(SignInScreen), findsOneWidget);
-      expect(app.path, AtlasRoutes.phoneSignIn);
+      }
+      expect(find.text('SMS kod olish'), findsOneWidget);
+      expect(find.text('Email bilan kirish'), findsOneWidget);
     });
 
     testWidgets('system back on the phone screen leaves the app', (tester) async {
@@ -224,24 +176,20 @@ void main() {
       expect(system, contains('SystemNavigator.pop'));
     });
 
-    testWidgets('"Email bilan kirish": the address with its envelope, "Kod olish", "yoki" and the way back', (
-      tester,
-    ) async {
+    testWidgets('"Email bilan kirish": the address, "Kod olish" and the way back', (tester) async {
       final app = SignInApp(tester);
       await app.start();
-      final toEmail = tester.widget<LooklyBlockButton>(_key('phone.toEmail'));
+      final toEmail = tester.widget<LooklyPillButton>(_key('phone.toEmail'));
       expect(toEmail.glyph, LucideGlyph.mail);
-      expect(toEmail.outlined, isTrue, reason: 'the mockup\'s white button with a lavender border');
+      expect(toEmail.filled, isFalse, reason: 'the white button');
       await app.open(_email);
-      expect(find.byType(PhoneSignInArt), findsNothing, reason: 'the picture suits e-mail');
       final order = [
         find.byType(AtlasLogo),
-        _key('email.illustration'),
-        find.text('Email bilan kirish'),
-        find.text('Emailingizga 6 xonali kod yuboramiz.'),
+        _key('email.garments'),
+        find.text('Garderobingizdan tayyor obraz'),
+        find.text('Kirish yoki ro‘yxatdan o‘tish uchun emailingizni yozing.'),
         _key('email.address'),
         _key('email.submit'),
-        find.text('yoki'),
         _key('email.toPhone'),
         _key('email.legal'),
       ];
@@ -253,7 +201,7 @@ void main() {
         );
       }
       expect(find.text('Kod olish'), findsOneWidget);
-      final toPhone = tester.widget<LooklyBlockButton>(_key('email.toPhone'));
+      final toPhone = tester.widget<LooklyPillButton>(_key('email.toPhone'));
       expect((toPhone.label, toPhone.glyph), ('Telefon raqam bilan kirish', LucideGlyph.phone));
       await app.tapAndGo(_key('email.toPhone'));
       expect(app.path, AtlasRoutes.phoneSignIn);
@@ -270,14 +218,11 @@ void main() {
       expect(system, isNot(contains('SystemNavigator.pop')));
     });
 
-    testWidgets('SMS off: the address first, no phone button and no "yoki"; system back leaves the app', (
-      tester,
-    ) async {
+    testWidgets('SMS off: the address first, no phone button; system back leaves the app', (tester) async {
       final app = SignInApp(tester);
       await app.start(smsOn: false);
       expect(app.path, AtlasRoutes.emailSignIn);
       expect(_key('email.toPhone'), findsNothing);
-      expect(find.text('yoki'), findsNothing);
       final system = app.recordSystemCalls();
       await tester.binding.handlePopRoute();
       await app.transition();
@@ -285,12 +230,11 @@ void main() {
     });
 
     for (final (emailOn, what) in [(false, 'off'), (null, 'missing (an older server)')]) {
-      testWidgets('e-mail sign-in $what: the number alone, no e-mail button and no "yoki"', (tester) async {
+      testWidgets('e-mail sign-in $what: the number alone, no e-mail button', (tester) async {
         final app = SignInApp(tester);
         await app.start(emailOn: emailOn);
         expect(app.path, AtlasRoutes.phoneSignIn);
         expect(_key('phone.toEmail'), findsNothing);
-        expect(find.text('yoki'), findsNothing);
       });
     }
 
@@ -379,7 +323,7 @@ void main() {
         expect(sent.header('Authorization'), isNull);
         expect(find.byType(SignInCodeScreen), findsOneWidget);
         expect(app.path, w.code);
-        expect(find.text('Kirish'), findsOneWidget);
+        expect(_key('code.submit'), findsNothing, reason: 'the sixth digit sends it');
         expect(find.text(w.change), findsOneWidget);
       });
 
@@ -430,7 +374,7 @@ void main() {
         await app.askCode(w.channel, reply: TransportFailure(DioExceptionType.connectionError));
         expect(find.byType(SignInCodeScreen), findsNothing);
         expect(find.text(UserMessages.noNetwork), findsOneWidget);
-        final button = tester.widget<LooklyBlockButton>(_key('${w.channel.name}.submit'));
+        final button = tester.widget<LooklyPillButton>(_key('${w.channel.name}.submit'));
         expect(button.onPressed, isNotNull);
         expect(button.loading, isFalse);
       });
@@ -597,7 +541,6 @@ void main() {
         await app.askCode(w.channel, reply: JsonReply(503, errorBody('FEATURE_DISABLED')));
         expect(app.path, w.fallback);
         expect(find.text(w.offText), findsOneWidget);
-        expect(find.text('yoki'), findsNothing);
       });
 
       testWidgets('checking the code (FEATURE_DISABLED): the same, not signed in', (tester) async {
@@ -608,7 +551,6 @@ void main() {
         expect(find.byType(SignInCodeScreen), findsNothing);
         expect(app.path, w.fallback);
         expect(find.text(w.offText), findsOneWidget);
-        expect(find.text('yoki'), findsNothing);
         expect(app.h.session.state.hasSession, isFalse);
       });
 
@@ -683,7 +625,7 @@ void main() {
       await tester.enterText(_key('phone.number'), '90 123 45 67');
       await tester.pump();
       final typed = find.descendant(of: _key('phone.number'), matching: find.byType(EditableText));
-      final code = find.descendant(of: _key('phone.countryCode'), matching: find.text('+998'));
+      final code = find.text('+998');
       expect(tester.widget<EditableText>(typed).style.color, AtlasColors.textPrimary);
       expect(tester.widget<Text>(code).style?.color, AtlasColors.textPrimary);
       await tester.tap(_key('phone.submit'));
@@ -692,10 +634,6 @@ void main() {
       // "+998" turn grey.
       expect(tester.widget<EditableText>(typed).style.color, AtlasColors.textSecondary);
       expect(tester.widget<Text>(code).style?.color, AtlasColors.textSecondary);
-      // "+998 ⌄" is off too: no country sheet over a running request.
-      await tester.tap(_key('phone.countryCode'), warnIfMissed: false);
-      await tester.pump();
-      expect(_key('phone.countrySheet'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(SignInScreen), findsOneWidget);

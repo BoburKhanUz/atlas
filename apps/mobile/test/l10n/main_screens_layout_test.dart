@@ -26,10 +26,12 @@ void main() {
   setUpAll(loadAppFonts);
 
   const tabs = {
-    AppLanguage.uz: ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil'],
-    AppLanguage.en: ['Home', 'Wardrobe', 'Outfits', 'Stylist', 'Profile'],
-    AppLanguage.ru: ['Главная', 'Гардероб', 'Образы', 'Стилист', 'Профиль'],
+    AppLanguage.uz: ['Asosiy', 'Garderob', 'Obrazlar', 'Stilist'],
+    AppLanguage.en: ['Home', 'Wardrobe', 'Outfits', 'Stylist'],
+    AppLanguage.ru: ['Главная', 'Гардероб', 'Образы', 'Стилист'],
   };
+
+  const profile = {AppLanguage.uz: 'Profil', AppLanguage.en: 'Profile', AppLanguage.ru: 'Профиль'};
 
   for (final language in AppLanguage.values) {
     for (final (scale, content) in [(1.6, false), (1.6, true), (2.0, false), (2.0, true)]) {
@@ -59,15 +61,19 @@ void main() {
           await _settle(tester);
           await tester.pump(const Duration(seconds: 1));
 
-          // The screen is in the chosen language: the tab bar says so.
+          // The screen is in the chosen language: the tab bar says so; the
+          // profile, a page over the tabs, by its title.
           final bar = find.byType(LooklyTabBar);
-          expect(bar, findsOneWidget);
-          for (final label in tabs[language]!) {
-            expect(
-              find.descendant(of: bar, matching: find.text(label)),
-              findsOneWidget,
-              reason: label,
-            );
+          if (route == AtlasRoutes.profile) {
+            expect(find.text(profile[language]!), findsWidgets);
+          } else {
+            for (final label in tabs[language]!) {
+              expect(
+                find.descendant(of: bar, matching: find.text(label)),
+                findsOneWidget,
+                reason: label,
+              );
+            }
           }
           expect(tester.takeException(), isNull, reason: 'at the top of tab ${i + 1}');
           // Scroll to the end as a person would; an overflow anywhere on the

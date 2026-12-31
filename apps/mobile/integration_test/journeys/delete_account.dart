@@ -16,7 +16,7 @@ void main() {
     await app.waitFor(find.byKey(const Key('wardrobe.empty')));
     await app.addGarment(Garment.shirt);
 
-    await app.tab('Profil');
+    await app.tapKey('profile.open');
     await app.scrollTo(find.byKey(const Key('profile.delete')));
     await app.tapKey('profile.delete');
     await app.type('delete.typed', 'O‘CHIRISH');
@@ -28,8 +28,9 @@ void main() {
     await app.waitFor(find.text('Yana bir qadam'));
     await app.passConsentStep();
     await app.tapKey('onboarding.skipAll');
-    await app.waitFor(find.byKey(const Key('home.addItem')));
+    await app.waitFor(find.byKey(const Key('home.outfits')));
     await app.tab('Garderob');
     await app.waitFor(find.byKey(const Key('wardrobe.empty')));
+    await app.finish();
   });
 }

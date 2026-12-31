@@ -15,10 +15,9 @@ import 'tokens.dart';
 /// test/core/design/palette_test.dart): text on [background]/[surface] uses
 /// [textPrimary], [ink] or [textSecondary]; [accent] is for text and icons on
 /// those; [accentVivid] is the brighter violet for icons, numbers, focus
-/// outlines and selection rings on those; [accentFill], [accentBright],
-/// [violetCard], [violetPill] and [dangerCard] are fills that carry
-/// [onAccent] text, never a foreground (the brand violet is too dark on the
-/// dark cards).
+/// outlines and selection rings on those; [accentFill], [accentBright] and
+/// [premium] are fills that carry [onAccent] text, never a foreground (the
+/// brand violet is too dark on the dark cards).
 ///
 /// Fixed in both themes: the photo backdrop [cutout] (StudioCutout bakes it
 /// into the photo, so a tile of another colour would show a box) and what
@@ -42,8 +41,12 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     required this.onAccent,
     required this.onInkMuted,
     required this.hairline,
+    required this.outline,
+    required this.fieldLine,
+    required this.tabFill,
+    required this.chevron,
+    required this.premium,
     required this.swatchRing,
-    required this.glassEdge,
     required this.skeleton,
     required this.success,
     required this.successSoft,
@@ -61,18 +64,8 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     required this.sheenClear,
     required this.backgroundClear,
     required this.cutout,
+    required this.cutoutEdge,
     required this.cutoutShadow,
-    required this.lavenderLine,
-    required this.signInGround,
-    required this.signInQuiet,
-    required this.authFieldFill,
-    required this.authFieldLine,
-    required this.authFieldText,
-    required this.violetCard,
-    required this.dangerCard,
-    required this.iconTile,
-    required this.violetPill,
-    required this.homeBackdrop,
     required this.shadows,
   });
 
@@ -85,7 +78,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
   /// Disabled text and icons (decorative only, not for body text).
   final Color textDisabled;
 
-  /// Headings and strong text (the deep brand tone in light).
+  /// Headings and strong text.
   final Color ink;
 
   /// Violet text, icons and outlines on [background] and [surface].
@@ -118,12 +111,24 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
   /// 1 px borders and dividers.
   final Color hairline;
 
+  /// The outline of the secondary buttons, the fields and an empty code box.
+  final Color outline;
+
+  /// The outline of the field a page is about and of a typed code box.
+  final Color fieldLine;
+
+  /// Inside the open tab's icon.
+  final Color tabFill;
+
+  /// The chevron at the end of a row.
+  final Color chevron;
+
+  /// The deep violet of the way to Premium ([onAccent] text on it).
+  final Color premium;
+
   /// The thin ring around a colour swatch, so white shows on a light card
   /// and navy or black on a dark one.
   final Color swatchRing;
-
-  /// The bright rim of the translucent "glass" cards and buttons.
-  final Color glassEdge;
 
   final Color skeleton;
   final Color success;
@@ -155,20 +160,10 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
 
   /// The backdrop of garment photos (fixed: baked into cut-out photos).
   final Color cutout;
+
+  /// The thin edge of a garment's tile.
+  final Color cutoutEdge;
   final Color cutoutShadow;
-
-  final Color lavenderLine;
-  final Color signInGround;
-  final Color signInQuiet;
-  final Color authFieldFill;
-  final Color authFieldLine;
-  final Color authFieldText;
-
-  final LinearGradient violetCard;
-  final LinearGradient dangerCard;
-  final LinearGradient iconTile;
-  final LinearGradient violetPill;
-  final LinearGradient homeBackdrop;
 
   final AtlasShadowSet shadows;
 
@@ -181,7 +176,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     textPrimary: AtlasColors.textPrimary,
     textSecondary: AtlasColors.textSecondary,
     textDisabled: AtlasColors.textDisabled,
-    ink: AtlasColors.ink,
+    ink: AtlasColors.textPrimary,
     accent: AtlasColors.accent,
     accentFill: AtlasColors.accent,
     accentStrong: AtlasColors.accentStrong,
@@ -191,8 +186,12 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,
     hairline: AtlasColors.hairline,
+    outline: AtlasColors.outline,
+    fieldLine: AtlasColors.fieldLine,
+    tabFill: AtlasColors.tabFill,
+    chevron: AtlasColors.chevron,
+    premium: AtlasColors.premium,
     swatchRing: AtlasColors.hairline,
-    glassEdge: AtlasColors.surface,
     skeleton: AtlasColors.skeleton,
     success: AtlasColors.success,
     successSoft: AtlasColors.successSoft,
@@ -210,18 +209,8 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     sheenClear: AtlasColors.sheenClear,
     backgroundClear: AtlasColors.backgroundClear,
     cutout: AtlasColors.cutout,
+    cutoutEdge: AtlasColors.cutoutEdge,
     cutoutShadow: AtlasColors.cutoutShadow,
-    lavenderLine: AtlasColors.lavenderLine,
-    signInGround: AtlasColors.signInGround,
-    signInQuiet: AtlasColors.signInQuiet,
-    authFieldFill: AtlasColors.authFieldFill,
-    authFieldLine: AtlasColors.authFieldLine,
-    authFieldText: AtlasColors.authFieldText,
-    violetCard: AtlasColors.violetCard,
-    dangerCard: AtlasColors.dangerCard,
-    iconTile: AtlasColors.iconTile,
-    violetPill: AtlasColors.violetPill,
-    homeBackdrop: AtlasColors.homeBackdrop,
     shadows: AtlasShadowSet.light,
   );
 
@@ -242,8 +231,12 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,
     hairline: AtlasDarkColors.hairline,
+    outline: AtlasDarkColors.outline,
+    fieldLine: AtlasDarkColors.fieldLine,
+    tabFill: AtlasDarkColors.tabFill,
+    chevron: AtlasDarkColors.swatchRing,
+    premium: AtlasDarkColors.accentSoft,
     swatchRing: AtlasDarkColors.swatchRing,
-    glassEdge: AtlasDarkColors.glassEdge,
     skeleton: AtlasDarkColors.skeleton,
     success: AtlasDarkColors.success,
     successSoft: AtlasDarkColors.successSoft,
@@ -261,18 +254,8 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     sheenClear: AtlasColors.sheenClear,
     backgroundClear: AtlasDarkColors.backgroundClear,
     cutout: AtlasColors.cutout,
+    cutoutEdge: AtlasColors.cutoutEdge,
     cutoutShadow: AtlasColors.cutoutShadow,
-    lavenderLine: AtlasDarkColors.lavenderLine,
-    signInGround: AtlasDarkColors.background,
-    signInQuiet: AtlasDarkColors.signInQuiet,
-    authFieldFill: AtlasDarkColors.authFieldFill,
-    authFieldLine: AtlasDarkColors.authFieldLine,
-    authFieldText: AtlasDarkColors.authFieldText,
-    violetCard: AtlasColors.violetCard,
-    dangerCard: AtlasColors.dangerCard,
-    iconTile: AtlasDarkColors.iconTile,
-    violetPill: AtlasColors.violetPill,
-    homeBackdrop: AtlasDarkColors.homeBackdrop,
     shadows: AtlasShadowSet.dark,
   );
 
@@ -302,7 +285,6 @@ abstract final class AtlasDarkColors {
   static const accentSoft = Color(0xFF2E2550);
   static const hairline = Color(0xFF3A3550);
   static const swatchRing = Color(0xFF7D7692);
-  static const glassEdge = Color(0x1FFFFFFF);
   static const skeleton = Color(0xFF2A2638);
   static const success = Color(0xFF7EE2A4);
   static const successSoft = Color(0xFF16301F);
@@ -314,72 +296,28 @@ abstract final class AtlasDarkColors {
   static const tabInactive = Color(0xFFA79FBF);
   static const lilac = Color(0xFF241D38);
   static const backgroundClear = Color(0x00131019);
-  static const lavenderLine = Color(0xFF4A4362);
-  static const signInQuiet = Color(0xFFABA6B5);
-  static const authFieldFill = Color(0xFF241D33);
-  static const authFieldLine = Color(0xFF423A58);
-  static const authFieldText = Color(0xFFCFC6E2);
-
-  static const iconTile = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [accentSoft, Color(0xFF3B2D6B)],
-  );
-
-  /// The violet haze at the top of a page, fading to [background].
-  static const homeBackdrop = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFF241A3D), Color(0xFF1A1528), background],
-    stops: [0, 0.45, 1],
-  );
+  static const outline = Color(0xFF574F70);
+  static const fieldLine = Color(0xFF7D7692);
+  static const tabFill = Color(0xFF4B3A86);
 }
 
-/// The shadows of raised surfaces, per theme. In dark a violet shadow
-/// would glow, so the dark set is a deeper neutral shade (the violet glow
-/// under the violet cards stays).
+/// The shadows of what floats over a page, per theme: in dark a violet
+/// shadow would glow, so there it is a deeper neutral shade.
 @immutable
 final class AtlasShadowSet {
-  const AtlasShadowSet({
-    required this.tile,
-    required this.glow,
-    required this.podium,
-    required this.lift,
-    required this.pillGlow,
-    required this.floating,
-    required this.thumbnail,
-    required this.card,
-  });
+  const AtlasShadowSet({required this.floating, required this.add});
 
-  final List<BoxShadow> tile;
-  final List<BoxShadow> glow;
-  final List<BoxShadow> podium;
-  final List<BoxShadow> lift;
-  final List<BoxShadow> pillGlow;
+  /// Under the tab bar.
   final List<BoxShadow> floating;
-  final List<BoxShadow> thumbnail;
-  final List<BoxShadow> card;
 
-  static const light = AtlasShadowSet(
-    tile: AtlasShadows.tile,
-    glow: AtlasShadows.glow,
-    podium: AtlasShadows.podium,
-    lift: AtlasShadows.lift,
-    pillGlow: AtlasShadows.pillGlow,
-    floating: AtlasShadows.floating,
-    thumbnail: AtlasShadows.thumbnail,
-    card: AtlasShadows.card,
-  );
+  /// Under its "+".
+  final List<BoxShadow> add;
+
+  static const light = AtlasShadowSet(floating: AtlasShadows.floating, add: AtlasShadows.add);
 
   static const dark = AtlasShadowSet(
-    tile: [BoxShadow(color: Color(0x47000000), blurRadius: 24, offset: Offset(0, 8))],
-    glow: [BoxShadow(color: Color(0x405B21B6), blurRadius: 28, offset: Offset(0, 12))],
-    podium: [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 4))],
-    lift: [BoxShadow(color: Color(0x47000000), blurRadius: 12, offset: Offset(0, 4))],
-    pillGlow: AtlasShadows.pillGlow,
     floating: [BoxShadow(color: Color(0x66000000), blurRadius: 30, offset: Offset(0, 10))],
-    thumbnail: [BoxShadow(color: Color(0x4D000000), blurRadius: 8, offset: Offset(0, 3))],
-    card: [BoxShadow(color: Color(0x47000000), blurRadius: 24, offset: Offset(0, 8))],
+    add: [BoxShadow(color: Color(0x66000000), blurRadius: 30, offset: Offset(0, 10))],
   );
 }
 

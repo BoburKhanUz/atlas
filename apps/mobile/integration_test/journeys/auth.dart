@@ -12,7 +12,7 @@ void main() {
 
     final who = await app.registerNewUser();
 
-    await app.tab('Profil');
+    await app.tapKey('profile.open');
     // The email is drawn with break points after '@' and '.'; its
     // accessible label is the address itself.
     await app.waitFor(find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == who.email));
@@ -22,6 +22,7 @@ void main() {
 
     // The account is known now: straight home, with no consent step.
     await app.signIn(who);
-    await app.waitFor(find.byKey(const Key('home.addItem')));
+    await app.waitFor(find.byKey(const Key('home.outfits')));
+    await app.finish();
   });
 }

@@ -49,11 +49,13 @@ class TelegramScreen extends ConsumerStatefulWidget {
 
 class _TelegramScreenState extends ConsumerState<TelegramScreen> {
   late final AppLifecycleListener _lifecycle;
+  late final TelegramLinkFlow _flow;
   Timer? _deadline;
 
   @override
   void initState() {
     super.initState();
+    _flow = ref.read(telegramLinkFlowProvider.notifier);
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _watchDeadline();
@@ -70,6 +72,8 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
 
   @override
   void dispose() {
+    // Not at once: a provider cannot change while the tree is being built.
+    scheduleMicrotask(_flow.left);
     _deadline?.cancel();
     _lifecycle.dispose();
     super.dispose();
@@ -169,47 +173,44 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: l.telegramTitle,
-                backKey: const Key('telegram.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: switch (s.link) {
-                  final link? when link.linked || check.known => FadedEdges(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AtlasSpacing.screen,
-                        AtlasSpacing.lg,
-                        AtlasSpacing.screen,
-                        AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      children: [
-                        if (s.failure case final f?) RefreshFailedBanner(message: f.userMessage, onRetry: _refresh),
-                        if (link.linked)
-                          ..._linked(context, s, link, flow, off: check.known && !on)
-                        else
-                          ..._notLinked(context, link, flow, on: on),
-                      ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: l.telegramTitle,
+              backKey: const Key('telegram.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: switch (s.link) {
+                final link? when link.linked || check.known => FadedEdges(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AtlasSpacing.screen,
+                      AtlasSpacing.lg,
+                      AtlasSpacing.screen,
+                      AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
                     ),
+                    children: [
+                      if (s.failure case final f?) RefreshFailedBanner(message: f.userMessage, onRetry: _refresh),
+                      if (link.linked)
+                        ..._linked(context, s, link, flow, off: check.known && !on)
+                      else
+                        ..._notLinked(context, link, flow, on: on),
+                    ],
                   ),
-                  _ when failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
-                  _ when failure != null => ErrorStateView(
-                    key: const Key('telegram.loadError'),
-                    message: failure.userMessage,
-                    onRetry: retry,
-                  ),
-                  _ => const LoadingView(key: Key('telegram.loading')),
-                },
-              ),
-            ],
-          ),
+                ),
+                _ when failure is NoNetworkFailure => OfflineStateView(onRetry: retry),
+                _ when failure != null => ErrorStateView(
+                  key: const Key('telegram.loadError'),
+                  message: failure.userMessage,
+                  onRetry: retry,
+                ),
+                _ => const LoadingView(key: Key('telegram.loading')),
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -245,7 +246,6 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
         tapKey: const Key('telegram.link'),
         label: l.telegramLinkStart,
         glyph: LucideGlyph.send,
-        large: true,
         expand: true,
         loading: flow.starting,
         onPressed: on ? () => unawaited(ref.read(telegramLinkFlowProvider.notifier).start()) : null,

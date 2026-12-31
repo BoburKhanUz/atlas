@@ -11,6 +11,7 @@ import '../../widgets/lookly_pill_button.dart';
 import '../../widgets/lucide_icon.dart';
 import '../data/cities.dart';
 import '../data/device_locator.dart';
+import '../domain/weather_tip.dart';
 import '../providers.dart';
 import 'weather_controller.dart';
 
@@ -101,6 +102,14 @@ class WeatherCard extends ConsumerWidget {
                 ],
               ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: AtlasSpacing.xs),
+            child: Text(
+              weatherTip(weather.temperature, weather.precipitationProbability),
+              key: const Key('weather.tip'),
+              style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: context.palette.ink),
+            ),
           ),
           if (c.isStale || s.status == WeatherStatus.failed)
             Padding(

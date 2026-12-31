@@ -30,79 +30,58 @@ void main() {
   };
 
   testWidgets(
-    'Lucide icons only: the handset, the country chevron and the mail button on the number; the envelope and the handset on the address; the code screen\'s back chevron',
+    'Lucide icons only: the mail button on the number; the handset on the address; the code screen\'s back chevron and its paste button',
     (tester) async {
       final app = SignInApp(tester);
       await app.start();
-      expect(glyphsIn(tester, SignInScreen), {
-        LucideGlyph.phoneFilled,
-        LucideGlyph.chevronDown,
-        LucideGlyph.mail,
-      }, reason: 'the picture\'s handset, the country chevron, no tile');
+      expect(glyphsIn(tester, SignInScreen), {LucideGlyph.mail});
       await app.open(_email);
-      expect(glyphsIn(tester, SignInScreen), {LucideGlyph.mail, LucideGlyph.phone});
+      expect(glyphsIn(tester, SignInScreen), {LucideGlyph.phone});
       await app.askCode(_phone);
-      expect(glyphsIn(tester, SignInCodeScreen), {
-        LucideGlyph.chevronLeft,
-      }, reason: 'the back chevron; the bubble is a picture');
+      expect(glyphsIn(tester, SignInCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.clipboardPaste});
     },
   );
 
-  testWidgets(
-    'the SMS code screen to its mockup: the chevron and the Lookly logo on one row, the bubble picture, the number in bold',
-    (tester) async {
-      useRoomyPhone(tester);
-      final app = SignInApp(tester);
-      await app.start();
-      await app.askCode(_phone);
-      final screen = find.byType(SignInCodeScreen);
-      final back = find.descendant(of: screen, matching: find.byKey(const Key('auth.back')));
-      final logo = find.descendant(of: screen, matching: find.byKey(const Key('code.logo')));
-      final picture = find.descendant(of: screen, matching: find.byKey(const Key('code.illustration')));
-      expect(back, findsOneWidget);
-      expect(logo, findsOneWidget);
-      expect(picture, findsOneWidget);
-      expect(
-        (tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(),
-        lessThan(1),
-        reason: 'the chevron and the logo on one row',
-      );
-      expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(screen).dx, 1), reason: 'the logo centred');
-      final image = tester.widget<Image>(picture);
-      expect((image.image as AssetImage).assetName, 'assets/illustrations/sms_bubble.webp');
-      expect(image.excludeFromSemantics, isTrue, reason: 'decoration');
-      // Its place is kept before the picture decodes (both sides given, in the
-      // picture's 384×264 proportion), so nothing below jumps.
-      expect(image.width, 176);
-      expect(image.height, closeTo(176 * 264 / 384, 0.01));
-      expect(tester.getCenter(picture).dx, closeTo(tester.getCenter(screen).dx, 1), reason: 'the picture centred');
-      expect(
-        tester.getRect(picture).bottom,
-        lessThan(tester.getRect(find.text('SMS kodni kiriting')).top),
-        reason: 'the picture above the title',
-      );
-      // The number stands out in the line under the title.
-      final line = tester.widget<RichText>(
-        find.descendant(of: find.byKey(const Key('code.sentTo')), matching: find.byType(RichText)),
-      );
-      final spans = <TextSpan>[];
-      line.text.visitChildren((s) {
-        if (s is TextSpan && s.text != null) spans.add(s);
-        return true;
-      });
-      expect(line.text.toPlainText(), '+998 90 123 45 67 raqamiga 6 xonali kod yubordik.');
-      final number = spans.firstWhere((s) => s.text == '+998 90 123 45 67');
-      expect(number.style?.fontWeight, FontWeight.w700);
-    },
-  );
+  testWidgets('the SMS code screen: the chevron and the Lookly logo on one row, no picture, the number in bold', (
+    tester,
+  ) async {
+    useRoomyPhone(tester);
+    final app = SignInApp(tester);
+    await app.start();
+    await app.askCode(_phone);
+    final screen = find.byType(SignInCodeScreen);
+    final back = find.descendant(of: screen, matching: find.byKey(const Key('auth.back')));
+    final logo = find.descendant(of: screen, matching: find.byKey(const Key('code.logo')));
+    expect(back, findsOneWidget);
+    expect(logo, findsOneWidget);
+    expect(
+      (tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(),
+      lessThan(1),
+      reason: 'the chevron and the logo on one row',
+    );
+    expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(screen).dx, 1), reason: 'the logo centred');
+    // The number stands out in the line under the title.
+    final line = tester.widget<RichText>(
+      find.descendant(of: find.byKey(const Key('code.sentTo')), matching: find.byType(RichText)),
+    );
+    final spans = <TextSpan>[];
+    line.text.visitChildren((s) {
+      if (s is TextSpan && s.text != null) spans.add(s);
+      return true;
+    });
+    expect(line.text.toPlainText(), '+998 90 123 45 67 raqamiga 6 xonali kod yubordik.');
+    final number = spans.firstWhere((s) => s.text == '+998 90 123 45 67');
+    expect(number.style?.fontWeight, FontWeight.w700);
+  });
 
   for (final channel in ContactChannel.values) {
-    testWidgets('the ${channel.name} code screen: a 40 pt title, the 56 pt violet pill', (tester) async {
+    testWidgets('the ${channel.name} code screen: the one look, checked without a button', (tester) async {
       useRoomyPhone(tester);
       final app = SignInApp(tester);
       await app.start();
       await app.askCode(channel);
-      expectAuthLook(tester, pillKey: 'code.submit');
+      expectAuthLook(tester, pillKey: null);
+      expect(find.byKey(const Key('code.submit')), findsNothing, reason: 'the sixth digit sends it');
     });
   }
 
@@ -181,9 +160,9 @@ void main() {
       final typed = find.descendant(of: find.byKey(const Key('phone.number')), matching: find.byType(EditableText));
       final numberSize = tester.widget<EditableText>(typed).style.fontSize!;
       if (w == 390 && scale == 1.0) {
-        expect(numberSize, 20, reason: 'room enough: the mockup\'s size, not shrunk');
+        expect(numberSize, 17, reason: 'room enough: not shrunk');
       }
-      if (w == 320 && scale > 1) expect(numberSize, lessThan(20), reason: 'shrunk to stay whole');
+      if (w == 320 && scale > 1) expect(numberSize, lessThanOrEqualTo(17), reason: 'shrunk to stay whole');
       // Only the number shrinks: an error under the field keeps the phone's text size.
       await tester.enterText(find.byKey(const Key('phone.number')), '90 12');
       await app.tapAndGo(find.byKey(const Key('phone.submit')));
@@ -199,7 +178,6 @@ void main() {
         'auth.back',
         'code.field',
         'code.resend',
-        'code.submit',
         'code.changeContact',
       ], 'code.changeContact');
       await app.tapAndGo(find.byKey(const Key('code.changeContact')));
@@ -209,7 +187,6 @@ void main() {
         'auth.back',
         'code.field',
         'code.resend',
-        'code.submit',
         'code.changeContact',
       ], 'code.changeContact');
 

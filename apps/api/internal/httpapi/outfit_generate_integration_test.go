@@ -325,6 +325,43 @@ func TestAWardrobeThatIsNotEnoughIsToldWhy(t *testing.T) {
 	told(map[string]any{"weather": frost}, 3, "Garderobingizdagi kiyimlar bugungi ob-havo yoki tadbirga mos kelmadi. Boshqa kiyimlar qo‘shib ko‘ring.", frost, nil)
 }
 
+func TestOutfitsAreMadeAroundAnItemOfTheUsersOwn(t *testing.T) {
+	t.Parallel()
+	a, m, _ := wearer(t, apiOptions{})
+	rows := closet()
+	other := a.mobileRegister(nil)
+	a.insertItem(a.userID(other.email), garment("x-tee", "shirt", "tshirt", []string{"white"}, "casual", "casual", []string{"summer"}))
+
+	// A T-shirt for the summer, on a cold day: it is in every outfit all the same.
+	got := a.generated(generateCall(m, map[string]any{"itemId": "c-tee", "weather": coldDay}),
+		expectation(t, engine.Input{Wardrobe: itemsOf(t, rows), Weather: coldDayForEngine, Include: "c-tee"}, nil, coldDay, nil))
+	outfits := got.body["outfits"].([]any)
+	if len(outfits) == 0 {
+		t.Fatal("no outfit around the T-shirt")
+	}
+	for _, o := range outfits {
+		has := false
+		for _, i := range o.(map[string]any)["items"].([]any) {
+			has = has || i.(map[string]any)["id"] == "c-tee"
+		}
+		if !has {
+			t.Errorf("an outfit without the T-shirt: %v", o)
+		}
+	}
+
+	// null asks for no item in particular.
+	a.generated(generateCall(m, map[string]any{"itemId": nil}), expectation(t, engine.Input{Wardrobe: itemsOf(t, rows)}, nil, nil, nil))
+
+	// Another user's item is answered as one that does not exist.
+	for _, id := range []string{"x-tee", "no-such-item"} {
+		got := a.do(generateCall(m, map[string]any{"itemId": id}))
+		if got.status != http.StatusOK || len(got.body["outfits"].([]any)) != 0 {
+			t.Errorf("item %s: %d %s, want no outfits", id, got.status, got.raw)
+		}
+	}
+	a.is(a.do(generateCall(m, map[string]any{"itemId": ""})), http.StatusBadRequest, "VALIDATION_ERROR")
+}
+
 func TestAUserMayHaveOutfitsMadeOnlySoOften(t *testing.T) {
 	t.Parallel()
 	a, m, _ := wearer(t, apiOptions{})

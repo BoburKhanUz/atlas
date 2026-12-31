@@ -9,9 +9,9 @@ import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:flutter/services.dart' show SystemChannels;
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fake_http.dart';
 import 'fake_session.dart';
@@ -169,7 +169,8 @@ class SignInApp {
     await tapAndGo(_key('${channel.name}.submit'));
   }
 
-  /// Types [code] on the code step and sends it, answered with [reply].
+  /// Types [code] on the code step, which sends it, answered with [reply];
+  /// still typed after a failure, it is sent again with the button.
   Future<void> submitCode(ContactChannel channel, String code, FakeReply reply) async {
     h.backend.script(
       switch (channel) {
@@ -178,7 +179,13 @@ class SignInApp {
       },
       [reply],
     );
+    await enterCode(code);
+  }
+
+  Future<void> enterCode(String code) async {
+    final typed = tester.widget<TextField>(_key('code.field')).controller!.text;
+    if (typed == code) return tapAndGo(_key('code.submit'));
     await tester.enterText(_key('code.field'), code);
-    await tapAndGo(_key('code.submit'));
+    await transition();
   }
 }

@@ -14,6 +14,7 @@ part 'outfit_generate_request.g.dart';
 ///
 /// Properties:
 /// * [automatic] - Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request
+/// * [itemId]
 /// * [lat]
 /// * [lon]
 /// * [occasion]
@@ -25,6 +26,9 @@ abstract class OutfitGenerateRequest implements Built<OutfitGenerateRequest, Out
   /// Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request
   @BuiltValueField(wireName: r'automatic')
   bool? get automatic;
+
+  @BuiltValueField(wireName: r'itemId')
+  String? get itemId;
 
   @BuiltValueField(wireName: r'lat')
   num? get lat;
@@ -72,6 +76,10 @@ class _$OutfitGenerateRequestSerializer implements PrimitiveSerializer<OutfitGen
     if (object.automatic != null) {
       yield r'automatic';
       yield serializers.serialize(object.automatic, specifiedType: const FullType(bool));
+    }
+    if (object.itemId != null) {
+      yield r'itemId';
+      yield serializers.serialize(object.itemId, specifiedType: const FullType.nullable(String));
     }
     if (object.lat != null) {
       yield r'lat';
@@ -126,6 +134,11 @@ class _$OutfitGenerateRequestSerializer implements PrimitiveSerializer<OutfitGen
         case r'automatic':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.automatic = valueDes;
+          break;
+        case r'itemId':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.itemId = valueDes;
           break;
         case r'lat':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(num)) as num?;

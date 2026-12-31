@@ -8,6 +8,12 @@ import 'package:material_ui/material_ui.dart';
 /// text on [background]/[surface] uses [textPrimary] or [textSecondary];
 /// text on [accent], [ink] and [success] is white.
 abstract final class AtlasColors {
+  /// The Premium row: its deep violet, the gem, and the words on it.
+  static const premium = Color(0xFF1F1147);
+  static const premiumGem = Color(0xFFFCD47A);
+  static const onPremium = Color(0xFFFFFFFF);
+  static const onPremiumMuted = Color(0xFFD8CFF0);
+
   static const background = Color(0xFFFAF9FF);
   static const surface = Color(0xFFFFFFFF);
   static const textPrimary = Color(0xFF17112B);
@@ -43,9 +49,6 @@ abstract final class AtlasColors {
   /// Text placed on the accent colour.
   static const onAccent = Color(0xFFFFFFFF);
 
-  /// Warm backdrop behind clothing photos.
-  static const sand = Color(0xFFF3EBDD);
-
   /// Deep brand tone for hero cards (white text on it, see tokens_test).
   static const ink = Color(0xFF1F1147);
 
@@ -53,7 +56,7 @@ abstract final class AtlasColors {
   static const scrim = Color(0x661F1147);
 
   /// The icons and labels of the tabs that are not open (grey-violet, the
-  /// owner's tab bar, 2026-12-02; ≥ 4.5:1 on the glass and the haze).
+  /// owner's tab bar; ≥ 4.5:1 on the bar).
   static const tabInactive = Color(0xFF655C80);
 
   /// Muted text on [ink].
@@ -61,22 +64,6 @@ abstract final class AtlasColors {
 
   /// The light violet wash of the stylist card (Home mockup).
   static const lilac = Color(0xFFF4EEFF);
-
-  /// The violet of Home's "today" card, also for selected pills and the
-  /// add button.
-  static const violetCard = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [accent, accentBright],
-  );
-
-  /// The red pill of an action that cannot be undone ("Hisobni butunlay
-  /// o‘chirish"); white text on both ends (tokens_test).
-  static const dangerCard = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [error, Color(0xFFDC2626)],
-  );
 
   /// The "Tekshiring" badge on a garment whose analysis needs a look
   /// (the Wardrobe mockup's amber; ink text on it).
@@ -102,85 +89,28 @@ abstract final class AtlasColors {
   /// at 20 %, a neutral shade on [cutout].
   static const cutoutShadow = Color(0x331F1147);
 
-  /// A large icon tile on the violet backdrop (adding an item's camera and
-  /// gallery cards): [accentSoft] deepening to a tint of [accentBright], so
-  /// it stands out from the haze around it.
-  static const iconTile = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [accentSoft, Color(0xFFDCCBFF)],
-  );
+  /// The outline of the secondary buttons, the fields and an empty code box.
+  static const outline = Color(0xFFCFC7DE);
 
-  /// The soft greyish lavender outline of the phone number field and of the
-  /// outlined button on the phone sign-in (`design/m8-phone-sign-in.jpg`).
-  static const lavenderLine = Color(0xFFDCD4E9);
+  /// The outline of the field a page is about (the phone number) and of a
+  /// typed code box.
+  static const fieldLine = Color(0xFFA79CBD);
 
-  /// The phone sign-in's page (`design/m8-phone-sign-in.jpg`): one even
-  /// lilac-white, top to bottom.
-  static const signInGround = Color(0xFFFAF7FE);
+  /// Inside the open tab's icon.
+  static const tabFill = Color(0xFFD9C8FF);
 
-  /// The phone sign-in's quiet grey (its subtitle and the legal line):
-  /// neutral, as in the mockup; 5:1 on [signInGround]. Its "yoki" keeps the
-  /// shared divider's [textSecondary], as approved.
-  static const signInQuiet = Color(0xFF6E6A78);
+  /// The thin edge of a garment's tile in the wardrobe.
+  static const cutoutEdge = Color(0xFFEFEAE0);
 
-  /// The e-mail sign-in's fields on their card (`design/m5-sign-in.png`):
-  /// a lavender-tinted fill, a soft lavender outline, and a muted dark violet
-  /// for the name inside and the icons (8.1:1 on the fill), also the line
-  /// under the title on that screen.
-  static const authFieldFill = Color(0xFFF8F1FF);
-  static const authFieldLine = Color(0xFFDCD1EC);
-  static const authFieldText = Color(0xFF4E4560);
-
-  /// The e-mail sign-in's main pill ("Kirish", `design/m5-sign-in.png`):
-  /// bright violet at the top, deep at the bottom. White on it is 4.42:1 at
-  /// the very top and 6.5:1 at the middle, behind the label: its 19 pt w800
-  /// label is large text (3:1).
-  static const violetPill = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFA246F7), Color(0xFF5C0EB8)],
-  );
-
-  /// Home's backdrop (the 2027 mockup): a violet haze fading to the page.
-  static const homeBackdrop = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFEBE1FF), Color(0xFFF5F0FF), background],
-    stops: [0, 0.45, 1],
-  );
+  /// The chevron at the end of a row.
+  static const chevron = Color(0xFF8A839C);
 }
 
-/// Soft shadows for raised surfaces (cards that hold the main action).
+/// The only two things that float over a page: the tab bar and its "+"
+/// (owner's canvas, 2026-12-30). Cards and buttons lie flat.
 abstract final class AtlasShadows {
-  /// Home's bento tiles: a soft violet shadow (the 2027 mockups).
-  static const tile = [
-    BoxShadow(color: Color(0x105B21B6), blurRadius: 24, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x0A1F1147), blurRadius: 3, offset: Offset(0, 1)),
-  ];
-
-  /// The violet "today's outfit" card.
-  static const glow = [BoxShadow(color: Color(0x2E5B21B6), blurRadius: 28, offset: Offset(0, 12))];
-
-  /// The podium under today's clothes.
-  static const podium = [BoxShadow(color: Color(0x141F1147), blurRadius: 10, offset: Offset(0, 4))];
-
-  /// A small raised round (the avatars).
-  static const lift = [BoxShadow(color: Color(0x295B21B6), blurRadius: 12, offset: Offset(0, 4))];
-
-  /// The soft violet glow under the e-mail sign-in's main pill.
-  static const pillGlow = [BoxShadow(color: Color(0x478B3BE8), blurRadius: 22, offset: Offset(0, 9))];
-
-  /// The floating tab bar.
-  static const floating = [BoxShadow(color: Color(0x1F5B21B6), blurRadius: 30, offset: Offset(0, 10))];
-
-  /// A clothing thumbnail lying on another.
-  static const thumbnail = [BoxShadow(color: Color(0x1A1F1147), blurRadius: 8, offset: Offset(0, 3))];
-
-  static const card = [
-    BoxShadow(color: Color(0x141F1147), blurRadius: 24, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x0A1F1147), blurRadius: 4, offset: Offset(0, 1)),
-  ];
+  static const floating = [BoxShadow(color: Color(0x241F1147), blurRadius: 28, offset: Offset(0, 10))];
+  static const add = [BoxShadow(color: Color(0x475B21B6), blurRadius: 28, offset: Offset(0, 10))];
 }
 
 /// 4-pt spacing scale.
@@ -195,9 +125,12 @@ abstract final class AtlasSpacing {
 
   /// Horizontal padding of every screen.
   static const double screen = 20;
+
+  /// From the status bar to a page's first row, whose buttons are 48 pt to
+  /// tap around the 44 pt that show.
+  static const double pageTop = 18;
 }
 
-/// Corner radii: rounded but restrained.
 /// Home's card system (M5): every card has the same corner, inner padding
 /// and gap; what sits inside a card uses [inner].
 abstract final class AtlasCards {
@@ -208,6 +141,7 @@ abstract final class AtlasCards {
   static const shape = BorderRadius.all(Radius.circular(radius));
 }
 
+/// Corner radii: rounded but restrained.
 abstract final class AtlasRadii {
   static const double sm = 8;
   static const double md = 12;
@@ -216,7 +150,10 @@ abstract final class AtlasRadii {
   static const double pill = 999;
 
   static const card = BorderRadius.all(Radius.circular(20));
-  static const control = BorderRadius.all(Radius.circular(14));
+  static const control = BorderRadius.all(Radius.circular(16));
+
+  /// The square icon buttons and the small boxes.
+  static const box = BorderRadius.all(Radius.circular(14));
   static const field = BorderRadius.all(Radius.circular(md));
   static const sheet = BorderRadius.vertical(top: Radius.circular(xl));
 }
@@ -246,9 +183,3 @@ const double kAtlasMinTouchTarget = 48;
 /// Opacity of a control that does nothing for the moment (a request runs),
 /// as the round back button and the pill dim.
 const double kAtlasDisabledOpacity = 0.5;
-
-/// The auth screens' top row (`AuthLogoHeader`).
-abstract final class AtlasAuthHeader {
-  /// The back chevron's size.
-  static const double chevron = 30;
-}

@@ -1,6 +1,6 @@
-import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/widgets/fitted_title.dart';
 import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,19 +11,18 @@ void useRoomyPhone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Every auth screen in the e-mail sign-in's look (`design/m5-sign-in.png`,
-/// owner 2026-12-21): a 40 pt title, and its main pill 56 pt tall on the
-/// bright-to-deep violet gradient.
-void expectAuthLook(WidgetTester tester, {required String pillKey}) {
-  final title = find.descendant(
+/// The auth screens' one look (owner's canvas, 2026-12-30): the page's
+/// title and, unless [pillKey] is null, its main button: solid violet,
+/// 52 pt tall.
+void expectAuthLook(WidgetTester tester, {required String? pillKey, double title = 23}) {
+  final words = find.descendant(
     of: find.descendant(of: find.byType(AuthFormScaffold), matching: find.byType(FittedTitle)),
     matching: find.byType(Text),
   );
-  expect(tester.widget<Text>(title).style?.fontSize, 40, reason: 'the 40 pt title');
+  expect(tester.widget<Text>(words).style?.fontSize, title, reason: 'the title');
+  if (pillKey == null) return;
   final pill = find.byKey(Key(pillKey));
-  expect(tester.getSize(pill).height, greaterThanOrEqualTo(56), reason: '$pillKey: the 56 pt pill');
-  final look =
-      tester.widget<DecoratedBox>(find.descendant(of: pill, matching: find.byType(DecoratedBox)).first).decoration
-          as BoxDecoration;
-  expect(look.gradient, AtlasColors.violetPill, reason: pillKey);
+  expect(tester.getSize(pill).height, greaterThanOrEqualTo(52), reason: '$pillKey: 52 pt');
+  final button = tester.widget<LooklyPillButton>(pill);
+  expect((button.filled, button.expand), (true, true), reason: '$pillKey: the main button');
 }

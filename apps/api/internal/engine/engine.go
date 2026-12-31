@@ -99,6 +99,10 @@ type Input struct {
 	Occasion string // "" for none
 	Profile  *Profile
 	Feedback *Feedback
+	// Include, when given, is the id of an item every outfit must have
+	// (an outfit made around one garment): the weather and the occasion do
+	// not leave it out.
+	Include string
 	// TopN is how many outfits to return (1–5; nil: 3).
 	TopN *float64
 	// Seed, when given, picks a window of the best candidates ("another
@@ -1122,15 +1126,15 @@ func compareCandidates(a, b Candidate) int {
 
 // varietyPool takes up to the pool's size from a sorted list, preferring
 // variety: an item in at most MaxItemRepeat of them; repeats only fill the
-// places that are left.
-func varietyPool(sorted []Candidate) []Candidate {
+// places that are left. The included item, if any, is in all of them.
+func varietyPool(sorted []Candidate, include string) []Candidate {
 	var pool, skipped []Candidate
 	uses := map[string]int{}
 	for _, c := range sorted {
 		if len(pool) >= tables.PoolSize {
 			break
 		}
-		if !slices.ContainsFunc(c.Items, func(p Piece) bool { return uses[p.Item.ID] >= tables.MaxItemRepeat }) {
+		if !slices.ContainsFunc(c.Items, func(p Piece) bool { return p.Item.ID != include && uses[p.Item.ID] >= tables.MaxItemRepeat }) {
 			pool = append(pool, c)
 			for _, p := range c.Items {
 				uses[p.Item.ID]++
@@ -1401,13 +1405,13 @@ func Generate(in Input) Result {
 	}
 
 	bySlot := map[Slot][]Item{}
-	excludedByWeather := 0
+	excludedByWeather := 0 // also what an included outer layer leaves out
 	for _, item := range unique {
 		slot := SlotOf(item.Category)
 		if slot == "" {
 			continue
 		}
-		if weatherExcludes(item, slot, wx) {
+		if item.ID != in.Include && weatherExcludes(item, slot, wx) {
 			excludedByWeather++
 			continue
 		}
@@ -1415,13 +1419,41 @@ func Generate(in Input) Result {
 	}
 	// The occasion drops discouraged items only where the slot keeps an alternative.
 	for slot, items := range bySlot {
-		kept := slices.DeleteFunc(slices.Clone(items), func(i Item) bool { return occasionDiscourages(i, in.Occasion) })
+		kept := slices.DeleteFunc(slices.Clone(items), func(i Item) bool { return i.ID != in.Include && occasionDiscourages(i, in.Occasion) })
 		if len(kept) > 0 {
 			bySlot[slot] = kept
 		}
 	}
 
-	ctx := &context{wx: wx, occasion: in.Occasion, profile: in.Profile, feedback: in.Feedback, outerwearAvailable: len(bySlot[Outerwear]) > 0}
+	outerwearAvailable := len(bySlot[Outerwear]) > 0
+	var included *Item
+	if in.Include != "" {
+		for _, item := range unique {
+			if item.ID == in.Include {
+				included = &item
+			}
+		}
+		if included == nil || SlotOf(included.Category) == "" {
+			return Result{Outfits: []Candidate{}, Problem: NothingSuitable, Weather: wx}
+		}
+		switch slot := SlotOf(included.Category); slot {
+		case Accessory: // added to the finished outfits below
+		case Dress:
+			bySlot[Dress], bySlot[Top], bySlot[Bottom] = []Item{*included}, nil, nil
+		case Top, Bottom:
+			bySlot[slot], bySlot[Dress] = []Item{*included}, nil
+		default:
+			bySlot[slot] = []Item{*included}
+		}
+		if SlotOf(included.Category) == Outerwear { // never over these
+			before := len(bySlot[Bottom]) + len(bySlot[Footwear])
+			bySlot[Bottom] = slices.DeleteFunc(bySlot[Bottom], func(i Item) bool { return exposedWithOuterwear(&i, nil) })
+			bySlot[Footwear] = slices.DeleteFunc(bySlot[Footwear], func(i Item) bool { return exposedWithOuterwear(nil, &i) })
+			excludedByWeather += before - len(bySlot[Bottom]) - len(bySlot[Footwear])
+		}
+	}
+
+	ctx := &context{wx: wx, occasion: in.Occasion, profile: in.Profile, feedback: in.Feedback, outerwearAvailable: outerwearAvailable}
 
 	hasMain := (len(bySlot[Top]) > 0 && len(bySlot[Bottom]) > 0) || len(bySlot[Dress]) > 0
 	if len(bySlot[Footwear]) == 0 || !hasMain {
@@ -1473,6 +1505,10 @@ func Generate(in Input) Result {
 			return !exposedWithOuterwear(bottom, &shoes)
 		case !ctx.outerwearAvailable:
 			return true
+		case exposedWithOuterwear(bottom, &shoes):
+			// In the cold only an included item can be one of these: no
+			// layer goes over it, so it is worn without one.
+			return true
 		case wx.band() == "very_cold":
 			return false
 		case wx.cold() && (isDress || isShortSleeved(base)):
@@ -1481,7 +1517,9 @@ func Generate(in Input) Result {
 		return true
 	}
 	outerOptions := make([]*Item, 0, 1+len(finalists[Outerwear]))
-	outerOptions = append(outerOptions, nil)
+	if included == nil || SlotOf(included.Category) != Outerwear {
+		outerOptions = append(outerOptions, nil)
+	}
 	for i := range finalists[Outerwear] {
 		outerOptions = append(outerOptions, &finalists[Outerwear][i])
 	}
@@ -1562,7 +1600,7 @@ func Generate(in Input) Result {
 		topN = *in.TopN
 	}
 	n := int(clamp(math.Floor(topN), 1, float64(tables.MaxTopN)))
-	chosen := selectWithSeed(varietyPool(sorted), n, in.Seed)
+	chosen := selectWithSeed(varietyPool(sorted, in.Include), n, in.Seed)
 
 	// At most one accessory and one bag, only when they suit the outfit.
 	var accessories, bags []Item
@@ -1574,11 +1612,17 @@ func Generate(in Input) Result {
 			bags = append(bags, item)
 		}
 	}
+	accessoryFor := func(list []Item, main []Piece) *Item {
+		if included != nil && slices.ContainsFunc(list, func(i Item) bool { return i.ID == included.ID }) {
+			return included
+		}
+		return bestAccessory(list, main, ctx)
+	}
 	outfits := make([]Candidate, len(chosen))
 	for i, c := range chosen {
 		main := c.Items
 		items := slices.Clone(c.Items)
-		for _, extra := range []*Item{bestAccessory(accessories, main, ctx), bestAccessory(bags, main, ctx)} {
+		for _, extra := range []*Item{accessoryFor(accessories, main), accessoryFor(bags, main)} {
 			if extra != nil {
 				items = append(items, piece(*extra, Accessory))
 			}

@@ -49,7 +49,6 @@ class ChatState {
   const ChatState({
     this.status = ChatStatus.loading,
     this.conversationId,
-    this.title,
     this.messages = const [],
     this.send = SendStatus.idle,
     this.pending,
@@ -66,7 +65,6 @@ class ChatState {
 
   final ChatStatus status;
   final String? conversationId;
-  final String? title;
 
   /// As the server returned them (plus the message the server accepted
   /// after a send, until the conversation is read again).
@@ -139,7 +137,6 @@ class ChatState {
   ChatState copyWith({
     ChatStatus? status,
     String? conversationId,
-    String? Function()? title,
     List<ChatMessage>? messages,
     SendStatus? send,
     String? Function()? pending,
@@ -155,7 +152,6 @@ class ChatState {
   }) => ChatState(
     status: status ?? this.status,
     conversationId: conversationId ?? this.conversationId,
-    title: title == null ? this.title : title(),
     messages: messages ?? this.messages,
     send: send ?? this.send,
     pending: pending == null ? this.pending : pending(),
@@ -176,7 +172,7 @@ enum SendResult { sent, invalid, blocked, needsConfirmation, failed, unknown }
 
 /// One send exactly as it went out, kept after an unknown outcome so that a
 /// confirmed re-send repeats it with the same Idempotency-Key.
-typedef _Outgoing = ({String key, String message, String? conversationId, String? occasion, WeatherFields? weather});
+typedef _Outgoing = ({String key, String message, String? conversationId, WeatherFields? weather});
 
 /// One conversation. Sending is ONE POST per explicit action, never retried
 /// automatically; the draft stays in the composer until the server
@@ -189,7 +185,7 @@ typedef _Outgoing = ({String key, String message, String? conversationId, String
 class ChatController extends Notifier<ChatState> {
   ChatController(this.key);
 
-  /// A conversation id, or [newChatKey].
+  /// A conversation id, or a new chat's key.
   final String key;
 
   /// The waits between reads while an answer is prepared: doubling from the
@@ -217,7 +213,7 @@ class ChatController extends Notifier<ChatState> {
   @override
   ChatState build() {
     ref.onDispose(_poll.stop);
-    if (key == newChatKey) return const ChatState(status: ChatStatus.ready);
+    if (isNewChatKey(key)) return const ChatState(status: ChatStatus.ready);
     Future.microtask(() => _load(key));
     return ChatState(conversationId: key);
   }
@@ -227,7 +223,7 @@ class ChatController extends Notifier<ChatState> {
       final c = await _repo.conversation(id);
       if (!ref.mounted) return;
       _version++;
-      state = state.copyWith(status: ChatStatus.ready, title: () => c.title, messages: _marked(c.messages));
+      state = state.copyWith(status: ChatStatus.ready, messages: _marked(c.messages));
       _schedule();
     } catch (error, stack) {
       final f = failureOf(error, stack);
@@ -244,11 +240,11 @@ class ChatController extends Notifier<ChatState> {
     await _load(id);
   }
 
-  /// Sends [draft] (trimmed, 1–2000 characters) with an optional occasion
-  /// and the weather when it is fresh. After an unknown outcome the user
+  /// Sends [draft] (trimmed, 1–2000 characters) with the weather when it
+  /// is fresh. After an unknown outcome the user
   /// must confirm ([confirmResend]) that sending again may duplicate.
   /// Nothing is sent while the owner has the stylist switched off.
-  Future<SendResult> send(String draft, {String? occasion, bool confirmResend = false}) async {
+  Future<SendResult> send(String draft, {bool confirmResend = false}) async {
     final message = StylistLimits.validMessage(draft);
     if (message == null) return SendResult.invalid;
     if (!state.canSend || state.status != ChatStatus.ready) return SendResult.blocked;
@@ -257,18 +253,16 @@ class ChatController extends Notifier<ChatState> {
     final switches = ref.read(featureSwitchesProvider.notifier);
     if (!switches.isOn(AppFeature.stylist)) return SendResult.blocked;
     if (state.resendNeedsConfirmation && !confirmResend) return SendResult.needsConfirmation;
-    final sendOccasion = occasion != null && occasion.length <= StylistLimits.maxOccasion ? occasion : null;
     final previous = _unknown;
     // A confirmed re-send of the same text repeats the lost request exactly
-    // (same key, conversation, occasion and weather): the server then returns
+    // (same key, conversation and weather): the server then returns
     // the stored message if the first attempt had succeeded.
-    final out = previous != null && confirmResend && previous.message == message && previous.occasion == sendOccasion
+    final out = previous != null && confirmResend && previous.message == message
         ? previous
         : (
             key: newIdempotencyKey(),
             message: message,
             conversationId: state.conversationId,
-            occasion: sendOccasion,
             weather: switch (ref.read(weatherControllerProvider.notifier).freshWeather) {
               final w? => weatherFieldsOf(w),
               null => null,
@@ -286,7 +280,6 @@ class ChatController extends Notifier<ChatState> {
         message: out.message,
         idempotencyKey: out.key,
         conversationId: out.conversationId,
-        occasion: out.occasion,
         weather: out.weather,
       );
       _unknown = null;
@@ -299,7 +292,6 @@ class ChatController extends Notifier<ChatState> {
         // A different conversation: the earlier messages are not part of it.
         // A replayed message already shown keeps its place (before its answer).
         messages: switched ? [r.message] : _placed(r.message),
-        title: switched || sentId == null ? () => null : null,
         send: SendStatus.idle,
         pending: () => null,
         resendNeedsConfirmation: false,
@@ -378,7 +370,6 @@ class ChatController extends Notifier<ChatState> {
         state.copyWith(
           refreshing: false,
           status: ChatStatus.ready,
-          title: () => c.title,
           messages: _marked(c.messages),
           send: state.send == SendStatus.unknown ? SendStatus.idle : state.send,
           pending: () => null,
@@ -461,9 +452,7 @@ class ChatController extends Notifier<ChatState> {
         final answered = state.messages
             .where((m) => m.answering)
             .any((m) => !c.messages.any((n) => n.id == m.id && n.answering));
-        state = _withRetryReason(
-          state.copyWith(title: () => c.title, messages: _marked(c.messages), answerSave: state._settledSave),
-        );
+        state = _withRetryReason(state.copyWith(messages: _marked(c.messages), answerSave: state._settledSave));
         if (answered) ref.invalidate(conversationListProvider);
       }
     } catch (error, stack) {

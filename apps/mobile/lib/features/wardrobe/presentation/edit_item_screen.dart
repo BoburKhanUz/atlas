@@ -75,19 +75,16 @@ class EditItemScreen extends ConsumerWidget {
       },
       child: Scaffold(
         backgroundColor: context.palette.background,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(
-                  // Through the route, so a running save keeps the screen.
-                  onBack: saving ? null : () => context.canPop() ? Navigator.of(context).maybePop() : leave(),
-                ),
-                Expanded(child: body),
-              ],
-            ),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                // Through the route, so a running save keeps the screen.
+                onBack: saving ? null : () => context.canPop() ? Navigator.of(context).maybePop() : leave(),
+              ),
+              Expanded(child: body),
+            ],
           ),
         ),
       ),

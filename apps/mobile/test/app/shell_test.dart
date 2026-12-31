@@ -82,25 +82,18 @@ class FakeDeviceNetwork implements DeviceNetwork {
 String location(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();
 
 void main() {
-  testWidgets('starts on Home with five tabs in the agreed order', (tester) async {
+  testWidgets('starts on Home with four tabs in the agreed order', (tester) async {
     final router = await pumpApp(tester);
     expect(location(router), AtlasRoutes.home);
     final bar = tester.widget<LooklyTabBar>(find.byType(LooklyTabBar));
-    expect(bar.items.length, 5);
-    expect(atlasTabs(AppStrings.current).map((t) => t.label), [
-      'Bosh sahifa',
-      'Garderob',
-      'Obrazlar',
-      'Stilist',
-      'Profil',
-    ]);
+    expect(bar.items.length, 4);
+    expect(atlasTabs(AppStrings.current).map((t) => t.label), ['Asosiy', 'Garderob', 'Obrazlar', 'Stilist']);
     // The Lucide icons the owner chose (2026-12-02); Lucide has no hanger.
     expect(atlasTabs(AppStrings.current).map((t) => t.icon), [
       LucideGlyph.house,
       LucideGlyph.shirt,
       LucideGlyph.layers,
       LucideGlyph.sparkles,
-      LucideGlyph.userRound,
     ]);
     expect(bar.selectedIndex, 0);
     expect(find.byKey(const Key('home.greeting')), findsOneWidget);
@@ -111,9 +104,8 @@ void main() {
     const expected = {
       'Garderob': (AtlasRoutes.wardrobe, 'Garderob bo‘sh'),
       'Obrazlar': (AtlasRoutes.outfits, 'Saqlangan'),
-      'Stilist': (AtlasRoutes.stylist, 'Stilistingiz bilan gaplashing'),
-      'Profil': (AtlasRoutes.profile, 'Garderob statistikasi'),
-      'Bosh sahifa': (AtlasRoutes.home, 'Bugun nima kiyamiz?'),
+      'Stilist': (AtlasRoutes.stylist, 'Nima haqida gaplashamiz?'),
+      'Asosiy': (AtlasRoutes.home, 'Bugun nima kiyamiz?'),
     };
     for (final MapEntry(key: tab, value: (route, text)) in expected.entries) {
       await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text(tab)));
@@ -145,7 +137,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Garderob')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Bosh sahifa')));
+    await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Asosiy')));
     await tester.pumpAndSettle();
     // The wardrobe screen is still in the tree (offstage), not rebuilt from scratch.
     expect(find.text('Garderob bo‘sh', skipOffstage: false), findsOneWidget);

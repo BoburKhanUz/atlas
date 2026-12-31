@@ -1,4 +1,3 @@
-import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +11,7 @@ import '../stylist/stylist_fixtures.dart';
 import 'profile_fixtures.dart';
 import 'profile_screens_test.dart' show ProfileApp;
 
-/// The Profile tab (the owner's mockup `design/m5-profile.png`) with the
+/// The Profile page (the owner's canvas, 2026-12-30) with the
 /// app's real font.
 void main() {
   setUpAll(loadAppFonts);
@@ -65,7 +64,9 @@ void main() {
     (320.0, 568.0, 20.0, 0.0, 1.0),
     (320.0, 568.0, 20.0, 0.0, 1.6),
   ]) {
-    testWidgets('$w×$h at text $scale: every card whole, rows ≥ 48 pt, the end above the tab bar', (tester) async {
+    testWidgets('$w×$h at text $scale: every card whole, rows ≥ 48 pt, the end above the home indicator', (
+      tester,
+    ) async {
       tester.view.physicalSize = Size(w * 3, h * 3);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
@@ -75,17 +76,20 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await open(tester);
       expect(tester.takeException(), isNull);
-      for (final key in ['profile.card', 'profile.stats', 'profile.color']) {
+      for (final key in ['profile.card', 'profile.stats']) {
         final f = find.byKey(Key(key));
         await tester.scrollUntilVisible(f, 150, scrollable: page());
         expectWhole(tester, f, key);
       }
-      for (final label in ['Uslub', 'Ranglar']) {
-        final card = find.ancestor(of: find.text(label), matching: find.byType(Material)).first;
-        await tester.scrollUntilVisible(find.text(label), 150, scrollable: page());
-        expectWhole(tester, card, label);
-      }
-      for (final key in ['profile.edit', 'profile.privacy', 'profile.terms', 'profile.logout', 'profile.delete']) {
+      for (final key in [
+        'profile.style',
+        'profile.color',
+        'profile.language',
+        'profile.privacy',
+        'profile.terms',
+        'profile.logout',
+        'profile.delete',
+      ]) {
         final f = find.byKey(Key(key));
         await tester.scrollUntilVisible(f, 150, scrollable: page());
         expect(tester.getSize(f).height, greaterThanOrEqualTo(48), reason: key);
@@ -94,8 +98,7 @@ void main() {
       await tester.drag(page(), const Offset(0, -8000));
       await tester.pump(const Duration(seconds: 1));
       final delete = tester.getRect(find.byKey(const Key('profile.delete')));
-      final bar = tester.getRect(find.text('Profil').last);
-      expect(delete.bottom, lessThanOrEqualTo(bar.top), reason: 'the last row ends above the tab bar');
+      expect(delete.bottom, lessThanOrEqualTo(h - bottom), reason: 'the last row ends above the home indicator');
       expect(tester.takeException(), isNull);
     });
   }
@@ -124,72 +127,22 @@ void main() {
     expect(tester.getTopLeft(terms).dy, lessThan(tester.getTopLeft(find.byKey(const Key('profile.privacy'))).dy));
   });
 
-  testWidgets('the account date and the colours that suit the user', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await open(tester);
-    // profileJson: created 2026-10-01T00:00Z.
-    final local = DateTime.utc(2026, 10, 1).toLocal();
-    final month = local.month == 10 ? 'oktabridan' : 'sentabridan';
-    expect(find.text('Lookly bilan ${local.year}-yil $month beri'), findsOneWidget);
-    // analysedJson: recommended olive, mustard, rust; neutral beige, tan.
-    await tester.scrollUntilVisible(find.byKey(const Key('profile.color')), 150, scrollable: page());
-    expect(
-      find.bySemanticsLabel(RegExp('Sizga mos ranglar: Zaytun, Xantal, Zang rang, Bej, Och jigarrang')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('profile.color')),
-        matching: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == LucideGlyph.palette),
-      ),
-      findsOneWidget,
-    );
-    semantics.dispose();
-  });
-
-  testWidgets('the completion card counts the birth date (M8.4): 4 / 5 without it, gone with it', (tester) async {
-    await open(tester); // name, a style, colours and an analysed colour profile; no birth date
-    final card = find.byKey(const Key('profile.completion'));
-    expect(card, findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('Profil 80% to‘ldirilgan')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('4 / 5')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: card,
-        matching: find.text(
-          'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. '
-          'Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
-        ),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('every step filled, the birth date too: no completion card', (tester) async {
-    await open(tester, profile: profileJson(birthDate: '1998-03-15'));
-    expect(find.byKey(const Key('profile.completion')), findsNothing);
-  });
-
-  testWidgets('only the birth date filled: 1 / 5, 20%', (tester) async {
-    await open(
-      tester,
-      analysed: false,
-      profile: profileJson(name: null, preferredStyles: const [], favoriteColors: const [], birthDate: '1998-03-15'),
-    );
-    final card = find.byKey(const Key('profile.completion'));
-    expect(find.descendant(of: card, matching: find.text('1 / 5')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('Profil 20% to‘ldirilgan')), findsOneWidget);
-  });
-
-  testWidgets('not analysed yet: no colour dots, "Hali aniqlanmagan"', (tester) async {
-    await open(tester, analysed: false);
-    await tester.scrollUntilVisible(find.byKey(const Key('profile.color')), 150, scrollable: page());
-    expect(
-      find.descendant(of: find.byKey(const Key('profile.color')), matching: find.text('Hali aniqlanmagan')),
-      findsOneWidget,
-    );
-    expect(find.bySemanticsLabel(RegExp('^Sizga mos ranglar')), findsNothing);
-  });
+  for (final (what, analysed, profile, shown) in [
+    // name, a style, colours and an analysed colour profile; no birth date
+    ('without the birth date', true, profileJson(), '4 / 5'),
+    ('every step filled', true, profileJson(birthDate: '1998-03-15'), '5 / 5'),
+    (
+      'only the birth date filled',
+      false,
+      profileJson(name: null, preferredStyles: const [], favoriteColors: const [], birthDate: '1998-03-15'),
+      '1 / 5',
+    ),
+  ]) {
+    testWidgets('how much of the profile is filled in, $what: $shown', (tester) async {
+      await open(tester, analysed: analysed, profile: profile);
+      expect(find.descendant(of: find.byKey(const Key('profile.style')), matching: find.text(shown)), findsOneWidget);
+    });
+  }
 
   for (final (w, h, top, bottom, scale) in [
     (390.0, 844.0, 47.0, 34.0, 1.0),
@@ -221,7 +174,7 @@ void main() {
     }
   }
 
-  testWidgets('390×844 at text 1.0: a name that fits keeps the card\'s 24 pt', (tester) async {
+  testWidgets('390×844 at text 1.0: a name that fits keeps the page\'s 22 pt', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -231,7 +184,7 @@ void main() {
     final p = tester.renderObject<RenderParagraph>(
       find.descendant(of: find.byKey(const Key('profile.name')), matching: find.byType(RichText)),
     );
-    expect(p.text.style?.fontSize, 24);
+    expect(p.text.style?.fontSize, 22);
   });
 
   for (final scale in [1.0, 1.6]) {
@@ -247,9 +200,9 @@ void main() {
       final p = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.byKey(const Key('profile.email')), matching: find.byType(RichText)),
       );
-      // The whole address, at the card's own size (16) times the user's scale.
+      // The whole address, at the page's own size (14) times the user's scale.
       expect(p.text.toPlainText().replaceAll('\u200B', ''), 'aziza.karimova.tashkent2026@gmail.com');
-      expect(p.text.style?.fontSize ?? (p.text as TextSpan).children?.first.style?.fontSize, 16);
+      expect(p.text.style?.fontSize ?? (p.text as TextSpan).children?.first.style?.fontSize, 14);
       expect(p.didExceedMaxLines, isFalse);
     });
   }
@@ -261,13 +214,13 @@ void main() {
     expect(phone.data, '+998 90 123 45 67');
   });
 
-  testWidgets('an e-mail account keeps showing its e-mail, even with a linked phone', (tester) async {
+  testWidgets('an account with both: the number, which the app signs in by', (tester) async {
     await open(
       tester,
       profile: profileJson(email: 'a@test.local', phone: '+998901234567'),
     );
-    expect(find.byKey(const Key('profile.email')), findsOneWidget);
-    expect(find.byKey(const Key('profile.phone')), findsNothing);
+    expect(find.byKey(const Key('profile.phone')), findsOneWidget);
+    expect(find.byKey(const Key('profile.email')), findsNothing);
   });
 
   testWidgets('pulling to refresh retries a number that failed to load', (tester) async {

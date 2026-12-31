@@ -7213,10 +7213,13 @@ type OutfitFeedbackResponse struct {
 // OutfitGenerateRequest defines model for OutfitGenerateRequest.
 type OutfitGenerateRequest struct {
 	// Automatic Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request
-	Automatic *bool                                            `json:"automatic,omitempty"`
-	Lat       nullable.Nullable[float64]                       `json:"lat,omitempty"`
-	Lon       nullable.Nullable[float64]                       `json:"lon,omitempty"`
-	Occasion  nullable.Nullable[OutfitGenerateRequestOccasion] `json:"occasion,omitempty"`
+	Automatic *bool `json:"automatic,omitempty"`
+
+	// ItemId An item of the user's wardrobe that every suggested outfit must have, whatever the weather and the occasion. One that is not in the wardrobe gives no outfits and a message
+	ItemId   nullable.Nullable[string]                        `json:"itemId,omitempty"`
+	Lat      nullable.Nullable[float64]                       `json:"lat,omitempty"`
+	Lon      nullable.Nullable[float64]                       `json:"lon,omitempty"`
+	Occasion nullable.Nullable[OutfitGenerateRequestOccasion] `json:"occasion,omitempty"`
 
 	// Seed Omitted: the best outfits. Any number: a deterministic window of the top candidates (same seed, same result)
 	Seed    *float64 `json:"seed,omitempty"`

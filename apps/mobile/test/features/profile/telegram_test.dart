@@ -139,7 +139,15 @@ class _App {
 
   Future<void> sendCode([String code = '482913']) async {
     await tester.enterText(_key('code.field'), code);
-    await press('code.submit');
+    await settle();
+  }
+
+  /// Types the code, which sends it, and leaves its request waiting.
+  Future<Gate> sendCodeAndWait() async {
+    final gate = b.gates[P.telegramLinkVerify] = Gate();
+    await tester.enterText(_key('code.field'), '482913');
+    await tester.pump(const Duration(milliseconds: 50));
+    return gate;
   }
 
   /// Presses [key] and leaves its request waiting for the gate.
@@ -278,7 +286,7 @@ void main() {
       expect(t.opened, [_url]);
       expect(t.keptWhenOpened, [true]);
       expect(t.attempt, contains('ln_secret-1'));
-      expect(find.text('Telegramdagi kodni kiriting'), findsOneWidget);
+      expect(find.text('Telegramdagi kodni yozing'), findsOneWidget);
       await t.press('telegram.open');
       expect(t.opened, [_url, _url]);
       expect(t.b.calls(P.telegramLink), 1);
@@ -363,18 +371,25 @@ void main() {
       expect(t.opened, isEmpty);
     });
 
-    testWidgets('the app moves the user away while it is asked for: given up', (tester) async {
-      final t = _App(tester);
-      await t.start();
-      final gate = await t.pressAndWait('telegram.link', P.telegramLink);
-      t.app.router.go(AtlasRoutes.home);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(tester.takeException(), isNull);
-      await t.letThrough(gate, P.telegramLink);
-      expect(t.opened, isEmpty);
-      expect(t.attempt, isNull);
-    });
+    for (final (under, at) in [('Home', AtlasRoutes.home), ('the profile alone', AtlasRoutes.profile)]) {
+      testWidgets('the app moves the user away while it is asked for, the page opened over $under: given up', (
+        tester,
+      ) async {
+        final t = _App(tester);
+        await t.start(at: at, open: false);
+        if (at == AtlasRoutes.profile) t.app.router.go(at); // no tabs under it
+        await t.settle();
+        await t.openPage();
+        final gate = await t.pressAndWait('telegram.link', P.telegramLink);
+        t.app.router.go(AtlasRoutes.home);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull);
+        await t.letThrough(gate, P.telegramLink);
+        expect(t.opened, isEmpty);
+        expect(t.attempt, isNull);
+      });
+    }
 
     testWidgets('linked on another phone meanwhile: shown as linked', (tester) async {
       final t = _App(tester);
@@ -423,6 +438,8 @@ void main() {
       final t = _App(tester);
       await t.startLinking();
       await t.sendCode('4829');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await t.settle();
       expect(t.b.calls(P.telegramLinkVerify), 0);
       expect(_key('code.error'), findsOneWidget);
     });
@@ -432,7 +449,7 @@ void main() {
       await t.startLinking();
       t.b.handlers[P.telegramLinkVerify] = (_) => JsonReply(400, errorBody('TELEGRAM_LINK_EXPIRED'));
       await t.sendCode();
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(t.attempt, isNull);
       t.b.handlers[P.telegramLink] = (_) => JsonReply(200, telegramLinkStartJson(2));
       await t.press('telegram.again');
@@ -516,12 +533,11 @@ void main() {
       expect(find.text('Ulangan'), findsOneWidget);
     });
 
-    testWidgets('two quick taps: checked once', (tester) async {
+    testWidgets('sent again from the keyboard while it is checked: checked once', (tester) async {
       final t = _App(tester);
       await t.startLinking();
-      await tester.enterText(_key('code.field'), '482913');
-      final gate = await t.pressAndWait('code.submit', P.telegramLinkVerify);
-      await tester.tap(_key('code.submit'), warnIfMissed: false);
+      final gate = await t.sendCodeAndWait();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       // Nor does back leave while it is checked.
       await tester.binding.handlePopRoute();
       await tester.pump();
@@ -552,19 +568,18 @@ void main() {
       await t.startLinking();
       t.clock = t.clock.add(const Duration(minutes: 15));
       await tester.pump(const Duration(minutes: 15));
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       await t.press('telegram.again');
       expect(_key('code.field'), findsOneWidget);
       await t.comeBack(after: const Duration(minutes: 16));
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(t.attempt, isNull);
     });
 
     testWidgets('its time passes while the code is checked: the answer still counts', (tester) async {
       final t = _App(tester);
       await t.startLinking();
-      await tester.enterText(_key('code.field'), '482913');
-      final gate = await t.pressAndWait('code.submit', P.telegramLinkVerify);
+      final gate = await t.sendCodeAndWait();
       await t.comeBack(after: const Duration(minutes: 16));
       expect(_key('code.field'), findsOneWidget);
       await t.letThrough(gate, P.telegramLinkVerify);
@@ -585,10 +600,10 @@ void main() {
       await t.start();
       tester.takeAnnouncements();
       await t.press('telegram.link');
-      expect(tester.takeAnnouncements().map((a) => a.message), ['Telegramdagi kodni kiriting']);
+      expect(tester.takeAnnouncements().map((a) => a.message), ['Telegramdagi kodni yozing']);
       t.b.handlers[P.telegramLinkVerify] = (_) => JsonReply(400, errorBody('TELEGRAM_LINK_EXPIRED'));
       await t.sendCode();
-      expect(tester.takeAnnouncements().map((a) => a.message), contains('Qaytadan boshlang'));
+      expect(tester.takeAnnouncements().map((a) => a.message), contains('Bu kod endi yaroqsiz'));
     });
 
     testWidgets('signed out: the linking is removed', (tester) async {

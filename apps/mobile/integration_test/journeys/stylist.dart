@@ -16,7 +16,6 @@ void main() {
     await app.addGarment(Garment.jeans);
 
     await app.tab('Stilist');
-    await app.tapKey('stylist.start');
     const question = 'Jinsi bilan nima kiysam bo‘ladi?';
     await app.type('chat.input', question);
     await app.tapKey('chat.send');
@@ -28,7 +27,8 @@ void main() {
     await app.waitFor(find.descendant(of: messages, matching: find.text(question)));
     await app.waitFor(find.descendant(of: messages, matching: find.textContaining('Demo rejim')));
 
-    await app.tapKey('chat.back');
+    await app.tapKey('stylist.chats');
     await app.waitFor(keyed(RegExp(r'^stylist\.conversation\.[^.]+$')));
+    await app.finish();
   });
 }

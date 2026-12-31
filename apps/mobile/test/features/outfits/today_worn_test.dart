@@ -13,9 +13,7 @@ final dayPath = P.calendarDay('2026-12-10');
 
 class Worn {
   Worn() {
-    c = ProviderContainer(
-      overrides: [...appOverrides(h), calendarClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 5))],
-    );
+    c = ProviderContainer(overrides: [...appOverrides(h), calendarClockProvider.overrideWithValue(() => now)]);
     addTearDown(c.dispose);
     h.backend.handlers[P.calendar] = (_) => JsonReply(200, calendarJson([]));
     h.backend.handlers[dayPath] = (r) {
@@ -26,6 +24,7 @@ class Worn {
   }
 
   final h = SessionHarness(stored: pair(1));
+  var now = DateTime.utc(2026, 12, 10, 5);
   late final ProviderContainer c;
   FakeReply? putReply;
 
@@ -42,6 +41,56 @@ class Worn {
 }
 
 void main() {
+  test('worn yesterday is not worn today, though the app stayed open over midnight', () async {
+    final w = Worn();
+    await w.open();
+    final ctl = w.c.read(todayWornProvider('o1').notifier);
+    await ctl.toggle();
+    expect(ctl.wornToday, isTrue);
+    w.now = DateTime.utc(2026, 12, 10, 19, 1); // past midnight in Tashkent
+    expect(ctl.wornToday, isFalse);
+  });
+
+  test('the day read before the tap answers after it: the mark stays', () async {
+    final w = Worn();
+    final late = Gate();
+    w.h.backend.handlers[P.calendar] = (_) async {
+      await late.future;
+      return JsonReply(200, calendarJson([]));
+    };
+    await w.open();
+    final ctl = w.c.read(todayWornProvider('o1').notifier);
+    await ctl.toggle();
+    late.open();
+    await pumpEventQueue(times: 200);
+    expect(ctl.wornToday, isTrue);
+  });
+
+  test('the calendar changed while a tap that then failed was being sent: the day is read again', () async {
+    final w = Worn();
+    await w.open();
+    final ctl = w.c.read(todayWornProvider('o1').notifier);
+    w.putReply = JsonReply(500, errorBody('INTERNAL_ERROR'));
+    final reads = w.h.backend.calls(P.calendar);
+    final sent = ctl.toggle();
+    w.c.read(calendarChangesProvider.notifier).changed();
+    await sent;
+    await pumpEventQueue(times: 200);
+    expect(w.h.backend.calls(P.calendar), reads + 1);
+  });
+
+  test('another outfit put on today elsewhere: this one is no longer the worn one', () async {
+    final w = Worn();
+    await w.open();
+    final ctl = w.c.read(todayWornProvider('o1').notifier);
+    await ctl.toggle();
+    w.h.backend.handlers[P.calendar] = (_) =>
+        JsonReply(200, calendarJson([calendarDayJson('2026-12-10', summaryJson('o2'), worn: true)]));
+    w.c.read(calendarChangesProvider.notifier).changed();
+    await pumpEventQueue(times: 200);
+    expect(ctl.wornToday, isFalse);
+  });
+
   group('"Bugun kiydim" tells the morning reminder', () {
     test('when the day is set, and again when the mark is taken back', () async {
       final w = Worn();

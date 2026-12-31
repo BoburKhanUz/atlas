@@ -95,7 +95,7 @@ void main() {
     test('continuing: the same id; transcript roles and order are user, assistant, user, assistant', () async {
       final d = await registered();
       final repo = StylistRepository(d.client);
-      final first = await repo.send(idempotencyKey: newIdempotencyKey(), message: 'Birinchi', occasion: 'work');
+      final first = await repo.send(idempotencyKey: newIdempotencyKey(), message: 'Birinchi');
       await answered(repo, first.conversationId);
       final second = await repo.send(
         idempotencyKey: newIdempotencyKey(),

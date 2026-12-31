@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
+import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
 
-/// A round frosted button with a Lucide icon (the item mockup's back, edit
-/// and delete): 44 pt to the eye, a 48 pt target, its [label] read aloud and
-/// shown on a long press.
+/// A square button with a Lucide icon (owner's canvas, 2026-12-30): white
+/// with a hairline, 44 pt to the eye, a 48 pt target, its [label] read aloud
+/// and shown on a long press.
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -31,7 +32,7 @@ class RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? context.palette.accent;
+    final fg = color ?? context.palette.textPrimary;
     final enabled = onPressed != null;
     return Semantics(
       button: true,
@@ -43,7 +44,7 @@ class RoundIconButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         excludeFromSemantics: true,
-        // The whole 48 pt square takes the tap (the circle inside is 44 pt
+        // The whole 48 pt square takes the tap (the button inside is 44 pt
         // and shows the ink).
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -53,29 +54,31 @@ class RoundIconButton extends StatelessWidget {
             child: Center(
               child: Opacity(
                 opacity: enabled || loading ? 1 : 0.5,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.palette.surface.withValues(alpha: 0.86),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: context.palette.surface, width: 1.5),
-                    boxShadow: context.shadows.tile,
+                child: Material(
+                  color: context.palette.surface,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AtlasRadii.box,
+                    side: BorderSide(color: context.palette.hairline),
                   ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onPressed,
-                      child: SizedBox.square(
-                        dimension: 44,
-                        child: Center(
-                          child: loading
-                              ? SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-                                )
-                              : LucideIcon(glyph, size: 22, color: fg),
-                        ),
+                  child: InkWell(
+                    onTap: onPressed,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Center(
+                        child: loading
+                            ? SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                              )
+                            : LucideIcon(
+                                glyph,
+                                size: switch (glyph) {
+                                  LucideGlyph.chevronLeft || LucideGlyph.x || LucideGlyph.ellipsis => 22,
+                                  _ => 20,
+                                },
+                                color: fg,
+                              ),
                       ),
                     ),
                   ),

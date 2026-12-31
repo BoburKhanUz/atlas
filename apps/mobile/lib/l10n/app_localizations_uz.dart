@@ -34,7 +34,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get languageLineRu => 'Русский язык';
 
   @override
-  String get languageSettingsTitle => 'Ilova tili';
+  String get languageSettingsTitle => 'Til';
 
   @override
   String get languagePhoneLanguage => 'Telefoningiz tili';
@@ -933,9 +933,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get chatTitle => 'Suhbat';
 
   @override
-  String get commonRefresh => 'Yangilash';
-
-  @override
   String get chatRestarted => 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.';
 
   @override
@@ -987,10 +984,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get chatList => 'Suhbatlar ro‘yxati';
 
   @override
-  String get chatNoOccasion => 'Tadbirsiz';
-
-  @override
-  String get chatHint => 'Stilistga yozing…';
+  String get chatHint => 'Stilistga yozing';
 
   @override
   String get chatWeatherNote => 'Hozirgi ob-havo hisobga olinadi.';
@@ -1003,9 +997,6 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get chatSaved => 'Saqlandi';
-
-  @override
-  String get chatSavedOpen => 'Saqlandi. Obrazni ochish';
 
   @override
   String get chatSaveOutfit => 'Obraz sifatida saqlash';
@@ -1023,10 +1014,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get chatReplyFormalMessage => 'Shuni rasmiyroq qilib bering';
 
   @override
-  String get chatReplyAccessory => 'Aksessuar qo‘sh';
+  String get chatReplyWarmer => 'Issiqroq';
 
   @override
-  String get chatReplyAccessoryMessage => 'Shu obrazga aksessuar qo‘shing';
+  String get chatReplyWarmerMessage => 'Shuni issiqroq qilib bering';
 
   @override
   String batchTitle(int total) {
@@ -1269,9 +1260,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileWardrobeStats => 'Garderob statistikasi';
 
   @override
-  String get profileStyles => 'Uslub';
-
-  @override
   String get profileColors => 'Ranglar';
 
   @override
@@ -1372,11 +1360,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileEnterName => 'Ismingizni kiriting';
 
   @override
-  String profileWithLookly(String since) {
-    return 'Lookly bilan $since beri';
-  }
-
-  @override
   String get profilePhone => 'Telefon raqami';
 
   @override
@@ -1398,25 +1381,7 @@ class AppLocalizationsUz extends AppLocalizations {
   }
 
   @override
-  String profileCompletion(int percent) {
-    return 'Profil $percent% to‘ldirilgan';
-  }
-
-  @override
-  String get profileCompletionHint =>
-      'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.';
-
-  @override
-  String get profileCompletionHintNoColor =>
-      'Ism, tug‘ilgan sana, uslub va ranglarni to‘ldiring. Uslub va ranglar tavsiyalarni aniqroq qiladi.';
-
-  @override
   String get themeTitle => 'Mavzu';
-
-  @override
-  String themeRowSpoken(String value) {
-    return 'Mavzu, $value';
-  }
 
   @override
   String get themeSystem => 'Tizim';
@@ -1428,32 +1393,13 @@ class AppLocalizationsUz extends AppLocalizations {
   String get themeDark => 'Qorong‘i';
 
   @override
-  String get profileNotChosen => 'Hali tanlanmagan — tanlash';
-
-  @override
   String get profileDislikes => 'Yoqmaydi';
 
   @override
   String get profileLikes => 'Yoqadi';
 
   @override
-  String profileSeasonTone(String season, String undertone) {
-    return '$season · $undertone ton';
-  }
-
-  @override
-  String get profileColorNotYet => 'Hali aniqlanmagan';
-
-  @override
-  String get profileColorLoadFailed => 'Yuklab bo‘lmadi';
-
-  @override
   String get commonLoading => 'Yuklanmoqda…';
-
-  @override
-  String profileSuitsLabel(String colors) {
-    return 'Sizga mos ranglar: $colors';
-  }
 
   @override
   String get profileDeleteAccount => 'Hisobni o‘chirish';
@@ -1465,19 +1411,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get candidateDislike => 'Yoqmadi';
 
   @override
-  String get candidateOpen => 'Ochish';
-
-  @override
-  String get candidateOpenSaved => 'Saqlangan obrazni ochish';
-
-  @override
-  String get candidateSaveAgain => 'Qayta saqlash';
-
-  @override
   String get commonSave => 'Saqlash';
-
-  @override
-  String get candidateExplanation => 'Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.';
 
   @override
   String candidateVariant(int index) {
@@ -1485,23 +1419,7 @@ class AppLocalizationsUz extends AppLocalizations {
   }
 
   @override
-  String candidateMatchSpoken(int score) {
-    return 'moslik $score foiz';
-  }
-
-  @override
-  String candidateMatch(int score) {
-    return '$score% mos';
-  }
-
-  @override
   String get candidateChosen => 'Stilist tanlovi';
-
-  @override
-  String get candidateLess => 'Qisqaroq';
-
-  @override
-  String get candidateWhy => 'Nega aynan shu?';
 
   @override
   String get candidateChecking => 'Saqlanganligi tekshirilmoqda…';
@@ -1509,6 +1427,9 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get candidateSaveUnknown =>
       'Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. “Saqlanganlar”ni tekshiring.';
+
+  @override
+  String get candidateSaveUnknownShort => 'Saqlangani noma’lum. “Saqlanganlar”ni tekshiring.';
 
   @override
   String get candidateCheckAgain => 'Qayta tekshirish';
@@ -1530,9 +1451,6 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get candidateFeedbackDisliked => 'Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.';
-
-  @override
-  String get candidateSaved => 'Saqlandi.';
 
   @override
   String get candidateSaveAgainTitle => 'Yana saqlaysizmi?';
@@ -1649,28 +1567,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get outfitUnnamed => 'Nomsiz obraz';
 
   @override
-  String outfitWeather(String weather) {
-    return 'Ob-havo: $weather';
-  }
-
-  @override
-  String outfitMatch(int score) {
-    return 'Moslik $score%';
-  }
-
-  @override
-  String outfitMatchSpoken(int score) {
-    return 'Moslik $score foiz';
-  }
-
-  @override
-  String get outfitClothes => 'Kiyimlar';
-
-  @override
   String get outfitClothesGone => 'Bu obrazdagi kiyimlar garderobdan o‘chirilgan.';
-
-  @override
-  String get outfitWhy => 'Nega mos?';
 
   @override
   String get outfitNameLabel => 'Obraz nomi';
@@ -1884,9 +1781,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get homeSeeOutfit => 'Obrazni ko‘rish';
 
   @override
-  String get homeTodayOverline => 'BUGUNGI OBRAZ';
-
-  @override
   String get homeWhatToWear => 'Bugun nima kiyamiz?';
 
   @override
@@ -1899,22 +1793,10 @@ class AppLocalizationsUz extends AppLocalizations {
   String get homeStale => 'Eskirgan ma’lumot';
 
   @override
-  String homeItemsUnit(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'ta kiyim');
-    return '$_temp0';
-  }
-
-  @override
   String get homeWardrobeFailed => 'Garderob yuklanmadi.';
 
   @override
-  String get homeWhereTo => 'Qayerga borasiz?';
-
-  @override
   String get homeAskStylist => 'Stilistdan so‘rang';
-
-  @override
-  String get homeWhatShouldIWear => 'Bugun nima kiyay?';
 
   @override
   String weatherDetails(String feels, int rain) {
@@ -2007,9 +1889,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get outfitsWhere => 'Qayerga?';
 
   @override
-  String get outfitsAnyOccasion => 'Farqi yo‘q';
-
-  @override
   String get outfitsOffline => 'Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.';
 
   @override
@@ -2023,6 +1902,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get outfitsNoneFound => 'Hozircha mos obraz topilmadi.';
+
+  @override
+  String get outfitsNoneWithItem => 'Bu kiyim bilan obraz chiqmadi';
 
   @override
   String get outfitsNoSaved => 'Saqlangan obrazlar yo‘q';
@@ -2451,9 +2333,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get itemPhoto => 'Kiyim surati';
 
   @override
-  String get itemAttributes => 'Xususiyatlar';
-
-  @override
   String get itemCorrected => 'Siz tuzatgan maydonlar';
 
   @override
@@ -2499,16 +2378,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get stylistTitle => 'Stilist';
 
   @override
-  String get stylistDescription => 'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.';
-
-  @override
-  String get stylistPersonal => 'Shaxsiy stilistingiz';
-
-  @override
-  String get stylistDescriptionShort => 'Garderobingiz va ob-havoni biladi.';
-
-  @override
-  String get stylistLongestWord => 'stilistingiz';
+  String get stylistChats => 'Suhbatlar';
 
   @override
   String get stylistTalk => 'Stilistingiz bilan gaplashing';
@@ -2577,19 +2447,8 @@ class AppLocalizationsUz extends AppLocalizations {
   String get reminderMorning => 'Ertalabki eslatma';
 
   @override
-  String reminderTimeLabel(String time) {
-    return 'Eslatma vaqti, $time';
-  }
-
-  @override
-  String get reminderTime => 'Vaqti';
-
-  @override
   String get reminderBlocked =>
       'Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. Ularni sozlamalarda yoqing.';
-
-  @override
-  String get reminderTimeTitle => 'Eslatma vaqti';
 
   @override
   String updateVersion(String version) {
@@ -2705,7 +2564,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get loginWithPhone => 'Telefon raqam bilan kirish';
 
   @override
-  String get signInTitle => 'Lookly’ga kirish';
+  String get signInTitle => 'Garderobingizdan tayyor obraz';
 
   @override
   String get errorTitle => 'Nimadir xato ketdi';
@@ -2784,18 +2643,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get phoneGetCode => 'Kod olish';
 
   @override
-  String get phoneCountryCodeLabel => 'Davlat kodi: +998, O‘zbekiston';
-
-  @override
-  String get phoneCountryCode => 'Davlat kodi';
-
-  @override
-  String get phoneUzbekistan => 'O‘zbekiston';
-
-  @override
-  String get phoneOnlyUz => 'Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.';
-
-  @override
   String get tipUmbrella => 'Soyabon oling';
 
   @override
@@ -2840,7 +2687,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get codeChangeEmail => 'Emailni o‘zgartirish';
 
   @override
-  String get tabHome => 'Bosh sahifa';
+  String get tabHome => 'Asosiy';
 
   @override
   String get phoneLinked => 'Telefon raqami ulandi.';
@@ -2858,9 +2705,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get emailExample => 'siz@example.com';
 
   @override
-  String get authOr => 'yoki';
-
-  @override
   String get phoneWithEmail => 'Email bilan kirish';
 
   @override
@@ -2868,9 +2712,6 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get authEmailInvalid => 'Email noto‘g‘ri ko‘rinishda';
-
-  @override
-  String get weatherStripHint => 'Shahar yoki joylashuvni o‘zgartirish';
 
   @override
   String get notFoundTitle => 'Sahifa topilmadi';
@@ -2999,16 +2840,31 @@ class AppLocalizationsUz extends AppLocalizations {
   String get telegramSwitchedOff => 'Telegram orqali kirish hozir ishlamayapti.';
 
   @override
-  String get telegramCodeTitle => 'Telegramdagi kodni kiriting';
+  String get telegramCodeTitle => 'Telegramdagi kodni yozing';
 
   @override
-  String get telegramStepOpen => 'Lookly botini oching va «Start» («Boshlash») tugmasini bosing.';
+  String get telegramCodeLine => 'Lookly boti yuborgan 6 ta raqam.';
 
   @override
-  String get telegramStepShare => 'Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.';
+  String get telegramCodeLife => '5 daqiqa amal qiladi';
 
   @override
-  String get telegramStepCode => 'Bot yuborgan 6 xonali kodni yozing.';
+  String get telegramNoCode => 'Kod kelmadimi?';
+
+  @override
+  String get telegramNoCodeSteps => 'Botda «Start»ni, so‘rasa «Raqamni ulashish»ni bosing.';
+
+  @override
+  String get telegramNoCodeLinkStep => 'Botda «Start»ni bosing.';
+
+  @override
+  String get codePaste => 'Kodni qo‘yish';
+
+  @override
+  String get codePasteNone => 'Nusxa olingan 6 xonali kod topilmadi.';
+
+  @override
+  String get codeChecking => 'Tekshirilmoqda…';
 
   @override
   String get telegramOpen => 'Telegramni ochish';
@@ -3021,13 +2877,13 @@ class AppLocalizationsUz extends AppLocalizations {
       'Telegram ochilmadi. U telefoningizda borligini tekshirib, «Telegramni ochish» tugmasini qayta bosing.';
 
   @override
-  String get telegramEndedTitle => 'Qaytadan boshlang';
+  String get telegramEndedTitle => 'Bu kod endi yaroqsiz';
 
   @override
-  String get telegramEndedBody => 'Bu kirish tugadi: vaqti o‘tgan yoki kod endi yaroqsiz. Telegramdan yangi kod oling.';
+  String get telegramEndedBody => 'Vaqti o‘tgan yoki xato ko‘p yozilgan. Yangi kod olsangiz, davom etasiz.';
 
   @override
-  String get telegramStartAgain => 'Yangi kod olish';
+  String get telegramStartAgain => 'Telegramdan yangi kod olish';
 
   @override
   String get telegramProofTitle => 'Raqamni tasdiqlang';
@@ -3255,6 +3111,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get codeResend => 'Kodni qayta yuborish';
 
   @override
+  String get codeResendIn => 'Yangi kod:';
+
+  @override
   String get codeEmailLabel => 'Email kod';
 
   @override
@@ -3347,26 +3206,23 @@ class AppLocalizationsUz extends AppLocalizations {
   String get paywallStateRenews => 'Obuna har davr oxirida avtomatik yangilanadi.';
 
   @override
-  String get paywallBenefitsTitle => 'Premium’da nimalar bor';
-
-  @override
   String get premiumFeatureColorProfile => 'Rang profili';
 
   @override
   String get premiumFeatureColorProfileHint => 'Sizga mos ranglar selfi asosida';
 
   @override
-  String get premiumFeatureInsights => 'Garderob balansi va maslahatlar';
+  String get premiumFeatureInsights => 'Garderob balansi';
 
   @override
-  String get premiumFeatureInsightsHint => 'Garderobingizda nima yetishmasligi';
+  String get premiumFeatureInsightsHint => 'Nima yetishmasligini ko‘rsatadi';
 
   @override
   String get premiumFeatureUnlimited => 'Cheksiz garderob';
 
   @override
   String premiumFeatureUnlimitedHint(int limit) {
-    String _temp0 = intl.Intl.pluralLogic(limit, locale: localeName, other: 'Premium’siz $limit tagacha kiyim');
+    String _temp0 = intl.Intl.pluralLogic(limit, locale: localeName, other: 'Bepulda $limit tagacha kiyim');
     return '$_temp0';
   }
 
@@ -3377,56 +3233,21 @@ class AppLocalizationsUz extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Kunlar bo‘yicha obrazlarni rejalashtirish';
 
   @override
-  String get premiumAiStylistChat => 'Stilist bilan suhbat';
-
-  @override
-  String get premiumAiOutfitChoice => 'Stilist tanlovi';
-
-  @override
-  String get premiumAiClothingAnalysis => 'Kiyim tahlili';
-
-  @override
-  String get premiumAiColorAnalysis => 'Rang tahlili';
-
-  @override
-  String premiumLimitDaily(int count) {
-    return 'Kuniga $count ta';
-  }
-
-  @override
-  String premiumLimitCompared(int premium, int free) {
-    return 'Kuniga $premium ta, Premium’siz $free ta';
-  }
-
-  @override
-  String get paywallPlansTitle => 'Obuna muddatini tanlang';
-
-  @override
   String get paywallPlanMonthly => 'Oylik';
 
   @override
   String get paywallPlanYearly => 'Yillik';
 
   @override
-  String paywallPerMonth(String price) {
-    return '$price / oy';
-  }
-
-  @override
-  String paywallPerYear(String price) {
-    return '$price / yil';
-  }
-
-  @override
   String get paywallBuy => 'Obuna bo‘lish';
 
   @override
   String paywallTrial(int days) {
-    return '$days kun bepul sinab ko‘ring';
+    return '$days kun bepul sinab ko‘rish';
   }
 
   @override
-  String get paywallTrialNote => 'Bepul sinov uchun to‘lov ma’lumotlari kerak emas.';
+  String get paywallTrialNote => 'Sinov uchun to‘lov ma’lumotlari kerak emas.';
 
   @override
   String get paywallRestore => 'Xaridlarni tiklash';
@@ -3499,7 +3320,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get premiumFeatureUnlimitedPlain => 'Kiyimlar soniga cheklov yo‘q';
 
   @override
-  String get paywallTrialPlain => 'Bepul sinab ko‘ring';
+  String get paywallTrialPlain => 'Bepul sinab ko‘rish';
 
   @override
   String get purchasePaymentsPaused =>
@@ -3595,4 +3416,149 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get consentsWithdraw => 'Qaytarib olish';
+
+  @override
+  String get homeWearThis => 'Bugun shuni kiying';
+
+  @override
+  String get homeAskStylistAction => 'Stilistdan so‘rash';
+
+  @override
+  String get commonView => 'Ko‘rish';
+
+  @override
+  String get outfitsAnother => 'Boshqasi';
+
+  @override
+  String get weatherButtonUnknown => 'Ob-havo: shahringizni tanlang';
+
+  @override
+  String weatherButton(String place, String temperature, String condition) {
+    return 'Ob-havo: $place, $temperature, $condition';
+  }
+
+  @override
+  String outfitItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count ta kiyim');
+    return '$_temp0';
+  }
+
+  @override
+  String outfitItemsForToday(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count ta kiyim. Ob-havo va kunga mos.');
+    return '$_temp0';
+  }
+
+  @override
+  String outfitFor(String occasion) {
+    return '$occasion uchun';
+  }
+
+  @override
+  String get commonMore => 'Yana';
+
+  @override
+  String get wardrobeSearch => 'Kiyim qidirish';
+
+  @override
+  String get wardrobeSearchClose => 'Qidiruvni yopish';
+
+  @override
+  String get wardrobeSearchNone => 'Hech narsa topilmadi';
+
+  @override
+  String get wardrobeSearchNoneBody => 'Kiyim nomi, rangi yoki mavsumini yozib ko‘ring.';
+
+  @override
+  String get wardrobeSeasonAll => 'Hamma mavsum';
+
+  @override
+  String get itemColor => 'Rang';
+
+  @override
+  String get itemAllAttributes => 'Barcha xususiyatlar';
+
+  @override
+  String get itemMakeOutfit => 'Shu kiyim bilan obraz tuzish';
+
+  @override
+  String wardrobeCountShort(String shown) {
+    return '$shown ta';
+  }
+
+  @override
+  String itemLastWorn(String day) {
+    return 'Oxirgi marta ${day}da kiyilgan';
+  }
+
+  @override
+  String get signInPhoneLine => 'Kirish yoki ro‘yxatdan o‘tish uchun raqamingizni yozing.';
+
+  @override
+  String get signInEmailLine => 'Kirish yoki ro‘yxatdan o‘tish uchun emailingizni yozing.';
+
+  @override
+  String get phoneGetSmsCode => 'SMS kod olish';
+
+  @override
+  String get profileStyleAndColors => 'Uslub va ranglar';
+
+  @override
+  String get reminderOff => 'O‘chiq';
+
+  @override
+  String premiumTrialOffer(int days) {
+    return '$days kun bepul sinab ko‘ring';
+  }
+
+  @override
+  String get premiumTrialOfferPlain => 'Bepul sinab ko‘ring';
+
+  @override
+  String paywallTrialTitle(int days) {
+    return '$days kun bepul,\nkeyin o‘zingiz qaror qilasiz';
+  }
+
+  @override
+  String get paywallTrialTitlePlain => 'Avval bepul,\nkeyin o‘zingiz qaror qilasiz';
+
+  @override
+  String get paywallBuyYearly => 'Yillik obuna bo‘lish';
+
+  @override
+  String get paywallBuyMonthly => 'Oylik obuna bo‘lish';
+
+  @override
+  String get paywallEveryYear => 'har yil';
+
+  @override
+  String get paywallEveryMonth => 'har oy';
+
+  @override
+  String premiumLimitChat(int count) {
+    return 'Kuniga $count ta stilist xabari';
+  }
+
+  @override
+  String premiumLimitChoice(int count) {
+    return 'Kuniga $count ta stilist tanlovi';
+  }
+
+  @override
+  String premiumLimitClothes(int count) {
+    return 'Kuniga $count ta kiyim tahlili';
+  }
+
+  @override
+  String premiumLimitColor(int count) {
+    return 'Kuniga $count ta rang tahlili';
+  }
+
+  @override
+  String premiumLimitFree(int count) {
+    return 'Bepulda $count ta';
+  }
+
+  @override
+  String get telegramToSms => 'SMS kod bilan kirish';
 }

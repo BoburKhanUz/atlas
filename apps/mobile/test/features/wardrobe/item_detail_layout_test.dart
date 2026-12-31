@@ -70,7 +70,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // The round buttons below the status bar, each a 48 pt target.
-      for (final key in ['item.back', 'item.edit', 'item.delete']) {
+      for (final key in ['item.back', 'item.edit', 'item.more']) {
         final r = tester.getRect(find.byKey(Key(key)));
         expect(r.size, const Size(48, 48), reason: key);
         expect(r.top, greaterThanOrEqualTo(top), reason: key);
@@ -104,6 +104,8 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // The delete question: both choices whole and at least 48 pt.
+      await tester.tap(find.byKey(const Key('item.more')));
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('item.delete')));
       await pumpFor(tester);
       expect(find.text('Kiyimni o‘chirasizmi?'), findsOneWidget);
@@ -139,11 +141,11 @@ void main() {
         ),
     };
     expect(glyphs, {
-      'Orqaga': (LucideGlyph.chevronLeft, AtlasColors.accent),
-      'Tuzatish': (LucideGlyph.pencil, AtlasColors.accent),
-      'O‘chirish': (LucideGlyph.trash, AtlasColors.error),
+      'Orqaga': (LucideGlyph.chevronLeft, AtlasColors.textPrimary),
+      'Tuzatish': (LucideGlyph.pencil, AtlasColors.textPrimary),
+      'Yana': (LucideGlyph.ellipsis, AtlasColors.textPrimary),
     });
-    for (final label in ['Orqaga', 'Tuzatish', 'O‘chirish']) {
+    for (final label in ['Orqaga', 'Tuzatish', 'Yana']) {
       expect(
         tester.getSemantics(find.byWidgetPredicate((w) => w is RoundIconButton && w.label == label)),
         isSemantics(label: label, isButton: true, isEnabled: true, hasEnabledState: true, hasTapAction: true),
@@ -192,6 +194,8 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await open(tester);
+      await tester.tap(find.byKey(const Key('item.more')));
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('item.delete')));
       await pumpFor(tester);
       for (final label in ['Bekor qilish', 'O‘chirish']) {

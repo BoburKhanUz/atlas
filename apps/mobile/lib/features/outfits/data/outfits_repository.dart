@@ -68,11 +68,13 @@ class OutfitsRepository {
     WeatherFields? weather,
     required int seed,
     int topN = 3,
+    String? itemId,
     bool automatic = false,
   }) {
     final request = gen.OutfitGenerateRequest(
       (b) => b
         ..automatic = automatic ? true : null
+        ..itemId = itemId
         ..occasion = outfitOccasions.contains(occasion)
             ? gen.OutfitGenerateRequestOccasionEnum.valueOf(occasion!)
             : null

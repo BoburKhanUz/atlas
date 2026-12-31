@@ -139,7 +139,7 @@ void main() {
         expect(back.height, moreOrLessEquals(48, epsilon: 0.01));
         expect(back.top, greaterThanOrEqualTo(top));
         final title = tester.getRect(find.text('Xususiyatlarni tuzatish'));
-        expect(title.center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+        expect(title.right, lessThanOrEqualTo(w - 16));
         expect(find.byKey(const Key('edit.item')), findsOneWidget);
         expect(find.text('2 ta xususiyatni tekshiring'), findsOneWidget);
         expectWhole(tester, 'editor');

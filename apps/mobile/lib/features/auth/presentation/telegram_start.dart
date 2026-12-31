@@ -8,7 +8,6 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/form_scaffold.dart';
-import '../../../core/widgets/lookly_block_button.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
@@ -17,8 +16,8 @@ import '../providers.dart';
 /// the code step; when it could not start, why, right above it (key
 /// `telegram.start`, `telegram.error`).
 class TelegramStart extends ConsumerStatefulWidget {
-  /// "Telegram orqali kirish" on a first sign-in screen, [outlined] under
-  /// "yoki".
+  /// "Telegram orqali kirish" on a first sign-in screen, [outlined] below
+  /// another way.
   const TelegramStart({super.key, required this.outlined, this.enabled = true}) : again = false;
 
   /// "Yangi kod olish" where an attempt ended.
@@ -49,7 +48,7 @@ class _TelegramStartState extends ConsumerState<TelegramStart> {
     }
     if (error == null) return;
     if (ref.read(featureSwitchesProvider).telegramSignIn) return setState(() => _error = error);
-    // Switched off: under "yoki" this button goes, so it is said below the
+    // Switched off: this button goes, so it is said below the
     // page; a page of Telegram's own is left, and says it itself.
     if (widget.outlined) messenger.showSnackBar(SnackBar(content: Text(error)));
   }
@@ -67,17 +66,19 @@ class _TelegramStartState extends ConsumerState<TelegramStart> {
           LooklyPillButton(
             key: key,
             label: l.telegramStartAgain,
-            large: true,
+            glyph: LucideGlyph.send,
             expand: true,
             loading: starting,
             onPressed: _start,
           )
         else
-          LooklyBlockButton(
+          LooklyPillButton(
             key: key,
             label: l.loginWithTelegram,
             glyph: LucideGlyph.send,
-            outlined: widget.outlined,
+            filled: !widget.outlined,
+            accentGlyph: widget.outlined,
+            expand: true,
             loading: starting,
             onPressed: widget.enabled ? _start : null,
           ),

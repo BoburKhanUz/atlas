@@ -9,9 +9,6 @@ enum AiReportKind {
   /// A stylist answer in a conversation, by the message's id.
   stylistAnswer,
 
-  /// The stylist's choice among a generation's outfits, by its pick id.
-  outfitChoice,
-
   /// A saved outfit whose explanation the server marked as the stylist's,
   /// by the outfit's id.
   savedOutfit,
@@ -43,8 +40,6 @@ enum AiReportReason {
 @immutable
 class AiReportTarget {
   const AiReportTarget.stylistAnswer(this.id) : kind = AiReportKind.stylistAnswer, analyzedAt = null;
-
-  const AiReportTarget.outfitChoice(String pickId) : id = pickId, kind = AiReportKind.outfitChoice, analyzedAt = null;
 
   const AiReportTarget.savedOutfit(String outfitId) : id = outfitId, kind = AiReportKind.savedOutfit, analyzedAt = null;
 

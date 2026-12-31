@@ -41,15 +41,17 @@ class ConsentScreen extends ConsumerWidget {
 }
 
 /// The sign-in steps' look with the logo alone (there is nothing to go back to)
-/// and a document on the mockups' circle (the owner's choice, 2026-12-22).
+/// and a document on the circle.
 AuthFormScaffold _page({
   required String title,
   required String subtitle,
   Widget? notice,
   required List<Widget> children,
+  bool message = false,
 }) => AuthFormScaffold(
+  message: message,
   header: const AuthLogoHeader.logoOnly(logoKey: Key('consent.logo')),
-  leading: const AuthIllustration.glyph(LucideGlyph.fileText, pictureKey: Key('consent.illustration')),
+  leading: const AuthIllustration(LucideGlyph.fileText, pictureKey: Key('consent.illustration')),
   title: title,
   subtitle: subtitle,
   notice: notice,
@@ -62,6 +64,7 @@ class _UnderAge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _page(
+    message: true,
     title: context.l10n.consentUnderAgeTitle,
     subtitle: context.l10n.consentUnderAgeSubtitle,
     children: [_WaysOut(deleteLabel: context.l10n.profileDeleteAccount)],
@@ -214,7 +217,6 @@ class _ConsentFormState extends ConsumerState<_ConsentForm> with RechecksAgePaus
         LooklyPillButton(
           key: const Key('consent.accept'),
           label: context.l10n.consentAccept,
-          large: true,
           expand: true,
           loading: busy,
           onPressed: paused ? null : _accept,

@@ -52,16 +52,6 @@ abstract final class OutfitLabels {
   /// "osmon"; the others as [condition].
   static String shortCondition(String v) => v == 'clear' ? _l.conditionShortClear : condition(v);
 
-  /// The icon of an occasion (the outfit page's briefcase for "Ish").
-  static LucideGlyph occasionGlyph(String occasion) => switch (occasion) {
-    'work' => LucideGlyph.briefcase,
-    'wedding' => LucideGlyph.gem,
-    'date' => LucideGlyph.heart,
-    'travel' => LucideGlyph.plane,
-    'casual' => LucideGlyph.shirt,
-    _ => LucideGlyph.calendar,
-  };
-
   /// The icon of the backend's canonical weather condition (a thermometer
   /// when it is unknown).
   static LucideGlyph weatherGlyph(String? condition) => switch (condition) {
@@ -74,23 +64,6 @@ abstract final class OutfitLabels {
     'fog' => LucideGlyph.cloudFog,
     _ => LucideGlyph.thermometer,
   };
-
-  /// "+18° · Bulutli" from the weather a stored outfit was made for (null
-  /// when it was made without weather).
-  static String? snapshot({num? temperature, String? condition}) {
-    final t = temperature;
-    final c = condition;
-    final parts = [if (t != null) signedTemperature(t), if (c != null) OutfitLabels.condition(c)];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
-
-  /// [snapshot] as a screen reader says it: "8 daraja, Bulutli".
-  static String? spokenSnapshot({num? temperature, String? condition}) {
-    final t = temperature;
-    final c = condition;
-    final parts = [if (t != null) spokenTemperature(t), if (c != null) OutfitLabels.condition(c)];
-    return parts.isEmpty ? null : parts.join(', ');
-  }
 
   /// The icon, "+8° · Bulutli" and its spoken form ("8 daraja, Bulutli") of a
   /// list row's weather tag (the signed temperature and the short condition;

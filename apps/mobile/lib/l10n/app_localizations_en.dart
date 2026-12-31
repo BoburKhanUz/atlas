@@ -34,7 +34,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageLineRu => 'Русский язык';
 
   @override
-  String get languageSettingsTitle => 'App language';
+  String get languageSettingsTitle => 'Language';
 
   @override
   String get languagePhoneLanguage => 'Your phone’s language';
@@ -942,9 +942,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTitle => 'Chat';
 
   @override
-  String get commonRefresh => 'Refresh';
-
-  @override
   String get chatRestarted => 'The previous chat wasn’t found — the server started a new one.';
 
   @override
@@ -997,10 +994,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatList => 'All chats';
 
   @override
-  String get chatNoOccasion => 'No occasion';
-
-  @override
-  String get chatHint => 'Message the stylist…';
+  String get chatHint => 'Write to the stylist';
 
   @override
   String get chatWeatherNote => 'The current weather is taken into account.';
@@ -1013,9 +1007,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSaved => 'Saved';
-
-  @override
-  String get chatSavedOpen => 'Saved. Open the outfit';
 
   @override
   String get chatSaveOutfit => 'Save as an outfit';
@@ -1033,10 +1024,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatReplyFormalMessage => 'Make this one more formal';
 
   @override
-  String get chatReplyAccessory => 'Add an accessory';
+  String get chatReplyWarmer => 'Warmer';
 
   @override
-  String get chatReplyAccessoryMessage => 'Add an accessory to this outfit';
+  String get chatReplyWarmerMessage => 'Make it warmer';
 
   @override
   String batchTitle(int total) {
@@ -1290,9 +1281,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileWardrobeStats => 'Wardrobe stats';
 
   @override
-  String get profileStyles => 'Style';
-
-  @override
   String get profileColors => 'Colours';
 
   @override
@@ -1393,11 +1381,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEnterName => 'Add your name';
 
   @override
-  String profileWithLookly(String since) {
-    return 'With Lookly since $since';
-  }
-
-  @override
   String get profilePhone => 'Phone number';
 
   @override
@@ -1419,25 +1402,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String profileCompletion(int percent) {
-    return 'Profile $percent% complete';
-  }
-
-  @override
-  String get profileCompletionHint =>
-      'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile help us pick outfits that suit you.';
-
-  @override
-  String get profileCompletionHintNoColor =>
-      'Add your name, date of birth, style and colours. Your style and colours help us pick outfits that suit you.';
-
-  @override
   String get themeTitle => 'Theme';
-
-  @override
-  String themeRowSpoken(String value) {
-    return 'Theme, $value';
-  }
 
   @override
   String get themeSystem => 'System';
@@ -1449,32 +1414,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeDark => 'Dark';
 
   @override
-  String get profileNotChosen => 'Not chosen yet — choose';
-
-  @override
   String get profileDislikes => 'Dislikes';
 
   @override
   String get profileLikes => 'Likes';
 
   @override
-  String profileSeasonTone(String season, String undertone) {
-    return '$season · $undertone undertone';
-  }
-
-  @override
-  String get profileColorNotYet => 'Not analysed yet';
-
-  @override
-  String get profileColorLoadFailed => 'Couldn’t load';
-
-  @override
   String get commonLoading => 'Loading…';
-
-  @override
-  String profileSuitsLabel(String colors) {
-    return 'Colours that suit you: $colors';
-  }
 
   @override
   String get profileDeleteAccount => 'Delete account';
@@ -1486,19 +1432,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get candidateDislike => 'Dislike';
 
   @override
-  String get candidateOpen => 'Open';
-
-  @override
-  String get candidateOpenSaved => 'Open the saved outfit';
-
-  @override
-  String get candidateSaveAgain => 'Save again';
-
-  @override
   String get commonSave => 'Save';
-
-  @override
-  String get candidateExplanation => 'This outfit was chosen for the weather, the occasion and your style.';
 
   @override
   String candidateVariant(int index) {
@@ -1506,29 +1440,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String candidateMatchSpoken(int score) {
-    String _temp0 = intl.Intl.pluralLogic(
-      score,
-      locale: localeName,
-      other: 'match $score percent',
-      one: 'match $score percent',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String candidateMatch(int score) {
-    return '$score% match';
-  }
-
-  @override
   String get candidateChosen => 'Stylist’s choice';
-
-  @override
-  String get candidateLess => 'Show less';
-
-  @override
-  String get candidateWhy => 'Why this one?';
 
   @override
   String get candidateChecking => 'Checking whether it was saved…';
@@ -1536,6 +1448,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get candidateSaveUnknown =>
       'We don’t know whether it was saved: no answer came, and the server may have saved it. Check “Saved”.';
+
+  @override
+  String get candidateSaveUnknownShort => 'Not sure it was saved. Check “Saved”.';
 
   @override
   String get candidateCheckAgain => 'Check again';
@@ -1557,9 +1472,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get candidateFeedbackDisliked => 'Thanks — we’ll suggest combinations like this less often.';
-
-  @override
-  String get candidateSaved => 'Saved.';
 
   @override
   String get candidateSaveAgainTitle => 'Save it again?';
@@ -1676,34 +1588,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitUnnamed => 'Untitled outfit';
 
   @override
-  String outfitWeather(String weather) {
-    return 'Weather: $weather';
-  }
-
-  @override
-  String outfitMatch(int score) {
-    return 'Match $score%';
-  }
-
-  @override
-  String outfitMatchSpoken(int score) {
-    String _temp0 = intl.Intl.pluralLogic(
-      score,
-      locale: localeName,
-      other: 'Match $score percent',
-      one: 'Match $score percent',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get outfitClothes => 'Clothes';
-
-  @override
   String get outfitClothesGone => 'The clothes in this outfit were deleted from your wardrobe.';
-
-  @override
-  String get outfitWhy => 'Why it works';
 
   @override
   String get outfitNameLabel => 'Outfit name';
@@ -1916,9 +1801,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSeeOutfit => 'See the outfit';
 
   @override
-  String get homeTodayOverline => 'TODAY’S OUTFIT';
-
-  @override
   String get homeWhatToWear => 'What shall we wear today?';
 
   @override
@@ -1931,22 +1813,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeStale => 'Out of date';
 
   @override
-  String homeItemsUnit(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'items', one: 'item');
-    return '$_temp0';
-  }
-
-  @override
   String get homeWardrobeFailed => 'Couldn’t load your wardrobe.';
 
   @override
-  String get homeWhereTo => 'Where are you going?';
-
-  @override
   String get homeAskStylist => 'Ask the stylist';
-
-  @override
-  String get homeWhatShouldIWear => 'What should I wear today?';
 
   @override
   String weatherDetails(String feels, int rain) {
@@ -2045,9 +1915,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitsWhere => 'Where to?';
 
   @override
-  String get outfitsAnyOccasion => 'Any';
-
-  @override
   String get outfitsOffline => 'No internet connection. Connect and try again.';
 
   @override
@@ -2061,6 +1928,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outfitsNoneFound => 'No matching outfit found yet.';
+
+  @override
+  String get outfitsNoneWithItem => 'No outfit came out with this item';
 
   @override
   String get outfitsNoSaved => 'No saved outfits';
@@ -2526,9 +2396,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemPhoto => 'Photo of the item';
 
   @override
-  String get itemAttributes => 'Details';
-
-  @override
   String get itemCorrected => 'Fields you corrected';
 
   @override
@@ -2574,16 +2441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stylistTitle => 'Stylist';
 
   @override
-  String get stylistDescription => 'Knows your wardrobe and the weather. Ask about an occasion, colours or shopping.';
-
-  @override
-  String get stylistPersonal => 'Your personal stylist';
-
-  @override
-  String get stylistDescriptionShort => 'Knows your wardrobe and the weather.';
-
-  @override
-  String get stylistLongestWord => 'personal';
+  String get stylistChats => 'Chats';
 
   @override
   String get stylistTalk => 'Talk to your stylist';
@@ -2659,19 +2517,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reminderMorning => 'Morning reminder';
 
   @override
-  String reminderTimeLabel(String time) {
-    return 'Reminder time, $time';
-  }
-
-  @override
-  String get reminderTime => 'Time';
-
-  @override
   String get reminderBlocked =>
       'Lookly notifications are off in your phone’s settings, so the reminder won’t arrive. Turn them on in Settings.';
-
-  @override
-  String get reminderTimeTitle => 'Reminder time';
 
   @override
   String updateVersion(String version) {
@@ -2793,7 +2640,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginWithPhone => 'Sign in with a phone number';
 
   @override
-  String get signInTitle => 'Sign in to Lookly';
+  String get signInTitle => 'Ready outfits from your wardrobe';
 
   @override
   String get errorTitle => 'Something went wrong';
@@ -2872,18 +2719,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneGetCode => 'Get a code';
 
   @override
-  String get phoneCountryCodeLabel => 'Country code: +998, Uzbekistan';
-
-  @override
-  String get phoneCountryCode => 'Country code';
-
-  @override
-  String get phoneUzbekistan => 'Uzbekistan';
-
-  @override
-  String get phoneOnlyUz => 'Only Uzbekistan numbers are accepted for now.';
-
-  @override
   String get tipUmbrella => 'Take an umbrella';
 
   @override
@@ -2946,9 +2781,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailExample => 'you@example.com';
 
   @override
-  String get authOr => 'or';
-
-  @override
   String get phoneWithEmail => 'Sign in with email';
 
   @override
@@ -2956,9 +2788,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authEmailInvalid => 'The email doesn’t look right';
-
-  @override
-  String get weatherStripHint => 'Change the city or location';
 
   @override
   String get notFoundTitle => 'Page not found';
@@ -3094,13 +2923,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telegramCodeTitle => 'Enter the code from Telegram';
 
   @override
-  String get telegramStepOpen => 'Open the Lookly bot and press “Start”.';
+  String get telegramCodeLine => 'The 6 digits the Lookly bot sent.';
 
   @override
-  String get telegramStepShare => 'If the bot asks, press “Share my number”.';
+  String get telegramCodeLife => 'Valid for 5 minutes';
 
   @override
-  String get telegramStepCode => 'Type the 6-digit code from the bot.';
+  String get telegramNoCode => 'No code yet?';
+
+  @override
+  String get telegramNoCodeSteps => 'In the bot press “Start” and, if it asks, “Share my number”.';
+
+  @override
+  String get telegramNoCodeLinkStep => 'In the bot press “Start”.';
+
+  @override
+  String get codePaste => 'Paste code';
+
+  @override
+  String get codePasteNone => 'No copied 6-digit code was found.';
+
+  @override
+  String get codeChecking => 'Checking…';
 
   @override
   String get telegramOpen => 'Open Telegram';
@@ -3113,14 +2957,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Telegram didn’t open. Check that it is on your phone and press “Open Telegram” again.';
 
   @override
-  String get telegramEndedTitle => 'Start again';
+  String get telegramEndedTitle => 'This code no longer works';
 
   @override
-  String get telegramEndedBody =>
-      'This sign-in is over: its time has passed or the code no longer works. Get a new code in Telegram.';
+  String get telegramEndedBody => 'Its time has passed or it was mistyped too often. Get a new code to go on.';
 
   @override
-  String get telegramStartAgain => 'Get a new code';
+  String get telegramStartAgain => 'Get a new code in Telegram';
 
   @override
   String get telegramProofTitle => 'Confirm your number';
@@ -3350,6 +3193,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeResend => 'Send the code again';
 
   @override
+  String get codeResendIn => 'New code in';
+
+  @override
   String get codeEmailLabel => 'Email code';
 
   @override
@@ -3443,19 +3289,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paywallStateRenews => 'Your subscription renews automatically at the end of each period.';
 
   @override
-  String get paywallBenefitsTitle => 'What Premium gives';
-
-  @override
   String get premiumFeatureColorProfile => 'Colour profile';
 
   @override
   String get premiumFeatureColorProfileHint => 'The colours that suit you, from a selfie';
 
   @override
-  String get premiumFeatureInsights => 'Wardrobe balance and tips';
+  String get premiumFeatureInsights => 'Wardrobe balance';
 
   @override
-  String get premiumFeatureInsightsHint => 'What your wardrobe is missing';
+  String get premiumFeatureInsightsHint => 'Shows what is missing';
 
   @override
   String get premiumFeatureUnlimited => 'Unlimited wardrobe';
@@ -3465,8 +3308,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       limit,
       locale: localeName,
-      other: 'Up to $limit items without Premium',
-      one: 'Up to $limit item without Premium',
+      other: 'Up to $limit items on the free plan',
+      one: 'Up to $limit item on the free plan',
     );
     return '$_temp0';
   }
@@ -3478,46 +3321,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Plan your outfits day by day';
 
   @override
-  String get premiumAiStylistChat => 'Stylist chat';
-
-  @override
-  String get premiumAiOutfitChoice => 'Stylist’s choice';
-
-  @override
-  String get premiumAiClothingAnalysis => 'Clothing analysis';
-
-  @override
-  String get premiumAiColorAnalysis => 'Colour analysis';
-
-  @override
-  String premiumLimitDaily(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count a day', one: '$count a day');
-    return '$_temp0';
-  }
-
-  @override
-  String premiumLimitCompared(int premium, int free) {
-    return '$premium a day, $free without Premium';
-  }
-
-  @override
-  String get paywallPlansTitle => 'Choose a subscription period';
-
-  @override
   String get paywallPlanMonthly => 'Monthly';
 
   @override
   String get paywallPlanYearly => 'Yearly';
-
-  @override
-  String paywallPerMonth(String price) {
-    return '$price / month';
-  }
-
-  @override
-  String paywallPerYear(String price) {
-    return '$price / year';
-  }
 
   @override
   String get paywallBuy => 'Subscribe';
@@ -3527,14 +3334,14 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: 'Try $days days free',
-      one: 'Try $days day free',
+      other: 'Try free for $days days',
+      one: 'Try free for $days day',
     );
     return '$_temp0';
   }
 
   @override
-  String get paywallTrialNote => 'The free trial needs no payment details.';
+  String get paywallTrialNote => 'No payment details needed for the trial.';
 
   @override
   String get paywallRestore => 'Restore purchases';
@@ -3700,4 +3507,190 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentsWithdraw => 'Withdraw';
+
+  @override
+  String get homeWearThis => 'Wear this today';
+
+  @override
+  String get homeAskStylistAction => 'Ask the stylist';
+
+  @override
+  String get commonView => 'View';
+
+  @override
+  String get outfitsAnother => 'Another';
+
+  @override
+  String get weatherButtonUnknown => 'Weather: choose your city';
+
+  @override
+  String weatherButton(String place, String temperature, String condition) {
+    return 'Weather: $place, $temperature, $condition';
+  }
+
+  @override
+  String outfitItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count items', one: '$count item');
+    return '$_temp0';
+  }
+
+  @override
+  String outfitItemsForToday(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items. Suits the weather and the day.',
+      one: '$count item. Suits the weather and the day.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outfitFor(String occasion) {
+    return '$occasion';
+  }
+
+  @override
+  String get commonMore => 'More';
+
+  @override
+  String get wardrobeSearch => 'Search clothes';
+
+  @override
+  String get wardrobeSearchClose => 'Close search';
+
+  @override
+  String get wardrobeSearchNone => 'Nothing found';
+
+  @override
+  String get wardrobeSearchNoneBody => 'Try the name, colour or season of a garment.';
+
+  @override
+  String get wardrobeSeasonAll => 'All seasons';
+
+  @override
+  String get itemColor => 'Colour';
+
+  @override
+  String get itemAllAttributes => 'All details';
+
+  @override
+  String get itemMakeOutfit => 'Make an outfit with this';
+
+  @override
+  String wardrobeCountShort(String shown) {
+    return '$shown';
+  }
+
+  @override
+  String itemLastWorn(String day) {
+    return 'Last worn on $day';
+  }
+
+  @override
+  String get signInPhoneLine => 'Enter your number to sign in or sign up.';
+
+  @override
+  String get signInEmailLine => 'Enter your email to sign in or sign up.';
+
+  @override
+  String get phoneGetSmsCode => 'Get an SMS code';
+
+  @override
+  String get profileStyleAndColors => 'Style and colours';
+
+  @override
+  String get reminderOff => 'Off';
+
+  @override
+  String premiumTrialOffer(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Try it free for $days days',
+      one: 'Try it free for $days day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get premiumTrialOfferPlain => 'Try it free';
+
+  @override
+  String paywallTrialTitle(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days free,\nthen you decide',
+      one: '$days day free,\nthen you decide',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallTrialTitlePlain => 'Free first,\nthen you decide';
+
+  @override
+  String get paywallBuyYearly => 'Subscribe yearly';
+
+  @override
+  String get paywallBuyMonthly => 'Subscribe monthly';
+
+  @override
+  String get paywallEveryYear => 'every year';
+
+  @override
+  String get paywallEveryMonth => 'every month';
+
+  @override
+  String premiumLimitChat(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stylist messages a day',
+      one: '$count stylist message a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitChoice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stylist’s choices a day',
+      one: '$count stylist’s choice a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitClothes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clothing analyses a day',
+      one: '$count clothing analysis a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitColor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colour analyses a day',
+      one: '$count colour analysis a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitFree(int count) {
+    return '$count on the free plan';
+  }
+
+  @override
+  String get telegramToSms => 'Sign in with an SMS code';
 }

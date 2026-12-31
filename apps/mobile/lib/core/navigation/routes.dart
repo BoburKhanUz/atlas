@@ -34,7 +34,7 @@ abstract final class AtlasRoutes {
   static String wardrobeItem(String id) => '/wardrobe/item/$id';
   static String wardrobeItemEdit(String id) => '/wardrobe/item/$id/edit';
   static String outfitDetail(String id) => '/outfits/item/$id';
-  static const stylistNew = '/stylist/new';
+  static const stylistChats = '/stylist/chats';
   static const profileEdit = '/profile/edit';
   static const profileColor = '/profile/color';
   static const profileColorAnalyze = '/profile/color/analyze';
@@ -68,7 +68,6 @@ abstract final class AtlasRoutes {
 
   /// [profileEmail] with the account's own address, never confirmed, filled in.
   static const profileEmailConfirm = '$profileEmail?confirm=true';
-  static String stylistChat(String id) => '/stylist/chat/$id';
 
   /// The changed legal texts to accept before anything else (ConsentGate).
   static const consent = '/consent';

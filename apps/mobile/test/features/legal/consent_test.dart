@@ -120,38 +120,34 @@ void main() {
     expect(c.read(consentGateProvider).status, ConsentStatus.notRequired);
   });
 
-  testWidgets('the consent screen shares the sign-in\'s look: a 40 pt title, the 56 pt violet pill', (tester) async {
+  testWidgets('the consent screen shares the sign-in\'s look: the title and the main button', (tester) async {
     useRoomyPhone(tester);
     await pumpSignedIn(tester, consentRequired: true);
     expect(find.byType(ConsentScreen), findsOneWidget);
-    expectAuthLook(tester, pillKey: 'consent.accept');
+    expectAuthLook(tester, pillKey: 'consent.accept', title: 24);
   });
 
-  testWidgets(
-    'the consent screen carries the Lookly logo on top (no way back) and the document on the sparkles circle',
-    (tester) async {
-      useRoomyPhone(tester);
-      await pumpSignedIn(tester, consentRequired: true);
-      final logo = find.byKey(const Key('consent.logo'));
-      final picture = find.byKey(const Key('consent.illustration'));
-      expect(logo, findsOneWidget);
-      expect(find.byKey(const Key('auth.back')), findsNothing, reason: 'nothing to go back to');
-      expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(find.byType(ConsentScreen)).dx, 1), reason: 'centred');
-      expect(tester.getSize(picture), const Size(176, 176 * 264 / 384));
-      final circle = tester.widget<Image>(find.descendant(of: picture, matching: find.byType(Image)));
-      expect((circle.image as AssetImage).assetName, 'assets/illustrations/circle_sparkles.webp');
-      expect(circle.excludeFromSemantics, isTrue);
-      final icon = find.descendant(of: picture, matching: find.byType(LucideIcon));
-      expect(tester.widget<LucideIcon>(icon).glyph, LucideGlyph.fileText);
-      expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(picture).dx, 2), reason: 'on the circle');
-      expect(tester.getRect(logo).bottom, lessThan(tester.getRect(picture).top));
-      expect(
-        tester.getRect(picture).bottom,
-        lessThan(tester.getRect(find.text('Hujjatlar yangilandi')).top),
-        reason: 'the picture above the title',
-      );
-    },
-  );
+  testWidgets('the consent screen carries the Lookly logo on top (no way back) and the document on its circle', (
+    tester,
+  ) async {
+    useRoomyPhone(tester);
+    await pumpSignedIn(tester, consentRequired: true);
+    final logo = find.byKey(const Key('consent.logo'));
+    final picture = find.byKey(const Key('consent.illustration'));
+    expect(logo, findsOneWidget);
+    expect(find.byKey(const Key('auth.back')), findsNothing, reason: 'nothing to go back to');
+    expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(find.byType(ConsentScreen)).dx, 1), reason: 'centred');
+    expect(tester.getSize(picture), const Size(80, 80));
+    final icon = find.descendant(of: picture, matching: find.byType(LucideIcon));
+    expect(tester.widget<LucideIcon>(icon).glyph, LucideGlyph.fileText);
+    expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(picture).dx, 2), reason: 'on the circle');
+    expect(tester.getRect(logo).bottom, lessThan(tester.getRect(picture).top));
+    expect(
+      tester.getRect(picture).bottom,
+      lessThan(tester.getRect(find.text('Hujjatlar yangilandi')).top),
+      reason: 'the picture above the title',
+    );
+  });
 
   testWidgets('an account that never finished onboarding gets it after accepting the changed texts', (tester) async {
     final (h, c) = await pumpSignedIn(tester, consentRequired: true, onboarded: false);

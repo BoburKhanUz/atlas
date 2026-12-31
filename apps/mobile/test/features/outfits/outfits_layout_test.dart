@@ -1,6 +1,7 @@
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/outfit_composition.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -104,26 +105,29 @@ void main() {
               ?.fontSize,
       };
       expect(sizes, hasLength(1));
-      // The weather in one compact card.
-      expect(find.byKey(const Key('weather.strip')), findsOneWidget);
-      expect(find.text('+8°'), findsOneWidget);
+      // The weather in the header button.
+      expect(find.descendant(of: find.byKey(const Key('weather.button')), matching: find.text('8°')), findsOneWidget);
 
-      await tap(tester, find.byKey(const Key('outfits.generate')));
-      await tester.scrollUntilVisible(find.byKey(const Key('candidate.t1.save')), 200, scrollable: page());
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      final like = tester.getRect(find.byKey(const Key('candidate.t1.like')));
-      final save = tester.getRect(find.byKey(const Key('candidate.t1.save')));
-      for (final r in [like, save]) {
-        expect(r.height, greaterThanOrEqualTo(48));
+      // Home has made today's outfits already.
+      final card = find.byKey(const Key('candidate.t1'));
+      await reveal(tester, card);
+      for (final k in ['outfits.another', 'candidate.t1.open']) {
+        final f = find.byKey(Key(k));
+        await tester.ensureVisible(f);
+        await tester.pump();
+        expect(tester.getSize(f).height, greaterThanOrEqualTo(48), reason: k);
       }
-      // On a regular phone at the normal size the mockup's single row of
-      // three; otherwise saving gets its own row, never a cut label.
-      final oneRow = w >= 390 && scale == 1.0;
-      expect(save.top == like.top, oneRow);
-      expectWhole(tester, find.byKey(const Key('candidate.t1')), 'the first suggestion');
-      for (final label in ['Yoqdi', 'Yoqmadi', 'Saqlash']) {
-        expect(tester.renderObject<RenderParagraph>(find.text(label).first).didExceedMaxLines, isFalse, reason: label);
+      expect(tester.takeException(), isNull);
+      // On a regular phone at the normal size the two buttons share a row;
+      // otherwise each gets its own, never a cut label.
+      final another = tester.getRect(find.byKey(const Key('outfits.another')));
+      final view = tester.getRect(find.byKey(const Key('candidate.t1.open')));
+      if (w >= 390 && scale == 1.0) expect(another.top, view.top);
+      expect(another.overlaps(view), isFalse);
+      expectWhole(tester, card, 'the first suggestion');
+      for (final label in ['Boshqasi', 'Ko‘rish']) {
+        final text = find.descendant(of: card, matching: find.text(label));
+        expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: label);
       }
 
       // The saved list.
@@ -163,8 +167,10 @@ void main() {
       );
       c.read(routerProvider).go(AtlasRoutes.outfits);
       await settle(tester);
-      await reveal(tester, find.byKey(const Key('candidate.t1.save')));
-      await tap(tester, find.byKey(const Key('candidate.t1.save')));
+      if (find.byKey(const Key('outfits.generate')).evaluate().isNotEmpty) {
+        await tap(tester, find.byKey(const Key('outfits.generate')));
+      }
+      await tap(tester, find.byKey(const Key('candidate.t1.open')));
       final notice = find.byKey(const Key('candidate.t1.unknown'));
       await reveal(tester, notice);
       expect(tester.takeException(), isNull);
@@ -179,54 +185,6 @@ void main() {
         expect(box.left <= pill.left && pill.right <= box.right, isTrue, reason: '$k inside the notice');
         expect(pill.height, greaterThanOrEqualTo(48), reason: k);
       }
-    });
-  }
-
-  // The stylist's choice with its own text: "Shikoyat qilish" beside
-  // "Nega aynan shu?", or under it when the row is too narrow.
-  for (final scale in [1.0, 1.6]) {
-    testWidgets('320×568 at text $scale: the stylist\'s choice card with "Shikoyat qilish" lays out whole', (
-      tester,
-    ) async {
-      await sized(tester, 320, 568, 20, 0, scale);
-      final (_, c) = await pumpHome(
-        tester,
-        deviceLocation: true,
-        before: (h) {
-          serve(h);
-          h.backend.handlers[P.generate] = (r) => JsonReply(
-            200,
-            generateJson(
-              weatherUsed: weatherUsedJson(temperature: 8),
-              outfits: [fourPiece('t1', 86), fourPiece('t2', 82)],
-              pickId: 'p1',
-            ),
-          );
-          h.backend.handlers[P.pick('p1')] = (_) => JsonReply(
-            200,
-            pickJson('done', tempId: 't2', explanation: 'Ikkinchi obraz kechki uchrashuvga mosroq va issiqroq.'),
-          );
-        },
-      );
-      c.read(routerProvider).go(AtlasRoutes.outfits);
-      await settle(tester);
-      await tester.pump(const Duration(seconds: 2));
-      await settle(tester);
-      final report = find.byKey(const Key('candidate.t2.report'));
-      await reveal(tester, report);
-      await tester.ensureVisible(report);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      final card = tester.getRect(find.byKey(const Key('candidate.t2')));
-      final box = tester.getRect(report);
-      expect(box.height, greaterThanOrEqualTo(48));
-      expect(box.width, greaterThanOrEqualTo(48));
-      expect(box.left, greaterThanOrEqualTo(card.left), reason: 'inside its card');
-      expect(box.right, lessThanOrEqualTo(card.right + 0.5), reason: 'inside its card');
-      final why = tester.getRect(find.byKey(const Key('candidate.t2.why')));
-      expect(why.overlaps(box), isFalse, reason: 'beside or under "Nega aynan shu?", never over it');
-      expectWhole(tester, find.byKey(const Key('candidate.t2')), 'the chosen suggestion');
-      expect(find.byKey(const Key('candidate.t1.report')), findsNothing);
     });
   }
 
@@ -249,58 +207,42 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('known weather: the compact card opens the full one (city, location) in a sheet', (tester) async {
+  testWidgets('the header button opens the weather card (city, location) in a sheet as tall as the card', (
+    tester,
+  ) async {
     final (_, c) = await pumpHome(tester, deviceLocation: true, before: serve);
     c.read(routerProvider).go(AtlasRoutes.outfits);
     await settle(tester);
-    expect(find.byKey(const Key('weather.strip.icon.cloudy')), findsOneWidget);
-    expect(find.text('Joylashuvingiz · Bulutli'), findsOneWidget);
     expect(find.byKey(const Key('weather.card')), findsNothing);
-    final semantics = tester.ensureSemantics();
-    expect(
-      tester.getSemantics(find.byKey(const Key('weather.strip'))),
-      isSemantics(hint: 'Shahar yoki joylashuvni o‘zgartirish', hasTapAction: true),
-    );
-    semantics.dispose();
-    await tap(tester, find.byKey(const Key('weather.strip')));
-    expect(find.byKey(const Key('weather.card')), findsOneWidget);
-    // The owner's 3D icon, as on the strip (M5.21.1).
+    await tap(tester, find.byKey(const Key('weather.button')));
+    // The owner's 3D icon (M5.21.1).
     final condition = find.descendant(
       of: find.byKey(const Key('weather.card')),
       matching: find.byKey(const Key('weather.card.icon.cloudy')),
     );
     expect(tester.getSize(condition), const Size(64, 64));
-    // The sheet is as tall as the card, not the whole screen.
     expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(tester.view.physicalSize.height / 3 * 0.6));
     expect(find.byKey(const Key('weather.city')), findsOneWidget);
   });
 
-  testWidgets('unknown weather: the full card, so the location can be allowed or a city picked', (tester) async {
-    final (_, c) = await pumpHome(tester, before: serve);
-    c.read(routerProvider).go(AtlasRoutes.outfits);
-    await settle(tester);
-    expect(find.byKey(const Key('weather.strip')), findsNothing);
-    expect(find.byKey(const Key('weather.card')), findsOneWidget);
-    expect(find.byKey(const Key('weather.locate')), findsOneWidget);
-  });
-
-  testWidgets('a cold day: "Ob-havoga mos" carries a snowflake; tiles read as name and role', (tester) async {
+  testWidgets('a made outfit is read by its title and its clothes', (tester) async {
     final semantics = tester.ensureSemantics();
     final (_, c) = await pumpHome(tester, deviceLocation: true, before: serve);
     c.read(routerProvider).go(AtlasRoutes.outfits);
     await settle(tester);
-    await tap(tester, find.byKey(const Key('outfits.generate')));
-    final card = find.byKey(const Key('candidate.t1'));
-    await tester.scrollUntilVisible(card, 200, scrollable: page());
-    final weatherReason = find.ancestor(of: find.text('Ob-havoga mos').first, matching: find.byType(Row)).first;
-    expect(find.descendant(of: weatherReason, matching: _glyph(LucideGlyph.snowflake)), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r', poyabzal$')), findsWidgets);
-    // The card is read from its number and score down.
-    expect(find.semantics.byLabel(RegExp(r'^1-variant, moslik 86 foiz\n')), findsOne);
+    if (find.byKey(const Key('outfits.generate')).evaluate().isNotEmpty) {
+      await tap(tester, find.byKey(const Key('outfits.generate')));
+    }
+    final picture = find.descendant(
+      of: find.byKey(const Key('candidate.t1')),
+      matching: find.byType(OutfitComposition),
+    );
+    expect(tester.getSemantics(picture).label.split(', '), hasLength(4), reason: 'every garment by its name');
+    expect(tester.getSemantics(find.byKey(const Key('candidate.t1.title'))), isSemantics(isHeader: true));
     semantics.dispose();
   });
 
-  testWidgets('nothing saved: the bookmark illustration; nothing made: the outfit one', (tester) async {
+  testWidgets('nothing saved, nothing made: an icon and the words', (tester) async {
     final (_, c) = await pumpHome(tester, before: (h) => serve(h, savedEmpty: true));
     c.read(routerProvider).go(AtlasRoutes.outfits);
     await settle(tester);
@@ -308,15 +250,12 @@ void main() {
     final empty = find.byKey(const Key('outfits.saved.empty'));
     expect(empty, findsOneWidget);
     expect(find.descendant(of: empty, matching: find.text('Saqlangan obrazlar yo‘q')), findsOneWidget);
-    final image = tester.widget<Image>(find.descendant(of: empty, matching: find.byType(Image)));
-    expect((image.image as AssetImage).assetName, 'assets/illustrations/empty_saved.webp');
+    expect(find.descendant(of: empty, matching: _glyph(LucideGlyph.bookmark)), findsOneWidget);
     await tap(tester, find.byKey(const Key('outfits.tab.recent')));
     final recent = find.byKey(const Key('outfits.recent.empty'));
     expect(find.descendant(of: recent, matching: find.text('Hali obraz yo‘q')), findsOneWidget);
-    final outfit = tester.widget<Image>(find.descendant(of: recent, matching: find.byType(Image)));
-    expect((outfit.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
-    // The picture's weather pill carries its words, as on the intro slide.
-    expect(find.descendant(of: recent, matching: find.text('+18°')), findsOneWidget);
+    expect(find.descendant(of: recent, matching: _glyph(LucideGlyph.shirt)), findsOneWidget);
+    expect(find.byType(Image), findsNothing, reason: 'no drawings beside the clothes');
   });
 
   for (final (w, scale) in [(360.0, 1.3), (375.0, 1.6), (393.0, 1.3), (412.0, 1.6)]) {

@@ -38,79 +38,74 @@ class AboutScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // The pushed pages' header (round back button, centred title),
-              // as in the mockup.
-              LooklyTopBar(
-                title: context.l10n.aboutTitle,
-                backKey: const Key('about.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: FadedEdges(
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      AtlasSpacing.screen,
-                      AtlasSpacing.lg,
-                      AtlasSpacing.screen,
-                      AtlasSpacing.xl + bottom,
-                    ),
-                    children: [
-                      const Center(child: LooklyMark()),
-                      const SizedBox(height: AtlasSpacing.sm),
-                      Text(
-                        // The dot and "Versiya 0.1.0" stay together (no-break
-                        // spaces): a narrow line breaks before the dot.
-                        [
-                          context.l10n.aboutTagline,
-                          if (version != null)
-                            '·\u00A0${context.l10n.updateVersion(version).replaceAll(' ', '\u00A0')}',
-                        ].join(' '),
-                        key: const Key('about.version'),
-                        textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
-                      ),
-                      const SizedBox(height: AtlasSpacing.lg),
-                      switch (support) {
-                        AsyncData(:final value) when !value.isEmpty => _HelpCard(support: value, onOpen: open),
-                        // Nothing set yet: no empty "Yordam" card.
-                        AsyncData() => const SizedBox.shrink(),
-                        AsyncError(:final isLoading) => _HelpUnavailable(
-                          retrying: isLoading,
-                          onRetry: () => ref.invalidate(appSupportProvider),
-                        ),
-                        _ => const _HelpLoading(),
-                      },
-                      _Section(
-                        title: context.l10n.aboutLegal,
-                        children: [
-                          for (final (i, kind) in const [LegalDocumentKind.terms, LegalDocumentKind.privacy].indexed)
-                            LooklySettingsRow(
-                              key: Key('about.${kind.name}'),
-                              glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shieldCheck : LucideGlyph.fileText,
-                              label: kind.label,
-                              divider: i > 0,
-                              onTap: () => context.push(AtlasRoutes.legal(kind)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AtlasSpacing.lg),
-                      Text(
-                        '© ${DateTime.now().year} Lookly',
-                        textAlign: TextAlign.center,
-                        style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-                      ),
-                    ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // The pushed pages' header (round back button, centred title),
+            // as in the mockup.
+            LooklyTopBar(
+              title: context.l10n.aboutTitle,
+              backKey: const Key('about.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: FadedEdges(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    AtlasSpacing.screen,
+                    AtlasSpacing.lg,
+                    AtlasSpacing.screen,
+                    AtlasSpacing.xl + bottom,
                   ),
+                  children: [
+                    const Center(child: LooklyMark()),
+                    const SizedBox(height: AtlasSpacing.sm),
+                    Text(
+                      // The dot and "Versiya 0.1.0" stay together (no-break
+                      // spaces): a narrow line breaks before the dot.
+                      [
+                        context.l10n.aboutTagline,
+                        if (version != null) '·\u00A0${context.l10n.updateVersion(version).replaceAll(' ', '\u00A0')}',
+                      ].join(' '),
+                      key: const Key('about.version'),
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
+                    ),
+                    const SizedBox(height: AtlasSpacing.lg),
+                    switch (support) {
+                      AsyncData(:final value) when !value.isEmpty => _HelpCard(support: value, onOpen: open),
+                      // Nothing set yet: no empty "Yordam" card.
+                      AsyncData() => const SizedBox.shrink(),
+                      AsyncError(:final isLoading) => _HelpUnavailable(
+                        retrying: isLoading,
+                        onRetry: () => ref.invalidate(appSupportProvider),
+                      ),
+                      _ => const _HelpLoading(),
+                    },
+                    _Section(
+                      title: context.l10n.aboutLegal,
+                      children: [
+                        for (final kind in const [LegalDocumentKind.terms, LegalDocumentKind.privacy])
+                          LooklySettingsRow(
+                            key: Key('about.${kind.name}'),
+                            glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shieldCheck : LucideGlyph.fileText,
+                            label: kind.label,
+                            onTap: () => context.push(AtlasRoutes.legal(kind)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AtlasSpacing.lg),
+                    Text(
+                      '© ${DateTime.now().year} Lookly',
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -131,12 +126,11 @@ class _HelpCard extends StatelessWidget {
       child: _Section(
         title: context.l10n.aboutHelp,
         children: [
-          for (final (i, row) in rows.indexed)
+          for (final row in rows)
             LooklySettingsRow(
               key: Key('about.${row.name}'),
               glyph: row.glyph,
               label: row.label,
-              divider: i > 0,
               onTap: () => onOpen(row.link),
             ),
         ],
@@ -219,26 +213,16 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LooklyCard(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.xxs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: AtlasSpacing.xxs),
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
-              ),
-            ),
-          ),
-          const SizedBox(height: AtlasSpacing.xxs),
-          ...children,
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 17)),
+        ),
+        const SizedBox(height: AtlasSpacing.xs),
+        LooklyRowGroup(children: children),
+      ],
     );
   }
 }

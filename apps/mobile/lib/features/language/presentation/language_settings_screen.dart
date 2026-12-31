@@ -28,49 +28,46 @@ class LanguageSettingsScreen extends ConsumerWidget {
     final l = context.l10n;
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: l.languageSettingsTitle,
-                backKey: const Key('languageSettings.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AtlasSpacing.screen,
-                    AtlasSpacing.md,
-                    AtlasSpacing.screen,
-                    AtlasSpacing.xl,
-                  ),
-                  children: [
-                    const _Emblem(),
-                    const SizedBox(height: AtlasSpacing.lg),
-                    for (final language in AppLanguage.values) ...[
-                      LanguageOption(
-                        key: Key('languageSettings.${language.name}'),
-                        language: language,
-                        selected: language == chosen,
-                        badge: LanguageBadge.code,
-                        line: language == controller.phoneLanguage ? l.languagePhoneLanguage : null,
-                        onTap: () => unawaited(controller.change(language)),
-                      ),
-                      const SizedBox(height: AtlasSpacing.sm),
-                    ],
-                    const SizedBox(height: AtlasSpacing.md),
-                    Text(
-                      l.languageChangesAtOnce,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.textSecondary),
-                    ),
-                  ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            LooklyTopBar(
+              title: l.languageSettingsTitle,
+              backKey: const Key('languageSettings.back'),
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AtlasSpacing.screen,
+                  AtlasSpacing.md,
+                  AtlasSpacing.screen,
+                  AtlasSpacing.xl,
                 ),
+                children: [
+                  const _Emblem(),
+                  const SizedBox(height: AtlasSpacing.lg),
+                  for (final language in AppLanguage.values) ...[
+                    LanguageOption(
+                      key: Key('languageSettings.${language.name}'),
+                      language: language,
+                      selected: language == chosen,
+                      badge: LanguageBadge.code,
+                      line: language == controller.phoneLanguage ? l.languagePhoneLanguage : null,
+                      onTap: () => unawaited(controller.change(language)),
+                    ),
+                    const SizedBox(height: AtlasSpacing.sm),
+                  ],
+                  const SizedBox(height: AtlasSpacing.md),
+                  Text(
+                    l.languageChangesAtOnce,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.textSecondary),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

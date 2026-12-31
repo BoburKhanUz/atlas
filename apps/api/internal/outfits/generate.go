@@ -90,6 +90,8 @@ type GenerateRequest struct {
 	// Seed picks a window of the best outfits ("another option"); TopN is
 	// how many are wanted (DefaultTopN when nil).
 	Seed, TopN *float64
+	// ItemID, when given, is the garment every outfit must have.
+	ItemID *string
 	// Automatic: Home asked for today's outfit, no user did. The stylist is
 	// not asked for a choice and no unit of the day's limit is taken (owner
 	// decision 2026-12-19): the outfits are the engine's.
@@ -188,6 +190,9 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	}
 	if request.Occasion != nil {
 		in.Occasion = *request.Occasion
+	}
+	if request.ItemID != nil {
+		in.Include = *request.ItemID
 	}
 	if in.TopN == nil {
 		n := float64(DefaultTopN)

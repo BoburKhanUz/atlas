@@ -2,36 +2,8 @@ import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
-import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
-
-/// "—— yoki ——" between the two ways to sign in (the owner's mockup
-/// `design/m8-phone-sign-in.jpg`).
-class SignInOrDivider extends StatelessWidget {
-  const SignInOrDivider({super.key, required this.inset});
-
-  /// How far each line stops short of the edge.
-  final double inset;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(vertical: AtlasSpacing.sm, horizontal: inset),
-    child: Row(
-      children: [
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
-          child: Text(
-            context.l10n.authOr,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
-          ),
-        ),
-        const Expanded(child: Divider()),
-      ],
-    ),
-  );
-}
 
 /// "Davom etib, Foydalanish shartlari va Maxfiylik siyosatiga rozilik
 /// bildirasiz." under the sign-in, both documents as links ([onOpen]).
@@ -64,7 +36,8 @@ class _SignInLegalLineState extends State<SignInLegalLine> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.signInQuiet, fontSize: 12.75);
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: context.palette.textSecondary, fontSize: 13, height: 1.5);
     TextSpan link(LegalDocumentKind kind) => TextSpan(
       text: kind.link,
       recognizer: widget.onOpen == null ? null : _taps[kind],
@@ -81,7 +54,6 @@ class _SignInLegalLineState extends State<SignInLegalLine> {
         // The whole word is the link, ending included, as in the mockup.
         children: legalSentenceSpans(context.l10n.legalAgreeLine, link),
       ),
-      textAlign: TextAlign.center,
     );
   }
 }

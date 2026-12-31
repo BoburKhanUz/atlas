@@ -36,7 +36,7 @@ class NetworkBanner extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: context.palette.warningSoft,
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                    boxShadow: context.shadows.tile,
+                    border: Border.all(color: context.palette.hairline),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xs),

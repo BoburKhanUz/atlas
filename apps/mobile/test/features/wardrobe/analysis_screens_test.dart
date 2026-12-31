@@ -239,6 +239,7 @@ void main() {
       await addAnalysed(app, tester);
       expect(tester.takeException(), isNull);
       await openNew(app, tester);
+      await app.reveal(find.byKey(const Key('review.banner')), screen: ItemDetailScreen);
       expect(find.byKey(const Key('review.banner')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await app.tap(find.byKey(const Key('item.edit')));

@@ -21,7 +21,7 @@ String _path(StylistApp app) => app.router.routerDelegate.currentConfiguration.u
 /// picked; the report is answered [reply].
 Future<StylistApp> _reporting(WidgetTester tester, FakeReply reply) async {
   final app = StylistApp(tester);
-  await app.start(at: AtlasRoutes.stylistChat('c1'));
+  await app.start();
   app.h.backend.script(P.aiReports, [reply]);
   await app.tap(_key('chat.answer.m1.report'));
   await app.tap(_key('aiReport.reason.offensive'));

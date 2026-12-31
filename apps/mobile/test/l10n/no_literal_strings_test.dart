@@ -25,8 +25,6 @@ const notUserText = <String, Set<String>>{
   'lib/core/network/api_client.dart': {'mobile'},
   'lib/core/session/session_controller.dart': {'mobile'},
   'lib/core/logging/crash_reporter.dart': {'mobile', 'Bearer [REDACTED]'},
-  // An occasion's id to its picture's file name.
-  'lib/app/home/presentation/home_screen.dart': {'work', 'meeting', 'wedding', 'travel', 'casual', 'other'},
   // A wire value the generated parser needs and the app never shows.
   'lib/features/outfits/data/generated_outfits.dart': {'placeholder'},
   // A byte signature in a photo's header.

@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
+import 'lucide_icon.dart';
 
-/// The six boxes of a code sent by SMS or e-mail (the owner's mockups
-/// `design/m8-sms-code-error.jpg`, `design/m8-email-code.jpg`). One real
+/// The six boxes of a code sent by SMS or e-mail (the owner's canvas,
+/// `design/nl-code-windows.png`). One real
 /// text field lies over the boxes, invisible, so typing, pasting and the
 /// keyboard's one-time-code suggestion all work as in any field; the boxes
-/// only draw its digits: a typed one on lavender, the next one outlined in
-/// violet. [rejected] draws them red (the server said the code is wrong).
+/// only draw its digits, the next one outlined in violet. [rejected] draws
+/// them red (the server said the code is wrong), and the next digit typed
+/// starts a new code.
 class CodeBoxes extends StatelessWidget {
   const CodeBoxes({
     super.key,
@@ -18,6 +20,8 @@ class CodeBoxes extends StatelessWidget {
     this.rejected = false,
     this.enabled = true,
     this.autofocus = true,
+    this.checking = false,
+    this.focusNode,
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
@@ -37,6 +41,11 @@ class CodeBoxes extends StatelessWidget {
   /// The keyboard opens with the screen; not where there is something to do
   /// first (the Telegram bot's code).
   final bool autofocus;
+
+  /// The code is being checked: typing changes nothing, and the keyboard
+  /// stays up for the next try.
+  final bool checking;
+  final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -57,7 +66,7 @@ class CodeBoxes extends StatelessWidget {
                   Expanded(
                     child: _Box(
                       digit: i < value.text.length ? value.text[i] : null,
-                      current: enabled && i == value.text.length,
+                      current: enabled && !checking && i == value.text.length,
                       rejected: rejected,
                     ),
                   ),
@@ -70,12 +79,26 @@ class CodeBoxes extends StatelessWidget {
           child: TextField(
             key: fieldKey,
             controller: controller,
+            focusNode: focusNode,
             enabled: enabled,
             autofocus: autofocus,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.oneTimeCode],
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(length)],
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              TextInputFormatter.withFunction(
+                (before, after) => checking
+                    ? before
+                    : rejected && after.text.length == before.text.length + 1 && after.text.startsWith(before.text)
+                    ? TextEditingValue(
+                        text: after.text.substring(before.text.length),
+                        selection: const TextSelection.collapsed(offset: 1),
+                      )
+                    : after,
+              ),
+              LengthLimitingTextInputFormatter(length),
+            ],
             onChanged: onChanged,
             onSubmitted: onSubmitted,
             showCursor: false,
@@ -115,46 +138,38 @@ class _Box extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final border = rejected
-        ? context.palette.error
+        ? p.error
         : current
-        ? context.palette.accentVivid
+        ? p.accent
         : digit != null
-        ? context.palette.authFieldLine
-        : context.palette.hairline;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 52),
-      child: AspectRatio(
-        aspectRatio: 0.9,
-        child: AnimatedContainer(
-          duration: AtlasMotion.of(context, AtlasMotion.fast),
-          decoration: BoxDecoration(
-            color: rejected
-                ? context.palette.errorSoft
-                : digit != null
-                ? context.palette.authFieldFill
-                : context.palette.surface,
-            borderRadius: BorderRadius.circular(AtlasRadii.lg),
-            border: Border.all(color: border, width: rejected || current ? 2 : 1.5),
-          ),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(AtlasSpacing.xxs),
-          child: FittedBox(
-            child: Text(
-              digit ?? '',
-              style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
-            ),
-          ),
+        ? p.fieldLine
+        : p.outline;
+    return AnimatedContainer(
+      duration: AtlasMotion.of(context, AtlasMotion.fast),
+      height: 58,
+      decoration: BoxDecoration(
+        color: rejected ? p.errorSoft : p.surface,
+        borderRadius: AtlasRadii.control,
+        border: Border.all(color: border, width: 2),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(AtlasSpacing.xxs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          digit ?? '',
+          style: Theme.of(context).textTheme.headlineMedium
+              ?.copyWith(fontSize: 25, color: rejected ? p.error : p.textPrimary),
         ),
       ),
     );
   }
 }
 
-/// Why the server refused the typed code, under the boxes in red ("Kod
-/// noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin."), announced to a
-/// screen reader.
+/// Why the typed code is not taken ("Kod noto‘g‘ri. Qayta yozing."), in red
+/// with an alert sign, announced to a screen reader.
 class CodeRejectedMessage extends StatelessWidget {
   const CodeRejectedMessage(this.message, {super.key, this.textKey});
 
@@ -164,16 +179,21 @@ class CodeRejectedMessage extends StatelessWidget {
   final Key? textKey;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AtlasSpacing.sm),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        message,
-        key: textKey,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.error),
-      ),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(
+      children: [
+        LucideIcon(LucideGlyph.circleAlert, size: 18, color: context.palette.error),
+        const SizedBox(width: AtlasSpacing.xs),
+        Expanded(
+          child: Text(
+            message,
+            key: textKey,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: context.palette.error, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
     ),
   );
 }

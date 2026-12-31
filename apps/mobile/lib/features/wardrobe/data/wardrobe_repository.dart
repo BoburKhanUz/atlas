@@ -10,7 +10,7 @@ import 'upload_job.dart';
 import 'wardrobe_mapping.dart';
 
 /// Wardrobe categories of the list filter (contract enum, `all` = no filter).
-const wardrobeCategories = ['all', 'outerwear', 'shirt', 'pants', 'dress', 'shoes', 'bag', 'accessory'];
+const wardrobeCategories = ['all', 'outerwear', 'pants', 'shirt', 'dress', 'shoes', 'bag', 'accessory'];
 
 /// Wardrobe operations of docs/api/openapi.json through the generated client,
 /// answered in the wardrobe's domain models (the generated ones stay here).

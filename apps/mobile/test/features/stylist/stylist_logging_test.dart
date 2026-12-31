@@ -78,7 +78,7 @@ void main() {
     await c.read(weatherControllerProvider.notifier).chooseCity(Cities.all.first);
     c.listen(chatControllerProvider(newChatKey), (_, _) {});
     final chat = c.read(chatControllerProvider(newChatKey).notifier);
-    await chat.send('Maxfiy-savol-ABC', occasion: 'wedding');
+    await chat.send('Maxfiy-savol-ABC');
     await answerRead(c);
     await chat.send('Ikkinchi-savol-DEF');
     await chat.refresh();

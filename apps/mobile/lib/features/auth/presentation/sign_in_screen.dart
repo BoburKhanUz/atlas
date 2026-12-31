@@ -6,13 +6,10 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/contact_code/contact_channel.dart';
 import '../../../core/contact_code/contact_entry_view.dart';
 import '../../../core/contact_code/leave_when_switched_off.dart';
-import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
-import '../../../core/widgets/auth_illustration.dart';
-import '../../../core/widgets/lookly_block_button.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../providers.dart';
-import 'phone_sign_in_art.dart';
 import 'sign_in_flow.dart' show signInSwitchedOffMessage;
 import 'sign_in_page.dart';
 import 'signed_out_notice.dart';
@@ -29,14 +26,12 @@ void leaveWhenSignInSwitchedOff(BuildContext context, WidgetRef ref, ContactChan
   leave: () => context.go(firstSignInRoute(ref.read(featureSwitchesProvider))),
 );
 
-/// The one way into Lookly (docs/plan/AU-one-sign-in.md), laid out as the
-/// owner's mockup `design/m8-phone-sign-in.jpg` ([SignInPage]): the number
-/// after `+998 ⌄` or the e-mail address and "Kod olish", then under "yoki"
-/// the other ways the server has. There is no password and no registration:
-/// a new number or address makes the account. The phone number comes first
-/// while SMS sign-in is on (R3), otherwise the address does; the first screen
-/// says why the user is signed out, and has "Telegram orqali kirish" while
-/// that is on (TG2).
+/// The one way into Lookly (docs/plan/AU-one-sign-in.md, [SignInPage]): the
+/// number or the e-mail address and "SMS kod olish", then the other ways the
+/// server has. There is no password and no registration: a new number or
+/// address makes the account. The phone number comes first while SMS sign-in
+/// is on (R3), otherwise the address does; the first screen says why the user
+/// is signed out, and has "Telegram orqali kirish" while that is on (TG2).
 class SignInScreen extends ConsumerWidget {
   const SignInScreen({super.key, required this.channel});
 
@@ -92,31 +87,21 @@ class SignInScreen extends ConsumerWidget {
     final keys = channel.name;
     final busy = parts.busy || starting;
     final (other, otherKey) = _other;
-    final (title, line, picture) = switch (channel) {
-      ContactChannel.phone => (
-        l.signInTitle,
-        l.phoneSmsCode,
-        PhoneSignInArt(size: SignInPage.compact(context) ? 76 : 104),
-      ),
-      ContactChannel.email => (
-        l.phoneWithEmail,
-        l.emailCodeLine,
-        const AuthIllustration(AuthIllustration.envelope, pictureKey: Key('email.illustration')),
-      ),
-    };
     return SignInPage(
       keys: keys,
-      picture: picture,
-      title: title,
-      line: line,
+      line: switch (channel) {
+        ContactChannel.phone => l.signInPhoneLine,
+        ContactChannel.email => l.signInEmailLine,
+      },
       busy: busy,
       body: [
         ?parts.notice,
         parts.field,
-        const SizedBox(height: AtlasSpacing.md + AtlasSpacing.xxs),
-        LooklyBlockButton(
+        const SizedBox(height: 20),
+        LooklyPillButton(
           key: Key('$keys.submit'),
-          label: l.phoneGetCode,
+          label: channel == ContactChannel.phone ? l.phoneGetSmsCode : l.phoneGetCode,
+          expand: true,
           loading: parts.busy,
           onPressed: starting ? null : parts.submit,
         ),

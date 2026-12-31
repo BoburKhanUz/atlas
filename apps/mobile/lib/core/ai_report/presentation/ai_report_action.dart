@@ -75,11 +75,11 @@ class AiReportButton extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget, minWidth: kAtlasMinTouchTarget),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+              padding: const EdgeInsets.only(right: AtlasSpacing.xxs),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  LucideIcon(LucideGlyph.flagTriangleRight, size: 16, color: context.palette.textSecondary),
+                  LucideIcon(LucideGlyph.flag, size: 16, color: context.palette.textSecondary),
                   const SizedBox(width: 6),
                   Flexible(child: Text(label, style: _style(context))),
                 ],
@@ -109,7 +109,7 @@ class AiReportedMark extends StatelessWidget {
         // As tall as the button it replaces: nothing around it moves.
         constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+          padding: const EdgeInsets.only(right: AtlasSpacing.xxs),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -125,4 +125,5 @@ class AiReportedMark extends StatelessWidget {
 }
 
 TextStyle? _style(BuildContext context) =>
-    Theme.of(context).textTheme.labelLarge?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w600);
+    Theme.of(context).textTheme.labelLarge
+        ?.copyWith(fontSize: 13, color: context.palette.textSecondary, fontWeight: FontWeight.w600);

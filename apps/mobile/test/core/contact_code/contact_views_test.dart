@@ -10,7 +10,9 @@ import 'package:atlas_mobile/core/l10n/l10n.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:flutter/rendering.dart' show RenderEditable, RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,7 +191,6 @@ void main() {
       for (final d in ['2', '7', '5', '0', '9', '3']) {
         expect(find.descendant(of: find.byType(CodeBoxes), matching: find.text(d)), findsOneWidget);
       }
-      await tester.tap(find.byKey(const Key('code.submit')));
       await tester.pump();
       expect(_ScriptedFlow.checked, ['275093']);
       expect(container.read(_flow).step, ContactCodeStep.done);
@@ -211,7 +212,6 @@ void main() {
       await pump(tester, codeView());
       await codeSent(tester);
       await tester.enterText(find.byKey(const Key('code.field')), '000000');
-      await tester.tap(find.byKey(const Key('code.submit')));
       await tester.pump();
       expect(find.byKey(const Key('code.rejected')), findsOneWidget);
       expect(find.text('Kod noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin.'), findsOneWidget);
@@ -242,7 +242,6 @@ void main() {
       await pump(tester, codeView());
       await codeSent(tester);
       await tester.enterText(find.byKey(const Key('code.field')), '123456');
-      await tester.tap(find.byKey(const Key('code.submit')));
       await tester.pump();
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).controller!.text, isEmpty);
       expect(find.text('Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.'), findsOneWidget);
@@ -251,7 +250,7 @@ void main() {
     testWidgets('resend counts down from the server\'s wait, then sends a new code', (tester) async {
       await pump(tester, codeView());
       await codeSent(tester);
-      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
+      expect(find.text('Yangi kod: 1:00'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(
@@ -262,14 +261,14 @@ void main() {
       );
       now = now.add(const Duration(seconds: 18));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Kodni qayta yuborish 0:42'), findsOneWidget);
+      expect(find.text('Yangi kod: 0:42'), findsOneWidget);
       now = now.add(const Duration(seconds: 42));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Kodni qayta yuborish'), findsOneWidget);
       await tester.tap(find.byKey(const Key('code.resend')));
       await tester.pump();
       expect(_ScriptedFlow.sent, hasLength(2));
-      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
+      expect(find.text('Yangi kod: 1:00'), findsOneWidget);
     });
 
     testWidgets('after a wrong code, "Kodni qayta yuborish": the boxes empty and back to their normal colour', (
@@ -282,7 +281,6 @@ void main() {
       await pump(tester, codeView());
       await codeSent(tester);
       await tester.enterText(find.byKey(const Key('code.field')), '000000');
-      await tester.tap(find.byKey(const Key('code.submit')));
       await tester.pump();
       final redBoxes = find.descendant(
         of: find.byType(CodeBoxes),
@@ -321,7 +319,7 @@ void main() {
       expect(find.text('+998 90 123 45 67 raqamiga kod so‘raldi.'), findsOneWidget);
       expect(find.textContaining('kod yubordik'), findsNothing);
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).enabled, isTrue);
-      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
+      expect(find.text('Yangi kod: 1:00'), findsOneWidget);
     });
   });
 
@@ -365,11 +363,13 @@ void main() {
       expect(_ScriptedFlow.sent, ['ali@test.local']);
     });
 
-    testWidgets('a refusal shows on this step; its picture is the envelope', (tester) async {
+    testWidgets('a refusal shows on this step; its picture is a mail icon', (tester) async {
       _ScriptedFlow.send = (_) async => throw const NoNetworkFailure();
       await pump(tester, emailView());
-      final picture = tester.widget<Image>(find.byKey(const Key('email.illustration')));
-      expect((picture.image as AssetImage).assetName, 'assets/illustrations/envelope.webp');
+      expect(
+        find.descendant(of: find.byKey(const Key('email.illustration')), matching: find.byType(LucideIcon)),
+        findsOneWidget,
+      );
       await tester.enterText(find.byKey(const Key('email.address')), 'ali@test.local');
       await tester.tap(find.byKey(const Key('email.submit')));
       await tester.pump();
@@ -381,7 +381,7 @@ void main() {
   group('the e-mailed code step', () {
     Text sentTo(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('code.sentTo')));
 
-    testWidgets('names the address in bold, with the envelope and "Emailni o‘zgartirish"', (tester) async {
+    testWidgets('names the address in bold, with "Emailni o‘zgartirish"', (tester) async {
       await pump(tester, emailCodeView());
       await emailCodeSent(tester);
       expect(find.text('Emaildagi kodni kiriting'), findsOneWidget);
@@ -391,8 +391,6 @@ void main() {
       );
       // A screen reader hears the address whole.
       expect(sentTo(tester).textSpan!.toPlainText(), startsWith('ali@test.local'));
-      final picture = tester.widget<Image>(find.byKey(const Key('code.illustration')));
-      expect((picture.image as AssetImage).assetName, 'assets/illustrations/envelope.webp');
       expect(find.textContaining('SMS'), findsNothing);
       await tester.tap(find.text('Emailni o‘zgartirish'));
       expect(contactChanges, 1);
@@ -408,7 +406,7 @@ void main() {
       );
       expect(find.byKey(const Key('code.error')), findsOneWidget);
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).enabled, isTrue);
-      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
+      expect(find.text('Yangi kod: 1:00'), findsOneWidget);
     });
 
     testWidgets('a code pasted from the mail with its words around it goes in the boxes', (tester) async {
@@ -423,13 +421,46 @@ void main() {
       );
     });
 
+    for (final (clip, what) in [
+      ('Lookly kodi: 619204. Uni hech kimga aytmang.', 'a message with a code'),
+      ('salom', 'a text without a code'),
+      (null, 'nothing copied'),
+    ]) {
+      testWidgets('"Kodni qo‘yish": $what', (tester) async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async => call.method == 'Clipboard.getData' && clip != null ? {'text': clip} : null,
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await pump(tester, emailCodeView());
+        await emailCodeSent(tester);
+        await tester.tap(find.byKey(const Key('code.paste')));
+        await tester.pump();
+        await tester.pump();
+        final typed = tester.widget<TextField>(find.byKey(const Key('code.field'))).controller!.text;
+        if (clip != null && clip.contains('619')) {
+          expect(typed, '619204');
+          expect(_ScriptedFlow.checked, ['619204'], reason: 'sent at once, as a typed code is');
+          expect(find.byKey(const Key('code.pasteNone')), findsNothing);
+        } else {
+          expect(typed, isEmpty);
+          expect(_ScriptedFlow.checked, isEmpty);
+          expect(find.text('Nusxa olingan 6 xonali kod topilmadi.'), findsOneWidget);
+          await tester.enterText(find.byKey(const Key('code.field')), '6');
+          await tester.pump();
+          expect(find.byKey(const Key('code.pasteNone')), findsNothing, reason: 'gone once the user types');
+        }
+      });
+    }
+
     testWidgets('a wrong code: the server\'s words with the tries left, under red boxes', (tester) async {
       const message = 'Kod noto‘g‘ri. Yana 2 marta urinib ko‘rishingiz mumkin.';
       _ScriptedFlow.check = (_, _) async => throw _http(ApiErrorCode.emailCodeInvalid, message: message);
       await pump(tester, emailCodeView());
       await emailCodeSent(tester);
       await tester.enterText(find.byKey(const Key('code.field')), '000000');
-      await tester.tap(find.byKey(const Key('code.submit')));
       await tester.pump();
       expect(find.text(message), findsOneWidget);
     });
@@ -447,7 +478,7 @@ void main() {
       }
       await tester.pump(const Duration(seconds: 1));
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).controller!.text, '619');
-      expect(find.text('Kodni qayta yuborish 0:35'), findsOneWidget);
+      expect(find.text('Yangi kod: 0:35'), findsOneWidget);
     });
   });
 

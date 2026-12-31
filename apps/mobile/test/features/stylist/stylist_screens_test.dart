@@ -7,7 +7,10 @@ import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
-import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
+import 'package:atlas_mobile/core/widgets/outfit_composition.dart';
+import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
+import 'package:atlas_mobile/features/stylist/presentation/chat_view.dart';
+import 'package:atlas_mobile/features/stylist/presentation/conversations_screen.dart';
 import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
 import 'package:dio/dio.dart';
@@ -114,9 +117,25 @@ class StylistApp {
     await settle();
   }
 
-  Future<void> openNewChat() async {
-    await tap(find.byKey(const Key('stylist.new')));
+  Future<void> openNewChat() => tap(find.byKey(const Key('stylist.new')));
+
+  /// "Suhbatlar", the list of conversations.
+  Future<void> openList() async {
+    await tap(find.byKey(const Key('stylist.chats')));
     await tester.pump(const Duration(seconds: 1));
+    await settle();
+  }
+
+  /// Picks the conversation [id] on the list.
+  Future<void> pick(String id) async {
+    await tap(find.byKey(Key('stylist.conversation.$id')));
+    await tester.pump(const Duration(seconds: 1));
+    await settle();
+  }
+
+  /// Reads the conversation on screen again (coming back to it does this).
+  Future<void> readAgain() async {
+    unawaited(container.read(chatControllerProvider(container.read(stylistChatProvider)!).notifier).refresh());
     await settle();
   }
 
@@ -130,7 +149,7 @@ class StylistApp {
   void switchOff() => container.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.stylist);
 
   bool newChatEnabled() =>
-      tester.widget<InkWell>(find.byKey(const Key('stylist.new'), skipOffstage: false)).onTap != null;
+      tester.widget<RoundIconButton>(find.byKey(const Key('stylist.new'), skipOffstage: false)).onPressed != null;
 
   bool sendEnabled() => tester.widget<InkWell>(find.byKey(const Key('chat.send'))).onTap != null;
 
@@ -149,16 +168,67 @@ Map<String, Object?> _versionJson({required bool stylist}) => {
 };
 
 void main() {
-  testWidgets('list: recent conversations; tap opens the chat with its history', (tester) async {
+  testWidgets('the tab opens on the latest conversation; "Suhbatlar" lists the recent ones and a tap shows one', (
+    tester,
+  ) async {
+    final app = StylistApp(tester);
+    app.h.backend.handlers['${P.conversations}/c2'] = (_) =>
+        JsonReply(200, conversationJson('c2', const [('user', 'Ikkinchi suhbat')]));
+    await app.start();
+    expect(find.byType(ChatView), findsOneWidget);
+    expect(find.text('Assalomu alaykum!'), findsOneWidget);
+    await app.openList();
+    expect(find.byType(ConversationsScreen), findsOneWidget);
+    expect(find.text('Oxirgi xabar c1'), findsOneWidget);
+    await app.pick('c2');
+    expect(find.byType(ConversationsScreen), findsNothing);
+    expect(find.text('Ikkinchi suhbat'), findsOneWidget);
+    // It stays the one shown when the user comes back to the tab.
+    app.router.go(AtlasRoutes.home);
+    await app.settle();
+    app.router.go(AtlasRoutes.stylist);
+    await app.settle();
+    expect(find.text('Ikkinchi suhbat'), findsOneWidget);
+  });
+
+  testWidgets('words not sent yet stay with their conversation', (tester) async {
+    final app = StylistApp(tester);
+    app.h.backend.handlers['${P.conversations}/c2'] = (_) =>
+        JsonReply(200, conversationJson('c2', const [('user', 'Ikkinchi suhbat')]));
+    await app.start();
+    await app.type('Yozilgan gap');
+    await app.openList();
+    await app.pick('c2');
+    expect(find.text('Ikkinchi suhbat'), findsOneWidget);
+    expect(find.text('Yozilgan gap'), findsNothing);
+  });
+
+  testWidgets('a message on its way: neither another conversation nor a new one until it is answered for', (
+    tester,
+  ) async {
     final app = StylistApp(tester);
     await app.start();
-    expect(find.byKey(const Key('stylist.conversation.c1')), findsOneWidget);
-    expect(find.text('Oxirgi xabar c1'), findsOneWidget);
-    await app.tap(find.byKey(const Key('stylist.conversation.c1')));
-    await tester.pump(const Duration(seconds: 1));
+    final gate = app.h.backend.gates[P.chat] = Gate();
+    await app.type('Salom yana');
+    await app.tap(find.byKey(const Key('chat.send')));
+    bool on(String k) => tester.widget<RoundIconButton>(find.byKey(Key(k))).onPressed != null;
+    expect((on('stylist.new'), on('stylist.chats')), (false, false));
+    gate.open();
     await app.settle();
-    expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.text('Assalomu alaykum!'), findsOneWidget);
+    expect((on('stylist.new'), on('stylist.chats')), (true, true));
+  });
+
+  testWidgets('the list could not be read: the error with a retry, and a new conversation can still be started', (
+    tester,
+  ) async {
+    final app = StylistApp(tester);
+    app.h.backend.handlers[P.conversations] = (_) => JsonReply(500, errorBody('INTERNAL'));
+    await app.start();
+    expect(find.byType(ChatView), findsNothing);
+    expect(find.text('Qayta urinish'), findsOneWidget);
+    await app.openNewChat();
+    expect(find.byKey(const Key('chat.empty')), findsOneWidget);
+    expect(app.inputEnabled(), isTrue);
   });
 
   testWidgets('chat: a long conversation builds only the messages in view; the newest shows', (tester) async {
@@ -171,9 +241,7 @@ void main() {
       (m as Map)['createdAt'] = start.add(Duration(minutes: i)).toIso8601String();
     }
     app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(200, json);
-    await app.tap(find.byKey(const Key('stylist.conversation.c1')));
-    await tester.pump(const Duration(seconds: 1));
-    await app.settle();
+    await app.readAgain();
     expect(find.text('Xabar 119'), findsOneWidget);
     final built = find.textContaining(RegExp(r'^Xabar \d+$'), skipOffstage: false).evaluate().length;
     expect(built, lessThan(40), reason: 'every message was built, not only those in view');
@@ -183,6 +251,7 @@ void main() {
   testWidgets('list: a failed refresh keeps the conversations and says so, with a retry', (tester) async {
     final app = StylistApp(tester);
     await app.start();
+    await app.openList();
     final ok = app.h.backend.handlers[P.conversations]!;
     app.h.backend.handlers[P.conversations] = (_) => JsonReply(500, errorBody('INTERNAL'));
     unawaited(app.container.read(conversationListProvider.notifier).refresh());
@@ -194,11 +263,17 @@ void main() {
     expect(find.byKey(const Key('refreshFailed')), findsNothing);
   });
 
-  testWidgets('list: empty state with a start action', (tester) async {
+  testWidgets('no conversations yet: a new one is open; the empty list leads back to it', (tester) async {
     final app = StylistApp(tester);
     app.h.backend.handlers[P.conversations] = (_) => JsonReply(200, conversationsJson(const []));
     await app.start();
+    expect(find.byKey(const Key('chat.empty')), findsOneWidget);
+    await app.openList();
     expect(find.byKey(const Key('stylist.empty')), findsOneWidget);
+    await app.tap(find.text('Suhbat boshlash'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byKey(const Key('chat.empty')), findsOneWidget);
   });
 
   testWidgets('list: offline state', (tester) async {
@@ -219,7 +294,6 @@ void main() {
     expect(find.textContaining('eslab qolishi mumkin'), findsOneWidget);
     app.h.backend.gates[P.chat] = Gate();
     await app.type('Bugun nima kiyay?');
-    await app.tap(find.byKey(const Key('chat.occasion.work')));
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.pending')), findsOneWidget);
     expect(find.byKey(const Key('chat.typing')), findsNothing, reason: 'nothing is answered before it is stored');
@@ -238,12 +312,12 @@ void main() {
     expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
     expect(find.byKey(const Key('chat.typing')), findsNothing);
     expect(app.sendEnabled(), isTrue);
-    expect((jsonDecode(app.h.backend.to(P.chat).single.bodyText) as Map)['event'], 'work');
+    expect((jsonDecode(app.h.backend.to(P.chat).single.bodyText) as Map).containsKey('event'), isFalse);
   });
 
   testWidgets('chat: an answer that failed → "Javob olinmadi" and Qayta urinish asks again', (tester) async {
     final app = StylistApp(tester)..acceptAs = 'answering';
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     await app.type('Kecha nima kiydim?');
     await app.tap(find.byKey(const Key('chat.send')));
     app.failAll();
@@ -276,7 +350,7 @@ void main() {
 
   testWidgets('chat: the reads refused for good → a notice; refreshing shows the answer', (tester) async {
     final app = StylistApp(tester)..acceptAs = 'answering';
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     await app.type('Kecha nima kiydim?');
     await app.tap(find.byKey(const Key('chat.send')));
     final read = app.h.backend.handlers['${P.conversations}/c1']!;
@@ -297,7 +371,7 @@ void main() {
     app.c1
       ..add(messageJson('u1', 'user', 'Birinchi', state: 'failed'))
       ..add(messageJson('u2', 'user', 'Ikkinchi', state: 'failed'));
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     expect(find.byKey(const Key('chat.unanswered')), findsNWidgets(2));
     expect(find.byKey(const Key('chat.retry')), findsOneWidget, reason: 'only the last message');
     final semantics = tester.ensureSemantics();
@@ -365,7 +439,7 @@ void main() {
 
   testWidgets('chat: lost answer → unknown banner; refresh shows the server; re-send asks and warns', (tester) async {
     final app = StylistApp(tester);
-    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.start();
     app.chatReplies.add(TransportFailure(DioExceptionType.receiveTimeout));
     await app.type('Kecha nima kiydim?');
     await app.tap(find.byKey(const Key('chat.send')));
@@ -416,10 +490,10 @@ void main() {
     await app.tap(find.byKey(const Key('chat.openList')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    expect(find.byType(StylistScreen), findsOneWidget);
+    expect(find.byType(ConversationsScreen), findsOneWidget);
   });
 
-  testWidgets('Home: "Stilistdan so‘rash" opens a new chat', (tester) async {
+  testWidgets('Home: the stylist card opens the Stylist tab', (tester) async {
     final app = StylistApp(tester);
     await app.start(at: AtlasRoutes.home);
     await tester.scrollUntilVisible(
@@ -430,8 +504,9 @@ void main() {
     await app.tap(find.byKey(const Key('home.stylist')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.text('Yangi suhbat'), findsOneWidget);
+    expect(app.router.state.uri.path, AtlasRoutes.stylist);
+    expect(find.byType(StylistScreen), findsOneWidget);
+    expect(find.byType(ChatView), findsOneWidget);
   });
 
   group('P1.4: the stylist switched off', () {
@@ -445,7 +520,7 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
       await app.settle();
       expect(app.h.backend.calls(_version), 1);
-      expect(find.byKey(const Key('stylist.disabled')), findsNothing);
+      expect(find.byKey(const Key('chat.disabled')), findsNothing);
       expect(app.newChatEnabled(), isTrue);
       await tester.pump(const Duration(seconds: 60));
       await app.settle();
@@ -470,9 +545,7 @@ void main() {
       expect(app.newChatEnabled(), isTrue);
     });
 
-    testWidgets('Home\'s stylist card while off: the new chat shows the notice, nothing can be written', (
-      tester,
-    ) async {
+    testWidgets('Home\'s stylist card while off: the chat shows the notice, nothing can be written', (tester) async {
       final app = StylistApp(tester);
       await app.start(at: AtlasRoutes.home);
       app.switchOff();
@@ -485,7 +558,7 @@ void main() {
       await app.tap(find.byKey(const Key('home.stylist')));
       await tester.pump(const Duration(seconds: 1));
       await app.settle();
-      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(find.byType(ChatView), findsOneWidget);
       expect(find.byKey(const Key('chat.disabled')), findsOneWidget);
       expect(app.inputEnabled(), isFalse);
       expect(app.sendEnabled(), isFalse);
@@ -495,7 +568,7 @@ void main() {
       tester,
     ) async {
       final app = StylistApp(tester);
-      await app.start(at: AtlasRoutes.stylistChat('c1'));
+      await app.start();
       app.chatReplies.add(JsonReply(503, errorBody('FEATURE_DISABLED')));
       await app.type('Salom');
       await app.tap(find.byKey(const Key('chat.send')));
@@ -512,35 +585,25 @@ void main() {
       expect(find.text('Assalomu alaykum!'), findsOneWidget);
       expect(app.h.backend.calls(P.chat), 1);
 
-      app.router.go(AtlasRoutes.stylist);
-      await app.settle();
-      expect(find.byKey(const Key('stylist.disabled')), findsOneWidget);
       expect(app.newChatEnabled(), isFalse);
-      await app.tap(find.byKey(const Key('stylist.conversation.c1')));
-      await tester.pump(const Duration(seconds: 1));
-      await app.settle();
+      await app.openList();
+      await app.pick('c1');
       expect(find.text('Assalomu alaykum!'), findsOneWidget, reason: 'conversations are still read');
     });
 
-    for (final (name, route) in [
-      ('a new chat', AtlasRoutes.stylistNew),
-      ('a conversation', AtlasRoutes.stylistChat('c1')),
-    ]) {
-      testWidgets('$name opened while off asks the server at once (30 s after the last answer)', (tester) async {
-        final app = StylistApp(tester);
-        await app.start();
-        app.switchOff();
-        await app.settle();
-        app.clock = app.clock.add(const Duration(seconds: 30));
-        unawaited(app.router.push(route));
-        await tester.pump(const Duration(seconds: 1));
-        await app.settle();
-        expect(find.byType(ChatScreen), findsOneWidget);
-        expect(app.h.backend.calls(_version), 1);
-        expect(find.byKey(const Key('chat.disabled')), findsNothing);
-        expect(app.inputEnabled(), isTrue);
-      });
-    }
+    testWidgets('the tab opened while off asks the server at once (30 s after the last answer)', (tester) async {
+      final app = StylistApp(tester);
+      await app.start(at: AtlasRoutes.home);
+      app.switchOff();
+      await app.settle();
+      app.clock = app.clock.add(const Duration(seconds: 30));
+      app.router.go(AtlasRoutes.stylist);
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      expect(app.h.backend.calls(_version), 1);
+      expect(find.byKey(const Key('chat.disabled')), findsNothing);
+      expect(app.inputEnabled(), isTrue);
+    });
 
     testWidgets('nothing is asked while the app is not in front; back in front, it asks at once', (tester) async {
       final app = StylistApp(tester);
@@ -566,25 +629,14 @@ void main() {
     testWidgets('a new chat while off: the notice, the suggestions do nothing', (tester) async {
       final app = StylistApp(tester);
       await app.start();
+      await app.openNewChat();
       app.switchOff();
-      unawaited(app.router.push(AtlasRoutes.stylistNew));
-      await tester.pump(const Duration(seconds: 1));
       await app.settle();
       expect(find.byKey(const Key('chat.disabled')), findsOneWidget);
       await app.tap(find.byKey(const Key('chat.suggestion.0')));
       expect(app.draft(), isEmpty);
       expect(app.inputEnabled(), isFalse);
       expect(app.h.backend.calls(P.chat), 0);
-    });
-
-    testWidgets('the empty list while off: the notice, "Suhbat boshlash" disabled', (tester) async {
-      final app = StylistApp(tester);
-      app.h.backend.handlers[P.conversations] = (_) => JsonReply(200, conversationsJson(const []));
-      await app.start();
-      app.switchOff();
-      await app.settle();
-      expect(find.byKey(const Key('stylist.disabled')), findsOneWidget);
-      expect(tester.widget<InkWell>(find.byKey(const Key('stylist.start'))).onTap, isNull);
     });
 
     testWidgets(
@@ -605,7 +657,7 @@ void main() {
         unawaited(app.container.read(conversationListProvider.notifier).refresh());
         await app.settle();
         expect(app.h.backend.calls(_version), 1);
-        expect(find.byKey(const Key('stylist.disabled')), findsNothing);
+        expect(find.byKey(const Key('chat.disabled')), findsNothing);
         expect(app.newChatEnabled(), isTrue);
       },
     );
@@ -647,7 +699,7 @@ void main() {
       final app = StylistApp(tester);
       app.c1.add(messageJson('u1', 'user', 'Uzun savol. ' * 40, state: 'failed'));
       app.h.backend.handlers[P.retry('u1')] = (_) => JsonReply(429, errorBody('RATE_LIMITED'));
-      await app.start(at: AtlasRoutes.stylistChat('c1'));
+      await app.start();
       expect(find.byKey(const Key('chat.retry')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await app.tap(find.byKey(const Key('chat.retry')));
@@ -665,27 +717,11 @@ void main() {
       await app.start();
       app.switchOff();
       await app.settle();
-      expect(find.byKey(const Key('stylist.disabled')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      // The list builds lazily: scroll down to the conversation.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('stylist.conversation.c1')),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(tester.takeException(), isNull);
-      await app.tap(find.byKey(const Key('stylist.conversation.c1')));
-      await tester.pump(const Duration(seconds: 1));
-      await app.settle();
       expect(find.byKey(const Key('chat.disabled')), findsOneWidget);
       expect(tester.takeException(), isNull);
-      app.router.pop();
-      await tester.pump(const Duration(seconds: 1));
-      await app.settle();
-      unawaited(app.router.push(AtlasRoutes.stylistNew));
-      await tester.pump(const Duration(seconds: 1));
-      await app.settle();
-      expect(find.byKey(const Key('chat.empty')), findsOneWidget);
+      await app.openList();
+      expect(tester.takeException(), isNull);
+      await app.pick('c1');
       expect(find.byKey(const Key('chat.disabled')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -701,8 +737,7 @@ void main() {
       await app.start();
       app.h.backend.handlers['${P.conversations}/c1'] = (_) =>
           JsonReply(200, conversationJson('c1', messages, shown: shown));
-      app.router.go(AtlasRoutes.stylistChat('c1'));
-      await app.settle();
+      await app.readAgain();
       return app;
     }
 
@@ -712,30 +747,48 @@ void main() {
       {1: (outfitItemsJson(), answerOutfitJson(canSave: canSave, saved: saved))},
     );
 
-    testWidgets('an answer shows its clothes in order, by name; a save button and the quick replies', (tester) async {
-      await openOutfit(tester);
-      final names = [
-        for (final t in tester.widgetList<Text>(
-          find.descendant(of: find.byKey(const Key('chat.clothes.m1')), matching: find.byType(Text)),
-        ))
-          t.data,
-      ];
-      expect(names, ['Oq futbolka', 'To‘q ko‘k jinsi', 'Oq krossovka']);
-      expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
-      expect(find.text('Obraz sifatida saqlash'), findsOneWidget);
-      for (final label in ['Boshqa variant', 'Rasmiyroq', 'Aksessuar qo‘sh']) {
-        expect(find.text(label), findsOneWidget);
-      }
-    });
+    testWidgets(
+      'an answer shows its outfit as one picture, read by the clothes\' names; "Saqlash", "Ko‘rish" and the quick replies',
+      (tester) async {
+        await openOutfit(tester);
+        final picture = tester.widget<OutfitComposition>(
+          find.descendant(of: find.byKey(const Key('chat.clothes.m1')), matching: find.byType(OutfitComposition)),
+        );
+        expect(picture.semanticLabel, 'Oq futbolka, To‘q ko‘k jinsi, Oq krossovka');
+        expect(picture.pieces, hasLength(3));
+        expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
+        expect(find.text('Saqlash'), findsOneWidget);
+        expect(find.byKey(const Key('chat.view.m1')), findsOneWidget);
+        for (final label in ['Boshqa variant', 'Rasmiyroq', 'Issiqroq']) {
+          expect(find.text(label), findsOneWidget);
+        }
+      },
+    );
 
-    testWidgets('saving shows "Saqlandi", which opens the outfit', (tester) async {
+    testWidgets('saving shows "Saqlandi"; "Ko‘rish" opens the outfit, no second save', (tester) async {
       final app = await openOutfit(tester);
       app.h.backend.script(P.answerOutfit('m1'), [JsonReply(201, savedOutfitJson('o-1'))]);
       await app.tap(find.byKey(const Key('chat.save.m1')));
       expect(app.h.backend.calls(P.answerOutfit('m1')), 1);
       expect(find.byKey(const Key('chat.save.m1')), findsNothing);
       expect(find.text('Saqlandi'), findsOneWidget);
-      await app.tap(find.byKey(const Key('chat.saved.m1')));
+      await app.tap(find.byKey(const Key('chat.view.m1')));
+      expect(app.router.state.uri.path, AtlasRoutes.outfitDetail('o-1'));
+      expect(app.h.backend.calls(P.answerOutfit('m1')), 1);
+    });
+
+    testWidgets('"Ko‘rish" on an answer that is not saved saves its outfit first; refused, it stays with the reason', (
+      tester,
+    ) async {
+      final app = await openOutfit(tester);
+      app.h.backend.script(P.answerOutfit('m1'), [
+        JsonReply(500, errorBody('INTERNAL')),
+        JsonReply(201, savedOutfitJson('o-1')),
+      ]);
+      await app.tap(find.byKey(const Key('chat.view.m1')));
+      expect(app.router.state.uri.path, AtlasRoutes.stylist);
+      expect(find.byKey(const Key('chat.saveFailed.m1')), findsOneWidget);
+      await app.tap(find.byKey(const Key('chat.view.m1')));
       expect(app.router.state.uri.path, AtlasRoutes.outfitDetail('o-1'));
     });
 
@@ -825,10 +878,10 @@ void main() {
           shown: {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
         ),
       );
-      await app.tap(find.byKey(const Key('chat.saved.m1')));
+      await app.tap(find.byKey(const Key('chat.view.m1')));
       await tester.pump(const Duration(seconds: 1));
       await app.settle();
-      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(find.byType(ChatView), findsOneWidget);
       expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
       expect(find.text('Saqlandi'), findsNothing);
     });

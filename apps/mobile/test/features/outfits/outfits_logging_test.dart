@@ -6,7 +6,6 @@ import 'package:atlas_mobile/core/weather/data/cities.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/data/location.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
-import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart';
@@ -44,7 +43,6 @@ void main() {
     h.backend.handlers[P.outfits] = (r) => r.method == 'POST'
         ? (posts++ == 0 ? TransportFailure(DioExceptionType.receiveTimeout) : JsonReply(201, saveResponseJson('o1')))
         : JsonReply(200, listJson(const []), headers: {'Date': httpDate(DateTime.utc(2026, 10, 5, 12))});
-    h.backend.handlers['${P.outfits}/o1/feedback'] = (_) => JsonReply(400, errorBody('VALIDATION_ERROR'));
     final c = ProviderContainer(overrides: appOverrides(h));
     addTearDown(c.dispose);
     await h.session.restore();
@@ -58,7 +56,6 @@ void main() {
     await gen.generate();
     await gen.save('t1'); // lost → check → unknown
     await gen.saveAgain('t1');
-    await gen.feedback('t1', OutfitFeedback.liked); // 400
 
     expect(c.read(generateControllerProvider).candidate('t1').save, SaveStatus.saved);
     final text = lines.join('\n');

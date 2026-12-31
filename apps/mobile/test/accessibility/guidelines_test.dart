@@ -164,7 +164,7 @@ void main() {
     await app.tap(find.byKey(const Key('telegram.link')));
     await expectGuidelines(tester, 'code');
     await tester.enterText(find.byKey(const Key('code.field')), '123456');
-    await app.tap(find.byKey(const Key('code.submit')));
+    await app.settle();
     await expectGuidelines(tester, 'in use');
     await app.go(AtlasRoutes.profile);
     final on = telegramNoticesJson(morningOutfit: true, morningCity: 'tashkent');
@@ -208,13 +208,12 @@ void main() {
     await app.tap(find.byKey(const Key('telegram.start')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
-    // Each step is one thing to a screen reader, its number first.
-    expect(find.bySemanticsLabel(RegExp(r'^1\n.*Start')), findsOneWidget);
     await expectGuidelines(tester, 'the bot\'s code');
     await tester.enterText(find.byKey(const Key('code.field')), '000000');
-    await app.tap(find.byKey(const Key('code.submit')));
+    await app.settle();
     await expectGuidelines(tester, 'a wrong code');
-    await app.tap(find.byKey(const Key('code.submit')));
+    await tester.enterText(find.byKey(const Key('code.field')), '000001');
+    await app.settle();
     await expectGuidelines(tester, 'why an SMS code');
     await app.tap(find.byKey(const Key('telegram.smsCode')));
     await expectGuidelines(tester, 'start again');
@@ -240,8 +239,7 @@ void main() {
 
     // Outfits: generated candidates (thumbnails + actions) and the saved list.
     await app.go(AtlasRoutes.outfits);
-    await app.tap(find.byKey(const Key('outfits.generate')));
-    await app.reveal('candidate.t1');
+    await app.reveal('candidate.t1'); // Home had them made
     expect(find.byType(SignedImage), findsWidgets);
     await expectGuidelines(tester, 'outfits: candidates', contrast: false);
     await app.reveal('outfits.tabs');
@@ -258,8 +256,7 @@ void main() {
     for (final (route, contrast) in [
       (AtlasRoutes.wardrobeItem('top1'), false),
       (AtlasRoutes.outfitDetail('o1'), false),
-      (AtlasRoutes.stylistChat('c1'), true),
-      (AtlasRoutes.stylistNew, true),
+      (AtlasRoutes.stylistChats, true),
       (AtlasRoutes.profileEdit, true),
       (AtlasRoutes.profileColor, true),
       (AtlasRoutes.profileDelete, true),
@@ -287,18 +284,17 @@ void main() {
     );
 
     await app.go(AtlasRoutes.outfits);
-    await app.tap(find.byKey(const Key('outfits.generate')));
-    await app.reveal('candidate.t1');
+    await app.reveal('candidate.t1'); // Home had them made
     expect(find.byType(SignedImage), findsWidgets);
-    expect(images, findsNothing, reason: 'candidate thumbnails: the tile is read as the item name and role');
+    expect(images, findsOne, reason: 'the outfit is one picture, read by its garments\' names');
     await app.reveal('outfits.tabs');
     await app.tap(find.descendant(of: find.byKey(const Key('outfits.tabs')), matching: find.text('Saqlangan')));
     expect(find.byType(SignedImage), findsWidgets);
-    expect(images, findsNothing);
+    expect(images, findsAtLeastNWidgets(1), reason: 'each outfit is one picture');
 
     await app.go(AtlasRoutes.outfitDetail('o1'));
     expect(find.byType(SignedImage), findsWidgets);
-    expect(images, findsNothing);
+    expect(images, findsAtLeastNWidgets(1), reason: 'each outfit is one picture');
 
     // The item detail photo is content, not decoration: it keeps its label.
     await app.go(AtlasRoutes.wardrobeItem('top1'));

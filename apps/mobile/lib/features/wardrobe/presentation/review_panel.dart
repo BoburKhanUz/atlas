@@ -111,7 +111,6 @@ class AttributeReviewList extends StatelessWidget {
         if (toReview.contains(a) || attributeValue(draft, a) != '—') a,
     ];
     return LooklyCard(
-      opaque: true,
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xxs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -17,7 +17,7 @@ import '../support/fake_session.dart';
 
 /// On the smallest phone with the largest text, a tab whose first load
 /// failed scrolls its "Qayta urinish" fully clear of the floating tab bar
-/// and of the tab's floating button (M5.19; the M5 rule: nothing cut at
+/// (M5.19; the M5 rule: nothing cut at
 /// 320×568 with text up to 1.6).
 void main() {
   setUpAll(loadAppFonts);
@@ -26,13 +26,12 @@ void main() {
     ('Garderob', AtlasRoutes.wardrobe, P.wardrobe, null),
     ('Obrazlar, Saqlangan', AtlasRoutes.outfits, P.outfits, 'Saqlangan'),
     ('Stilist', AtlasRoutes.stylist, P.conversations, null),
-    ('Profil', AtlasRoutes.profile, P.profile, null),
   ]) {
     for (final (name, reply, online) in [
       ('error', () => JsonReply(500, errorBody('INTERNAL_ERROR')) as FakeReply, true),
       ('offline', () => TransportFailure(DioExceptionType.connectionError) as FakeReply, false),
     ]) {
-      testWidgets('$tab, $name: "Qayta urinish" scrolls clear of the tab bar and the floating button', (tester) async {
+      testWidgets('$tab, $name: "Qayta urinish" scrolls clear of the tab bar', (tester) async {
         tester.view.physicalSize = const Size(320, 568) * 3;
         tester.view.devicePixelRatio = 3;
         tester.platformDispatcher.textScaleFactorTestValue = 1.6;
@@ -65,11 +64,6 @@ void main() {
         final pill = tester.getRect(retry);
         final bar = tester.getRect(find.byType(LooklyTabBar));
         expect(pill.bottom, lessThanOrEqualTo(bar.top), reason: 'under the tab bar');
-        for (final key in ['wardrobe.add', 'stylist.new']) {
-          final fab = find.byKey(Key(key));
-          if (fab.evaluate().isEmpty) continue;
-          expect(pill.overlaps(tester.getRect(fab)), isFalse, reason: 'under the floating button');
-        }
       });
     }
   }

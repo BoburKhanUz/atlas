@@ -117,6 +117,8 @@ void main() {
     await tester.pumpWidget(
       app(
         LooklyTabBar(
+          addLabel: 'Kiyim qo‘shish',
+          onAdd: () {},
           items: const [
             LooklyTab(label: 'Bosh sahifa', icon: LucideGlyph.house),
             LooklyTab(label: 'Profil', icon: LucideGlyph.userRound),

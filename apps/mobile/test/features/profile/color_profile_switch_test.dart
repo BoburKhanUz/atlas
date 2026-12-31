@@ -155,18 +155,13 @@ void main() {
     expect(find.text('Rang profili o‘chirildi.'), findsNothing);
   });
 
-  testWidgets('as the app ships: the profile page reads no colour profile, and its card and hint promise none', (
-    tester,
-  ) async {
+  testWidgets('as the app ships: the profile page reads no colour profile and has no row for it', (tester) async {
     final t = _App(tester, colorProfile: false);
     await t.start(at: AtlasRoutes.profile, versionOn: false);
     expect(t.app.h.backend.calls(P.colorProfile), 0);
-    final completion = _key('profile.completion');
-    await tester.scrollUntilVisible(completion, 200, scrollable: find.byType(Scrollable).first);
-    expect(find.descendant(of: completion, matching: find.textContaining('/ 4')), findsOneWidget);
-    expect(find.descendant(of: completion, matching: find.textContaining('rang profili')), findsNothing);
-    await t.reveal('profile.color');
-    expect(find.descendant(of: _key('profile.color'), matching: find.text(_notice)), findsOneWidget);
+    await t.reveal('profile.style');
+    expect(find.descendant(of: _key('profile.style'), matching: find.textContaining('/ 4')), findsOneWidget);
+    expect(_key('profile.color'), findsNothing);
     await t.go(AtlasRoutes.profileColor);
     expect(_key('color.disabled'), findsOneWidget);
     expect(find.textContaining('selfi'), findsNothing);

@@ -18,6 +18,7 @@ import '../../../core/widgets/auth_illustration.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../data/account_protection_repository.dart';
@@ -141,7 +142,7 @@ class _MethodProofScreenState extends ConsumerState<MethodProofScreen> {
       canPop: !busy,
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('methodProof.logo'), onBack: busy ? null : _back),
-        leading: const AuthIllustration(AuthIllustration.smsBubble, pictureKey: Key('methodProof.illustration')),
+        leading: const AuthIllustration(LucideGlyph.messageCircle, pictureKey: Key('methodProof.illustration')),
         title: l.methodProofTitle,
         subtitle: contacts.isNotEmpty
             ? l.methodProofIntro
@@ -214,7 +215,6 @@ class _Way extends StatelessWidget {
               ContactChannel.phone => l.methodProofByPhone,
               ContactChannel.email => l.methodProofByEmail,
             },
-            large: true,
             expand: true,
             loading: busy,
             onPressed: onPressed,

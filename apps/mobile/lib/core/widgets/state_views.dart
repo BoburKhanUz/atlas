@@ -16,7 +16,7 @@ import 'lucide_icon.dart';
 /// text and pull-to-refresh works on it; inside a page that scrolls as a
 /// whole (no height given), it takes its own height, at least the minimum
 /// it is given, so the page scrolls it clear of the tab bar. The background
-/// stays the page's (the violet haze).
+/// stays the page's.
 class _MessageView extends StatelessWidget {
   const _MessageView({
     required this.glyph,

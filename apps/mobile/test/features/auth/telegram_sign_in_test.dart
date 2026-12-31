@@ -8,7 +8,6 @@ import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/user_messages.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
-import 'package:atlas_mobile/core/widgets/lookly_block_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
@@ -46,8 +45,7 @@ Future<void> _press(SignInApp app, {FakeReply? reply, int n = 1}) async {
 /// Types [code] on the step shown and sends it to [path].
 Future<void> _submit(SignInApp app, String code, FakeReply reply, {String path = P.telegramVerify}) async {
   app.h.backend.script(path, [reply]);
-  await app.tester.enterText(_key('code.field'), code);
-  await app.tapAndGo(_key('code.submit'));
+  await app.enterCode(code);
 }
 
 /// The app with an attempt started, on the code step.
@@ -113,8 +111,6 @@ Future<Gate> _submitAndWait(SignInApp app, String path, FakeReply reply) async {
     return reply;
   };
   await app.tester.enterText(_key('code.field'), '123456');
-  await app.tester.ensureVisible(_key('code.submit'));
-  await app.tester.tap(_key('code.submit'));
   await app.tester.pump(const Duration(milliseconds: 50));
   return gate;
 }
@@ -138,17 +134,16 @@ Future<void> _comeBack(SignInApp app, {required Duration after}) async {
 
 void main() {
   group('the button on the first screen', () {
-    testWidgets('under the number\'s "Kod olish", above the e-mail; outlined, with the paper plane', (tester) async {
+    testWidgets('under the number\'s "Kod olish", above the e-mail; white, with the paper plane', (tester) async {
       final app = SignInApp(tester);
       await app.start(telegramOn: true);
-      final button = tester.widget<LooklyBlockButton>(_key('telegram.start'));
+      final button = tester.widget<LooklyPillButton>(_key('telegram.start'));
       expect(button.label, 'Telegram orqali kirish');
-      expect(button.outlined, isTrue);
+      expect(button.filled, isFalse);
       expect(button.glyph, LucideGlyph.send);
       double top(String k) => tester.getTopLeft(_key(k)).dy;
       expect(top('telegram.start'), greaterThan(top('phone.submit')));
       expect(top('phone.toEmail'), greaterThan(top('telegram.start')));
-      expect(find.text('yoki'), findsOneWidget);
       // The address is not the first screen then.
       await app.open(ContactChannel.email);
       expect(_key('telegram.start'), findsNothing);
@@ -159,7 +154,6 @@ void main() {
       await app.start(smsOn: false, telegramOn: true);
       expect(app.path, AtlasRoutes.emailSignIn);
       expect(_key('telegram.start'), findsOneWidget);
-      expect(find.text('yoki'), findsOneWidget);
       expect(_key('email.toPhone'), findsNothing);
     });
 
@@ -174,13 +168,12 @@ void main() {
     ) async {
       final app = SignInApp(tester);
       await app.start(smsOn: false, emailOn: false, telegramOn: true, expectAt: AtlasRoutes.telegramSignIn);
-      expect(find.text('Lookly’ga kirish'), findsOneWidget);
+      expect(find.text('Garderobingizdan tayyor obraz'), findsOneWidget);
       expect(find.text('Telegram botimiz sizga kod yuboradi.'), findsOneWidget);
-      final button = tester.widget<LooklyBlockButton>(_key('telegram.start'));
-      expect(button.outlined, isFalse, reason: 'the main action here');
+      final button = tester.widget<LooklyPillButton>(_key('telegram.start'));
+      expect(button.filled, isTrue, reason: 'the main action here');
       expect(button.glyph, LucideGlyph.send);
       expect(find.byType(TextField), findsNothing);
-      expect(find.text('yoki'), findsNothing);
       expect(_key('telegram.legal'), findsOneWidget);
       final calls = app.recordSystemCalls();
       await tester.binding.handlePopRoute();
@@ -193,7 +186,7 @@ void main() {
       expect(app.path, AtlasRoutes.telegramSignIn);
     });
 
-    testWidgets('Telegram alone, and SMS comes back: offered under "yoki"', (tester) async {
+    testWidgets('Telegram alone, and SMS comes back: offered under it', (tester) async {
       final app = SignInApp(tester);
       await app.start(smsOn: false, emailOn: false, telegramOn: true, expectAt: AtlasRoutes.telegramSignIn);
       app.h.backend.handlers[versionPath] = (_) => JsonReply(200, versionJson(telegramOn: true));
@@ -226,16 +219,12 @@ void main() {
       expect(_body(sent), {'language': 'uz'});
       expect(sent.header('Authorization'), isNull);
       expect(app.opened, [_url]);
-      expect(find.text('Telegramdagi kodni kiriting'), findsOneWidget);
-      expect(find.text('Lookly botini oching va «Start» («Boshlash») tugmasini bosing.'), findsOneWidget);
-      expect(find.text('Bot so‘rasa, «Raqamni ulashish» tugmasini bosing.'), findsOneWidget);
-      expect(find.text('Bot yuborgan 6 xonali kodni yozing.'), findsOneWidget);
+      expect(find.text('Telegramdagi kodni yozing'), findsOneWidget);
+      expect(find.text('Lookly boti yuborgan 6 ta raqam.', findRichText: true), findsOneWidget);
+      expect(find.text('5 daqiqa amal qiladi'), findsOneWidget);
+      expect(find.textContaining('so‘rasa «Raqamni ulashish»ni bosing.', findRichText: true), findsOneWidget);
       expect(find.byType(CodeBoxes), findsOneWidget);
-      expect(
-        tester.widget<TextField>(_key('code.field')).autofocus,
-        isFalse,
-        reason: 'the keyboard would hide the steps',
-      );
+      expect(tester.widget<TextField>(_key('code.field')).autofocus, isFalse, reason: 'Telegram stands in front first');
 
       // The same link again: no second attempt.
       await app.tapAndGo(_key('telegram.open'));
@@ -309,7 +298,7 @@ void main() {
       await tester.ensureVisible(_key('telegram.start'));
       await tester.tap(_key('telegram.start'));
       await tester.pump(const Duration(milliseconds: 50));
-      LooklyBlockButton button(String k) => tester.widget<LooklyBlockButton>(_key(k));
+      LooklyPillButton button(String k) => tester.widget<LooklyPillButton>(_key(k));
       expect(button('telegram.start').loading, isTrue);
       expect(button('phone.submit').onPressed, isNull);
       expect(button('phone.toEmail').onPressed, isNull);
@@ -492,7 +481,8 @@ void main() {
     testWidgets('fewer than six digits: said, nothing sent', (tester) async {
       final app = await _onCode(tester);
       await tester.enterText(_key('code.field'), '123');
-      await app.tapAndGo(_key('code.submit'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await app.transition();
       expect(find.text('Kod 6 ta raqamdan iborat bo‘lishi kerak.'), findsOneWidget);
       expect(app.h.backend.to(P.telegramVerify), isEmpty);
     });
@@ -500,7 +490,7 @@ void main() {
     testWidgets('expired or used up: over; "Yangi kod olish" starts a new one and opens Telegram', (tester) async {
       final app = await _onCode(tester);
       await _submit(app, '123456', JsonReply(400, errorBody('TELEGRAM_SIGN_IN_EXPIRED')));
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(find.byType(CodeBoxes), findsNothing);
       expect(_attempt(app), isNull);
 
@@ -576,14 +566,14 @@ void main() {
       app.clock = app.clock.add(const Duration(minutes: 15));
       await tester.pump(const Duration(minutes: 15));
       await app.transition();
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(_attempt(app), isNull);
     });
 
     testWidgets('its time passed while Telegram was in front: over as soon as the app comes back', (tester) async {
       final app = await _onCode(tester);
       await _comeBack(app, after: const Duration(minutes: 15));
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(_attempt(app), isNull);
     });
 
@@ -591,7 +581,7 @@ void main() {
       final app = await _onCode(tester);
       final gate = await _submitAndWait(app, P.telegramVerify, JsonReply(409, errorBody('TELEGRAM_PROOF_REQUIRED')));
       await _comeBack(app, after: const Duration(minutes: 15));
-      expect(find.text('Qaytadan boshlang'), findsNothing);
+      expect(find.text('Bu kod endi yaroqsiz'), findsNothing);
       gate.open();
       await app.transition();
       expect(find.text(_proofLine), findsOneWidget);
@@ -605,7 +595,7 @@ void main() {
       await _submit(app, '123456', TransportFailure(DioExceptionType.receiveTimeout));
       expect(tester.widget<TextField>(_key('code.field')).controller!.text, '123456');
       await _submit(app, '123456', JsonReply(400, errorBody('TELEGRAM_SIGN_IN_EXPIRED')));
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(_attempt(app), isNull);
       await _press(app, n: 2);
       await _submit(app, '654321', JsonReply(200, pairJson(1)));
@@ -622,9 +612,9 @@ void main() {
     await _askSms(app);
     expect(said(), ['SMS kodni kiriting']);
     await _submit(app, '654321', JsonReply(400, errorBody('TELEGRAM_SIGN_IN_EXPIRED')), path: P.telegramSmsVerify);
-    expect(said(), ['Qaytadan boshlang']);
+    expect(said(), ['Bu kod endi yaroqsiz']);
     await _press(app, n: 2);
-    expect(said(), ['Telegramdagi kodni kiriting']);
+    expect(said(), ['Telegramdagi kodni yozing']);
     await _submit(app, '123456', JsonReply(409, errorBody('TELEGRAM_NOT_LINKED')));
     expect(said(), ['SMS hozir ishlamayapti']);
   });
@@ -635,7 +625,7 @@ void main() {
       await _askSms(app);
       final gate = await _submitAndWait(app, P.telegramSmsVerify, JsonReply(403, errorBody('ACCOUNT_BLOCKED')));
       await _comeBack(app, after: const Duration(minutes: 11));
-      expect(find.text('Qaytadan boshlang'), findsNothing);
+      expect(find.text('Bu kod endi yaroqsiz'), findsNothing);
       gate.open();
       await app.transition();
       expect(find.text(UserMessages.accountBlocked), findsOneWidget);
@@ -649,7 +639,7 @@ void main() {
       expect(find.byType(CodeBoxes), findsOneWidget);
       gate.open();
       await app.transition();
-      expect(find.text('Qaytadan boshlang'), findsOneWidget);
+      expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
       expect(_attempt(app), isNull);
     });
 
@@ -836,7 +826,7 @@ void main() {
         final over = JsonReply(400, errorBody('TELEGRAM_SIGN_IN_EXPIRED'));
         await _askSms(app, reply: ask ? over : null);
         if (!ask) await _submit(app, '654321', over, path: P.telegramSmsVerify);
-        expect(find.text('Qaytadan boshlang'), findsOneWidget);
+        expect(find.text('Bu kod endi yaroqsiz'), findsOneWidget);
         expect(_attempt(app), isNull);
       });
 
@@ -878,15 +868,14 @@ void main() {
       app.clock = app.clock.add(const Duration(seconds: 61));
       await tester.pump(const Duration(seconds: 61));
       expect(tester.widget<TextField>(_key('code.field')).enabled, isFalse);
-      expect(tester.widget<LooklyPillButton>(_key('code.submit')).onPressed, isNull);
+      expect(_key('code.submit'), findsNothing);
+      expect(tester.widget<TextButton>(_key('code.paste')).onPressed, isNull);
       expect(
         tester
             .widget<TextButton>(find.descendant(of: _key('code.resend'), matching: find.byType(TextButton)))
             .onPressed,
         isNull,
       );
-      await tester.tap(_key('code.submit'), warnIfMissed: false);
-      await app.transition();
       expect(find.text(UserMessages.accountBlocked), findsOneWidget);
       expect(_key('code.support.email'), findsOneWidget);
       await app.tapAndGo(_key('auth.back'));

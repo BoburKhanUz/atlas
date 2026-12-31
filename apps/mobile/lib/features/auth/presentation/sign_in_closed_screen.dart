@@ -51,8 +51,9 @@ class _SignInClosedScreenState extends ConsumerState<SignInClosedScreen> {
       _ => (l.signInConnecting, null),
     };
     return AuthFormScaffold(
+      message: true,
       header: const AuthLogoHeader.logoOnly(logoKey: Key('signInClosed.logo')),
-      leading: const AuthIllustration.glyph(LucideGlyph.lock, pictureKey: Key('signInClosed.illustration')),
+      leading: const AuthIllustration(LucideGlyph.lock, pictureKey: Key('signInClosed.illustration')),
       title: title,
       subtitle: body,
       notice: signedOutNotice(ref, supportKeyPrefix: 'signInClosed.blocked'),
@@ -60,7 +61,6 @@ class _SignInClosedScreenState extends ConsumerState<SignInClosedScreen> {
         LooklyPillButton(
           key: const Key('signInClosed.retry'),
           label: l.commonRetry,
-          large: true,
           expand: true,
           loading: s.asking,
           onPressed: _ask,

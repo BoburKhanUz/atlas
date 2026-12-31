@@ -55,8 +55,9 @@ int _of(TierLimits l, AiKind kind) => switch (kind) {
 };
 
 /// What Premium gives this user, from the server's answer alone: the
-/// features only Premium has now, in the server's order, then each AI kind
-/// whose Premium limit is higher than the free one. A Premium user's own
+/// unlimited wardrobe, then each AI kind whose Premium limit is higher than
+/// the free one, then the other features only Premium has now, in the
+/// server's order. A Premium user's own
 /// limits are Premium's, so each kind is listed with its Premium limit only.
 /// Nothing while payments are off (no Premium limits are answered then), and
 /// nothing of the colour profile while it is switched off ([colorProfile]).
@@ -64,16 +65,15 @@ List<PremiumBenefit> premiumBenefits(Entitlement e, {required bool colorProfile}
   final premium = e.premiumLimits;
   if (!e.paymentsEnabled || premium == null) return const [];
   return [
-    for (final f in e.premiumFeatures)
-      if (colorProfile || f != PremiumFeature.colorProfile)
-        FeatureBenefit(
-          f,
-          freeLimit: f == PremiumFeature.unlimitedWardrobe && !e.isPremium ? e.limits.wardrobeItems : null,
-        ),
+    if (e.premiumFeatures.contains(PremiumFeature.unlimitedWardrobe))
+      FeatureBenefit(PremiumFeature.unlimitedWardrobe, freeLimit: e.isPremium ? null : e.limits.wardrobeItems),
     for (final kind in AiKind.values.where((k) => colorProfile || k != AiKind.colorAnalysis))
       if (e.isPremium)
         LimitBenefit(kind, premium: _of(premium, kind))
       else if (_of(premium, kind) > _of(e.limits, kind))
         LimitBenefit(kind, premium: _of(premium, kind), free: _of(e.limits, kind)),
+    for (final f in e.premiumFeatures)
+      if (f != PremiumFeature.unlimitedWardrobe && (colorProfile || f != PremiumFeature.colorProfile))
+        FeatureBenefit(f),
   ];
 }

@@ -139,6 +139,12 @@ class TelegramLinkFlow extends Notifier<TelegramLinkFlowState> {
     if (state.step != null || state.starting || state.error != null) state = const TelegramLinkFlowState();
   }
 
+  /// The page is gone, however the app took it away: a linking still being
+  /// asked for must not open Telegram over another page.
+  void left() {
+    if (ref.mounted && state.starting) discard();
+  }
+
   void _end(TelegramLinkStep how) {
     discard();
     state = TelegramLinkFlowState(step: how);

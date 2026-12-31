@@ -52,10 +52,10 @@ class PillWholeWords extends StatelessWidget {
   }
 }
 
-/// The pill buttons of the M5 mockups: violet gradient ([filled], the main
-/// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white without an
-/// outline ("Yoqdi", "Yoqmadi"; owner, 2026-12-03). Always one semantics node that keeps its
-/// tap; [semanticLabel] when the spoken label differs from [label].
+/// The buttons of the app (owner's canvas, 2026-12-30): solid violet
+/// ([filled], the main action) or white with an outline. Always one semantics
+/// node that keeps its tap; [semanticLabel] when the spoken label differs
+/// from [label].
 class LooklyPillButton extends StatelessWidget {
   const LooklyPillButton({
     super.key,
@@ -67,56 +67,34 @@ class LooklyPillButton extends StatelessWidget {
     this.selected = false,
     this.expand = false,
     this.loading = false,
-    this.iconOnly = false,
     this.dense = false,
     this.singleLine = false,
-    this.large = false,
+    this.accentGlyph = false,
     this.tapKey,
     this.semanticLabel,
-  }) : assert(!large || !danger, 'the red pill has one size');
+  });
 
-  /// Tighter padding, icon and text, for three pills side by side
-  /// ("Yoqdi", "Yoqmadi", "Saqlash"); [denseWidth] is the room one needs.
+  /// 48 pt instead of 52 and tighter at the sides: inside a card.
   final bool dense;
 
   /// The label stays on one line beside its icon: at large text on a narrow
-  /// phone it shrinks to fit rather than wrap ("Suhbat boshlash").
+  /// phone it shrinks to fit rather than wrap.
   final bool singleLine;
 
-  /// The e-mail sign-in's pills (`design/m5-sign-in.png`): 56 pt tall. A
-  /// [filled] one has a 19 pt label on violet from bright at the top to deep
-  /// at the bottom, with a soft glow under it; a secondary one (the phone
-  /// pill under "Kirish", of the same height) stays white with the usual
-  /// label, so its longer words keep to one line.
-  final bool large;
+  /// The icon of a white button in violet ("Telegram orqali kirish").
+  final bool accentGlyph;
 
-  /// The width a dense pill with [label] and an icon needs at the current
-  /// text size (to decide whether three fit in a row).
-  static double denseWidth(BuildContext context, String label) {
-    final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width + 2 * _densePad + 18 + _denseGap + 1;
-  }
-
-  /// The label's style of a pill that is not [dense].
+  /// The label's style.
   static TextStyle? labelStyle(BuildContext context) =>
-      Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 16);
+      Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 16, height: 1.25);
 
-  /// The room a [width] wide pill that is not [dense] leaves its label beside
-  /// an icon or the spinner.
+  /// The room a [width] wide button that is not [dense] leaves its label
+  /// beside an icon or the spinner.
   static double labelRoom(double width) => width - 2 * _pad - _icon - AtlasSpacing.xs - 1;
 
-  static const _pad = 20.0;
-  static const _icon = 22.0;
-  static const _densePad = 6.0;
-  static const _denseGap = 6.0;
+  static const _pad = 16.0;
+  static const _densePad = 8.0;
+  static const _icon = 20.0;
 
   final String label;
 
@@ -127,101 +105,88 @@ class LooklyPillButton extends StatelessWidget {
   final LucideGlyph? glyph;
   final bool filled;
 
-  /// Red instead of violet: the main action of a page whose action cannot
-  /// be undone (deleting the account).
+  /// Red instead of violet: an action that cannot be undone (deleting the
+  /// account).
   final bool danger;
 
-  /// A secondary pill that is on (a given like): soft violet.
+  /// A white button that is on (a given like): soft violet.
   final bool selected;
   final bool expand;
 
   /// A spinner in place of the icon; taps are ignored.
   final bool loading;
-
-  /// Just the icon, in a 56 pt circle (the label is still read aloud).
-  final bool iconOnly;
   final Key? tapKey;
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final p = context.palette;
     final enabled = onPressed != null && !loading;
-    final fg = filled || danger
-        ? context.palette.onAccent
-        : (selected ? context.palette.accentStrong : context.palette.accent);
-    const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
-    final iconWidget = loading
+    final solid = filled || danger;
+    final fg = solid
+        ? p.onAccent
+        : selected
+        ? p.accentStrong
+        : p.textPrimary;
+    final glyphColor = accentGlyph && !solid ? p.accent : fg;
+    final icon = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
         : glyph == null
         ? null
-        : LucideIcon(glyph!, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon));
-    final labelText = Text(
+        : LucideIcon(glyph!, color: glyphColor, size: _icon);
+    final text = Text(
       label,
       textAlign: TextAlign.center,
       // Two lines hug the icon (no gap from a wide first line's leftover
       // room); a long label on a narrow phone at large text takes a third
       // rather than be cut.
       textWidthBasis: TextWidthBasis.longestLine,
-      maxLines: dense || singleLine ? 1 : 3,
+      maxLines: singleLine ? 1 : 3,
       softWrap: !singleLine,
-      style: text.titleMedium?.copyWith(
-        color: fg,
-        fontWeight: dense ? FontWeight.w700 : FontWeight.w800,
-        fontSize: dense ? 15 : (large && filled ? 19 : 16),
-      ),
+      style: labelStyle(context)?.copyWith(color: fg),
     );
     return Semantics(
       button: true,
       enabled: enabled,
-      selected: !filled && !danger && selected,
+      selected: !solid && selected,
       label: semanticLabel ?? label,
       // Busy: read as in progress (as RoundIconButton is).
       value: loading ? context.l10n.commonBusy : null,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
       child: Opacity(
-        opacity: onPressed == null && !loading ? 0.5 : 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: danger
-                ? context.palette.dangerCard
-                : (filled ? (large ? context.palette.violetPill : context.palette.violetCard) : null),
-            color: filled || danger ? null : (selected ? context.palette.accentSoft : context.palette.surface),
-            borderRadius: radius,
-            // The secondary pill has no outline (owner, 2026-12-03): white on
-            // the haze, lifted by a soft shadow.
-            boxShadow: filled && !danger
-                ? (large ? context.shadows.pillGlow : context.shadows.lift)
-                : context.shadows.tile,
+        opacity: onPressed == null && !loading ? kAtlasDisabledOpacity : 1,
+        child: Material(
+          color: danger
+              ? AtlasColors.error
+              : filled
+              ? p.accentFill
+              : selected
+              ? p.accentSoft
+              : p.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: AtlasRadii.control,
+            side: solid ? BorderSide.none : BorderSide(color: selected ? p.accentSoft : p.outline),
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: tapKey,
-              borderRadius: radius,
-              onTap: enabled ? onPressed : null,
-              child: iconOnly && iconWidget != null
-                  ? SizedBox.square(dimension: 56, child: Center(child: iconWidget))
-                  : ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: large ? 56 : 48),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : _pad, vertical: 10),
-                        child: Row(
-                          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (iconWidget != null) ...[
-                              iconWidget,
-                              SizedBox(width: dense ? _denseGap : AtlasSpacing.xs),
-                            ],
-                            Flexible(
-                              child: singleLine ? FittedBox(fit: BoxFit.scaleDown, child: labelText) : labelText,
-                            ),
-                          ],
-                        ),
-                      ),
+          child: InkWell(
+            key: tapKey,
+            onTap: enabled ? onPressed : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: dense ? 48 : 52),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : _pad, vertical: 6),
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[icon, const SizedBox(width: AtlasSpacing.xs)],
+                    Flexible(
+                      child: singleLine ? FittedBox(fit: BoxFit.scaleDown, child: text) : text,
                     ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

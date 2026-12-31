@@ -1,5 +1,6 @@
 import 'package:atlas_mobile/app/home/presentation/home_screen.dart';
 import 'package:atlas_mobile/core/format/app_date.dart';
+import 'package:atlas_mobile/features/outfits/providers.dart' show calendarClockProvider;
 import 'package:flutter/widgets.dart' show AppLifecycleState, Key, Text;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,12 +34,15 @@ void main() {
 
   testWidgets('Home shows the phone\'s date, and turns to the new day at midnight while it stays open', (tester) async {
     var now = DateTime(2026, 11, 30, 23, 59, 30);
-    await pumpHome(tester, clock: () => now);
+    await pumpHome(tester, clock: () => now, overrides: [calendarClockProvider.overrideWithValue(() => now)]);
     expect(_text(tester, 'home.date'), 'Dushanba, 30-noyabr');
     expect(_text(tester, 'home.greeting'), startsWith('Xayrli tun'));
     now = DateTime(2026, 12, 1, 0, 0, 1);
     await tester.pump(const Duration(seconds: 31)); // past the full hour
     expect(_text(tester, 'home.date'), 'Seshanba, 1-dekabr');
+    await reveal(tester, find.byKey(const Key('home.week.2')));
+    expect(tester.getSemantics(find.byKey(const Key('home.week.1'))), isNot(isSemantics(isSelected: true)));
+    expect(tester.getSemantics(find.byKey(const Key('home.week.2'))), isSemantics(isSelected: true));
   });
 
   testWidgets('back from the background on another day, Home shows that day', (tester) async {

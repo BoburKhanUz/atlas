@@ -16,7 +16,7 @@ import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
-import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_header.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
@@ -27,6 +27,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/wardrobe_repository.dart';
+import '../domain/item_search.dart';
 import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
@@ -35,16 +36,41 @@ import 'upload_steps.dart' show RejectReason;
 import 'wardrobe_list_controller.dart';
 import 'wardrobe_messages.dart';
 
-/// The wardrobe in the M5 style (Home's approved style): a header card with
-/// the count, the category filter, the clothes two to a row on cut-out
-/// tiles (each garment whole), and an add button above the tab bar. Photos
-/// still being analysed, or whose analysis failed, come first
-/// (docs/plan/B12.md).
-class WardrobeScreen extends ConsumerWidget {
+/// The wardrobe (owner's canvas, 2026-12-30): the title with the count, the
+/// search, the category filter and the clothes two to a row, each garment
+/// whole on its light tile with its name and season. Photos still being
+/// analysed, or whose analysis failed, come first (docs/plan/B12.md).
+class WardrobeScreen extends ConsumerStatefulWidget {
   const WardrobeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WardrobeScreen> createState() => _WardrobeScreenState();
+}
+
+class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
+  /// What is searched for; null while the search is closed.
+  String? _query;
+
+  /// The category open before the search.
+  String _before = 'all';
+
+  void _openSearch() {
+    _before = ref.read(wardrobeListProvider).category;
+    // The whole wardrobe is searched, whatever category was open.
+    ref.read(wardrobeListProvider.notifier).setCategory('all');
+    setState(() => _query = '');
+  }
+
+  void _closeSearch() {
+    // Unless the user chose another one meanwhile.
+    if (ref.read(wardrobeListProvider).category == 'all') {
+      ref.read(wardrobeListProvider.notifier).setCategory(_before);
+    }
+    setState(() => _query = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(wardrobeListProvider);
     final list = ref.read(wardrobeListProvider.notifier);
     final uploads = ref.watch(uploadsProvider);
@@ -75,136 +101,192 @@ class WardrobeScreen extends ConsumerWidget {
       WardrobeListState(items: []) when uploads.uploads.isEmpty => _Empty(all: s.category == 'all', onAdd: add),
       _ => null,
     };
-    // The uploads first (newest first), then the items.
-    final count = uploads.uploads.length + s.items.length;
+    final query = _query ?? '';
+    final searching = query.trim().isNotEmpty;
+    // The uploads first (newest first), then the items; a search finds the
+    // clothes only (a photo has no name yet).
+    final pending = searching ? const <WardrobeUpload>[] : uploads.uploads;
+    final items = searching ? s.items.where((i) => matchesItemSearch(i, query)).toList() : s.items;
+    final count = pending.length + items.length;
+    // The server lists the clothes in pages: the search reads them all.
+    if (searching && s.hasMore) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
+    // An empty wardrobe, or one that could not be read, has its own message.
+    final nothingFound = body == null && searching && items.isEmpty && !s.hasMore && s.status == ListStatus.ready;
     final rows = (count / columns).ceil();
-    Widget tile(int i, double width) => i < uploads.uploads.length
-        ? _UploadTile(
-            upload: uploads.uploads[i],
-            working: uploads.working.contains(uploads.uploads[i].id),
-            width: width,
-          )
-        : _ItemTile(item: s.items[i - uploads.uploads.length], onExpired: list.refreshUrls);
+    Widget tile(int i, double width) => i < pending.length
+        ? _UploadTile(upload: pending[i], working: uploads.working.contains(pending[i].id), width: width)
+        : _ItemTile(item: items[i - pending.length], onExpired: list.refreshUrls);
 
-    return AtlasPage(
-      title: context.l10n.wardrobeTitle,
-      backdrop: context.palette.homeBackdrop,
-      header: LooklyHeaderCard(
-        title: context.l10n.wardrobeMine,
-        subtitle: s.overview == null
-            ? null
-            : context.l10n.wardrobeCount(s.overview!.count, '${s.overview!.count}${s.overview!.more ? '+' : ''}'),
-        subtitleKey: const Key('wardrobe.count'),
-      ),
-      onRefresh: () => Future.wait([list.refresh(), uploadsNotifier.refresh()]),
-      // On a narrow phone or with large text, only the camera icon in a round
-      // button (screen readers still hear "Kiyim qo‘shish"). Not over the
-      // empty state, whose card has its own "Kiyim qo‘shish".
-      fabBackground: true,
-      floatingActionButton: body is _Empty
-          ? null
-          : LooklyPillButton(
-              tapKey: const Key('wardrobe.add'),
-              label: context.l10n.wardrobeAdd,
-              semanticLabel: context.l10n.wardrobeAddItem,
-              glyph: LucideGlyph.camera,
-              iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
-              onPressed: add,
+    // Back closes the search first.
+    return PopScope(
+      canPop: _query == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: AtlasPage(
+        title: context.l10n.wardrobeTitle,
+        header: _query == null
+            ? LooklyHeader(
+                title: context.l10n.wardrobeMine,
+                note: s.overview == null
+                    ? null
+                    : context.l10n.wardrobeCountShort('${s.overview!.count}${s.overview!.more ? '+' : ''}'),
+                noteKey: const Key('wardrobe.count'),
+                actions: [
+                  RoundIconButton(
+                    key: const Key('wardrobe.search'),
+                    glyph: LucideGlyph.search,
+                    label: context.l10n.wardrobeSearch,
+                    onPressed: _openSearch,
+                  ),
+                ],
+              )
+            : _SearchHeader(onChanged: (q) => setState(() => _query = q), onClose: _closeSearch),
+        onRefresh: () => Future.wait([list.refresh(), uploadsNotifier.refresh()]),
+        slivers: [
+          if (uploads.notice case final reason?)
+            SliverToBoxAdapter(
+              child: _RejectedNotice(reason: reason, onAddAgain: add, onDismiss: uploadsNotifier.dismissNotice),
             ),
-      slivers: [
-        if (uploads.notice case final reason?)
-          SliverToBoxAdapter(
-            child: _RejectedNotice(reason: reason, onAddAgain: add, onDismiss: uploadsNotifier.dismissNotice),
-          ),
-        if (interrupted != null && !dismissed)
-          SliverToBoxAdapter(
-            child: _InterruptedNotice(
-              onAddAgain: add,
-              onDismiss: ref.read(interruptedNoticeDismissedProvider.notifier).dismiss,
-            ),
-          ),
-        SliverToBoxAdapter(
-          child: LooklyPillRow(
-            pills: [
-              for (final c in wardrobeCategories)
-                LooklyPill(
-                  key: Key('wardrobe.category.$c'),
-                  label: WardrobeLabels.category(c),
-                  selected: s.category == c,
-                ),
-            ],
-            onSelected: (i) => list.setCategory(wardrobeCategories[i]),
-          ),
-        ),
-        if (body != null)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AtlasSpacing.screen,
-              AtlasSpacing.sm,
-              AtlasSpacing.screen,
-              _addButtonRoom,
-            ),
-            sliver: SliverToBoxAdapter(child: body),
-          )
-        else ...[
-          if (s.refreshFailure case final failure?)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
-              sliver: SliverToBoxAdapter(
-                child: RefreshFailedBanner(message: failure.userMessage, onRetry: () => list.refreshUrls(retry: true)),
+          if (interrupted != null && !dismissed)
+            SliverToBoxAdapter(
+              child: _InterruptedNotice(
+                onAddAgain: add,
+                onDismiss: ref.read(interruptedNoticeDismissedProvider.notifier).dismiss,
               ),
             ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
-            // Rows of equal tiles, each as tall as its content (a long name
-            // at a large text size takes more lines, never cut off).
-            sliver: SliverList.builder(
-              itemCount: rows,
-              itemBuilder: (context, row) {
-                if (row >= rows - 3) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
-                // The tiles' width, for text that fits itself to it (it
-                // cannot ask under IntrinsicHeight).
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    final width = (box.maxWidth - (columns - 1) * AtlasCards.gap) / columns;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: AtlasCards.gap),
-                      child: IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var c = 0; c < columns; c++) ...[
-                              if (c > 0) const SizedBox(width: AtlasCards.gap),
-                              Expanded(
-                                child: row * columns + c < count
-                                    ? tile(row * columns + c, width)
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          SliverToBoxAdapter(
+            child: LooklyPillRow(
+              pills: [
+                for (final c in wardrobeCategories)
+                  LooklyPill(
+                    key: Key('wardrobe.category.$c'),
+                    label: WardrobeLabels.category(c),
+                    selected: s.category == c,
+                  ),
+              ],
+              onSelected: (i) => list.setCategory(wardrobeCategories[i]),
             ),
           ),
-          SliverToBoxAdapter(
-            child: _Footer(state: s, onRetry: () => list.loadMore(retry: true)),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.md)),
+          if (nothingFound)
+            SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 320),
+                child: EmptyStateView(
+                  key: const Key('wardrobe.search.none'),
+                  glyph: LucideGlyph.searchX,
+                  title: context.l10n.wardrobeSearchNone,
+                  message: context.l10n.wardrobeSearchNoneBody,
+                ),
+              ),
+            ),
+          if (body != null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
+              sliver: SliverToBoxAdapter(child: body),
+            )
+          else ...[
+            if (s.refreshFailure case final failure?)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, 0),
+                sliver: SliverToBoxAdapter(
+                  child: RefreshFailedBanner(
+                    message: failure.userMessage,
+                    onRetry: () => list.refreshUrls(retry: true),
+                  ),
+                ),
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, 0),
+              // Rows of equal tiles, each as tall as its content (a long name
+              // at a large text size takes more lines, never cut off).
+              sliver: SliverList.builder(
+                itemCount: rows,
+                itemBuilder: (context, row) {
+                  if (row >= rows - 3) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
+                  // The tiles' width, for text that fits itself to it (it
+                  // cannot ask under IntrinsicHeight).
+                  return LayoutBuilder(
+                    builder: (context, box) {
+                      final width = (box.maxWidth - (columns - 1) * _gap) / columns;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: AtlasSpacing.md),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var c = 0; c < columns; c++) ...[
+                                if (c > 0) const SizedBox(width: _gap),
+                                Expanded(
+                                  child: row * columns + c < count
+                                      ? tile(row * columns + c, width)
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: _Footer(state: s, onRetry: () => list.loadMore(retry: true)),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
-/// Room under the page's end (the grid, or a state in its place) for
-/// "Qo‘shish", which floats above the tab bar.
-const double _addButtonRoom = AtlasPage.fabRoom;
+/// Between two tiles of a row.
+const double _gap = 12;
 
-/// One garment: its whole photo on the cut-out colour, its name (whole, on
-/// as many lines as large text needs) and its colours.
+/// The search field in place of the title, with its close button.
+class _SearchHeader extends StatelessWidget {
+  const _SearchHeader({required this.onChanged, required this.onClose});
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.pageTop, AtlasSpacing.screen - 2, 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const Key('wardrobe.search.field'),
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onChanged: onChanged,
+            maxLength: 60,
+            decoration: InputDecoration(
+              hintText: context.l10n.wardrobeSearch,
+              counterText: '',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 12),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        RoundIconButton(
+          key: const Key('wardrobe.search.close'),
+          glyph: LucideGlyph.x,
+          label: context.l10n.wardrobeSearchClose,
+          onPressed: onClose,
+        ),
+      ],
+    ),
+  );
+}
+
+/// One garment: its whole photo on the light tile, its name (whole, on as
+/// many lines as large text needs) and its season.
 class _ItemTile extends StatelessWidget {
   const _ItemTile({required this.item, required this.onExpired});
   final WardrobeItem item;
@@ -214,32 +296,33 @@ class _ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final thumb = itemThumbnail(item);
     final label = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
-    final swatches = [for (final c in item.colors.take(3)) ?WardrobeLabels.swatch(c)];
+    final season = WardrobeLabels.seasons(item.season);
+    final spoken = season.isEmpty ? label : '$label, $season';
     final text = Theme.of(context).textTheme;
     void open() => context.push(AtlasRoutes.wardrobeItem(item.id));
     return Semantics(
       button: true,
       // The badge is read too: "…, tekshiring".
-      label: needsReview(item) ? context.l10n.wardrobeCardNeedsReview(label) : label,
+      label: needsReview(item) ? context.l10n.wardrobeCardNeedsReview(spoken) : spoken,
       onTap: open,
       excludeSemantics: true,
-      child: LooklyCard(
+      child: InkWell(
         key: Key('wardrobe.item.${item.id}'),
-        padding: const EdgeInsets.all(AtlasSpacing.xs),
+        borderRadius: AtlasRadii.card,
         onTap: open,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Wider than tall, as in the mockup: the whole garment fits.
             AspectRatio(
-              aspectRatio: 1.3,
+              aspectRatio: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: context.palette.cutout,
-                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                  borderRadius: AtlasRadii.card,
+                  border: Border.all(color: context.palette.cutoutEdge),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                  borderRadius: AtlasRadii.card,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -248,7 +331,7 @@ class _ItemTile extends StatelessWidget {
                         const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
                       else
                         Padding(
-                          padding: const EdgeInsets.all(AtlasSpacing.xxs),
+                          padding: const EdgeInsets.all(3),
                           child: SignedImage(image: thumb, onExpired: onExpired, fit: BoxFit.contain),
                         ),
                       if (needsReview(item))
@@ -285,36 +368,18 @@ class _ItemTile extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, AtlasSpacing.xs, AtlasSpacing.xxs, AtlasSpacing.xxs),
-              child: Text(
-                label,
-                style: text.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: context.palette.ink,
-                  fontSize: 15,
-                  height: 1.2,
-                ),
+              padding: const EdgeInsets.fromLTRB(2, AtlasSpacing.xs, 2, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: text.titleMedium?.copyWith(fontSize: 15, height: 1.3)),
+                  if (season.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(season, style: text.bodyMedium?.copyWith(fontSize: 13, height: 1.4)),
+                  ],
+                ],
               ),
             ),
-            if (swatches.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, 2, AtlasSpacing.xxs, AtlasSpacing.xxs),
-                child: Row(
-                  children: [
-                    for (final c in swatches)
-                      Container(
-                        width: 14,
-                        height: 14,
-                        margin: const EdgeInsets.only(right: AtlasSpacing.xxs),
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: context.palette.swatchRing),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
@@ -335,8 +400,7 @@ class _UploadTile extends ConsumerWidget {
   /// The tile's width in the grid.
   final double width;
 
-  static const _padding = AtlasSpacing.xs;
-  static const _textPadding = AtlasSpacing.xxs;
+  static const _textPadding = 2.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -380,21 +444,21 @@ class _UploadTile extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: Text(failure?.userMessage ?? deleted)));
     }
 
-    return LooklyCard(
+    return KeyedSubtree(
       key: Key('wardrobe.upload.${upload.id}'),
-      padding: const EdgeInsets.all(_padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AspectRatio(
-            aspectRatio: 1.3,
+            aspectRatio: 1,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: context.palette.cutout,
-                borderRadius: BorderRadius.circular(AtlasCards.inner),
+                borderRadius: AtlasRadii.card,
+                border: Border.all(color: context.palette.cutoutEdge),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(AtlasCards.inner),
+                borderRadius: AtlasRadii.card,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -448,7 +512,7 @@ class _UploadTile extends ConsumerWidget {
                 status,
                 key: Key('wardrobe.upload.status.${upload.id}'),
                 header: false,
-                width: width - 2 * (_padding + _textPadding),
+                width: width - 2 * _textPadding,
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: failed ? context.palette.error : context.palette.ink,
@@ -466,7 +530,7 @@ class _UploadTile extends ConsumerWidget {
             const SizedBox(height: AtlasSpacing.xs),
             PillWholeWords(
               label: context.l10n.commonRetry,
-              width: width - 2 * _padding,
+              width: width,
               child: LooklyPillButton(
                 tapKey: Key('wardrobe.upload.retry.${upload.id}'),
                 label: context.l10n.commonRetry,
@@ -533,7 +597,6 @@ class _Empty extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return LooklyCard(
       key: const Key('wardrobe.empty'),
-      opaque: true,
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
@@ -584,11 +647,11 @@ class _LoadingGrid extends StatelessWidget {
           children: [
             for (var r = 0; r < 2; r++)
               Padding(
-                padding: const EdgeInsets.only(bottom: AtlasCards.gap),
+                padding: const EdgeInsets.only(bottom: AtlasSpacing.md),
                 child: Row(
                   children: [
                     for (var c = 0; c < columns; c++) ...[
-                      if (c > 0) const SizedBox(width: AtlasCards.gap),
+                      if (c > 0) const SizedBox(width: _gap),
                       const Expanded(
                         child: AspectRatio(
                           aspectRatio: 0.9, // about a real tile's shape: nothing jumps on load
@@ -615,7 +678,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final failure = state.loadMoreFailure;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, _addButtonRoom),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.lg),
       child: switch (state) {
         _ when failure != null => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

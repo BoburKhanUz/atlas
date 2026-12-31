@@ -5,12 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/app_date.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/wear/last_worn.dart';
+import '../../../core/widgets/action_sheet.dart';
+import '../../../core/widgets/lookly_bottom_bar.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/signed_image.dart';
@@ -23,12 +29,16 @@ import 'item_delete_controller.dart';
 import 'item_images.dart';
 import 'review_panel.dart';
 
-/// One garment (the owner's mockup `design/m5-item-detail.png`): its photo,
-/// name and attribute chips, what the analysis found (with the attributes to check), the
-/// user's corrections; edit and delete at the top.
+/// One garment (owner's canvas, 2026-12-30): its photo, its name and when it
+/// was last worn, its four main attributes; the rest, the ones to check and
+/// the user's corrections open below them. Correcting is at the top,
+/// deleting under "Yana"; an outfit with it is pinned at the bottom.
 class ItemDetailScreen extends ConsumerStatefulWidget {
-  const ItemDetailScreen({super.key, required this.id});
+  const ItemDetailScreen({super.key, required this.id, required this.onMakeOutfit});
   final String id;
+
+  /// "Shu kiyim bilan obraz tuzish": the app opens Outfits with it.
+  final VoidCallback onMakeOutfit;
 
   @override
   ConsumerState<ItemDetailScreen> createState() => _ItemDetailScreenState();
@@ -103,77 +113,65 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       ),
       _ => const LoadingView(),
     };
-    // The item mockup: no title bar, round frosted buttons over the violet
-    // haze (back on the left; edit and delete on the right once loaded).
     return Scaffold(
       backgroundColor: context.palette.background,
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                // The buttons' circles line up with the content (a 44 pt circle in
-                // each 48 pt target).
-                padding: const EdgeInsets.fromLTRB(
-                  AtlasSpacing.screen - 2,
-                  AtlasSpacing.xxs,
-                  AtlasSpacing.screen - 2,
-                  0,
-                ),
-                child: Row(
-                  children: [
-                    RoundIconButton(
-                      key: const Key('item.back'),
-                      glyph: LucideGlyph.chevronLeft,
-                      label: context.l10n.commonBack,
-                      // Opened on its own (nothing below it), back goes to the wardrobe.
-                      onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe),
-                    ),
-                    const Spacer(),
-                    if (item.hasValue) ...[
-                      RoundIconButton(
-                        key: const Key('item.edit'),
-                        glyph: LucideGlyph.pencil,
-                        label: context.l10n.itemCorrect,
-                        onPressed: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
-                      ),
-                      const SizedBox(width: AtlasSpacing.xs),
-                      RoundIconButton(
-                        key: const Key('item.delete'),
-                        glyph: LucideGlyph.trash,
-                        label: context.l10n.commonDelete,
-                        color: context.palette.error,
-                        loading: deleting,
-                        onPressed: deleting ? null : _delete,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              // Content scrolled up fades out under the buttons, never cut hard.
-              Expanded(
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (rect) => LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: const [AtlasColors.sheenClear, AtlasColors.ink],
-                    stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
-                  ).createShader(rect),
-                  child: body,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LooklyTopBar(
+              backKey: const Key('item.back'),
+              // Opened on its own (nothing below it), back goes to the wardrobe.
+              onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe),
+              actions: [
+                if (item.hasValue) ...[
+                  RoundIconButton(
+                    key: const Key('item.edit'),
+                    glyph: LucideGlyph.pencil,
+                    label: context.l10n.itemCorrect,
+                    onPressed: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+                  ),
+                  RoundIconButton(
+                    key: const Key('item.more'),
+                    glyph: LucideGlyph.ellipsis,
+                    label: context.l10n.commonMore,
+                    loading: deleting,
+                    onPressed: deleting
+                        ? null
+                        : () => showActionSheet(context, [
+                            SheetAction(
+                              key: const Key('item.delete'),
+                              glyph: LucideGlyph.trash,
+                              label: context.l10n.commonDelete,
+                              danger: true,
+                              onTap: () {
+                                if (mounted) _delete();
+                              },
+                            ),
+                          ]),
+                  ),
+                ],
+              ],
+            ),
+            Expanded(child: body),
+            if (item.hasValue)
+              LooklyBottomBar(
+                child: LooklyPillButton(
+                  key: const Key('item.makeOutfit'),
+                  label: context.l10n.itemMakeOutfit,
+                  glyph: LucideGlyph.sparkles,
+                  expand: true,
+                  onPressed: deleting ? null : widget.onMakeOutfit,
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _Details extends StatelessWidget {
+class _Details extends ConsumerStatefulWidget {
   const _Details({
     required this.item,
     required this.acknowledged,
@@ -188,69 +186,105 @@ class _Details extends StatelessWidget {
   final VoidCallback onExpired;
 
   @override
+  ConsumerState<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends ConsumerState<_Details> {
+  /// "Barcha xususiyatlar" is open: from the start when some are to be
+  /// checked.
+  late bool _all = attributesToReview(widget.item, acknowledged: widget.acknowledged).isNotEmpty;
+
+  @override
   Widget build(BuildContext context) {
+    final _Details(:item, :acknowledged, :onAcknowledge, :onEdit, :onExpired) = widget;
     final text = Theme.of(context).textTheme;
+    final cover = item.coverImage;
+    final worn = cover == null ? null : ref.watch(lastWornProvider(cover.id)).value;
     final image = itemDisplayImage(item);
     final name = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final toReview = attributesToReview(item, acknowledged: acknowledged);
-    final bottom = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.xl + bottom),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 14, AtlasSpacing.screen, AtlasSpacing.md),
       children: [
-        if (image != null)
-          // The whole garment on the cut-out colour, in a wide card.
-          Container(
-            decoration: BoxDecoration(borderRadius: AtlasRadii.card, boxShadow: context.shadows.tile),
-            child: ClipRRect(
-              borderRadius: AtlasRadii.card,
-              child: ColoredBox(
-                color: context.palette.cutout,
-                child: AspectRatio(
-                  aspectRatio: 1.7,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AtlasSpacing.sm),
-                    child: SignedImage(
-                      image: image,
-                      onExpired: onExpired,
-                      fit: BoxFit.contain,
-                      semanticLabel: context.l10n.itemPhoto,
-                    ),
-                  ),
+        Container(
+          height: 270,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: context.palette.cutout, borderRadius: AtlasCards.shape),
+          child: image == null
+              ? LucideIcon(LucideGlyph.shirt, size: 56, color: context.palette.swatchRing)
+              : SignedImage(
+                  image: image,
+                  onExpired: onExpired,
+                  fit: BoxFit.contain,
+                  semanticLabel: context.l10n.itemPhoto,
                 ),
-              ),
-            ),
-          ),
+        ),
         const SizedBox(height: AtlasSpacing.md),
         Semantics(
           header: true,
           child: Text(
             name,
             key: const Key('item.name'),
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 28),
+            style: text.headlineMedium?.copyWith(fontSize: 24, letterSpacing: -0.48),
           ),
         ),
-        const SizedBox(height: AtlasSpacing.sm),
-        Wrap(
-          spacing: AtlasSpacing.xs,
-          runSpacing: AtlasSpacing.xs,
-          children: [
-            for (final c in item.colors)
-              _Pill(label: WardrobeLabels.color(c), swatch: WardrobeLabels.swatch(c) ?? context.palette.skeleton),
-            if (item.formality case final f?) _Pill(label: WardrobeLabels.formality(f)),
-            for (final season in item.season) _Pill(label: WardrobeLabels.season(season)),
-          ],
-        ),
+        if (worn != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            context.l10n.itemLastWorn(dayMonth(worn)),
+            key: const Key('item.lastWorn'),
+            style: text.bodyMedium?.copyWith(fontSize: 14),
+          ),
+        ],
         if (toReview.isNotEmpty) ...[const SizedBox(height: AtlasSpacing.md), ReviewBanner(count: toReview.length)],
-        const SizedBox(height: AtlasSpacing.lg),
-        _SectionTitle(context.l10n.itemAttributes),
+        const SizedBox(height: AtlasSpacing.md),
+        _Facts([
+          (context.l10n.itemColor, item.colors.map(WardrobeLabels.color).join(', ')),
+          (context.l10n.wardrobeFieldSeason, WardrobeLabels.seasons(item.season)),
+          (context.l10n.wardrobeFieldStyle, item.style == null ? '' : WardrobeLabels.style(item.style!)),
+          (context.l10n.wardrobeFieldMaterial, item.material == null ? '' : WardrobeLabels.material(item.material!)),
+        ]),
         const SizedBox(height: AtlasSpacing.sm),
-        AttributeReviewList(item: item, acknowledged: acknowledged, onAcknowledge: onAcknowledge, onEdit: onEdit),
-        if (item.wasCorrected) ...[
+        Semantics(
+          button: true,
+          expanded: _all,
+          child: InkWell(
+            key: const Key('item.all'),
+            borderRadius: AtlasRadii.box,
+            onTap: () => setState(() => _all = !_all),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.l10n.itemAllAttributes,
+                        style: text.titleMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    LucideIcon(
+                      _all ? LucideGlyph.chevronUp : LucideGlyph.chevronDown,
+                      size: 20,
+                      color: context.palette.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_all) ...[
+          const SizedBox(height: AtlasSpacing.xs),
+          AttributeReviewList(item: item, acknowledged: acknowledged, onAcknowledge: onAcknowledge, onEdit: onEdit),
+        ],
+        if (_all && item.wasCorrected) ...[
           const SizedBox(height: AtlasSpacing.lg),
           _SectionTitle(context.l10n.itemCorrected),
           const SizedBox(height: AtlasSpacing.sm),
           LooklyCard(
-            opaque: true,
             padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,39 +334,57 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
-/// A small rounded label under the item name (colour, formality, season).
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, this.swatch});
-  final String label;
-  final Color? swatch;
+/// The four main attributes in boxes, two to a row (one under the other with
+/// large text); a value the analysis did not find is a dash.
+class _Facts extends StatelessWidget {
+  const _Facts(this.facts);
+  final List<(String, String)> facts;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs + 2),
-      decoration: BoxDecoration(
-        color: context.palette.surface,
-        borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: context.palette.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (swatch != null) ...[
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: swatch,
-                shape: BoxShape.circle,
-                border: Border.all(color: context.palette.swatchRing),
-              ),
-            ),
-            const SizedBox(width: AtlasSpacing.xs),
+    final text = Theme.of(context).textTheme;
+    Widget box((String, String) fact) => MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          borderRadius: AtlasRadii.box,
+          border: Border.all(color: context.palette.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(fact.$1, style: text.bodyMedium?.copyWith(fontSize: 13)),
+            const SizedBox(height: 2),
+            Text(fact.$2.isEmpty ? '—' : fact.$2, style: text.titleMedium?.copyWith(fontSize: 15)),
           ],
-          Flexible(child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
-        ],
+        ),
       ),
+    );
+    if (MediaQuery.textScalerOf(context).scale(15) > 22) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, f) in facts.indexed) ...[if (i > 0) const SizedBox(height: AtlasSpacing.xs), box(f)],
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < facts.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: AtlasSpacing.xs),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: box(facts[i])),
+                const SizedBox(width: AtlasSpacing.xs),
+                Expanded(child: box(facts[i + 1])),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

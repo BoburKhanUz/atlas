@@ -37,6 +37,9 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 		name := string(occasion)
 		in.Occasion = &name
 	}
+	if item, err := request.Body.ItemId.Get(); err == nil {
+		in.ItemID = &item
+	}
 	if lat, err := request.Body.Lat.Get(); err == nil {
 		in.Lat = &lat
 	}

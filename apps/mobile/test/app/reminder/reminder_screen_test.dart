@@ -2,6 +2,7 @@ import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
+import 'package:atlas_mobile/core/widgets/lookly_settings_row.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,23 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
-bool switchOn(WidgetTester tester) => tester.widget<Switch>(find.byKey(const Key('reminder.switch'))).value;
+/// What the profile's row says: the time, or "O‘chiq".
+String? shownTime(WidgetTester tester) => tester.widget<LooklySettingsRow>(find.byKey(const Key('reminder.row'))).value;
+
+/// Opens the times from the row and takes [choice] ("07:30", "off").
+Future<void> choose(WidgetTester tester, String choice) async {
+  await tapKey(tester, 'reminder.row');
+  final sheet = find.byKey(const Key('reminder.timeSheet'));
+  expect(sheet, findsOneWidget);
+  final row = find.byKey(Key('reminder.time.$choice'));
+  await tester.scrollUntilVisible(
+    row,
+    100,
+    scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)),
+  );
+  await tapKey(tester, 'reminder.time.$choice');
+  expect(sheet, findsNothing);
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -84,7 +101,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5)); // the snackbar goes
     await settle(tester);
     await openProfile(tester, c);
-    expect(switchOn(tester), isTrue);
+    expect(shownTime(tester), '08:00');
     expect(find.byKey(const Key('reminder.blocked')), findsOneWidget);
     expect(h.reminders.asked, 1, reason: 'not asked again');
   });
@@ -103,37 +120,30 @@ void main() {
     expect(find.byKey(const Key('reminder.card')), findsNothing);
   });
 
-  testWidgets('Profile: on, a new time from the sheet, then off', (tester) async {
+  testWidgets('Profile: on at a time from the sheet, another time, then off', (tester) async {
     final (h, c) = await openHome(tester, card: false, before: (h) => h.reminders.promptAnswer = true);
     await openProfile(tester, c);
-    expect(switchOn(tester), isFalse);
-    expect(find.byKey(const Key('reminder.time')), findsNothing);
+    expect(shownTime(tester), 'O‘chiq');
 
-    await tapKey(tester, 'reminder.switch');
+    await choose(tester, '08:00');
     expect(h.reminders.asked, 1);
-    expect(switchOn(tester), isTrue);
-    expect(find.bySemanticsLabel('Eslatma vaqti, 08:00'), findsOneWidget);
+    expect(shownTime(tester), '08:00');
     expect(h.reminders.scheduled, hasLength(14));
 
-    await tapKey(tester, 'reminder.time');
-    expect(find.byKey(const Key('reminder.timeSheet')), findsOneWidget);
-    expect(find.text('Eslatma vaqti'), findsOneWidget);
-    await tapKey(tester, 'reminder.time.07:30');
-    expect(find.byKey(const Key('reminder.timeSheet')), findsNothing);
-    expect(find.bySemanticsLabel('Eslatma vaqti, 07:30'), findsOneWidget);
+    await choose(tester, '07:30');
+    expect(shownTime(tester), '07:30');
     expect(h.reminders.scheduled.first.at, DateTime(2026, 12, 10, 7, 30));
     expect(h.reminders.scheduled, hasLength(14));
 
-    await tapKey(tester, 'reminder.switch');
-    expect(switchOn(tester), isFalse);
-    expect(find.byKey(const Key('reminder.time')), findsNothing);
+    await choose(tester, 'off');
+    expect(shownTime(tester), 'O‘chiq');
     expect(h.reminders.scheduled, isEmpty);
   });
 
   testWidgets('Profile: refused, the notice says why and opens the phone’s settings', (tester) async {
     final (h, c) = await openHome(tester, card: false, before: (h) => h.reminders.promptAnswer = false);
     await openProfile(tester, c);
-    await tapKey(tester, 'reminder.switch');
+    await choose(tester, '08:00');
     expect(find.byKey(const Key('reminder.blocked')), findsOneWidget);
     expect(find.textContaining('bildirishnomalari o‘chirilgan'), findsOneWidget);
     expect(h.reminders.scheduled, isEmpty);
@@ -192,11 +202,11 @@ void main() {
       final setting = find.byKey(const Key('reminder.setting'));
       await tester.ensureVisible(find.byKey(const Key('reminder.openSettings')));
       await tester.pump();
-      whole(setting, ['reminder.switch', 'reminder.time', 'reminder.openSettings']);
+      whole(setting, ['reminder.row', 'reminder.openSettings']);
       expect(tester.takeException(), isNull);
 
       // The time sheet: every time reachable, inside the screen.
-      await tapKey(tester, 'reminder.time');
+      await tapKey(tester, 'reminder.row');
       final sheet = find.byKey(const Key('reminder.timeSheet'));
       expect(tester.getRect(sheet).bottom, lessThanOrEqualTo(hgt));
       for (final t in ['05:00', '08:00', '12:00']) {

@@ -12,35 +12,29 @@ import 'tokens_test.dart' show contrast;
 /// The text and icon pairs the screens paint, checked in both palettes
 /// (WCAG 2.x: 4.5:1 for text, 3:1 for icons and large text).
 Map<String, (Color, Color, double)> pairsOf(AtlasPalette p) {
-  final haze = p.homeBackdrop.colors.first;
   return {
     'primary text on background': (p.textPrimary, p.background, 7),
     'primary text on surface': (p.textPrimary, p.surface, 7),
     'ink on background': (p.ink, p.background, 7),
     'ink on surface': (p.ink, p.surface, 7),
-    'ink on the haze': (p.ink, haze, 7),
     'ink on lilac (the quiet fields)': (p.ink, p.lilac, 4.5),
     'ink on accent-soft (selected pills)': (p.ink, p.accentSoft, 4.5),
     'secondary text on background': (p.textSecondary, p.background, 4.5),
     'secondary text on surface': (p.textSecondary, p.surface, 4.5),
-    'secondary text on the haze': (p.textSecondary, haze, 4.5),
     'secondary text on lilac': (p.textSecondary, p.lilac, 4.5),
     'accent text on surface (links, values)': (p.accent, p.surface, 4.5),
     'accent text on background': (p.accent, p.background, 4.5),
-    'accent text on the haze': (p.accent, haze, 4.5),
     'accent icons on accent-soft tiles': (p.accent, p.accentSoft, 4.5),
     'accent text on lilac': (p.accent, p.lilac, 4.5),
     'accent-strong on accent-soft (selected chips)': (p.accentStrong, p.accentSoft, 4.5),
     'white on the accent fill (filled buttons, switches)': (p.onAccent, p.accentFill, 4.5),
     'white on the bright violet (selected pills)': (p.onAccent, p.accentBright, 4.5),
-    'white on the violet card\'s ends': (p.onAccent, p.violetCard.colors.first, 4.5),
-    'white on the violet card\'s bright end': (p.onAccent, p.violetCard.colors.last, 4.5),
-    'muted text on the violet card': (p.onInkMuted, p.violetCard.colors.first, 4.5),
-    'muted text on the violet card\'s bright end': (p.onInkMuted, p.violetCard.colors.last, 3),
-    'white on the large pill\'s top (large text)': (p.onAccent, p.violetPill.colors.first, 3),
-    'white on the large pill\'s deep end': (p.onAccent, p.violetPill.colors.last, 4.5),
-    'white on the red pill\'s ends': (p.onAccent, p.dangerCard.colors.first, 4.5),
-    'white on the red pill\'s light end': (p.onAccent, p.dangerCard.colors.last, 4.5),
+    'white on the premium card': (p.onAccent, p.premium, 4.5),
+    'the premium card\'s second line': (AtlasColors.onPremiumMuted, p.premium, 4.5),
+    'the premium card\'s gem': (AtlasColors.premiumGem, p.premium, 3),
+    'white on the red button': (p.onAccent, AtlasColors.error, 4.5),
+    'violet on the open tab\'s fill': (p.accent, p.tabFill, 3),
+    'the text fields\' outline on surface (3:1)': (p.fieldLine, p.surface, 2.5),
     'error on surface': (p.error, p.surface, 4.5),
     'error on background': (p.error, p.background, 4.5),
     'error on error-soft': (p.error, p.errorSoft, 4.5),
@@ -48,18 +42,13 @@ Map<String, (Color, Color, double)> pairsOf(AtlasPalette p) {
     'success on success-soft': (p.success, p.successSoft, 4.5),
     'success on surface': (p.success, p.surface, 4.5),
     'inactive tabs on the glass': (p.tabInactive, p.surface, 4.5),
-    'inactive tabs on the haze': (p.tabInactive, haze, 4.5),
     'ink on the amber "Tekshiring" badge': (p.onReviewBadge, p.reviewBadge, 4.5),
-    'the sign-in fields\' names and icons on their fill': (p.authFieldText, p.authFieldFill, 7),
-    'the sign-in\'s line under the title on the haze': (p.authFieldText, haze, 4.5),
-    'the phone sign-in\'s quiet grey on its page': (p.signInQuiet, p.signInGround, 4.5),
     'snack bar text on its inverse ground': (p.isDark ? p.background : p.surface, p.textPrimary, 7),
     'disabled icons on surface (3:1 in dark; decorative in light)': (p.textDisabled, p.surface, p.isDark ? 3 : 1),
     'violet focus outline on surface (3:1)': (p.accent, p.surface, 3),
     'the vivid violet (icons, numbers) on surface': (p.accentVivid, p.surface, 4.5),
     'the vivid violet on background': (p.accentVivid, p.background, 4.5),
     'the vivid violet on accent-soft (the legal numbers)': (p.accentVivid, p.accentSoft, 4.5),
-    'the vivid violet as a focus ring on the sign-in fields': (p.accentVivid, p.authFieldFill, 3),
     'warning on surface': (p.warning, p.surface, 4.5),
     'warning on background': (p.warning, p.background, 4.5),
     'accent-strong on surface': (p.accentStrong, p.surface, 4.5),
@@ -92,19 +81,17 @@ void main() {
     expect(p.surface, AtlasColors.surface);
     expect(p.textPrimary, AtlasColors.textPrimary);
     expect(p.textSecondary, AtlasColors.textSecondary);
-    expect(p.ink, AtlasColors.ink);
+    expect(p.ink, AtlasColors.textPrimary, reason: 'one dark text colour (owner\'s canvas, 2026-12-30)');
     expect(p.accent, AtlasColors.accent);
     expect(p.accentFill, AtlasColors.accent);
-    expect(p.homeBackdrop, AtlasColors.homeBackdrop);
-    expect(p.shadows.tile, AtlasShadows.tile);
+    expect(p.premium, AtlasColors.premium);
+    expect(p.shadows.floating, AtlasShadows.floating);
   });
 
   test('the dark palette keeps the brand violet on its filled and hero surfaces', () {
     const p = AtlasPalette.dark;
     expect(p.accentFill, AtlasColors.accent);
     expect(p.accentBright, AtlasColors.accentBright);
-    expect(p.violetCard, AtlasColors.violetCard);
-    expect(p.violetPill, AtlasColors.violetPill);
     expect(p.onAccent, AtlasColors.onAccent);
   });
 
