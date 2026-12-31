@@ -28,6 +28,10 @@ var (
 	MsgNoSuchAccount = i18n.T("Bunday foydalanuvchi topilmadi. ID’ni tekshiring.",
 		"There is no such user. Check the ID.",
 		"Такой пользователь не найден. Проверьте ID.")
+	// MsgDemoTestAccount: a test account that is a store reviewers' demo one.
+	MsgDemoTestAccount = i18n.T("Bu do‘kon tekshiruvchilarining demo hisobi: unda to‘lovlar yoqilmaydi.",
+		"This is a store reviewers' demo account: payments are never on for it.",
+		"Это демо-аккаунт для проверяющих магазинов: платежи для него не включаются.")
 	// msgPremiumBelowFree: a Premium limit is never below the free one.
 	msgPremiumBelowFree = i18n.T("Premium chegarasi bepul chegaradan kam bo‘lmasin (kamida %d).",
 		"The Premium limit must not be below the free one (at least %d).",
@@ -90,7 +94,7 @@ func billingRefusal(stored map[string]string, values map[string]*string, publicS
 	return apierr.Validation(details[0].Message, details...)
 }
 
-// testAccountsRefusal refuses adding a test account that no user has:
+// testAccountsRefusal refuses a demo account, and adding a test account that no user has:
 // payments would never be on for it, and nobody would see why. An account
 // already on the stored list may stay: the panel saves the whole list, and
 // one deleted since must not keep the others from being taken off.
@@ -111,10 +115,23 @@ func testAccountsRefusal(ctx context.Context, q *store.Queries, stored map[strin
 			details = append(details, apierr.Detail{Path: "userIds." + strconv.Itoa(i), Message: MsgNoSuchAccount})
 		}
 	}
-	if len(details) == 0 {
-		return nil, nil
+	if len(details) > 0 {
+		return apierr.Validation(MsgNoSuchAccount, details...), nil
 	}
-	return apierr.Validation(MsgNoSuchAccount, details...), nil
+	// Payments are never on for a store reviewers' demo account.
+	demos, err := q.DemoAccountsAmong(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("look for demo accounts: %w", err)
+	}
+	for i, id := range ids {
+		if slices.Contains(demos, id) {
+			details = append(details, apierr.Detail{Path: "userIds." + strconv.Itoa(i), Message: MsgDemoTestAccount})
+		}
+	}
+	if len(details) > 0 {
+		return apierr.Validation(MsgDemoTestAccount, details...), nil
+	}
+	return nil, nil
 }
 
 // TestAccount is one of the payments' test accounts as the panel shows it.

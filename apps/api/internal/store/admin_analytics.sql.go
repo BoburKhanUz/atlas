@@ -19,6 +19,7 @@ SELECT (count(DISTINCT d."userId") FILTER (WHERE d.day = $1::date))::int AS toda
        count(*)::int AS active_days
   FROM "UserActiveDay" d
  WHERE d.day >= $1::date - 29 AND d.day <= $1::date
+   AND d."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
 `
 
 type AdminAnalyticsActiveRow struct {
@@ -32,7 +33,8 @@ type AdminAnalyticsActiveRow struct {
 // counts computed on request over Tashkent days, no user, no text. A user is
 // active on a day when they signed in or refreshed a session that day
 // (UserActiveDay, kept 62 days). "User"."createdAt" is the UTC wall clock:
-// + 5 hours is its Tashkent day (Tashkent has no daylight saving).
+// + 5 hours is its Tashkent day (Tashkent has no daylight saving). The store
+// reviewers' demo accounts ("DemoAccount") are left out.
 // Users active today, in the 7 and the 30 days ending today, and the active
 // days of the 30 (one per user and day: their sum of daily active users).
 func (q *Queries) AdminAnalyticsActive(ctx context.Context, today pgtype.Date) (AdminAnalyticsActiveRow, error) {
@@ -51,6 +53,7 @@ const adminAnalyticsActiveDays = `-- name: AdminAnalyticsActiveDays :many
 SELECT d.day, count(*)::int AS users
   FROM "UserActiveDay" d
  WHERE d.day >= $1::date AND d.day <= $2::date
+   AND d."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -91,6 +94,7 @@ SELECT (count(DISTINCT s."userId") FILTER (WHERE f."clientType" = 'web'))::int A
   FROM "Session" s
   JOIN "SessionFamily" f ON f.id = s."familyId"
  WHERE s."createdAt" >= $1::timestamptz AT TIME ZONE 'UTC'
+   AND s."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
 `
 
 type AdminAnalyticsClientsRow struct {
@@ -112,6 +116,7 @@ func (q *Queries) AdminAnalyticsClients(ctx context.Context, fromAt pgtype.Times
 const adminAnalyticsFunnel = `-- name: AdminAnalyticsFunnel :one
 WITH u AS (
   SELECT u.id FROM "User" u WHERE u."createdAt" >= $1::date - interval '5 hours'
+     AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
 )
 SELECT count(*)::int AS registered,
        (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "UserProfile" p WHERE p."userId" = u.id)))::int AS profile,
@@ -154,6 +159,7 @@ SELECT (u."createdAt" + interval '5 hours')::date AS day, count(*)::int AS users
   FROM "User" u
  WHERE u."createdAt" >= $1::date - interval '5 hours'
    AND u."createdAt" < $2::date + 1 - interval '5 hours'
+   AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -195,6 +201,7 @@ SELECT (c."createdAt" + interval '5 hours')::date AS day, count(*)::int AS check
   FROM "PurchaseCheck" c
  WHERE c."createdAt" >= $1::date - interval '5 hours'
    AND c."createdAt" < $2::date + 1 - interval '5 hours'
+   AND c."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -245,6 +252,7 @@ WITH u AS (
     FROM "User" u
    WHERE u."createdAt" >= $1::date - interval '5 hours'
      AND u."createdAt" < $2::date + 1 - interval '5 hours'
+     AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
 )
 SELECT ((u.d - $1::date) / 7)::int AS cohort, count(*)::int AS size,
        (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "UserActiveDay" a WHERE a."userId" = u.id AND a.day = u.d + 1)))::int AS day1,

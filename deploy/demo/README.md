@@ -1,8 +1,9 @@
 # Demo account
 
 `lookly demo-seed` creates the store reviewers' demo account from clothing photos and
-a manifest with their attributes. It makes no AI call: the attributes are written by
-hand, so the demo wardrobe is exactly what was prepared.
+a manifest with their attributes. The reviewers sign in to it through a sign-in of their own,
+which the owner turns on in the panel (`docs/plan/RV-store-reviewers.md`). It makes no AI
+call: the attributes are written by hand, so the demo wardrobe is exactly what was prepared.
 
 ## Prepare
 
@@ -16,7 +17,8 @@ hand, so the demo wardrobe is exactly what was prepared.
    characters, at most 5 preferred styles and 8 favourite colours, 1–60 items, each
    photo once, its path relative to the manifest and inside its folder.
 3. The account comes from the environment, never from a file in the repository:
-   `DEMO_EMAIL` and `DEMO_PASSWORD` (as a new password at registration: at least 8 characters with a letter and a digit, at most 72 bytes).
+   `DEMO_EMAIL` (an address no account uses) and `DEMO_PASSWORD` (at least 16 characters with a
+   letter and a digit, at most 72 bytes: people outside Lookly get it, so make it long and random).
    The password is never printed.
 
 `photos/` and `manifest.json` are git-ignored: the photos may show real clothes and
@@ -58,19 +60,15 @@ land where the server reads them (or in the R2 bucket).
 
 ## What it writes
 
-- **A new account**: as a registration makes one: the user (the manifest's name), a
-  profile, preferences (language `uz`, the manifest's preferred styles and favourite
-  colours), an adult's birth date, the current legal version accepted with 18+ confirmed
-  and both AI consents, recorded as given by the server (ADR 0024).
-- **An existing account** keeps its id; its name, password and preferences are
-  updated, a missing profile or preferences are made. A changed password ends
-  its sessions (signed-in reviewers sign in again); the same password keeps them.
-  - One this command made (it has a garment or a consent of the command's) also gets a
-    missing birth date, acceptance or AI consent. **A demo account made before the 18+
-    release (A1) needs this:** run it with `--apply --reset`, because without `--reset`
-    an account with a wardrobe is refused and gets nothing.
-  - Any other account gets none of them: they are its user's to give, in the app's consent
-    step, and the command says so. So do not seed onto an account someone registered.
+- **A new account**: the user (the manifest's name) marked as a demo account with the
+  reviewers' password (ADR 0028), a profile, preferences (language `uz`, the manifest's
+  preferred styles and favourite colours), an adult's birth date, the current legal version
+  accepted with 18+ confirmed and both AI consents, recorded as given by the server (ADR 0024).
+- **A demo account that is there already** keeps its id; its name, password and preferences are
+  updated, and a missing profile, birth date, acceptance or consent is made. A changed password
+  ends its sessions; the same password keeps them.
+- **An address that belongs to any other account is refused** (exit 1) and nothing changes: a
+  demo account is made as one, and an account somebody registered never becomes one.
 - **The wardrobe**: an account that already has items is refused (exit 1) and nothing
   changes, unless `--reset` is given: then the earlier items are deleted and their
   files removed. Each item is made as an upload makes one: the photo through the image

@@ -90,6 +90,12 @@ family (`phone_proven`), clears the password, the e-mail address, the Telegram l
 and link codes, and starts the consent step over (`secureByNumber`). A number that moved
 meanwhile rolls the try back, and it is run again, up to three times.
 
+**The store reviewers' sign-in** (ADR 0028) does the same with the demo account's own hash:
+`session.StartIn` reads the row of `DemoAccount` `FOR SHARE` for every session it makes. Another
+sign-in finds a demo account there and is refused; the reviewers' finds its row gone or its hash
+changed and is refused as a wrong password. `lookly demo-seed`, which changes the password, takes
+the families, then the user's row, then this one.
+
 **A sign-in by e-mailed code is one transaction** (AU, `internal/accounts/emailsignin.go`):
 the code's proof, the account and the family (`session.StartIn`). Its locks, in order:
 

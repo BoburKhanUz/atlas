@@ -38,6 +38,92 @@ class AuthApi {
 
   const AuthApi(this._dio, this._serializers);
 
+  /// A store reviewer&#39;s sign-in to a demo account
+  /// For the Google Play and App Store reviewers, in the app only. It signs in to the demo accounts the server&#39;s own command makes (lookly demo-seed) and to no other account: any other e-mail is answered as a wrong password, whatever its own password is. FEATURE_DISABLED while the owner&#39;s switch is off. A demo account cannot buy or start Premium, nor change its ways to sign in (FORBIDDEN).
+  ///
+  /// Parameters:
+  /// * [loginRequest]
+  /// * [xAtlasClient] - Must be `mobile`: a request without it is refused (403 FORBIDDEN).
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AuthResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AuthResponse>> demoLogin({
+    required LoginRequest loginRequest,
+    String? xAtlasClient,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/demo/login';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{if (xAtlasClient != null) r'X-Atlas-Client': xAtlasClient, ...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(LoginRequest);
+      _bodyData = _serializers.serialize(loginRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AuthResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AuthResponse)) as AuthResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AuthResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// The signed-in user, and whether the changed legal texts must be accepted first
   ///
   ///

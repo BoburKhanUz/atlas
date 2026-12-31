@@ -2,7 +2,8 @@
 -- counts computed on request over Tashkent days, no user, no text. A user is
 -- active on a day when they signed in or refreshed a session that day
 -- (UserActiveDay, kept 62 days). "User"."createdAt" is the UTC wall clock:
--- + 5 hours is its Tashkent day (Tashkent has no daylight saving).
+-- + 5 hours is its Tashkent day (Tashkent has no daylight saving). The store
+-- reviewers' demo accounts ("DemoAccount") are left out.
 
 -- name: AdminAnalyticsActive :one
 -- Users active today, in the 7 and the 30 days ending today, and the active
@@ -12,13 +13,15 @@ SELECT (count(DISTINCT d."userId") FILTER (WHERE d.day = sqlc.arg(today)::date))
        count(DISTINCT d."userId")::int AS month,
        count(*)::int AS active_days
   FROM "UserActiveDay" d
- WHERE d.day >= sqlc.arg(today)::date - 29 AND d.day <= sqlc.arg(today)::date;
+ WHERE d.day >= sqlc.arg(today)::date - 29 AND d.day <= sqlc.arg(today)::date
+   AND d."userId" NOT IN (SELECT "userId" FROM "DemoAccount");
 
 -- name: AdminAnalyticsActiveDays :many
 -- The users active on each day of [from_day, today].
 SELECT d.day, count(*)::int AS users
   FROM "UserActiveDay" d
  WHERE d.day >= sqlc.arg(from_day)::date AND d.day <= sqlc.arg(today)::date
+   AND d."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminAnalyticsNewUsers :many
@@ -27,6 +30,7 @@ SELECT (u."createdAt" + interval '5 hours')::date AS day, count(*)::int AS users
   FROM "User" u
  WHERE u."createdAt" >= sqlc.arg(from_day)::date - interval '5 hours'
    AND u."createdAt" < sqlc.arg(today)::date + 1 - interval '5 hours'
+   AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminAnalyticsRetention :many
@@ -38,6 +42,7 @@ WITH u AS (
     FROM "User" u
    WHERE u."createdAt" >= sqlc.arg(first_day)::date - interval '5 hours'
      AND u."createdAt" < sqlc.arg(last_day)::date + 1 - interval '5 hours'
+     AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
 )
 SELECT ((u.d - sqlc.arg(first_day)::date) / 7)::int AS cohort, count(*)::int AS size,
        (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "UserActiveDay" a WHERE a."userId" = u.id AND a.day = u.d + 1)))::int AS day1,
@@ -55,7 +60,8 @@ SELECT (count(DISTINCT s."userId") FILTER (WHERE f."clientType" = 'web'))::int A
        (count(DISTINCT s."userId") FILTER (WHERE f."clientType" = 'mobile'))::int AS mobile
   FROM "Session" s
   JOIN "SessionFamily" f ON f.id = s."familyId"
- WHERE s."createdAt" >= sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC';
+ WHERE s."createdAt" >= sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC'
+   AND s."userId" NOT IN (SELECT "userId" FROM "DemoAccount");
 
 -- name: AdminAnalyticsFunnel :one
 -- The accounts created on the Tashkent days since from_day, and how many of
@@ -63,6 +69,7 @@ SELECT (count(DISTINCT s."userId") FILTER (WHERE f."clientType" = 'web'))::int A
 -- and a message to the stylist (each counted by itself).
 WITH u AS (
   SELECT u.id FROM "User" u WHERE u."createdAt" >= sqlc.arg(from_day)::date - interval '5 hours'
+     AND u."id" NOT IN (SELECT "userId" FROM "DemoAccount")
 )
 SELECT count(*)::int AS registered,
        (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "UserProfile" p WHERE p."userId" = u.id)))::int AS profile,
@@ -84,4 +91,5 @@ SELECT (c."createdAt" + interval '5 hours')::date AS day, count(*)::int AS check
   FROM "PurchaseCheck" c
  WHERE c."createdAt" >= sqlc.arg(from_day)::date - interval '5 hours'
    AND c."createdAt" < sqlc.arg(today)::date + 1 - interval '5 hours'
+   AND c."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;

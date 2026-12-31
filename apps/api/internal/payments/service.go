@@ -43,6 +43,8 @@ const (
 // BillingSource is the payments' settings in force.
 type BillingSource interface {
 	Billing(ctx context.Context) appsettings.Billing
+	// PaymentsEnabled says whether payments are on for the user.
+	PaymentsEnabled(ctx context.Context, userID string) bool
 }
 
 // Service creates orders and answers the providers.
@@ -103,7 +105,7 @@ func shownState(state string, expired bool) string {
 // with the provider's checkout address.
 func (s *Service) Checkout(ctx context.Context, userID, plan, provider string) (Order, string, error) {
 	b := s.billing.Billing(ctx)
-	if !b.OnFor(userID) || b.MonthlyTiyin == nil || b.YearlyTiyin == nil {
+	if !s.billing.PaymentsEnabled(ctx, userID) || b.MonthlyTiyin == nil || b.YearlyTiyin == nil {
 		return Order{}, "", apierr.New(apierr.FeatureDisabled)
 	}
 	keys, _, err := s.keysNow(ctx)

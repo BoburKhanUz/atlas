@@ -21,12 +21,6 @@ SELECT u."birthDate", (u."blockedAt" IS NOT NULL)::boolean AS "blocked",
               ORDER BY c."kind")::text[] AS "consentVersions"
   FROM "User" u WHERE u."id" = sqlc.arg(user_id);
 
--- name: MadeByDemoSeed :one
--- Whether the demo seed made the account, or its wardrobe: a garment has the
--- seed's analysis, or a consent was given by the server.
-SELECT (EXISTS (SELECT 1 FROM "WardrobeItem" w WHERE w."userId" = sqlc.arg(user_id) AND w."analysisProvider" = sqlc.arg(analysis_provider)::text)
-     OR EXISTS (SELECT 1 FROM "UserConsent" c WHERE c."userId" = sqlc.arg(user_id) AND c."grantedVia" = sqlc.arg(via)::text))::boolean;
-
 -- name: OpenConsentVersion :one
 -- The version the user's open consent of the kind was given to.
 SELECT "version" FROM "UserConsent"

@@ -105,6 +105,28 @@ void main() {
     expect(AppFeatures.defaults.emailSignIn, isFalse);
   });
 
+  test('the store reviewers\' sign-in: on only when the server says so, apart from the others (RV)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false, 'demoSignIn': true},
+      }),
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false},
+      }),
+    ]);
+    final repo = AppPolicyRepository(h.client);
+    final on = (await repo.get()).features;
+    expect(on, const AppFeatures(demoSignIn: true));
+    expect(on, isNot(AppFeatures.defaults));
+    expect(on.isOn(AppFeature.demoSignIn), isTrue);
+    expect(on.without(AppFeature.emailSignIn), on);
+    expect(on.without(AppFeature.demoSignIn), AppFeatures.defaults);
+    expect((await repo.get()).features.isOn(AppFeature.demoSignIn), isFalse);
+    expect(AppFeatures.defaults.demoSignIn, isFalse);
+  });
+
   test('Telegram sign-in: on only when the server says so; an older server names nothing (TG2)', () async {
     final h = Harness([
       JsonReply(200, {

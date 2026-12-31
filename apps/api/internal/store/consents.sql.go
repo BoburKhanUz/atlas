@@ -146,26 +146,6 @@ func (q *Queries) LastConsents(ctx context.Context, userID string) ([]LastConsen
 	return items, nil
 }
 
-const madeByDemoSeed = `-- name: MadeByDemoSeed :one
-SELECT (EXISTS (SELECT 1 FROM "WardrobeItem" w WHERE w."userId" = $1 AND w."analysisProvider" = $2::text)
-     OR EXISTS (SELECT 1 FROM "UserConsent" c WHERE c."userId" = $1 AND c."grantedVia" = $3::text))::boolean
-`
-
-type MadeByDemoSeedParams struct {
-	UserID           string
-	AnalysisProvider string
-	Via              string
-}
-
-// Whether the demo seed made the account, or its wardrobe: a garment has the
-// seed's analysis, or a consent was given by the server.
-func (q *Queries) MadeByDemoSeed(ctx context.Context, arg MadeByDemoSeedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, madeByDemoSeed, arg.UserID, arg.AnalysisProvider, arg.Via)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const openConsentVersion = `-- name: OpenConsentVersion :one
 SELECT "version" FROM "UserConsent"
  WHERE "userId" = $1 AND "kind" = $2 AND "withdrawnAt" IS NULL AND "replacedAt" IS NULL

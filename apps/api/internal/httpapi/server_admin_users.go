@@ -42,7 +42,7 @@ func (s *Server) ListAdminUsers(ctx context.Context, request contract.ListAdminU
 	for _, u := range page.Users {
 		out.Users = append(out.Users, contract.AdminUserRow{
 			Id: u.ID, Email: optionalText(u.Email), Phone: optionalText(u.Phone), Name: optionalText(u.Name), CreatedAt: u.CreatedAt.UTC(),
-			LastActiveAt: optionalTime(u.LastActiveAt), Items: u.Items, SavedOutfits: u.SavedOutfits, Status: userStatus(u.Blocked),
+			LastActiveAt: optionalTime(u.LastActiveAt), Items: u.Items, SavedOutfits: u.SavedOutfits, Status: userStatus(u.Blocked), Demo: u.Demo,
 		})
 	}
 	return contract.ListAdminUsers200JSONResponse(out), nil

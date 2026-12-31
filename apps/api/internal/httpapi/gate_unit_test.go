@@ -34,7 +34,11 @@ type usersSaying struct {
 	asked      *int
 	blocked    bool
 	blockedErr error
+	demo       bool
+	demoErr    error
 }
+
+func (u usersSaying) Demo(context.Context, string) (bool, error) { return u.demo, u.demoErr }
 
 func (u usersSaying) Blocked(context.Context, string) (bool, error) {
 	return u.blocked, u.blockedErr
@@ -80,6 +84,10 @@ func TestTheGateWhenTheStoreFailsOrTheAccountIsGone(t *testing.T) {
 		{"blocked account", "GET /api/v1/profile", token, sessionsSaying{}, usersSaying{exists: true, blocked: true}, http.StatusForbidden, "ACCOUNT_BLOCKED", 0},
 		{"blocked account, deletion route", "DELETE /api/v1/account", token, sessionsSaying{}, usersSaying{exists: true, blocked: true}, http.StatusForbidden, "ACCOUNT_BLOCKED", 0},
 		{"block look-up fails", "GET /api/v1/profile", token, sessionsSaying{}, usersSaying{blockedErr: broken}, http.StatusInternalServerError, "INTERNAL", 0},
+		{"demo account, a purchase", "POST /api/v1/subscription/trial", token, sessionsSaying{alive: true}, usersSaying{demo: true}, http.StatusForbidden, "FORBIDDEN", 0},
+		{"demo look-up fails", "POST /api/v1/subscription/trial", token, sessionsSaying{alive: true}, usersSaying{demoErr: broken}, http.StatusInternalServerError, "INTERNAL", 0},
+		{"ordinary account, a purchase", "POST /api/v1/subscription/trial", token, sessionsSaying{alive: true}, usersSaying{}, http.StatusNoContent, "", 0},
+		{"demo account, another route", "GET /api/v1/profile", token, sessionsSaying{alive: true}, usersSaying{demo: true, demoErr: broken}, http.StatusNoContent, "", 0},
 		{"blocked account, expired token", "GET /api/v1/profile", expired, sessionsSaying{}, usersSaying{blocked: true}, http.StatusUnauthorized, "UNAUTHORIZED", 0},
 	} {
 		asked := 0

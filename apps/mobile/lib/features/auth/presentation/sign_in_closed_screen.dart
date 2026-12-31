@@ -9,6 +9,7 @@ import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
+import 'demo_sign_in_link.dart';
 import 'sign_in_closed_controller.dart' show SignInClosedState;
 import 'signed_out_notice.dart';
 
@@ -69,6 +70,7 @@ class _SignInClosedScreenState extends ConsumerState<SignInClosedScreen> {
           const SizedBox(height: AtlasSpacing.sm),
           const Center(child: SupportContactLinks(keyPrefix: 'signInClosed.support')),
         ],
+        const DemoSignInLink(),
       ],
     );
   }

@@ -348,25 +348,25 @@ func env(vars map[string]string) func(string) (string, bool) {
 
 func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 	t.Parallel()
-	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": "parol123"}))
-	if err != nil || a.Email != "demo@atlas.uz" || a.Password != "parol123" {
+	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": "tekshiruvchi-123"}))
+	if err != nil || a.Email != "demo@atlas.uz" || a.Password != "tekshiruvchi-123" {
 		t.Errorf("account %q, err %v", a.Email, err)
 	}
 	// The password as it is: white space is part of it.
-	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " parol12"})); err != nil || a.Password != " parol12" {
+	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " tekshiruvchi-12"})); err != nil || a.Password != " tekshiruvchi-12" {
 		t.Errorf("a password with a space: err %v", err)
 	}
 	for name, vars := range map[string]map[string]string{
-		"DEMO_EMAIL":    {"DEMO_PASSWORD": "parol123"},
-		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": "parol123"},
-		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": "parol123"},
+		"DEMO_EMAIL":    {"DEMO_PASSWORD": "tekshiruvchi-123"},
+		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": "tekshiruvchi-123"},
+		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": "tekshiruvchi-123"},
 		"DEMO_PASSWORD": {"DEMO_EMAIL": "demo@atlas.uz"},
-		// Seven characters; eight without a digit; eight without a letter
-		// (a new password's rule, B9); then 36 characters of two bytes and
-		// a digit: 73 bytes, more than bcrypt reads.
-		"DEMO_PASSWORD ":    {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "short12"},
-		"DEMO_PASSWORD   ":  {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "parolsiz"},
-		"DEMO_PASSWORD    ": {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "12345678"},
+		// Fifteen characters; sixteen without a digit; sixteen without a
+		// letter; then 36 characters of two bytes and a digit: 73 bytes,
+		// more than bcrypt reads.
+		"DEMO_PASSWORD ":    {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "tekshiruvchi-12"},
+		"DEMO_PASSWORD   ":  {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "tekshiruvchi-bir"},
+		"DEMO_PASSWORD    ": {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "1234567812345678"},
 		"DEMO_PASSWORD  ":   {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 36) + "1"},
 	} {
 		_, err := demo.Credentials(env(vars))
@@ -377,22 +377,19 @@ func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 			t.Errorf("the error quotes the password: %v", err)
 		}
 	}
-	// Seventy-two bytes is the most bcrypt reads: taken; three characters
-	// outside the basic plane count six, as at registration.
+	// Seventy-two bytes is the most bcrypt reads: taken; characters are
+	// counted, not bytes.
 	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 35) + "12"})); err != nil {
 		t.Errorf("72 bytes: %v", err)
 	}
-	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 3) + "a1"})); err != nil {
-		t.Errorf("3 characters outside the basic plane and two more: %v", err)
-	}
-	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 2) + "a1"})); err == nil {
-		t.Error("6 units taken")
+	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 13) + "a1"})); err == nil {
+		t.Error("15 characters taken")
 	}
 }
 
 func TestAnAccountNeverPrintsItsPassword(t *testing.T) {
 	t.Parallel()
-	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "never-print-me-7"}))
+	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "never-print-me-77"}))
 	if err != nil {
 		t.Fatal(err)
 	}

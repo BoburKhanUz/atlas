@@ -963,6 +963,18 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."PaymentKeys"`:                                                  `0`,
 		`table public."PaymentKeys"`:                                                 `r`,
 	})
+	// 00034_demo_account: the store reviewers' demo accounts (RV).
+	maps.Copy(want, map[string]string{
+		`column public."DemoAccount"."createdAt"`:                          `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."DemoAccount"."passwordHash"`:                       `text not null`,
+		`column public."DemoAccount"."userId"`:                             `text not null`,
+		`constraint public."DemoAccount"."DemoAccount_passwordHash_check"`: `CHECK (("passwordHash" ~~ '$2%'::text))`,
+		`constraint public."DemoAccount"."DemoAccount_pkey"`:               `PRIMARY KEY ("userId")`,
+		`constraint public."DemoAccount"."DemoAccount_userId_fkey"`:        `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."DemoAccount_pkey"`:                                  `CREATE UNIQUE INDEX "DemoAccount_pkey" ON public."DemoAccount" USING btree ("userId")`,
+		`rows public."DemoAccount"`:                                        `0`,
+		`table public."DemoAccount"`:                                       `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -3019,6 +3031,48 @@ func TestThePaymentKeysMigrationKeepsOneRowAWayAndRollsBack(t *testing.T) {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	if _, err := p.UpTo(ctx, 33); err != nil {
+		t.Fatalf("migrate up again: %v", err)
+	}
+}
+
+func TestTheDemoAccountMigrationNeverMakesADemoAccountOrdinary(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 34)
+	exec := func(sql string) error {
+		_, err := pool.Exec(ctx, sql)
+		return err
+	}
+	if err := exec(`INSERT INTO "User" (id, email, "updatedAt") VALUES ('u1', 'demo@test.local', now())`); err != nil {
+		t.Fatal(err)
+	}
+	const mark = `INSERT INTO "DemoAccount" ("userId", "passwordHash") VALUES `
+	for name, sql := range map[string]string{
+		"a password in the clear": mark + `('u1', 'store-reviewer-pass-1')`,
+		"nobody's mark":           mark + `('u2', '$2a$12$hash')`,
+	} {
+		if exec(sql) == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if err := exec(mark + `('u1', '$2a$12$hash')`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.DownTo(ctx, 33); err == nil {
+		t.Fatal("rolled back over a demo account, which became an ordinary one")
+	}
+	// The account's deletion takes the mark with it.
+	if err := exec(`DELETE FROM "User"`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 33); err != nil {
+		t.Fatal(err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 33)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if _, err := p.UpTo(ctx, 34); err != nil {
 		t.Fatalf("migrate up again: %v", err)
 	}
 }

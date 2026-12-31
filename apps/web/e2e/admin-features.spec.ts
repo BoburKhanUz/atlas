@@ -17,6 +17,7 @@ type Features = {
   visionAi: boolean
   outfitAi: boolean
   smsSignIn: boolean
+  demoSignIn: boolean
   emailVerification: boolean
   buyingAdvisor: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
@@ -93,13 +94,13 @@ test.describe('admin settings: the feature switches', () => {
     expect(sent).toEqual([])
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: false, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: false, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: false }])
     await expect(card(page).getByRole('switch', { name: 'Stilist suhbati' })).not.toBeChecked()
 
     await card(page).getByRole('switch', { name: 'Kiyim tahlilida AI' }).click()
     await expect(dialog).toContainText('Yangi kiyimlar AI’siz tahlil qilinadi.')
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
-    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: false, visionAi: false, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false })
+    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: false, visionAi: false, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: false })
 
     // Turning one back on needs no confirmation; the save bar is not involved.
     await card(page).getByRole('switch', { name: 'Stilist suhbati' }).click()
@@ -136,7 +137,7 @@ test.describe('admin settings: the feature switches', () => {
     await sms.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: true, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: true, emailVerification: false, demoSignIn: false }])
     await expect(sms).toBeChecked()
 
     await sms.click()
@@ -167,7 +168,7 @@ test.describe('admin settings: the feature switches', () => {
     await email.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: true }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: true, demoSignIn: false }])
     await expect(email).toBeChecked()
     await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Hozircha o‘zgarish yo‘q')
 
@@ -198,7 +199,7 @@ test.describe('admin settings: the feature switches', () => {
     await advisor.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: true, smsSignIn: false, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: true, smsSignIn: false, emailVerification: false, demoSignIn: false }])
     await expect(advisor).toBeChecked()
     await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Hozircha o‘zgarish yo‘q')
 
@@ -208,6 +209,30 @@ test.describe('admin settings: the feature switches', () => {
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect.poll(() => sent.at(-1)?.buyingAdvisor).toBe(false)
     await expect(advisor).not.toBeChecked()
+  })
+
+  test('turning the store reviewers\' sign-in on says who sees it first; turning it off, what a running review loses', async ({ page }) => {
+    const sent = await answerFeatures(page, {})
+    await openSettings(page, 'features-demo')
+    const demo = card(page).getByRole('switch', { name: 'Do‘kon tekshiruvchilari uchun kirish' })
+    await expect(demo).not.toBeChecked()
+    await expect(demo).toBeEnabled()
+
+    await demo.click()
+    let dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Kirish oynasida “Demo hisob bilan kirish” hamma foydalanuvchiga ko‘rinadi.')
+    expect(sent).toEqual([])
+    await dialog.getByRole('button', { name: 'Ha, yoqish' }).click()
+    await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: true }])
+    await expect(demo).toBeChecked()
+
+    await demo.click()
+    dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Kirib turganlar uchun demo hisobni bloklang.')
+    await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
+    await expect.poll(() => sent.at(-1)?.demoSignIn).toBe(false)
+    await expect(demo).not.toBeChecked()
   })
 
   test('the colour profile, once the server allows it: turning it on names the legal review first', async ({ page }) => {

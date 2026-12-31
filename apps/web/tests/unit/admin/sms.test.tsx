@@ -13,6 +13,7 @@ const features = (serverSms: boolean): AdminFeatureSettings => ({
   visionAi: true,
   outfitAi: true,
   smsSignIn: false,
+  demoSignIn: false,
   emailVerification: false,
   buyingAdvisor: false,
   serverAi: { stylist: true, visionAi: true, outfitAi: true },

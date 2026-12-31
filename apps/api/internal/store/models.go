@@ -174,6 +174,12 @@ type ColorProfile struct {
 	SecondaryConfidence *float64
 }
 
+type DemoAccount struct {
+	UserId       string
+	PasswordHash string
+	CreatedAt    time.Time
+}
+
 type EmailCode struct {
 	ID        string
 	Purpose   string

@@ -80,7 +80,24 @@ func (s *Service) Access(ctx context.Context, userID string) (Access, error) {
 	if err != nil {
 		return Access{}, fmt.Errorf("subscriptions: is premium: %w", err)
 	}
-	return Access{PaymentsOn: b.OnFor(userID), Premium: premium, billing: b}, nil
+	on, err := s.onFor(ctx, b, userID)
+	if err != nil {
+		return Access{}, err
+	}
+	return Access{PaymentsOn: on, Premium: premium, billing: b}, nil
+}
+
+// onFor says whether payments are on for the user: what the settings say,
+// but never for a store reviewers' demo account (RV).
+func (s *Service) onFor(ctx context.Context, b appsettings.Billing, userID string) (bool, error) {
+	if !b.OnFor(userID) {
+		return false, nil
+	}
+	demo, err := s.q.IsDemoAccount(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("subscriptions: look for a demo account: %w", err)
+	}
+	return !demo, nil
 }
 
 // Tiered says whether the user's limits are a tier's rather than the
@@ -184,7 +201,10 @@ type Entitlement struct {
 func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, error) {
 	policy := s.policy.Current(ctx).Policy
 	b := policy.Billing
-	on := b.OnFor(userID)
+	on, err := s.onFor(ctx, b, userID)
+	if err != nil {
+		return Entitlement{}, err
+	}
 	token, err := s.storeToken(ctx, userID, on)
 	if err != nil {
 		return Entitlement{}, err
@@ -354,10 +374,14 @@ func grantsOf(rows []store.Subscription) []Grant {
 // payments are on for it, for an account that is not Premium now.
 func (s *Service) StartTrial(ctx context.Context, userID string) (Entitlement, error) {
 	b := s.Billing(ctx)
-	if !b.OnFor(userID) {
+	on, err := s.onFor(ctx, b, userID)
+	if err != nil {
+		return Entitlement{}, err
+	}
+	if !on {
 		return Entitlement{}, apierr.New(apierr.FeatureDisabled)
 	}
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		// The user's subscription changes go one at a time.
 		if _, err := q.LockUser(ctx, userID); err != nil {
@@ -545,9 +569,14 @@ func (s *Service) ApplyStore(ctx context.Context, userID string, w StoreWord, re
 }
 
 // PaymentsEnabled says whether payments are on for the user (the stores'
-// service takes no purchase from an account they are off for).
+// service takes no purchase from an account they are off for). They are off
+// when it cannot be read.
 func (s *Service) PaymentsEnabled(ctx context.Context, userID string) bool {
-	return s.Billing(ctx).OnFor(userID)
+	on, err := s.onFor(ctx, s.Billing(ctx), userID)
+	if err != nil {
+		s.log.WarnContext(ctx, "payments taken as off for the user", "err", err.Error())
+	}
+	return on
 }
 
 // TestAccount says whether the user is one of the test accounts: only

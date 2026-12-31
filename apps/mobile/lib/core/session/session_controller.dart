@@ -8,6 +8,7 @@ import 'package:atlas_api/atlas_api.dart'
         AuthApi,
         AuthResponse,
         EmailVerifyRequest,
+        LoginRequest,
         Language,
         MobileLogoutRequest,
         MobileRefreshRequest,
@@ -296,6 +297,20 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
       ..secret = secret
       ..code = code
       ..deviceName = deviceName,
+  );
+
+  /// POST /api/v1/auth/demo/login (RV): a store reviewer's e-mail address and
+  /// password, which open a demo account and nothing else.
+  Future<void> signInToDemo({required String email, required String password}) => _signIn(
+    () => _auth.demoLogin(
+      xAtlasClient: 'mobile',
+      loginRequest: LoginRequest(
+        (b) => b
+          ..email = email
+          ..password = password
+          ..deviceName = deviceName,
+      ),
+    ),
   );
 
   Future<void> _signIn(Future<Response<AuthResponse>> Function() call) async {

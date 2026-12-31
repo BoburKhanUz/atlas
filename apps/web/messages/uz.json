@@ -323,6 +323,7 @@
     },
     "users": {
       "title": "Foydalanuvchilar",
+      "demo": "Demo",
       "search": "E-mail yoki telefon bo‘yicha qidirish",
       "searchPlaceholder": "E-mail yoki raqamning bir qismi",
       "searchSubmit": "Qidirish",
@@ -747,7 +748,8 @@
         "outfitAi": "Obraz izohlarida AI",
         "buyingAdvisor": "Xarid maslahati",
         "smsSignIn": "SMS orqali kirish",
-        "emailVerification": "Emailni kod bilan tasdiqlash"
+        "emailVerification": "Emailni kod bilan tasdiqlash",
+        "demoSignIn": "Do‘kon tekshiruvchilari uchun kirish"
       },
       "featureHint": {
         "stylist": "O‘chirilsa, bo‘lim “Bu bo‘lim vaqtincha ishlamayapti” deb ko‘rsatiladi; eski suhbatlar o‘qiladi.",
@@ -756,7 +758,8 @@
         "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
         "buyingAdvisor": "Yoqilsa, foydalanuvchi do‘kondagi kiyimni suratga olib, garderobiga mosligini tekshira oladi. Boshida o‘chiq. Faqat “Kiyim tahlilida AI” yoqilganda ishlaydi; kimga ochiqligi va kunlik chegaralar “Obuna va to‘lovlar” bo‘limida.",
         "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga ulash mumkin bo‘ladi. Boshida o‘chiq.",
-        "emailVerification": "Yoqilsa, ro‘yxatdan o‘tishda emailga yuborilgan 6 xonali kod so‘raladi. Boshida o‘chiq. Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi."
+        "emailVerification": "Yoqilsa, ro‘yxatdan o‘tishda emailga yuborilgan 6 xonali kod so‘raladi. Boshida o‘chiq. Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi.",
+        "demoSignIn": "Yoqilsa, ilovaning kirish oynasida Google Play va App Store tekshiruvchilari uchun demo hisobga kirish ko‘rinadi. U faqat serverda yaratilgan demo hisoblarni ochadi. Boshida o‘chiq; faqat do‘kon tekshiruvi vaqtida yoqing."
       },
       "featureOff": {
         "stylist": "Foydalanuvchilar stilistga yangi xabar yoza olmaydi.",
@@ -765,13 +768,15 @@
         "outfitAi": "Obrazlar AI izohisiz tuziladi.",
         "buyingAdvisor": "Foydalanuvchilar yangi kiyimni tekshira olmaydi; oldingi tekshiruvlari ko‘rinib turadi.",
         "smsSignIn": "SMS kod bilan kirib bo‘lmaydi. E-maili ulanganlar kiraveradi; Telegram orqali kirish yoqilgan bo‘lsa, Telegrami ulanganlar ham. Qolganlar tizimdan chiqqach qayta kira olmaydi.",
-        "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi."
+        "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi.",
+        "demoSignIn": "Do‘kon tekshiruvchilari demo hisobga yangidan kira olmaydi; ilova hozir tekshiruvda bo‘lsa, u rad etilishi mumkin. Kirib turganlar uchun demo hisobni bloklang."
       },
       "featureOn": {
         "colorProfile": "Rang profili shaxsiy ma’lumot: huquqiy tekshiruv tugamaguncha yoqmang.",
         "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha.",
         "emailVerification": "Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring.",
-        "buyingAdvisor": "Har bir tekshiruv bitta pullik AI tahlili: kunlik chegaralar “Obuna va to‘lovlar” bo‘limida."
+        "buyingAdvisor": "Har bir tekshiruv bitta pullik AI tahlili: kunlik chegaralar “Obuna va to‘lovlar” bo‘limida.",
+        "demoSignIn": "Kirish oynasida “Demo hisob bilan kirish” hamma foydalanuvchiga ko‘rinadi. Usiz ham parolni bilmagan odam kira olmaydi. Tekshiruv tugagach, o‘chiring."
       },
       "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi.",
       "serverSmsOff": "SMS xizmati ulanmagan yoki ishlamayapti, usiz SMS orqali kirish ishlamaydi. Uni “SMS xizmati” bo‘limida ulang.",

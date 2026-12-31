@@ -382,6 +382,22 @@ class ScreensApp {
     });
   }
 
+  /// The first sign-in screen during a store review, down at its last line.
+  Future<void> openDemoEntry() async {
+    container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(smsSignIn: true, emailSignIn: true, demoSignIn: true));
+    await go(AtlasRoutes.phoneSignIn);
+    await tester.ensureVisible(find.byKey(const Key('demo.open')));
+    await settle();
+  }
+
+  /// The store reviewers' sign-in.
+  Future<void> openDemoSignIn() async {
+    await openDemoEntry();
+    await _press('demo.open');
+  }
+
   /// The code step of the e-mail sign-in, a code on its way.
   Future<void> openEmailCode() async {
     await openSignIn(ContactChannel.email);
