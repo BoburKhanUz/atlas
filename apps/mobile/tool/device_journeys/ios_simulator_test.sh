@@ -17,7 +17,7 @@ echo "flutter $*" >> "$CASE/calls"
 n=$(( $(cat "$CASE/runs" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CASE/runs"
 arguments="$*"; events="${arguments##*json:}"
 event() { echo "{\"test\":{\"id\":1,\"name\":\"$1\"},\"type\":\"testStart\",\"time\":0}" >> "$events"; }
-app() { "$CASE/Runner.app/Runner" "$@" & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"; }
+app() { "$CASE/Devices/UDID-1/Runner.app/Runner" "$@" & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"; }
 hang() { sleep 300 & echo "$!" >> "$CASE/children"; wait; }
 read -r -a plan <<< "$PLAN"
 play="${plan[$((n - 1))]}"
@@ -52,7 +52,7 @@ case "$*" in
   *"log show"*) echo "The Dart VM service is listening on http://127.0.0.1:1/" ;;
   "simctl launch"*)
     kill "$(cat "$CASE/app")"
-    "$CASE/Runner.app/Runner" "${@:6}" > /dev/null 2>&1 & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"
+    "$CASE/Devices/UDID-1/Runner.app/Runner" "${@:6}" > /dev/null 2>&1 & echo "$!" > "$CASE/app"; echo "$!" >> "$CASE/children"
     touch "$CASE/relaunched"
     ;;
   "simctl shutdown UDID-1") [ -n "${STAYS_ON:-}" ] || touch "$CASE/off" ;;
@@ -62,14 +62,16 @@ FAKE
 # ps: the real one, but only this case's app: the cases run at the same time.
 cat > "$work/bin/ps" <<'FAKE'
 #!/usr/bin/env bash
-"$REAL_PS" "$@" | grep -F "$CASE/Runner.app/Runner" || true
+# Another simulator's app, which Flutter has nothing to do with, comes first.
+echo "1 $CASE/Devices/UDID-2/Runner.app/Runner --other-app"
+"$REAL_PS" "$@" | grep -F "$CASE/Devices/UDID-1/Runner.app/Runner" || true
 FAKE
 # lsof: an app that listens, and Flutter's connection to it when there is one.
 cat > "$work/bin/lsof" <<'FAKE'
 #!/usr/bin/env bash
 echo "lsof $*" >> "$CASE/calls"
 echo "Runner 1 TCP 127.0.0.1:58339 (LISTEN)"
-if [ -f "$CASE/connected" ]; then echo "Runner 1 TCP 127.0.0.1:58339->127.0.0.1:58340 (ESTABLISHED)"; fi
+if [ -f "$CASE/connected" ] && [ "$*" != "-nP -a -p 1 -iTCP" ]; then echo "Runner 1 TCP 127.0.0.1:58339->127.0.0.1:58340 (ESTABLISHED)"; fi
 FAKE
 # The app: a process under the name a simulator's app has.
 cat > "$work/bin/app" <<'FAKE'
@@ -82,8 +84,8 @@ export REAL_PS
 
 start() { # start <case> <plan> [variables...]
   local case="$work/$1" plan="$2"; shift 2
-  mkdir -p "$case/Runner.app"
-  cp "$work/bin/app" "$case/Runner.app/Runner"
+  mkdir -p "$case/Devices/UDID-1/Runner.app"
+  cp "$work/bin/app" "$case/Devices/UDID-1/Runner.app/Runner"
   (
     code=0
     env PATH="$work/bin:$PATH" CASE="$case" PLAN="$plan" BUILD_LIMIT=8 START_LIMIT=4 HEARD_LIMIT=2 COMMAND_LIMIT=4 POLL=1 "$@" \
@@ -191,6 +193,7 @@ check twice "nothing is left" nothing_left
 
 check missed "the app is launched again with its arguments" \
   called "simctl launch --terminate-running-process UDID-1 uz.lookly.app --enable-dart-profiling --verify-entry-points"
+check missed "another simulator's app is not looked at" not called "lsof -nP -a -p 1 -iTCP"
 check missed "the run goes on" exited 0
 check missed "one run" ran 1
 check missed "a warning on the run's page" said "::warning::Flutter missed"

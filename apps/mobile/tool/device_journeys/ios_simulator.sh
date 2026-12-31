@@ -86,19 +86,26 @@ begun() {
 
 # Launches the app again, with the arguments Flutter gave it, when it has
 # listened for heard_limit seconds and nobody is connected to it. A simulator's
-# app is a process of the Mac, so ps and lsof see it. Only a clear answer
-# counts (listening, no connection): an app that Flutter talks to is left alone.
+# app is a process of the Mac, so ps and lsof see it; its path names the
+# simulator, and another simulator's Flutter app is a Runner too. Only a clear
+# answer counts (listening, no connection): an app that Flutter talks to is
+# left alone. Both are shown when the app is first seen, so that a good run's
+# log says as well what they look like on a Mac.
 app_pid=""
 app_seen=0
 app_launches=0
 launch_unheard_app() {
-  local found pid arguments
+  local found pid arguments command_limit=$((command_limit < 60 ? command_limit : 60))
   # shellcheck disable=SC2009 # pgrep prints no arguments on a Mac
-  found="$(ps -A -o pid=,command= | grep -E '/Runner\.app/Runner( |$)' | grep -v grep | head -n 1 || true)"
+  found="$(ps -A -o pid=,command= | grep -F "/Devices/$udid/" | grep -E '/Runner\.app/Runner( |$)' | grep -v grep | head -n 1 || true)"
   read -r pid _ <<< "$found"
   if [ "$pid" != "$app_pid" ]; then
     app_pid="$pid"
     app_seen=$SECONDS
+    if [ -n "$pid" ]; then
+      echo "The app runs: $found"
+      limited lsof -nP -a -p "$pid" -iTCP || true
+    fi
   fi
   if [ -z "$pid" ] || [ $((SECONDS - app_seen)) -lt "$heard_limit" ] || [ "$app_launches" -ge 3 ]; then return 0; fi
   limited lsof -nP -a -p "$pid" -iTCP > "$work/connections" || return 0
