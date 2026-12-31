@@ -10,7 +10,6 @@ import 'package:atlas_mobile/core/l10n/l10n.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
-import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:flutter/rendering.dart' show RenderEditable, RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -363,13 +362,13 @@ void main() {
       expect(_ScriptedFlow.sent, ['ali@test.local']);
     });
 
-    testWidgets('a refusal shows on this step; its picture is a mail icon', (tester) async {
+    testWidgets('a refusal shows on this step; its picture is the envelope', (tester) async {
       _ScriptedFlow.send = (_) async => throw const NoNetworkFailure();
       await pump(tester, emailView());
-      expect(
-        find.descendant(of: find.byKey(const Key('email.illustration')), matching: find.byType(LucideIcon)),
-        findsOneWidget,
+      final picture = tester.widget<Image>(
+        find.descendant(of: find.byKey(const Key('email.illustration')), matching: find.byType(Image)),
       );
+      expect((picture.image as AssetImage).assetName, 'assets/illustrations/envelope.webp');
       await tester.enterText(find.byKey(const Key('email.address')), 'ali@test.local');
       await tester.tap(find.byKey(const Key('email.submit')));
       await tester.pump();

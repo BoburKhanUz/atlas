@@ -3,8 +3,8 @@
 Status: asked for by the owner on 2026-12-30. Variant E of the menu was chosen from the design
 canvas and drawn on four screens ("Ha, E variantni to‘rtala ekranga chizib ko‘rsat"); the work
 was started with "Ha, menyu va kod oynalaridan boshla", and the measure of done is the owner's
-"canvas bilan 100% bir xil boʻlsin". Built on `claude/app-new-look` from `35f5b33c`; not in
-`main`, not deployed. The drawings: `apps/mobile/design/nl-screens.png` (nine screens) and
+"canvas bilan 100% bir xil boʻlsin". Built on `claude/app-new-look` from `35f5b33c`; merged
+to `main` as `fc9c1f12` (PR 26) and deployed on 2026-12-31. The drawings: `apps/mobile/design/nl-screens.png` (nine screens) and
 `nl-code-windows.png` (the windows where a code is typed). They replace the `m5-*` mockups for
 these screens.
 
@@ -72,6 +72,8 @@ or starts a new one, whatever happens to the list; another user's is never shown
 
 | Drawing | App | Why |
 |---|---|---|
+| Three garments drawn from shapes on the sign-in | the owner's picture of a clothes rack, the language screen's | Owner, 2026-12-31: use the finished picture, not a drawn one |
+| A plain icon on a circle on a step without code boxes ("Bu kod endi yaroqsiz") | the owner's 3D pictures: the bubble, the envelope, or the icon on their circle with sparkles | The same words of the owner; so do "Saqlangan" and "So‘nggi" while they are empty |
 | The yearly plan's price per month | "har yil" | The store gives the price as ready text only |
 | "Kundalik, yengil" as an outfit's title | "Kundalik, 1-variant" | The server gives an outfit no such name |
 | A share action on the garment's page | not there | No such function; an outfit can be shared |

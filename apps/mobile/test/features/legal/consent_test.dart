@@ -137,7 +137,9 @@ void main() {
     expect(logo, findsOneWidget);
     expect(find.byKey(const Key('auth.back')), findsNothing, reason: 'nothing to go back to');
     expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(find.byType(ConsentScreen)).dx, 1), reason: 'centred');
-    expect(tester.getSize(picture), const Size(80, 80));
+    expect(tester.getSize(picture), const Size(176, 121));
+    final circle = tester.widget<Image>(find.descendant(of: picture, matching: find.byType(Image)));
+    expect((circle.image as AssetImage).assetName, 'assets/illustrations/circle_sparkles.webp');
     final icon = find.descendant(of: picture, matching: find.byType(LucideIcon));
     expect(tester.widget<LucideIcon>(icon).glyph, LucideGlyph.fileText);
     expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(picture).dx, 2), reason: 'on the circle');

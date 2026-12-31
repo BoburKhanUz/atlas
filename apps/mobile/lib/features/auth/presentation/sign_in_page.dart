@@ -14,6 +14,7 @@ import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/rack_picture.dart';
 import 'sign_in_options.dart';
 
 /// The first sign-in screen's route while [features] are on: the number, the
@@ -26,7 +27,8 @@ String firstSignInRoute(AppFeatures features) => switch (features) {
 };
 
 /// The layout of every first step of the sign-in (owner's canvas,
-/// 2026-12-30): the Lookly logo, the garments, the [title] and the [line]
+/// 2026-12-30): the Lookly logo, the owner's picture of the clothes rack (in
+/// place of the drawn garments, owner 2026-12-31), the title and the [line]
 /// under it, the way itself ([body]) with the [others] below, and the legal
 /// line. [keys] starts the widget keys.
 class SignInPage extends StatelessWidget {
@@ -79,7 +81,11 @@ class SignInPage extends StatelessWidget {
                       child: AtlasLogo(size: compact ? 36 : 44),
                     ),
                     const SizedBox(height: 20),
-                    SignInGarments(key: Key('$keys.garments'), height: compact ? 150 : 236),
+                    RackPicture(
+                      key: Key('$keys.picture'),
+                      page: context.palette.background,
+                      height: compact ? 150 : 236,
+                    ),
                     const SizedBox(height: 20),
                     FittedTitle(
                       context.l10n.signInTitle,
@@ -100,34 +106,6 @@ class SignInPage extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A jacket, a dress and a shoe on the light garment ground: what Lookly is
-/// about. Decorative.
-class SignInGarments extends StatelessWidget {
-  const SignInGarments({super.key, required this.height});
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = height / 236;
-    Widget garment(String name, double high) =>
-        Image.asset('assets/illustrations/sign_in_$name.webp', height: high * k, filterQuality: FilterQuality.medium);
-    return ExcludeSemantics(
-      child: Container(
-        height: height,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: context.palette.cutout, borderRadius: BorderRadius.circular(28)),
-        child: Stack(
-          children: [
-            Positioned(left: 14, top: 22 * k, child: garment('jacket', 170)),
-            Positioned(right: 16, top: 26 * k, child: garment('dress', 186)),
-            Positioned(left: 98 * k, bottom: 14 * k, child: garment('shoe', 56)),
-          ],
         ),
       ),
     );

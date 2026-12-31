@@ -11,6 +11,7 @@ import '../../../core/widgets/atlas_brand.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/rack_picture.dart';
 import 'language_option.dart';
 
 /// The first screen of a new install, before the intro slides and sign-in
@@ -26,9 +27,6 @@ import 'language_option.dart';
 /// is left: the choices and the button stay in view.
 class LanguageScreen extends ConsumerWidget {
   const LanguageScreen({super.key});
-
-  static const illustration = 'assets/illustrations/language.webp';
-  static const illustrationDark = 'assets/illustrations/language_dark.webp';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,12 +89,7 @@ class LanguageScreen extends ConsumerWidget {
                                 minHeight: 96,
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.md),
-                                  child: ExcludeSemantics(
-                                    child: Image(
-                                      image: AssetImage(context.palette.isDark ? illustrationDark : illustration),
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
+                                  child: RackPicture(page: IllustratedPage.backgroundOf(context)),
                                 ),
                               ),
                             ),

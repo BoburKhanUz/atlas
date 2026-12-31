@@ -17,6 +17,7 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/weather/presentation/weather_button.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/empty_picture_card.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -413,20 +414,18 @@ class _OutfitList extends ConsumerWidget {
   }
 }
 
-/// Nothing saved, or nothing made, yet.
+/// Nothing saved yet: the owner's bookmark-and-rack illustration; nothing made
+/// yet: the approved outfit illustration. Then a hint.
 class _Empty extends StatelessWidget {
   const _Empty({required this.savedOnly});
   final bool savedOnly;
 
   @override
-  Widget build(BuildContext context) => LooklyCard(
+  Widget build(BuildContext context) => EmptyPictureCard(
     key: Key(savedOnly ? 'outfits.saved.empty' : 'outfits.recent.empty'),
-    padding: EdgeInsets.zero,
-    child: EmptyStateView(
-      glyph: savedOnly ? LucideGlyph.bookmark : LucideGlyph.shirt,
-      title: savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
-      message: context.l10n.outfitsEmptyBody,
-    ),
+    illustration: 'assets/illustrations/${savedOnly ? 'empty_saved' : 'intro_outfit'}.webp',
+    title: savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
+    message: context.l10n.outfitsEmptyBody,
   );
 }
 
