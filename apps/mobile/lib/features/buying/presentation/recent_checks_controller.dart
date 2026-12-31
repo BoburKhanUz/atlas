@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
@@ -10,7 +11,8 @@ import '../domain/purchase_check.dart';
 import '../providers.dart';
 
 /// "Oxirgi tekshiruvlar" and how many checks are left today. Read when the
-/// page opens and again after every change; while a listed check is
+/// page opens and again after every change, when the app comes back and at
+/// midnight in Tashkent (a new day's checks); while a listed check is
 /// analysing, read after growing waits. A failed repeat keeps what is shown.
 class RecentChecksController extends AsyncNotifier<RecentChecks> {
   static const firstWait = Duration(seconds: 3);
@@ -22,20 +24,76 @@ class RecentChecksController extends AsyncNotifier<RecentChecks> {
   /// applied.
   int _version = 0;
 
+  /// The version of the last [refresh] that was applied.
+  int _applied = 0;
+
+  /// An expired picture reads the list again at most this often.
+  static const _pictureReload = Duration(seconds: 30);
+  DateTime? _pictureReloadedAt;
+
   @override
   Future<RecentChecks> build() async {
     ref.watch(authStateProvider.select((s) => s.user?.id));
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     _poll.stop();
-    _version++;
+    final version = ++_version;
     ref.onDispose(_poll.stop);
+    // A discarded check leaves the list at once; one that could not be
+    // deleted is read again.
+    ref.listen(discardedChecksProvider, (before, now) {
+      if (now.length < (before?.length ?? 0)) {
+        unawaited(refresh());
+      } else if (state.value case final recent?) {
+        state = AsyncData(_kept(recent));
+      }
+    });
+    final back = AppLifecycleListener(onShow: _cameBack);
+    ref.onDispose(back.dispose);
+    _readAtMidnight();
     try {
-      final recent = await ref.read(purchaseCheckRepositoryProvider).list();
-      if (ref.mounted) _schedule(recent);
+      final recent = _kept(await ref.read(purchaseCheckRepositoryProvider).list());
+      if (!ref.mounted) return recent;
+      if (_applied > version) return state.requireValue; // a refresh was faster
+      _schedule(recent);
       return recent;
     } catch (error, stack) {
+      if (ref.mounted && _applied > version) return state.requireValue;
       throw failureOf(error, stack);
     }
+  }
+
+  /// Without the checks being deleted.
+  RecentChecks _kept(RecentChecks recent) {
+    final discarded = ref.read(discardedChecksProvider);
+    return RecentChecks([
+      for (final c in recent.checks)
+        if (!discarded.contains(c.id)) c,
+    ], recent.remainingToday);
+  }
+
+  /// Another day may have begun. While a check is analysed the poll reads
+  /// by itself on return.
+  void _cameBack() {
+    if (!_analysing(state.value)) unawaited(refresh());
+  }
+
+  void _readAtMidnight() {
+    final now = ref.read(buyingClockProvider)().toUtc().add(const Duration(hours: 5)); // Tashkent
+    // A little after it: the server's clock decides.
+    final wait = DateTime.utc(now.year, now.month, now.day + 1).difference(now) + const Duration(seconds: 5);
+    final timer = Timer(wait, () {
+      unawaited(refresh());
+      _readAtMidnight();
+    });
+    ref.onDispose(timer.cancel);
+  }
+
+  /// A picture's address ran out: the list is read again for a new one.
+  void pictureExpired() {
+    final now = DateTime.now();
+    if (_pictureReloadedAt case final at? when now.difference(at).abs() < _pictureReload) return;
+    _pictureReloadedAt = now;
+    unawaited(refresh());
   }
 
   Future<void> refresh() async {
@@ -44,7 +102,8 @@ class RecentChecksController extends AsyncNotifier<RecentChecks> {
     try {
       final recent = await ref.read(purchaseCheckRepositoryProvider).list();
       if (!ref.mounted || version != _version) return;
-      state = AsyncData(recent);
+      _applied = version;
+      state = AsyncData(_kept(recent));
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted || version != _version) return;
@@ -54,8 +113,10 @@ class RecentChecksController extends AsyncNotifier<RecentChecks> {
     if (state.value case final recent?) _schedule(recent);
   }
 
+  static bool _analysing(RecentChecks? recent) => recent?.checks.any((c) => c.state == CheckState.analysing) ?? false;
+
   void _schedule(RecentChecks recent) {
-    if (recent.checks.any((c) => c.state == CheckState.analysing)) {
+    if (_analysing(recent)) {
       _poll.next();
     } else {
       _poll.stop();

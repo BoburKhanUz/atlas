@@ -8,6 +8,7 @@ import '../../core/widgets/signed_image.dart';
 import 'data/purchase_check_repository.dart';
 import 'domain/purchase_check.dart';
 import 'presentation/check_controller.dart';
+import 'presentation/discarded_checks.dart';
 import 'presentation/new_check_controller.dart';
 import 'presentation/recent_checks_controller.dart';
 
@@ -21,6 +22,9 @@ final recentChecksProvider = AsyncNotifierProvider.autoDispose<RecentChecksContr
   RecentChecksController.new,
   retry: (_, _) => null,
 );
+
+/// The checks being deleted that no list shows any more.
+final discardedChecksProvider = NotifierProvider<DiscardedChecks, Set<String>>(DiscardedChecks.new);
 
 /// The photo being taken and sent; dropped with its page.
 final newCheckProvider = NotifierProvider.autoDispose<NewCheckController, NewCheckState>(NewCheckController.new);
@@ -45,5 +49,6 @@ final buyingLockedProvider = Provider<bool>(
   ),
 );
 
-/// The time the recent checks' days are counted from.
+/// The time the recent checks' days are counted from, and the next midnight
+/// their daily number is read again at.
 final buyingClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

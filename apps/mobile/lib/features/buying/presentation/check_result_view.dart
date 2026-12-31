@@ -41,7 +41,7 @@ class CheckResultView extends StatelessWidget {
       // "Shart emas" is about what the wardrobe already has.
       if (result.level != VerdictLevel.skip && (result.outfits.isNotEmpty || result.occasions.isNotEmpty))
         _Outfits(result: result, onPictureExpired: onPictureExpired),
-      if (result.missing.isNotEmpty)
+      if (result.level == VerdictLevel.think && result.missing.isNotEmpty)
         _Missing(check: check, garment: garment, result: result, onPictureExpired: onPictureExpired),
       if (result.similar.isNotEmpty)
         _Compare(check: check, garment: garment, result: result, onPictureExpired: onPictureExpired),
@@ -63,8 +63,16 @@ class CheckResultView extends StatelessWidget {
       if (gap != null && kind != null)
         (LucideGlyph.puzzle, l.buyingGapTitle, gap.season ? l.buyingGapSeason(kind) : l.buyingGapKind(kind)),
       if (result.similar.isEmpty) (LucideGlyph.copy, l.buyingUniqueTitle, l.buyingUniqueBody),
-      if (result.matchesStyle && BuyingLabels.knownStyle(garment.style))
-        (LucideGlyph.heart, l.buyingStyleTitle, l.buyingStyleBody(garment.style!)),
+      if (result.matchesStyle)
+        (
+          LucideGlyph.heart,
+          l.buyingStyleTitle,
+          // The user's own style is named only when it is the garment's: a
+          // match can also be a style of the same family.
+          result.matchedStyle == garment.style && BuyingLabels.knownStyle(garment.style)
+              ? l.buyingStyleBody(garment.style!)
+              : l.buyingStyleNear,
+        ),
     ];
     if (rows.isEmpty) return null;
     return Column(
@@ -129,9 +137,9 @@ class _Seen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The link's 44 pt reach below its line: the text stays in
+              // The link's 48 pt reach below its line: the text stays in
               // the middle of the photo.
-              if (check.addedItemId == null) const SizedBox(height: AtlasSpacing.xs),
+              if (check.addedItemId == null) const SizedBox(height: 10),
               BuyingTitle(BuyingLabels.name(garment.name), key: const Key('check.name'), size: 20),
               const SizedBox(height: 2),
               BuyingText(
@@ -139,7 +147,6 @@ class _Seen extends StatelessWidget {
                 key: const Key('check.type'),
                 size: 14,
               ),
-              const SizedBox(height: 2),
               if (check.addedItemId == null)
                 Semantics(
                   button: true,
@@ -148,7 +155,7 @@ class _Seen extends StatelessWidget {
                     borderRadius: AtlasRadii.box,
                     onTap: onCorrect,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
+                      constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

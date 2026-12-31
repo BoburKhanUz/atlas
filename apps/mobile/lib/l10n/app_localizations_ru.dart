@@ -3919,6 +3919,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buyingPhoto => 'Проверяемая вещь';
 
   @override
+  String get buyingKeptTitle => 'Проверить это фото?';
+
+  @override
+  String get buyingKeptBody => 'Это фото сохранилось, когда приложение закрылось. Оно ещё не отправлено.';
+
+  @override
+  String get buyingSend => 'Отправить на проверку';
+
+  @override
   String get buyingSendFailed => 'Фото не отправлено';
 
   @override
@@ -4014,6 +4023,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get buyingStyleTitle => 'Подходит вашему стилю';
+
+  @override
+  String get buyingStyleNear => 'Эта вещь близка к стилю, который вам нравится.';
 
   @override
   String buyingStyleBody(String style) {

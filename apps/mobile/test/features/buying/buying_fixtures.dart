@@ -69,6 +69,7 @@ Map<String, Object?> resultJson({
   List<Map<String, Object?>> similar = const [],
   int sameKind = 0,
   bool matches = true,
+  String? matchedStyle = 'classic',
   List<Map<String, Object?>> gaps = const [
     {
       'kind': 'season',
@@ -106,6 +107,7 @@ Map<String, Object?> resultJson({
     'dislikedStyle': false,
     'dislikedColor': false,
     'matches': matches,
+    if (matches) 'matchedStyle': ?matchedStyle,
     'label': matches ? 'Uslubingizga mos' : null,
   },
   'gaps': gaps,

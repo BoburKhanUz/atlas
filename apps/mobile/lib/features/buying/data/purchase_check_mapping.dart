@@ -20,6 +20,7 @@ PurchaseCheck purchaseCheckOf(api.PurchaseCheck c) => PurchaseCheck(
     api.PurchaseCheckStateEnum.rejected => CheckState.rejected,
     _ => CheckState.analysing,
   },
+  imageRefused: c.reason == api.PurchaseCheckReasonEnum.imageRejected,
   message: c.message,
   pictures: CheckPictures(display: _display(c.image), thumbnail: thumbnailOf(c.image)),
   garment: switch (c.garment) {
@@ -117,6 +118,7 @@ CheckResult _resultOf(api.PurchaseCheckAdvice r) => CheckResult(
   ],
   sameKind: r.sameKind,
   matchesStyle: r.style.matches,
+  matchedStyle: r.style.matchedStyle,
   gaps: [for (final g in r.gaps) ?_gapOf(g)],
 );
 

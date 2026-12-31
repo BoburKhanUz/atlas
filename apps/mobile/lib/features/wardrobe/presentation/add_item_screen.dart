@@ -29,7 +29,14 @@ import 'wardrobe_messages.dart';
 /// it while it is analysed, docs/plan/B12.md), or a clear failure with Retry
 /// (same upload) or "choose another photo".
 class AddItemScreen extends ConsumerWidget {
-  const AddItemScreen({super.key});
+  const AddItemScreen({super.key, this.returns = false});
+
+  /// Opened from a page that waits for the clothes: it goes back there with
+  /// true, not to the wardrobe, once a photo is accepted.
+  final bool returns;
+
+  void _done(BuildContext context) =>
+      returns && context.canPop() ? context.pop(true) : context.go(AtlasRoutes.wardrobe);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,14 +47,14 @@ class AddItemScreen extends ConsumerWidget {
     ref.watch(aiConsentsProvider); // known by the time a source is tapped
     // Accepted: the wardrobe shows the photo while it is analysed.
     ref.listen(addItemControllerProvider.select((s) => s.phase), (_, phase) {
-      if (phase == AddPhase.sent) context.go(AtlasRoutes.wardrobe);
+      if (phase == AddPhase.sent) _done(context);
     });
     // Every photo of a batch accepted: nothing to explain.
     ref.listen(batchAddProvider.select((s) => s.allAdded), (_, all) {
       if (!all) return;
       b.closed();
       c.closed();
-      context.go(AtlasRoutes.wardrobe);
+      _done(context);
     });
     return PopScope(
       // Back while preparing just leaves (nothing was sent). Back while
@@ -91,7 +98,7 @@ class AddItemScreen extends ConsumerWidget {
                     stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
                   ).createShader(rect),
                   child: switch (s.phase) {
-                    _ when batch.active => _Batch(state: batch),
+                    _ when batch.active => _Batch(state: batch, onDone: () => _done(context)),
                     // The photo goes to the AI service: the consents come
                     // before the photo is taken.
                     AddPhase.choose => _Choose(onPick: (source) => _whenConsented(context, ref, () => c.pick(source))),
@@ -558,7 +565,10 @@ class _Upload extends ConsumerWidget {
 /// Several gallery photos (docs/plan/R1.md): the progress while they are
 /// sent, then what was added and why the others were not.
 class _Batch extends ConsumerWidget {
-  const _Batch({required this.state});
+  const _Batch({required this.state, required this.onDone});
+
+  /// Leaves once the summary was read.
+  final VoidCallback onDone;
   final BatchAddState state;
 
   @override
@@ -682,7 +692,7 @@ class _Batch extends ConsumerWidget {
           onPressed: () {
             b.closed();
             ref.read(addItemControllerProvider.notifier).closed();
-            context.go(AtlasRoutes.wardrobe);
+            onDone();
           },
         ),
       ],

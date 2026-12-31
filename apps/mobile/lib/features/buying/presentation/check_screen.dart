@@ -38,8 +38,9 @@ class CheckScreen extends ConsumerStatefulWidget {
   /// Opens a wardrobe item.
   final void Function(String itemId) onOpenItem;
 
-  /// The garment became the wardrobe item: the wardrobe shows it.
-  final void Function(String itemId) onBought;
+  /// The garment became the wardrobe item: the wardrobe is read again. Also
+  /// called when the page was left before the answer.
+  final VoidCallback onBought;
 
   @override
   ConsumerState<CheckScreen> createState() => _CheckScreenState();
@@ -66,26 +67,41 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     if (mounted && f != null) setState(() => _refused = f);
   }
 
-  void _buy() => unawaited(
-    _run(
-      () => _check.addToWardrobe((itemId) {
-        if (!mounted) return;
-        widget.onBought(itemId);
-        // Its page now says the garment is in the wardrobe.
-        unawaited(_check.refresh());
-      }),
-    ),
-  );
+  /// The page can be left before the answer: the wardrobe shows the garment
+  /// all the same, and a refusal is said on the page the user is on.
+  Future<void> _buy() async {
+    final check = _check;
+    final page = widget;
+    final route = ModalRoute.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    bool open() => mounted && (route?.isActive ?? true);
+    setState(() => _refused = null);
+    final f = await check.addToWardrobe((itemId) {
+      page.onBought();
+      if (!open()) return;
+      page.onOpenItem(itemId);
+      // Its page now says the garment is in the wardrobe.
+      unawaited(check.refresh());
+    });
+    if (f == null) return;
+    if (open()) {
+      setState(() => _refused = f);
+    } else if (f is! SessionEndedFailure && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(BuyingLabels.failure(f))));
+    }
+  }
 
   Future<void> _retry() async {
     if (await ensureAiConsents(context, ref) && mounted) await _run(_check.retry);
   }
 
-  /// Clothes are added on another page; back here the result is worked out
-  /// again.
+  /// Clothes are added on another page, which leads back here; the result
+  /// changes once their photos are analysed.
   Future<void> _addClothes() async {
-    await context.push(AtlasRoutes.wardrobeAdd);
-    if (mounted) unawaited(_check.refresh());
+    final added = await context.push<bool>(AtlasRoutes.wardrobeAdd, extra: true);
+    if (!mounted) return;
+    setState(() => _refused = null);
+    added == true ? _check.clothesAdded() : unawaited(_check.refresh());
   }
 
   void _more() => unawaited(
@@ -230,6 +246,15 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
           message: BuyingLabels.failure(f),
           liveRegion: true,
           compact: true,
+          actions: [
+            if (f is ApiHttpFailure && f.code == ApiErrorCode.wardrobeTooSmall)
+              LooklyNoticeAction(
+                key: const Key('check.addClothes'),
+                label: context.l10n.wardrobeAddItem,
+                glyph: LucideGlyph.plus,
+                onPressed: () => unawaited(_addClothes()),
+              ),
+          ],
         ),
         if (premium) const PremiumOfferButton(topGap: AtlasSpacing.xs),
       ],
@@ -282,6 +307,9 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   Widget _notClear(PurchaseCheck check, Widget top) {
     final l = context.l10n;
     final on = ref.watch(buyingOnProvider);
+    // Another photo takes another of the day's checks.
+    final left = ref.watch(recentChecksProvider.select((s) => s.value?.remainingToday));
+    final refused = check.imageRefused;
     return BuyingPage(
       key: const Key('check.notClear'),
       top: top,
@@ -292,15 +320,16 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
             key: const Key('check.again.camera'),
             label: l.buyingRetake,
             glyph: LucideGlyph.camera,
-            onPressed: () => _leave(PhotoSource.camera),
+            onPressed: left == 0 ? null : () => _leave(PhotoSource.camera),
           ),
           BuyingButton(
             key: const Key('check.again.gallery'),
             label: l.addGallery,
             glyph: LucideGlyph.image,
             filled: false,
-            onPressed: () => _leave(PhotoSource.gallery),
+            onPressed: left == 0 ? null : () => _leave(PhotoSource.gallery),
           ),
+          if (left == 0) const ChecksLeft(0, key: Key('check.left')),
         ],
       ],
       children: [
@@ -316,7 +345,11 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
           liveRegion: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [BuyingTitle(l.buyingUnclearTitle), const SizedBox(height: 6), BuyingText(l.buyingUnclearBody)],
+            children: [
+              BuyingTitle(refused ? l.buyingStateFailed : l.buyingUnclearTitle),
+              const SizedBox(height: 6),
+              BuyingText(refused ? check.message ?? l.analysisFailed : l.buyingUnclearBody),
+            ],
           ),
         ),
         const SizedBox(height: 18),
@@ -360,7 +393,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
       glyph: main ? LucideGlyph.plus : null,
       filled: main,
       loading: adding,
-      onPressed: free ? _buy : null,
+      onPressed: free ? () => unawaited(_buy()) : null,
     );
     return BuyingPage(
       key: const Key('check.result'),

@@ -15,6 +15,7 @@ import 'package:atlas_mobile/features/buying/presentation/check_controller.dart'
 import 'package:atlas_mobile/features/buying/presentation/new_check_controller.dart';
 import 'package:atlas_mobile/features/buying/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,12 +27,14 @@ import 'buying_fixtures.dart';
 /// The buying controllers on a fake backend, in the widget tester's fake
 /// time.
 class Buying {
-  Buying(this.tester, {FakePicker? picker}) : picker = picker ?? FakePicker(result: photo()) {
+  Buying(this.tester, {FakePicker? picker, DateTime Function()? clock})
+    : picker = picker ?? FakePicker(result: photo()) {
     container = ProviderContainer(
       overrides: [
         ...appOverrides(h),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
+        if (clock != null) buyingClockProvider.overrideWithValue(clock),
       ],
     );
   }
@@ -126,27 +129,44 @@ void main() {
       t.container.dispose();
     });
 
-    testWidgets('cancelled while sending: back to choosing, the answer is dropped and the list is read again', (
-      tester,
-    ) async {
-      final t = Buying(tester);
-      await t.start();
-      t.b.checks(create: (_) => checkReply(checkJson(state: 'analysing'), 202));
-      final c = t.openNew();
-      await t.flush();
-      final reads = t.b.calls(P.checks);
-      final gate = t.b.gates[P.checks] = Gate();
-      unawaited(c.pick(PhotoSource.camera));
-      await t.flush();
-      expect(t.fresh.phase, NewCheckPhase.sending);
-      t.b.gates.remove(P.checks);
-      c.cancel();
-      gate.open();
-      await t.flush();
-      expect((t.fresh.phase, t.fresh.sentId, t.fresh.failure), (NewCheckPhase.choose, null, null));
-      expect(t.b.calls(P.checks), reads + 2, reason: 'the upload, then the list');
-      t.container.dispose();
-    });
+    for (final left in [false, true]) {
+      testWidgets('cancelled while sending${left ? ', then the page left' : ''}: the check the late answer names is '
+          'deleted', (tester) async {
+        final t = Buying(tester);
+        await t.start();
+        t.b.checks(create: (_) => checkReply(checkJson(state: 'analysing'), 202));
+        t.b.check([checkReply(checkJson(state: 'analysing'))]);
+        final list = t.container.listen(recentChecksProvider, (_, _) {});
+        final page = t.container.listen(newCheckProvider, (_, _) {});
+        final c = t.container.read(newCheckProvider.notifier);
+        await t.flush();
+        final gate = t.b.gates[P.checks] = Gate();
+        unawaited(c.pick(PhotoSource.camera));
+        await t.flush();
+        expect(t.fresh.phase, NewCheckPhase.sending);
+        c.cancel();
+        expect((t.fresh.phase, t.fresh.photo), (NewCheckPhase.choose, null));
+        if (left) {
+          page.close();
+          list.close();
+        }
+        await t.flush(const Duration(seconds: 5));
+        t.b.gates.remove(P.checks);
+        gate.open();
+        await t.flush();
+        final calls = [
+          for (final r in t.b.sent)
+            if (r.uri.path.startsWith(P.checks)) '${r.method} ${r.uri.path}',
+        ];
+        expect(calls.skip(1), [
+          'POST ${P.checks}',
+          'DELETE ${P.check(checkId)}',
+          if (!left) 'GET ${P.checks}',
+        ], reason: 'the first call read the list when the page opened');
+        if (!left) expect((t.fresh.phase, t.fresh.sentId, t.fresh.failure), (NewCheckPhase.choose, null, null));
+        t.container.dispose();
+      });
+    }
 
     for (final (status, code, expected) in [
       (409, 'WARDROBE_TOO_SMALL', ApiErrorCode.wardrobeTooSmall),
@@ -178,7 +198,7 @@ void main() {
     testWidgets('FEATURE_DISABLED switches the entry points off', (tester) async {
       final t = Buying(tester);
       await t.start();
-      t.b.checks(create: (_) => refusal(403, 'FEATURE_DISABLED'));
+      t.b.checks(create: (_) => refusal(503, 'FEATURE_DISABLED'));
       unawaited(t.openNew().pick(PhotoSource.camera));
       await t.flush();
       expect(t.container.read(buyingOnProvider), isFalse);
@@ -323,6 +343,70 @@ void main() {
       t.b.check([refusal(404, 'NOT_FOUND')]);
       await t.open();
       expect((t.shown.failure! as ApiHttpFailure).code, ApiErrorCode.notFound);
+      t.container.dispose();
+    });
+  });
+
+  group('the list', () {
+    Future<Buying> opened(WidgetTester tester, List<FakeReply> script, {DateTime Function()? clock}) async {
+      final t = Buying(tester, clock: clock);
+      await t.start();
+      t.b.script(P.checks, script);
+      t.container.listen(recentChecksProvider, (_, _) {});
+      await t.flush();
+      return t;
+    }
+
+    int? left(Buying t) => t.container.read(recentChecksProvider).value?.remainingToday;
+
+    testWidgets('a late first read does not overwrite a newer one', (tester) async {
+      final t = Buying(tester);
+      await t.start();
+      final first = Gate();
+      var reads = 0;
+      t.b.handlers[P.checks] = (_) async {
+        if (++reads > 1) return checksReply([summaryJson('chk-new')], left: 1);
+        await first.future;
+        return checksReply(const [], left: 5);
+      };
+      t.container.listen(recentChecksProvider, (_, _) {});
+      await t.flush();
+      unawaited(t.container.read(recentChecksProvider.notifier).refresh());
+      await t.flush();
+      expect(left(t), 1);
+      first.open();
+      await t.flush();
+      expect(left(t), 1);
+      t.container.dispose();
+    });
+
+    testWidgets('is read again when the app comes back', (tester) async {
+      final t = await opened(tester, [checksReply(const [], left: 0), checksReply(const [], left: 5)]);
+      expect(left(t), 0);
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.flush();
+      expect((left(t), t.b.calls(P.checks)), (5, 2));
+      t.container.dispose();
+    });
+
+    testWidgets('is read again at midnight in Tashkent (19:00 UTC)', (tester) async {
+      final t = await opened(tester, [
+        checksReply(const [], left: 0),
+        checksReply(const [], left: 5),
+      ], clock: () => DateTime.utc(2026, 10, 5, 18, 50));
+      await t.flush(const Duration(minutes: 9));
+      expect(t.b.calls(P.checks), 1);
+      await t.flush(const Duration(minutes: 2));
+      expect(left(t), 5);
       t.container.dispose();
     });
   });

@@ -3802,6 +3802,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get buyingPhoto => 'The garment being checked';
 
   @override
+  String get buyingKeptTitle => 'Check this photo?';
+
+  @override
+  String get buyingKeptBody => 'This photo was kept when the app closed. It has not been sent yet.';
+
+  @override
+  String get buyingSend => 'Send for a check';
+
+  @override
   String get buyingSendFailed => 'The photo was not sent';
 
   @override
@@ -3897,6 +3906,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get buyingStyleTitle => 'Fits your style';
+
+  @override
+  String get buyingStyleNear => 'It is close to a style you like.';
 
   @override
   String buyingStyleBody(String style) {

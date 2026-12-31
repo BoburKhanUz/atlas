@@ -38,11 +38,11 @@ class CheckEditScreen extends ConsumerStatefulWidget {
 class _CheckEditScreenState extends ConsumerState<CheckEditScreen> {
   /// The colours offered at once, as the approved screen draws them.
   static const _colors = <String, Color>{
-    'gray': Color(0xFF8B8A92),
-    'black': Color(0xFF17171A),
-    'navy': Color(0xFF24305C),
-    'beige': Color(0xFFC9A97C),
-    'brown': Color(0xFF6B4226),
+    'gray': AtlasColors.swatchGray,
+    'black': AtlasColors.swatchBlack,
+    'navy': AtlasColors.swatchNavy,
+    'beige': AtlasColors.swatchBeige,
+    'brown': AtlasColors.swatchBrown,
   };
   static const _patterns = ['solid', 'striped', 'checked'];
 
@@ -185,8 +185,9 @@ class _CheckEditScreenState extends ConsumerState<CheckEditScreen> {
             if (garment.unsure.contains(a)) _Unsure(key: Key('checkEdit.unsure.${a.name}')),
           ],
         ),
-        const SizedBox(height: 10),
-        Wrap(spacing: AtlasSpacing.xs, runSpacing: AtlasSpacing.xs, children: chips),
+        // The chips reach 2 pt past what is seen of them on every side.
+        const SizedBox(height: 10 - _Chip.reach),
+        Wrap(spacing: AtlasSpacing.xs, runSpacing: AtlasSpacing.xs - 2 * _Chip.reach, children: chips),
       ],
     );
 
@@ -241,7 +242,7 @@ class _CheckEditScreenState extends ConsumerState<CheckEditScreen> {
             onTap: free ? () => unawaited(_otherKind(draft, shownKinds)) : null,
           ),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 18 - _Chip.reach),
         section(CheckAttribute.colors, l.buyingEditColor, [
           for (final c in shownColors)
             _Chip(
@@ -257,7 +258,7 @@ class _CheckEditScreenState extends ConsumerState<CheckEditScreen> {
             onTap: free ? () => unawaited(_otherColor(draft, shownColors)) : null,
           ),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 18 - _Chip.reach),
         section(CheckAttribute.pattern, l.buyingEditPattern, [
           for (final v in shownPatterns)
             _Chip(
@@ -327,6 +328,9 @@ class _Chip extends StatelessWidget {
   final bool selected;
   final Color? swatch;
 
+  /// How far the 48 pt touch area goes over and under the 44 pt chip.
+  static const reach = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -337,41 +341,53 @@ class _Chip extends StatelessWidget {
         ? (p.textPrimary, BorderSide(color: p.textPrimary), p.surface)
         : (p.accentSoft, BorderSide(color: p.accent, width: 2), p.textPrimary);
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
       enabled: onTap != null,
-      child: Material(
-        color: ground,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: edge),
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(swatch == null ? 16 : 11, 6, swatch == null ? 16 : 15, 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (swatch != null) ...[
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: swatch,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: p.textPrimary.withValues(alpha: 0.25)),
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: reach),
+          child: Material(
+            color: ground,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: edge),
+            child: InkWell(
+              excludeFromSemantics: true,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(swatch == null ? 16 : 11, 6, swatch == null ? 16 : 15, 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (swatch != null) ...[
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: swatch,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.textPrimary.withValues(alpha: 0.25)),
+                          ),
+                        ),
+                        const SizedBox(width: AtlasSpacing.xs),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.w600, color: ink),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AtlasSpacing.xs),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600, color: ink),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

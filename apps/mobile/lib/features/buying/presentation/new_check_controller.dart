@@ -22,13 +22,15 @@ import '../providers.dart';
 ///   choose → picking → preparing → sending → sent
 ///                                          → failed (the same photo can be sent again)
 ///                                          → choose, with why it was refused
-enum NewCheckPhase { choose, picking, preparing, sending, sent, failed }
+///   kept → preparing → … : a photo no tap here asked to send
+enum NewCheckPhase { choose, kept, picking, preparing, sending, sent, failed }
 
 @immutable
 class NewCheckState {
   const NewCheckState({
     this.phase = NewCheckPhase.choose,
     this.photo,
+    this.kept,
     this.job,
     this.failure,
     this.reject,
@@ -41,6 +43,9 @@ class NewCheckState {
   /// The photo to show: as it was taken, then without its background. Kept
   /// once accepted, so the check's page shows it at once.
   final Uint8List? photo;
+
+  /// The photo found after the app was closed, waiting for "Yuborish".
+  final PickedPhoto? kept;
 
   /// The prepared photo and its one Idempotency-Key.
   final UploadJob? job;
@@ -57,13 +62,13 @@ class NewCheckState {
 
   bool get busy => switch (phase) {
     NewCheckPhase.picking || NewCheckPhase.preparing || NewCheckPhase.sending => true,
-    NewCheckPhase.choose || NewCheckPhase.sent || NewCheckPhase.failed => false,
+    NewCheckPhase.choose || NewCheckPhase.kept || NewCheckPhase.sent || NewCheckPhase.failed => false,
   };
 }
 
 /// Takes one photo of a garment, removes its background on the phone and
-/// sends it (docs/plan/BA2.md). Nothing is kept or sent in the background:
-/// leaving the page ends it.
+/// sends it (docs/plan/BA2.md). Leaving the page ends it. A sending the user
+/// stops runs on without the page, only to delete the check it makes.
 class NewCheckController extends Notifier<NewCheckState> {
   /// Counts the photos chosen and the cancels: the preparation of an earlier
   /// photo is dropped.
@@ -83,13 +88,19 @@ class NewCheckController extends Notifier<NewCheckState> {
     return const NewCheckState();
   }
 
-  /// Android: the camera photo of a run the system killed.
+  /// Android: the camera photo of a run the system killed. It may have been
+  /// taken for the wardrobe: it is shown, and only a tap sends it.
   Future<void> _recoverLostPhoto() async {
     if (!ref.mounted || state.phase != NewCheckPhase.choose) return;
     final lost = await ref.read(photoPickerProvider).recoverLost();
     if (lost == null || !ref.mounted || state.phase != NewCheckPhase.choose) return;
     AppLog.info('recovered a photo from an interrupted camera session');
-    await _take(() async => lost);
+    state = NewCheckState(phase: NewCheckPhase.kept, photo: lost.bytes, kept: lost);
+  }
+
+  /// "Tekshirishga yuborish" on the photo that was found.
+  Future<void> sendKept() async {
+    if (state.kept case final kept?) await _take(() async => kept);
   }
 
   /// Takes or picks the photo and sends it.
@@ -133,17 +144,14 @@ class NewCheckController extends Notifier<NewCheckState> {
     await _send(job);
   }
 
-  /// Stops preparing or sending. The server may already have accepted the
-  /// photo: then the check is in "Oxirgi tekshiruvlar", which is read again.
+  /// Stops preparing or sending. The server may already have the photo, and
+  /// a request cut short would leave its check behind: the sending goes on
+  /// unseen, and the check it makes is deleted ([_send]).
   void cancel() {
     if (!state.busy) return;
     _run++;
-    final sending = _cancel;
-    _cancel = null;
+    _cancel = null; // the page's end does not stop it
     state = const NewCheckState();
-    if (sending == null) return;
-    sending.cancel();
-    unawaited(ref.read(recentChecksProvider.notifier).refresh());
   }
 
   /// Back to choosing: the photo is dropped.
@@ -155,26 +163,36 @@ class NewCheckController extends Notifier<NewCheckState> {
     final run = _run;
     final cancel = _cancel = CancelToken();
     final untie = tieUploadToSession(ref, cancel);
-    bool gone() => !ref.mounted || run != _run;
+    // Used also after the page is gone.
+    final repository = ref.read(purchaseCheckRepositoryProvider);
+    final sleep = ref.read(uploadSleepProvider);
+    final discarded = ref.read(discardedChecksProvider.notifier);
+    bool stopped() => run != _run;
     state = NewCheckState(phase: NewCheckPhase.sending, photo: job.image.bytes, job: job);
     var waits = 0;
     try {
       while (true) {
         try {
-          final check = await ref.read(purchaseCheckRepositoryProvider).create(job, cancelToken: cancel);
-          if (gone()) return;
+          final check = await repository.create(job, cancelToken: cancel);
+          if (stopped()) {
+            await discarded.discard(check.id);
+            _readRecent();
+            return;
+          }
+          if (!ref.mounted) return;
+          _readRecent(); // one fewer left today
           state = NewCheckState(phase: NewCheckPhase.sent, photo: job.image.bytes, job: job, sentId: check.id);
           return;
         } catch (error, stack) {
           final f = failureOf(error, stack);
-          if (gone()) return;
+          if (!ref.mounted && !stopped()) return;
           AppLog.info('purchase check not sent: ${f.describe()}');
           if (uploadInProgressWait(f, waits) case final wait?) {
             waits++;
-            await Future.any([ref.read(uploadSleepProvider)(wait), cancel.whenCancel]);
-            if (gone()) return;
+            await Future.any([sleep(wait), cancel.whenCancel]);
             continue; // same job; a cancelled token ends it with its reason
           }
+          if (stopped()) return _readRecent();
           state = _afterFailure(job, f);
           return;
         }
@@ -185,10 +203,14 @@ class NewCheckController extends Notifier<NewCheckState> {
     }
   }
 
+  void _readRecent() {
+    if (ref.mounted) unawaited(ref.read(recentChecksProvider.notifier).refresh());
+  }
+
   NewCheckState _afterFailure(UploadJob job, ApiFailure f) {
     if (f is SessionEndedFailure) return const NewCheckState(); // the router leaves for sign-in
     // How many are left today may have changed.
-    unawaited(ref.read(recentChecksProvider.notifier).refresh());
+    _readRecent();
     if (rejectionFor(f) case final reject?) return NewCheckState(reject: reject, failure: f);
     if (f is ApiHttpFailure && f.code == ApiErrorCode.featureDisabled) {
       ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.buyingAdvisor);

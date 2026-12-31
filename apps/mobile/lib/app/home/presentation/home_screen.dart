@@ -21,7 +21,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/outfit_composition.dart';
 import '../../../core/widgets/profile_button.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../../features/buying/providers.dart' show buyingOnProvider;
+import '../../../features/buying/providers.dart' show buyingLockedProvider, buyingOnProvider;
 import '../../../features/outfits/domain/calendar.dart';
 import '../../../features/outfits/presentation/candidate_actions.dart';
 import '../../../features/outfits/presentation/candidate_card.dart';
@@ -380,6 +380,7 @@ class _Ways extends ConsumerWidget {
           Expanded(
             child: _WayTile(
               tapKey: const Key('home.buying'),
+              premium: ref.watch(buyingLockedProvider) ? const Key('home.buying.premium') : null,
               glyph: LucideGlyph.shoppingBag,
               label: context.l10n.buyingTitle,
               onTap: () => context.push(AtlasRoutes.check),
@@ -392,11 +393,14 @@ class _Ways extends ConsumerWidget {
 }
 
 class _WayTile extends StatelessWidget {
-  const _WayTile({required this.tapKey, required this.glyph, required this.label, required this.onTap});
+  const _WayTile({required this.tapKey, required this.glyph, required this.label, required this.onTap, this.premium});
   final Key tapKey;
   final LucideGlyph glyph;
   final String label;
   final VoidCallback onTap;
+
+  /// The key of the Premium mark; null: not Premium-only for the user.
+  final Key? premium;
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +422,18 @@ class _WayTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  LucideIcon(glyph, size: 22, color: accent),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      LucideIcon(glyph, size: 22, color: accent),
+                      if (premium case final key?)
+                        Semantics(
+                          key: key,
+                          label: context.l10n.premiumStateTitle,
+                          child: LucideIcon(LucideGlyph.gem, size: 18, color: accent),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: AtlasSpacing.xs),
                   Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(height: 1.25, color: accent)),
                 ],

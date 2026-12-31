@@ -2250,6 +2250,9 @@
   "@buyingPhoto": {
     "description": "Screen readers: the photo on the waiting page."
   },
+  "buyingKeptTitle": "Shu rasm tekshirilsinmi?",
+  "buyingKeptBody": "Ilova yopilib qolganda olgan rasmingiz saqlanib qoldi. U hali yuborilmagan.",
+  "buyingSend": "Tekshirishga yuborish",
   "buyingSendFailed": "Rasm yuborilmadi",
   "buyingResend": "Qayta yuborish",
   "buyingOtherPhoto": "Boshqa rasm tanlash",
@@ -2304,6 +2307,7 @@
   "buyingUniqueTitle": "O‘xshashi yo‘q",
   "buyingUniqueBody": "Garderobingizda bunga o‘xshash kiyim topilmadi.",
   "buyingStyleTitle": "Uslubingizga mos",
+  "buyingStyleNear": "Bu kiyim siz yoqtiradigan uslubga yaqin.",
   "buyingStyleBody": "Siz ko‘proq {style, select, casual{kundalik} smart_casual{smart-casual} formal{rasmiy} sporty{sport uslubidagi} bohemian{bogema uslubidagi} minimal{minimalist} streetwear{ko‘cha uslubidagi} classic{klassik} preppy{preppi uslubidagi} other{shu uslubdagi}} kiyimlarni tanlaysiz.",
   "@buyingStyleBody": {
     "placeholders": {

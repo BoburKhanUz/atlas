@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/palette.dart';
@@ -5,6 +6,7 @@ import '../core/design/tokens.dart';
 import '../core/l10n/l10n.dart';
 import '../core/navigation/routes.dart';
 import '../core/widgets/lucide_icon.dart';
+import '../features/buying/providers.dart' show buyingLockedProvider;
 
 /// "Nima qilamiz?" (owner's canvas, 2026-12-30): what the "+" button does
 /// while the buying check is on. Returns the route of the choice, null when
@@ -54,12 +56,15 @@ Future<String?> showAddSheet(BuildContext context) => showModalBottomSheet<Strin
               route: AtlasRoutes.wardrobeAdd,
             ),
             const SizedBox(height: AtlasSpacing.sm),
-            _Option(
-              key: const Key('addSheet.check'),
-              glyph: LucideGlyph.shoppingBag,
-              title: l.addSheetCheck,
-              line: l.addSheetCheckBody,
-              route: AtlasRoutes.check,
+            Consumer(
+              builder: (_, ref, _) => _Option(
+                key: const Key('addSheet.check'),
+                glyph: LucideGlyph.shoppingBag,
+                title: l.addSheetCheck,
+                line: l.addSheetCheckBody,
+                route: AtlasRoutes.check,
+                premium: ref.watch(buyingLockedProvider) ? const Key('addSheet.check.premium') : null,
+              ),
             ),
           ],
         ),
@@ -69,11 +74,21 @@ Future<String?> showAddSheet(BuildContext context) => showModalBottomSheet<Strin
 );
 
 class _Option extends StatelessWidget {
-  const _Option({super.key, required this.glyph, required this.title, required this.line, required this.route});
+  const _Option({
+    super.key,
+    required this.glyph,
+    required this.title,
+    required this.line,
+    required this.route,
+    this.premium,
+  });
   final LucideGlyph glyph;
   final String title;
   final String line;
   final String route;
+
+  /// The key of the Premium mark; null: not Premium-only for the user.
+  final Key? premium;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +129,14 @@ class _Option extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
+                  if (premium case final key?) ...[
+                    Semantics(
+                      key: key,
+                      label: context.l10n.premiumStateTitle,
+                      child: LucideIcon(LucideGlyph.gem, size: 18, color: p.accent),
+                    ),
+                    const SizedBox(width: AtlasSpacing.xs),
+                  ],
                   LucideIcon(LucideGlyph.chevronRight, size: 20, color: p.textSecondary),
                 ],
               ),

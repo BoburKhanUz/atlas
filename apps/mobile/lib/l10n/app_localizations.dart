@@ -6819,6 +6819,24 @@ abstract class AppLocalizations {
   /// **'Tekshirilayotgan kiyim'**
   String get buyingPhoto;
 
+  /// No description provided for @buyingKeptTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shu rasm tekshirilsinmi?'**
+  String get buyingKeptTitle;
+
+  /// No description provided for @buyingKeptBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ilova yopilib qolganda olgan rasmingiz saqlanib qoldi. U hali yuborilmagan.'**
+  String get buyingKeptBody;
+
+  /// No description provided for @buyingSend.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshirishga yuborish'**
+  String get buyingSend;
+
   /// No description provided for @buyingSendFailed.
   ///
   /// In uz, this message translates to:
@@ -6944,6 +6962,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Uslubingizga mos'**
   String get buyingStyleTitle;
+
+  /// No description provided for @buyingStyleNear.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu kiyim siz yoqtiradigan uslubga yaqin.'**
+  String get buyingStyleNear;
 
   /// No description provided for @buyingStyleBody.
   ///

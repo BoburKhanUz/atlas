@@ -45,6 +45,10 @@ class CheckController extends Notifier<CheckViewState> {
   static const firstWait = Duration(seconds: 2);
   static const lastWait = Duration(seconds: 30);
 
+  /// How many times the check is read for clothes added from its page: about
+  /// four minutes, as the waits grow. An analysis takes seconds as a rule.
+  static const readsAfterAdding = 10;
+
   /// An expired picture reloads the check at most this often.
   static const _pictureReload = Duration(seconds: 30);
 
@@ -55,24 +59,21 @@ class CheckController extends Notifier<CheckViewState> {
   DateTime? _pictureReloadedAt;
   var _rejected = false;
 
+  /// The result before clothes were added, and the reads left to see it
+  /// change.
+  CheckResult? _before;
+  int _readsLeft = 0;
+
   @override
   CheckViewState build() {
-    final repository = ref.watch(purchaseCheckRepositoryProvider);
+    final discarded = ref.read(discardedChecksProvider.notifier);
     ref.onDispose(() {
       _poll.stop();
-      if (_rejected) unawaited(_discard(repository.delete(id)));
+      // Not while the providers are being disposed.
+      if (_rejected) unawaited(Future.microtask(() => discarded.discard(id)));
     });
     unawaited(Future.microtask(refresh));
     return const CheckViewState();
-  }
-
-  static Future<void> _discard(Future<void> deletion) async {
-    try {
-      await deletion;
-    } catch (error, stack) {
-      // The server removes it after a week anyway.
-      AppLog.info('rejected check not deleted: ${failureOf(error, stack).describe()}');
-    }
   }
 
   /// Reads the check, its result worked out from the wardrobe as it is now.
@@ -94,10 +95,20 @@ class CheckController extends Notifier<CheckViewState> {
       if (state.check == null || gone) {
         _poll.stop();
         state = CheckViewState(failure: f);
-      } else if (state.check!.pending) {
-        _poll.next();
+      } else {
+        _follow(state.check!);
       }
     }
+  }
+
+  /// Clothes may have been added to the wardrobe, whose photos are analysed
+  /// in the background: the check is read again after growing waits until its
+  /// result changes, [readsAfterAdding] times at most.
+  void clothesAdded() {
+    _before = state.check?.result;
+    _readsLeft = readsAfterAdding;
+    _poll.restart();
+    unawaited(refresh());
   }
 
   /// A picture's address ran out: the check is read again for a new one.
@@ -180,13 +191,23 @@ class CheckController extends Notifier<CheckViewState> {
   void _changed(PurchaseCheck check) {
     if (!ref.mounted) return;
     _version++;
+    // The clothes just added are still waited for.
+    if (_readsLeft > 0) _before = check.result;
     _show(check);
   }
 
   void _show(PurchaseCheck check) {
     _rejected = check.state == CheckState.rejected;
     state = state.copyWith(check: check);
-    if (check.pending) {
+    if (!(check.result?.sameAs(_before) ?? false)) _readsLeft = 0;
+    _follow(check);
+  }
+
+  /// Reads [check] again later while the server still works on it, or on
+  /// clothes added for it.
+  void _follow(PurchaseCheck check) {
+    if (_readsLeft > 0) _readsLeft--;
+    if (check.pending || _readsLeft > 0) {
       _poll.next();
     } else {
       _poll.stop();

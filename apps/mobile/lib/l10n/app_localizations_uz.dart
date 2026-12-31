@@ -3659,6 +3659,15 @@ class AppLocalizationsUz extends AppLocalizations {
   String get buyingPhoto => 'Tekshirilayotgan kiyim';
 
   @override
+  String get buyingKeptTitle => 'Shu rasm tekshirilsinmi?';
+
+  @override
+  String get buyingKeptBody => 'Ilova yopilib qolganda olgan rasmingiz saqlanib qoldi. U hali yuborilmagan.';
+
+  @override
+  String get buyingSend => 'Tekshirishga yuborish';
+
+  @override
   String get buyingSendFailed => 'Rasm yuborilmadi';
 
   @override
@@ -3754,6 +3763,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get buyingStyleTitle => 'Uslubingizga mos';
+
+  @override
+  String get buyingStyleNear => 'Bu kiyim siz yoqtiradigan uslubga yaqin.';
 
   @override
   String buyingStyleBody(String style) {

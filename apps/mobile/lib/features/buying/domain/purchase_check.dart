@@ -173,6 +173,7 @@ class CheckResult {
     required this.similar,
     required this.sameKind,
     required this.matchesStyle,
+    required this.matchedStyle,
     required this.gaps,
   });
 
@@ -199,7 +200,20 @@ class CheckResult {
   /// How many owned items are of the garment's kind.
   final int sameKind;
   final bool matchesStyle;
+
+  /// Which style of the user's it matches: the garment's own or one of its
+  /// family. Null when it matches none or the server does not say.
+  final String? matchedStyle;
   final List<WardrobeGap> gaps;
+
+  /// Whether [other] says the same: the verdict, its words, its outfits and
+  /// what is missing.
+  bool sameAs(CheckResult? other) =>
+      other != null &&
+      level == other.level &&
+      text == other.text &&
+      outfits.length == other.outfits.length &&
+      listEquals(missing, other.missing);
 
   /// The kinds an outfit with the garment needs that the wardrobe has: what
   /// [missing] leaves of a top, a bottom and shoes, without the garment's
@@ -225,6 +239,7 @@ class PurchaseCheck {
   const PurchaseCheck({
     required this.id,
     required this.state,
+    required this.imageRefused,
     required this.message,
     required this.pictures,
     required this.garment,
@@ -234,6 +249,10 @@ class PurchaseCheck {
 
   final String id;
   final CheckState state;
+
+  /// Rejected because the AI service refused the photo, not for what it
+  /// shows.
+  final bool imageRefused;
 
   /// The server's words for a failed or rejected check.
   final String? message;

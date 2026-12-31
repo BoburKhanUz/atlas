@@ -182,13 +182,41 @@ class LocalPhoto extends StatelessWidget {
   final Uint8List bytes;
 
   @override
-  Widget build(BuildContext context) => Image.memory(
-    bytes,
-    fit: BoxFit.contain,
-    gaplessPlayback: true,
-    semanticLabel: context.l10n.buyingPhoto,
-    // Some camera formats cannot be shown before they are prepared.
-    errorBuilder: (_, _, _) => const GarmentPicture(null),
+  Widget build(BuildContext context) {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    int? pixels(double side) => side.isFinite && side > 0 ? (side * ratio).ceil() : null;
+    return LayoutBuilder(
+      builder: (context, box) => Image(
+        // A camera photo is many times larger than it is shown.
+        image: ResizeImage(
+          MemoryImage(bytes),
+          width: pixels(box.maxWidth) ?? 1080,
+          height: pixels(box.maxHeight),
+          policy: ResizeImagePolicy.fit,
+        ),
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        semanticLabel: context.l10n.buyingPhoto,
+        // Some camera formats cannot be shown before they are prepared.
+        errorBuilder: (_, _, _) => const GarmentPicture(null),
+      ),
+    );
+  }
+}
+
+/// How many checks are left today, under the buttons that use one.
+class ChecksLeft extends StatelessWidget {
+  const ChecksLeft(this.left, {super.key});
+  final int left;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AtlasSpacing.xs),
+    child: BuyingText(
+      left == 0 ? context.l10n.buyingNoneLeft : context.l10n.buyingLeft(left),
+      size: 13,
+      align: TextAlign.center,
+    ),
   );
 }
 

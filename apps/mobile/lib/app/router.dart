@@ -304,7 +304,11 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.intro, builder: (_, _) => const IntroScreen()),
     GoRoute(path: AtlasRoutes.language, builder: (_, _) => const LanguageScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileLanguage, builder: (_, _) => const LanguageSettingsScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.wardrobeAdd,
+      // A page that waits for the clothes passes true.
+      builder: (_, state) => AddItemScreen(returns: state.extra == true),
+    ),
     // Opened by the round button at the top of the tabs (owner, 2026-12-30).
     atlasFullScreenRoute(
       path: AtlasRoutes.profile,
@@ -392,13 +396,12 @@ GoRouter buildRouter({
     GoRoute(
       path: '/check/item/:id',
       pageBuilder: (context, state) {
+        final container = ProviderScope.containerOf(context, listen: false);
         final page = CheckScreen(
           id: state.pathParameters['id']!,
           onOpenItem: (itemId) => context.push(AtlasRoutes.wardrobeItem(itemId)),
-          onBought: (itemId) {
-            unawaited(ProviderScope.containerOf(context, listen: false).read(wardrobeListProvider.notifier).refresh());
-            unawaited(context.push(AtlasRoutes.wardrobeItem(itemId)));
-          },
+          // The page may be gone by then.
+          onBought: () => unawaited(container.read(wardrobeListProvider.notifier).refresh()),
         );
         // A check just sent takes the place of the page that sent it, which
         // looks the same: it does not slide in.

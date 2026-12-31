@@ -59,6 +59,27 @@ class BuyingScreen extends ConsumerWidget {
         if (!didPop) back();
       },
       child: switch (s.phase) {
+        NewCheckPhase.kept => BuyingPage(
+          key: const Key('buying.kept'),
+          top: top,
+          gap: 20,
+          actions: [
+            _SendKept(onSend: () => unawaited(_consented(context, ref, c.sendKept))),
+            BuyingButton(
+              key: const Key('buying.otherPhoto'),
+              label: context.l10n.buyingOtherPhoto,
+              filled: false,
+              onPressed: c.reset,
+            ),
+          ],
+          children: [
+            BigPhoto(LocalPhoto(photo!)),
+            const SizedBox(height: 20),
+            BuyingTitle(context.l10n.buyingKeptTitle),
+            const SizedBox(height: 6),
+            BuyingText(context.l10n.buyingKeptBody),
+          ],
+        ),
         NewCheckPhase.failed => BuyingPage(
           key: const Key('buying.failed'),
           top: top,
@@ -68,7 +89,7 @@ class BuyingScreen extends ConsumerWidget {
               key: const Key('buying.resend'),
               label: context.l10n.buyingResend,
               glyph: LucideGlyph.refresh,
-              onPressed: c.resend,
+              onPressed: () => unawaited(_consented(context, ref, c.resend)),
             ),
             BuyingButton(
               key: const Key('buying.otherPhoto'),
@@ -112,11 +133,15 @@ class BuyingScreen extends ConsumerWidget {
     );
   }
 
-  /// The photo goes to the AI service: the consents come before it is taken.
+  /// The photo goes to the AI service: the consents come before it is taken
+  /// or sent.
+  static Future<void> _consented(BuildContext context, WidgetRef ref, Future<void> Function() action) async {
+    if (await ensureAiConsents(context, ref) && context.mounted) await action();
+  }
+
   static Future<void> _pick(BuildContext context, WidgetRef ref, PhotoSource source) async {
-    if (await ensureAiConsents(context, ref) && context.mounted) {
-      await ref.read(newCheckProvider.notifier).pick(source);
-    }
+    if (ref.read(recentChecksProvider).value?.remainingToday == 0) return; // the page says so
+    await _consented(context, ref, () => ref.read(newCheckProvider.notifier).pick(source));
   }
 
   /// Opens a check; back here, the list is read again. The page of a photo
@@ -128,6 +153,54 @@ class BuyingScreen extends ConsumerWidget {
     unawaited(ref.read(recentChecksProvider.notifier).refresh());
     if (again != null) await _pick(context, ref, again);
   }
+}
+
+/// "Tekshirishga yuborish" for the photo that was found, or why it cannot be
+/// sent now.
+class _SendKept extends ConsumerWidget {
+  const _SendKept({required this.onSend});
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(buyingOnProvider)) return const _Off();
+    if (ref.watch(buyingLockedProvider)) return const _Locked();
+    final left = ref.watch(recentChecksProvider.select((s) => s.value?.remainingToday));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BuyingButton(
+          key: const Key('buying.send'),
+          label: context.l10n.buyingSend,
+          onPressed: left == 0 ? null : onSend,
+        ),
+        if (left != null) ChecksLeft(left, key: const Key('buying.left')),
+      ],
+    );
+  }
+}
+
+/// The owner switched the check off.
+class _Off extends StatelessWidget {
+  const _Off();
+
+  @override
+  Widget build(BuildContext context) =>
+      LooklyNotice(key: const Key('buying.off'), message: context.l10n.errorFeatureDisabled, glyph: LucideGlyph.info);
+}
+
+/// The check is Premium-only for the user.
+class _Locked extends StatelessWidget {
+  const _Locked();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      LooklyNotice(key: const Key('buying.locked'), message: context.l10n.errorPremiumRequired, glyph: LucideGlyph.gem),
+      const PremiumOfferButton(topGap: AtlasSpacing.xs),
+    ],
+  );
 }
 
 /// The title, the picture and the two ways to give a photo, or why none can
@@ -180,11 +253,10 @@ class _Start extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         if (!on)
-          LooklyNotice(key: const Key('buying.off'), message: l.errorFeatureDisabled, glyph: LucideGlyph.info)
-        else if (locked) ...[
-          LooklyNotice(key: const Key('buying.locked'), message: l.errorPremiumRequired, glyph: LucideGlyph.gem),
-          const PremiumOfferButton(topGap: AtlasSpacing.xs),
-        ] else ...[
+          const _Off()
+        else if (locked)
+          const _Locked()
+        else ...[
           // Used up: the line under the buttons says it.
           if (refused != null && !(usedUp && code == ApiErrorCode.aiQuotaExceeded)) ...[
             LooklyNotice(
@@ -197,7 +269,7 @@ class _Start extends ConsumerWidget {
                     key: const Key('buying.addClothes'),
                     label: l.wardrobeAddItem,
                     glyph: LucideGlyph.plus,
-                    onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
+                    onPressed: () => unawaited(_addClothes(context, ref)),
                   ),
               ],
             ),
@@ -217,18 +289,16 @@ class _Start extends ConsumerWidget {
             filled: false,
             onPressed: ready ? () => onPick(PhotoSource.gallery) : null,
           ),
-          if (left != null) ...[
-            const SizedBox(height: AtlasSpacing.xs),
-            BuyingText(
-              usedUp ? l.buyingNoneLeft : l.buyingLeft(left),
-              key: const Key('buying.left'),
-              size: 13,
-              align: TextAlign.center,
-            ),
-          ],
+          if (left != null) ChecksLeft(left, key: const Key('buying.left')),
         ],
       ],
     );
+  }
+
+  /// Back with clothes added, the refusal no longer stands.
+  static Future<void> _addClothes(BuildContext context, WidgetRef ref) async {
+    final added = await context.push<bool>(AtlasRoutes.wardrobeAdd, extra: true);
+    if (added == true && context.mounted) ref.read(newCheckProvider.notifier).reset();
   }
 }
 
@@ -273,7 +343,12 @@ class _Recent extends ConsumerWidget {
           ),
           for (final (i, c) in checks.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: context.palette.hairline),
-            _RecentRow(check: c, now: ref.read(buyingClockProvider)(), onTap: () => onOpen(c.id)),
+            _RecentRow(
+              check: c,
+              now: ref.read(buyingClockProvider)(),
+              onTap: () => onOpen(c.id),
+              onPictureExpired: ref.read(recentChecksProvider.notifier).pictureExpired,
+            ),
           ],
         ],
       ),
@@ -282,10 +357,11 @@ class _Recent extends ConsumerWidget {
 }
 
 class _RecentRow extends StatelessWidget {
-  const _RecentRow({required this.check, required this.now, required this.onTap});
+  const _RecentRow({required this.check, required this.now, required this.onTap, required this.onPictureExpired});
   final CheckSummary check;
   final DateTime now;
   final VoidCallback onTap;
+  final VoidCallback onPictureExpired;
 
   @override
   Widget build(BuildContext context) {
@@ -350,7 +426,7 @@ class _RecentRow extends StatelessWidget {
                 height: 60,
                 radius: 14,
                 padding: const EdgeInsets.all(5),
-                child: GarmentPicture(check.picture),
+                child: GarmentPicture(check.picture, onExpired: onPictureExpired),
               ),
               const SizedBox(width: AtlasSpacing.sm),
               Expanded(
