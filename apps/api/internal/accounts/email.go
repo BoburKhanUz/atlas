@@ -185,9 +185,9 @@ func (s *Service) RequestResetCode(ctx context.Context, email string, c Client) 
 		return EmailCodeSent{}, err
 	}
 	userID := ""
-	switch row, err := store.New(s.pool).UserByEmail(ctx, email); {
+	switch id, err := store.New(s.pool).UserForResetByEmail(ctx, email); {
 	case err == nil:
-		userID = row.ID
+		userID = id
 	case !errors.Is(err, pgx.ErrNoRows):
 		s.giveBack(ctx, hits) // nothing was done
 		return EmailCodeSent{}, fmt.Errorf("look up the user: %w", err)
@@ -299,7 +299,7 @@ func (s *Service) ResetPasswordWithCode(ctx context.Context, email, code, newPas
 	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		q := store.New(tx)
 		outcome, userID = codeRight, ""
-		row, err := q.UserByEmail(ctx, email)
+		accountID, err := q.UserForResetByEmail(ctx, email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoEmailAccount
 		} else if err != nil {
@@ -307,21 +307,21 @@ func (s *Service) ResetPasswordWithCode(ctx context.Context, email, code, newPas
 		}
 		// Families first, then the user's row, then the user's own rows
 		// (the code): docs/architecture/sessions.md.
-		if err := session.LockUserFamilies(ctx, tx, row.ID); err != nil {
+		if err := session.LockUserFamilies(ctx, tx, accountID); err != nil {
 			return err
 		}
-		confirmed, err := lockForReset(ctx, q, row.ID)
+		confirmed, err := lockForReset(ctx, q, accountID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoEmailAccount // deleted meanwhile
 		} else if err != nil {
 			return fmt.Errorf("lock the user: %w", err)
 		}
-		outcome, triesLeft, err = s.tryEmailCode(ctx, q, emailPurposeReset, email, row.ID, code, nil)
+		outcome, triesLeft, err = s.tryEmailCode(ctx, q, emailPurposeReset, email, accountID, code, nil)
 		if err != nil || outcome != codeRight {
 			return err // a wrong try commits: it stays counted
 		}
-		userID = row.ID
-		families, err = s.resetByMail(ctx, tx, t, row.ID, confirmed, hash)
+		userID = accountID
+		families, err = s.resetByMail(ctx, tx, t, accountID, confirmed, hash)
 		return err
 	})
 	if errors.Is(err, errNoEmailAccount) {

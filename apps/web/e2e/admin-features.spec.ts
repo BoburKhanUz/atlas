@@ -17,6 +17,7 @@ type Features = {
   visionAi: boolean
   outfitAi: boolean
   smsSignIn: boolean
+  demoSignIn: boolean
   emailVerification: boolean
   buyingAdvisor: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
@@ -61,13 +62,13 @@ async function answerFeatures(page: Page, server: Partial<Features>) {
 test.describe('admin settings: the feature switches', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('three on, the colour profile, the buying advisor, SMS sign-in and the e-mail code off by default; turning one off asks first, naming what users lose, then saves at once with the seven switches', async ({ page }) => {
+  test('three on, the colour profile, the buying advisor, SMS sign-in, the e-mail code and the store reviewers\' sign-in off by default; turning one off asks first, naming what users lose, then saves at once with all the switches', async ({ page }) => {
     // The server's own AI switches are shown as off here, so the panel's note that the AI needs both is drawn; no
     // SMS service is shown as connected (admin-sms.spec.ts connects one beside this), so the SMS switch says so; mail is shown as not configured, so the e-mail
     // code's switch is locked and says so.
     const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false }, serverSms: false, serverMail: false })
     await openSettings(page, 'features')
-    await expect(card(page).getByRole('switch')).toHaveCount(7)
+    await expect(card(page).getByRole('switch')).toHaveCount(8)
     for (const name of ON_BY_DEFAULT) await expect(card(page).getByRole('switch', { name })).toBeChecked()
     // The colour profile: off, and locked while the server's own flag does not allow it (the suite's server, as every
     // deployed one).
@@ -76,6 +77,7 @@ test.describe('admin settings: the feature switches', () => {
     await expect(card(page).getByText('Serverda rang profiliga ruxsat berilmagan', { exact: false })).toHaveCount(1)
     await expect(card(page).getByRole('switch', { name: ADVISOR })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: SMS })).not.toBeChecked()
+    await expect(card(page).getByRole('switch', { name: 'Do‘kon tekshiruvchilari uchun kirish' })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: EMAIL })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: EMAIL })).toBeDisabled()
     await expect(card(page).getByText(NO_MAIL, { exact: false })).toHaveCount(1)
@@ -93,13 +95,13 @@ test.describe('admin settings: the feature switches', () => {
     expect(sent).toEqual([])
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: false, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: false, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: false }])
     await expect(card(page).getByRole('switch', { name: 'Stilist suhbati' })).not.toBeChecked()
 
     await card(page).getByRole('switch', { name: 'Kiyim tahlilida AI' }).click()
     await expect(dialog).toContainText('Yangi kiyimlar AI’siz tahlil qilinadi.')
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
-    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: false, visionAi: false, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false })
+    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: false, visionAi: false, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: false })
 
     // Turning one back on needs no confirmation; the save bar is not involved.
     await card(page).getByRole('switch', { name: 'Stilist suhbati' }).click()
@@ -136,7 +138,7 @@ test.describe('admin settings: the feature switches', () => {
     await sms.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: true, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: true, emailVerification: false, demoSignIn: false }])
     await expect(sms).toBeChecked()
 
     await sms.click()
@@ -167,7 +169,7 @@ test.describe('admin settings: the feature switches', () => {
     await email.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: true }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: true, demoSignIn: false }])
     await expect(email).toBeChecked()
     await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Hozircha o‘zgarish yo‘q')
 
@@ -198,7 +200,7 @@ test.describe('admin settings: the feature switches', () => {
     await advisor.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: true, smsSignIn: false, emailVerification: false }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: true, smsSignIn: false, emailVerification: false, demoSignIn: false }])
     await expect(advisor).toBeChecked()
     await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Hozircha o‘zgarish yo‘q')
 
@@ -208,6 +210,30 @@ test.describe('admin settings: the feature switches', () => {
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect.poll(() => sent.at(-1)?.buyingAdvisor).toBe(false)
     await expect(advisor).not.toBeChecked()
+  })
+
+  test('turning the store reviewers\' sign-in on says who sees it first; turning it off, what a running review loses', async ({ page }) => {
+    const sent = await answerFeatures(page, {})
+    await openSettings(page, 'features-demo')
+    const demo = card(page).getByRole('switch', { name: 'Do‘kon tekshiruvchilari uchun kirish' })
+    await expect(demo).not.toBeChecked()
+    await expect(demo).toBeEnabled()
+
+    await demo.click()
+    let dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Kirish oynasida “Demo hisob bilan kirish” hamma foydalanuvchiga ko‘rinadi.')
+    expect(sent).toEqual([])
+    await dialog.getByRole('button', { name: 'Ha, yoqish' }).click()
+    await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
+    expect(sent).toEqual([{ stylist: true, colorProfile: false, visionAi: true, outfitAi: true, buyingAdvisor: false, smsSignIn: false, emailVerification: false, demoSignIn: true }])
+    await expect(demo).toBeChecked()
+
+    await demo.click()
+    dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Kirib turganlar uchun demo hisobni bloklang.')
+    await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
+    await expect.poll(() => sent.at(-1)?.demoSignIn).toBe(false)
+    await expect(demo).not.toBeChecked()
   })
 
   test('the colour profile, once the server allows it: turning it on names the legal review first', async ({ page }) => {

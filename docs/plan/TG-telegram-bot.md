@@ -270,7 +270,7 @@ A link stands on the account's number, so it goes when the number goes or change
 | the first SMS proof secures the account (`secureByNumber`) | removed; through the bot, the prover's takes its place |
 | another Telegram account proves the number by SMS | replaced, and the account's other sessions end |
 | the account is deleted | removed (cascade); an attempt under way finds no link, and is over or makes a new account |
-| the demo account is reset | removed |
+| a demo account (RV) | none: it cannot be linked |
 | blocked by an admin | kept; every sign-in answers `ACCOUNT_BLOCKED` |
 | the bot is disconnected or replaced | kept: a Telegram id is the same for every bot |
 | a backup is restored | as at the time of the backup; it holds Telegram ids, and the numbers of attempts under way |

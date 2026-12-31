@@ -765,9 +765,13 @@ until the cutover (B7.6; `docs/plan/B2.md`).
   - Tested against a real PostgreSQL with the settable database clock, in a non-UTC
     server time zone, with two pools standing in for two instances: the 24 cases of
     `session-protocol.itest.ts` ported one by one, and the cases the B1 review named.
+- **Demo accounts** (ADR 0028): `session.StartIn`, where every session is made, opens a demo
+  account (a row in `DemoAccount`) only for the reviewers' sign-in (`accounts/demo.go`), and
+  that sign-in opens nothing else. What such an account may not do is the flag `notDemo` in
+  `httpapi/gate.go`; payments are off for it in `internal/subscriptions`.
 - **Passwords**: bcrypt. New hashes use cost 12 and refuse more than 72 bytes (bcrypt
   would ignore the rest). A password being set (registration, reset; the demo seed's
-  account too) needs at least 8 characters counted as UTF-16 units, a letter of any
+  account too, with at least 16) needs at least 8 characters counted as UTF-16 units, a letter of any
   script and a digit 0-9 (`auth.AcceptableNewPassword`, owner decision 2026-11-28; the
   reset page of the website checks the same rule, `apps/web/src/lib/new-password.ts`).
   Sign-in never applies it: passwords set before the rule keep working. Hashes from the Next.js server (cost 10) verify, including

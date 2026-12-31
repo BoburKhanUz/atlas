@@ -17,6 +17,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   visionAi: true,
   outfitAi: true,
   smsSignIn: false,
+  demoSignIn: false,
   emailVerification: false,
   buyingAdvisor: false,
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
@@ -43,7 +44,7 @@ function switchOf(html: string, label: string): string {
 describe('the e-mail code switch', () => {
   it('is drawn after SMS sign-in, off, turnable, with the version hint and no mail note when the server can send mail', () => {
     const html = draw(features())
-    expect(html.match(/role="switch"/g)).toHaveLength(7)
+    expect(html.match(/role="switch"/g)).toHaveLength(8)
     expect(html.indexOf('SMS orqali kirish')).toBeLessThan(html.indexOf(LABEL))
     const input = switchOf(html, LABEL)
     expect(input).not.toContain('checked=""')

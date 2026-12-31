@@ -2,7 +2,8 @@
 -- Garderob statistikasi, Obrazlar statistikasi): counts computed on
 -- request. Times are instants; the old tables hold the UTC wall clock
 -- ("timestamp without time zone"), so the bounds are turned into it for
--- them. Counts only: no user, no picture, no text.
+-- them. Counts only: no user, no picture, no text. The store reviewers' demo
+-- accounts ("DemoAccount") are left out.
 
 -- name: AdminWardrobeCounts :one
 -- All items and their owners now, and the items added in [from, to) and in
@@ -11,21 +12,23 @@ WITH b AS (
   SELECT sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AS f, sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC' AS t,
          sqlc.arg(prev_from_at)::timestamptz AT TIME ZONE 'UTC' AS pf, sqlc.arg(prev_to_at)::timestamptz AT TIME ZONE 'UTC' AS pt
 )
-SELECT (SELECT count(*) FROM "WardrobeItem")::int AS items_total,
-       (SELECT count(DISTINCT w."userId") FROM "WardrobeItem" w)::int AS owners,
-       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.f AND w."createdAt" < b.t)::int AS added,
-       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.pf AND w."createdAt" < b.pt)::int AS added_previous;
+SELECT (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS items_total,
+       (SELECT count(DISTINCT w."userId") FROM "WardrobeItem" w WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS owners,
+       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.f AND w."createdAt" < b.t AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS added,
+       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.pf AND w."createdAt" < b.pt AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS added_previous;
 
 -- name: AdminWardrobeCategories :many
 -- All items now per category.
-SELECT w."category", count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1;
+SELECT w."category", count(*)::int AS items FROM "WardrobeItem" w
+ WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount") GROUP BY 1;
 
 -- name: AdminWardrobeMainColors :many
 -- All items now per main colour: the first of the item's colours (JSON
 -- text), the one the outfit engine treats as dominant; empty for an item
 -- without a colour. Text that is not a JSON array is read as no colour,
 -- as the outfit engine reads it, so one bad row cannot fail the page.
-SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1;
+SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w
+ WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount") GROUP BY 1;
 
 -- name: AdminWardrobeCorrections :many
 -- Per category, the items added in [from, to) that were analysed and those
@@ -35,6 +38,7 @@ SELECT w."category",
        (count(*) FILTER (WHERE w."analyzedAt" IS NOT NULL AND w."wasCorrected"))::int AS corrected
   FROM "WardrobeItem" w
  WHERE w."createdAt" >= sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AND w."createdAt" < sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC'
+   AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminWardrobeAdded :many
@@ -44,6 +48,7 @@ SELECT floor(extract(epoch FROM (w."createdAt" AT TIME ZONE 'UTC' - sqlc.arg(fro
        count(*)::int AS items
   FROM "WardrobeItem" w
  WHERE w."createdAt" >= sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AND w."createdAt" < sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC'
+   AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminOutfitCounts :one
@@ -57,19 +62,19 @@ WITH b AS (
   SELECT sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AS f, sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC' AS t
 )
 SELECT (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
-         WHERE g."at" >= sqlc.arg(from_at)::timestamptz AND g."at" < sqlc.arg(to_at)::timestamptz)::int AS candidates,
+         WHERE g."at" >= sqlc.arg(from_at)::timestamptz AND g."at" < sqlc.arg(to_at)::timestamptz AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS candidates,
        (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
-         WHERE g."at" >= sqlc.arg(prev_from_at)::timestamptz AND g."at" < sqlc.arg(prev_to_at)::timestamptz)::int AS candidates_previous,
+         WHERE g."at" >= sqlc.arg(prev_from_at)::timestamptz AND g."at" < sqlc.arg(prev_to_at)::timestamptz AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS candidates_previous,
        (SELECT count(*) FROM "Outfit" o
-         WHERE o."savedAt" >= sqlc.arg(from_at)::timestamptz AND o."savedAt" < sqlc.arg(to_at)::timestamptz)::int AS saved,
+         WHERE o."savedAt" >= sqlc.arg(from_at)::timestamptz AND o."savedAt" < sqlc.arg(to_at)::timestamptz AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS saved,
        (SELECT count(*) FROM "Outfit" o
-         WHERE o."savedAt" >= sqlc.arg(prev_from_at)::timestamptz AND o."savedAt" < sqlc.arg(prev_to_at)::timestamptz)::int AS saved_previous,
+         WHERE o."savedAt" >= sqlc.arg(prev_from_at)::timestamptz AND o."savedAt" < sqlc.arg(prev_to_at)::timestamptz AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS saved_previous,
        f.liked, f.disliked, f.saved_feedback, f.rejected
   FROM (SELECT (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'liked'))::int AS liked,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'disliked'))::int AS disliked,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'saved'))::int AS saved_feedback,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'rejected'))::int AS rejected
-          FROM "OutfitFeedback" x, b WHERE x."createdAt" >= b.f AND x."createdAt" < b.t) f;
+          FROM "OutfitFeedback" x, b WHERE x."createdAt" >= b.f AND x."createdAt" < b.t AND x."userId" NOT IN (SELECT "userId" FROM "DemoAccount")) f;
 
 -- name: AdminOutfitOccasions :many
 -- The candidates of the generations of [from, to) per occasion asked for
@@ -77,6 +82,7 @@ SELECT (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
 SELECT g."occasion", COALESCE(sum(g."outfits"), 0)::int AS candidates
   FROM "OutfitGeneration" g
  WHERE g."at" >= sqlc.arg(from_at)::timestamptz AND g."at" < sqlc.arg(to_at)::timestamptz
+   AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminOutfitCandidates :many
@@ -85,6 +91,7 @@ SELECT floor(extract(epoch FROM (g."at" - sqlc.arg(from_at)::timestamptz)) / sql
        COALESCE(sum(g."outfits"), 0)::int AS candidates
   FROM "OutfitGeneration" g
  WHERE g."at" >= sqlc.arg(from_at)::timestamptz AND g."at" < sqlc.arg(to_at)::timestamptz
+   AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;
 
 -- name: AdminOutfitSaved :many
@@ -93,4 +100,5 @@ SELECT floor(extract(epoch FROM (o."savedAt" - sqlc.arg(from_at)::timestamptz)) 
        count(*)::int AS outfits
   FROM "Outfit" o
  WHERE o."savedAt" >= sqlc.arg(from_at)::timestamptz AND o."savedAt" < sqlc.arg(to_at)::timestamptz
+   AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1;

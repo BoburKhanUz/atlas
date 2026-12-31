@@ -134,9 +134,6 @@ func demoSeed(ctx context.Context, args []string, getenv func(string) (string, b
 			fmt.Fprintf(stdout, "ended the demo user's sessions: %d (the password changed)\n", out.SessionsEnded)
 		}
 		fmt.Fprintln(stdout, "updated the demo user")
-		if out.ConsentsLeft {
-			fmt.Fprintln(stdout, "not made by this tool before: its birth date and consents are left as they were; its user gives them in the app")
-		}
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "%s\nmade %d of %d items; run again with --apply --reset\n", database.Describe(err), out.Items, len(manifest.Items))

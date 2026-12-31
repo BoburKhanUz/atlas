@@ -86,13 +86,11 @@ Build, key and checks: `docs/release/android-release.md`.
 - [ ] Account deletion available inside the app and working (tested with real keyboard input).
 - [ ] Privacy policy and terms published at a live URL and linked in the app and listing.
 - [ ] AI-generated content labelled in the app.
-- [ ] Reviewer notes and a demo account with a filled wardrobe (`lookly demo-seed`, docs/plan/B7.md, B7.8).
-      A demo account made before the 18+ release has no birth date and no AI consents: every
-      screen stops at the consent step. Run the seed again with `--apply --reset` (without
-      `--reset` it changes nothing), and sign in once: Home opens without the consent step.
-- [ ] If the build sells Premium: the reviewers' account is on the admin panel's list of
-      test accounts and payments are on at least for the listed ones; checked again before
-      each review, or their test purchase gives nothing (ADR 0023).
+- [ ] Reviewer notes and a demo account with a filled wardrobe (`lookly demo-seed`), and the
+      reviewers' sign-in turned on in the panel (docs/plan/RV-store-reviewers.md, "Before a
+      review"): sign in once with it in the build that is sent; Home opens without the consent step.
+- [ ] If the build sells Premium: the owner has decided how the reviewers see a purchase. The
+      demo accounts cannot buy and cannot be test accounts (ADR 0028, ADR 0023).
 - [ ] Screenshots and descriptions in Uzbek match the current app.
 - [ ] Age rating questionnaire and target audience consistent with the legal texts: Lookly is for 18 and older (owner decision 2026-12-28, ADR 0024), so Google Play's target age group is 18 and over only. The server already holds everyone to it; the legal texts still say 13 with a guardian's consent until the lawyer's approved text is in (`docs/release/legal-update.md`), and nothing is submitted before they agree.
 

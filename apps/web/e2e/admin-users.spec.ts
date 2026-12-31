@@ -5,7 +5,7 @@ import { nextCode, signedInSuperAdmin, type TestAdmin } from './admin-helpers'
 import { registerViaApi, uniqueUser } from './helpers'
 
 // Foydalanuvchilar and the user's card (docs/plan/B8.md: Page map, stories 9–14): every figure shown is the API's.
-type Row = { id: string; email: string | null; phone: string | null; name: string | null; createdAt: string; lastActiveAt: string | null; items: number; savedOutfits: number; status: 'active' | 'blocked' }
+type Row = { id: string; email: string | null; phone: string | null; name: string | null; createdAt: string; lastActiveAt: string | null; items: number; savedOutfits: number; status: 'active' | 'blocked'; demo: boolean }
 type List = { users: Row[]; page: number; pageSize: 25; total: number }
 
 const TASHKENT_MS = 5 * 60 * 60 * 1000
@@ -45,6 +45,24 @@ async function search(page: Page, text: string) {
 }
 
 test.describe('admin users', () => {
+  test('a store reviewers\' demo account is marked in the list, and nobody else is', async ({ page }) => {
+    await signedInSuperAdmin(page, 'usersdemo')
+    const tag = `demo${Date.now().toString(36)}`
+    await threeUsers(page, tag)
+    await page.route('**/api/admin/v1/users?*', async (route) => {
+      const real = await route.fetch()
+      const list = (await real.json()) as List
+      expect(list.users.every((u) => u.demo === false)).toBe(true)
+      await route.fulfill({ json: { ...list, users: list.users.map((u, i) => ({ ...u, demo: i === 1 })) } })
+    })
+    await openUsers(page)
+    await search(page, tag)
+    const rows = page.getByRole('table', { name: 'Foydalanuvchilar' }).getByRole('row')
+    await expect(rows).toHaveCount(4)
+    await expect(rows.nth(2).getByText('Demo', { exact: true })).toBeVisible()
+    await expect(page.getByText('Demo', { exact: true })).toHaveCount(1)
+  })
+
   test('the list: search by part of the e-mail, newest first, every column the API answer; a row opens the card', async ({ page }) => {
     await signedInSuperAdmin(page, 'users')
     const tag = `lst${Date.now().toString(36)}`
@@ -113,6 +131,7 @@ test.describe('admin users', () => {
         items: 0,
         savedOutfits: 0,
         status: 'active',
+        demo: false,
       }))
       await route.fulfill({ json: { users, page: n, pageSize: 25, total: 30 }, headers: { 'cache-control': 'no-store' } })
     })
@@ -178,6 +197,7 @@ test.describe('admin users', () => {
         items: 0,
         savedOutfits: 0,
         status: 'active',
+        demo: false,
       }))
       await route.fulfill({ json: { users, page: n, pageSize: 25, total: 60 }, headers: { 'cache-control': 'no-store' } })
     })
@@ -524,7 +544,7 @@ test.describe('admin users', () => {
     // server's side, deleting by the typed number, is the Go integration suite's.
     const id = 'phone-only-e2e'
     const createdAt = new Date().toISOString()
-    const row = { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, items: 0, savedOutfits: 0, status: 'active' }
+    const row = { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, items: 0, savedOutfits: 0, status: 'active', demo: false }
     await page.route('**/api/admin/v1/users?*', (route) => route.fulfill({ json: { users: [row], page: 1, pageSize: 25, total: 1 }, headers: { 'cache-control': 'no-store' } }))
     await page.route(`**/api/admin/v1/users/${id}`, (route) =>
       route.fulfill({

@@ -66,6 +66,7 @@ Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
 [*AccountApi*](doc/AccountApi.md) | [**deleteAccount**](doc/AccountApi.md#deleteaccount) | **DELETE** /api/v1/account | Delete the account and all its data and images
 [*AiReportsApi*](doc/AiReportsApi.md) | [**reportAiContent**](doc/AiReportsApi.md#reportaicontent) | **POST** /api/v1/ai-reports | Report an AI answer, outfit explanation or colour profile result
+[*AuthApi*](doc/AuthApi.md) | [**demoLogin**](doc/AuthApi.md#demologin) | **POST** /api/v1/auth/demo/login | A store reviewer&#39;s sign-in to a demo account
 [*AuthApi*](doc/AuthApi.md) | [**getMe**](doc/AuthApi.md#getme) | **GET** /api/v1/auth/me | The signed-in user, and whether the changed legal texts must be accepted first
 [*AuthApi*](doc/AuthApi.md) | [**login**](doc/AuthApi.md#login) | **POST** /api/v1/auth/login | Sign in (web: cookies; mobile: tokens in the body)
 [*AuthApi*](doc/AuthApi.md) | [**logout**](doc/AuthApi.md#logout) | **POST** /api/v1/auth/logout | End this login (session family). Idempotent.

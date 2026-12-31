@@ -50,6 +50,8 @@ type UserRow struct {
 	Items        int
 	SavedOutfits int
 	Blocked      bool
+	// Demo: a store reviewers' demo account.
+	Demo bool
 }
 
 // UserPage is a page of the list and how many users match in all.
@@ -149,7 +151,7 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 		for _, r := range rows {
 			out.Users = append(out.Users, UserRow{
 				ID: r.ID, Email: r.Email, Phone: r.Phone, Name: r.Name, CreatedAt: r.CreatedAt, LastActiveAt: lastActive(r.LastUsedAt, r.LastSessionAt),
-				Items: int(r.Items), SavedOutfits: int(r.SavedOutfits), Blocked: r.Blocked,
+				Items: int(r.Items), SavedOutfits: int(r.SavedOutfits), Blocked: r.Blocked, Demo: r.Demo,
 			})
 		}
 		return nil

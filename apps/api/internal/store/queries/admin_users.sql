@@ -11,6 +11,7 @@
 -- first, so the last session is looked up for its rows only; that session
 -- (the latest started or refreshed) gives the last activity.
 SELECT p."id", p."email", p."phone", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
+       EXISTS (SELECT 1 FROM "DemoAccount" d WHERE d."userId" = p."id")::boolean AS demo,
        ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at
   FROM (SELECT u."id", u."email", u."phone", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
                (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,

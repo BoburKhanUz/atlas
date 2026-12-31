@@ -67,10 +67,11 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// works.
 	telegramSignIn := s.telegramSignInOn(ctx)
 	telegramNotifications := s.telegramNoticesOn(ctx)
+	demoSignIn := p.Features.DemoSignInOn
 	body.Features = &contract.AppFeatures{
 		Stylist: !p.Features.StylistOff, ColorProfile: p.Features.ColorProfileOn, SmsSignIn: &smsSignIn, EmailSignIn: &emailSignIn,
 		EmailVerification: &emailCode, BuyingAdvisor: &buyingAdvisor, TelegramSignIn: &telegramSignIn,
-		TelegramNotifications: &telegramNotifications,
+		TelegramNotifications: &telegramNotifications, DemoSignIn: &demoSignIn,
 	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
@@ -209,9 +210,12 @@ func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.P
 	if b.EmailVerification != nil {
 		values[appsettings.KeyFeatureEmailCode] = value(*b.EmailVerification)
 	}
-	// So is the buying advisor's (BA2).
+	// So are the buying advisor's (BA2) and the store reviewers' sign-in (RV).
 	if b.BuyingAdvisor != nil {
 		values[appsettings.KeyFeatureBuyingAdvisor] = value(*b.BuyingAdvisor)
+	}
+	if b.DemoSignIn != nil {
+		values[appsettings.KeyFeatureDemoSignIn] = value(*b.DemoSignIn)
 	}
 	settings, err := s.saveSettings(ctx, values)
 	if err != nil {

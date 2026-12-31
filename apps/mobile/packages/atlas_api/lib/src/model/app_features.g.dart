@@ -23,6 +23,8 @@ class _$AppFeatures extends AppFeatures {
   final bool? buyingAdvisor;
   @override
   final bool? telegramNotifications;
+  @override
+  final bool? demoSignIn;
 
   factory _$AppFeatures([void Function(AppFeaturesBuilder)? updates]) =>
       (AppFeaturesBuilder()..update(updates))._build();
@@ -36,6 +38,7 @@ class _$AppFeatures extends AppFeatures {
     this.emailVerification,
     this.buyingAdvisor,
     this.telegramNotifications,
+    this.demoSignIn,
   }) : super._();
   @override
   AppFeatures rebuild(void Function(AppFeaturesBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -54,7 +57,8 @@ class _$AppFeatures extends AppFeatures {
         emailSignIn == other.emailSignIn &&
         emailVerification == other.emailVerification &&
         buyingAdvisor == other.buyingAdvisor &&
-        telegramNotifications == other.telegramNotifications;
+        telegramNotifications == other.telegramNotifications &&
+        demoSignIn == other.demoSignIn;
   }
 
   @override
@@ -68,6 +72,7 @@ class _$AppFeatures extends AppFeatures {
     _$hash = $jc(_$hash, emailVerification.hashCode);
     _$hash = $jc(_$hash, buyingAdvisor.hashCode);
     _$hash = $jc(_$hash, telegramNotifications.hashCode);
+    _$hash = $jc(_$hash, demoSignIn.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -82,7 +87,8 @@ class _$AppFeatures extends AppFeatures {
           ..add('emailSignIn', emailSignIn)
           ..add('emailVerification', emailVerification)
           ..add('buyingAdvisor', buyingAdvisor)
-          ..add('telegramNotifications', telegramNotifications))
+          ..add('telegramNotifications', telegramNotifications)
+          ..add('demoSignIn', demoSignIn))
         .toString();
   }
 }
@@ -122,6 +128,10 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
   bool? get telegramNotifications => _$this._telegramNotifications;
   set telegramNotifications(bool? telegramNotifications) => _$this._telegramNotifications = telegramNotifications;
 
+  bool? _demoSignIn;
+  bool? get demoSignIn => _$this._demoSignIn;
+  set demoSignIn(bool? demoSignIn) => _$this._demoSignIn = demoSignIn;
+
   AppFeaturesBuilder() {
     AppFeatures._defaults(this);
   }
@@ -137,6 +147,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
       _emailVerification = $v.emailVerification;
       _buyingAdvisor = $v.buyingAdvisor;
       _telegramNotifications = $v.telegramNotifications;
+      _demoSignIn = $v.demoSignIn;
       _$v = null;
     }
     return this;
@@ -167,6 +178,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
           emailVerification: emailVerification,
           buyingAdvisor: buyingAdvisor,
           telegramNotifications: telegramNotifications,
+          demoSignIn: demoSignIn,
         );
     replace(_$result);
     return _$result;

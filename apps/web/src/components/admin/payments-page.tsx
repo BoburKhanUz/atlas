@@ -142,7 +142,7 @@ function AudienceCard({ payments, editable, onSaved }: CardProps) {
   )
 }
 
-/** The test accounts: the stores' reviewers and the owner's own. The API takes the whole list, so a change is made to the list as it is now: another admin may have changed it since this page was opened. */
+/** The test accounts: the owner's own (never the store reviewers' demo accounts). The API takes the whole list, so a change is made to the list as it is now: another admin may have changed it since this page was opened. */
 function TestAccountsCard({ payments, editable, onSaved }: CardProps) {
   const t = useTranslations('admin.payments')
   const errorId = useId()

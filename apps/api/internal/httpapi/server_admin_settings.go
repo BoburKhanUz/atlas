@@ -146,7 +146,7 @@ func (s *Server) adminSettingsOf(ctx context.Context, all appsettings.Settings) 
 			ServerAi:  contract.AdminServerAiSwitches{OutfitAi: s.s.ServerAI.Outfit, Stylist: s.s.ServerAI.Stylist, VisionAi: s.s.ServerAI.Vision},
 			SmsSignIn: saved.Features.SMSSignInOn, ServerSms: s.s.Accounts.SMSAvailable(ctx),
 			EmailVerification: saved.Features.EmailCodeOn, ServerMail: s.s.Accounts.MailEnabled(),
-			BuyingAdvisor: saved.Features.BuyingAdvisorOn, ServerColorProfile: s.s.ServerColorProfile,
+			BuyingAdvisor: saved.Features.BuyingAdvisorOn, DemoSignIn: saved.Features.DemoSignInOn, ServerColorProfile: s.s.ServerColorProfile,
 		},
 	}
 }

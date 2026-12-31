@@ -59,9 +59,9 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string, c Clie
 		return err
 	}
 	userID := ""
-	switch row, err := store.New(s.pool).UserByEmail(ctx, email); {
+	switch id, err := store.New(s.pool).UserForResetByEmail(ctx, email); {
 	case err == nil:
-		userID = row.ID
+		userID = id
 	case !errors.Is(err, pgx.ErrNoRows):
 		return fmt.Errorf("look up the user: %w", err)
 	}

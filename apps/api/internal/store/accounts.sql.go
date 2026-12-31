@@ -328,6 +328,21 @@ func (q *Queries) UserByID(ctx context.Context, id string) (UserByIDRow, error) 
 	return i, err
 }
 
+const userForResetByEmail = `-- name: UserForResetByEmail :one
+SELECT u."id" FROM "User" u
+ WHERE u."email" = $1::text
+   AND NOT EXISTS (SELECT 1 FROM "DemoAccount" d WHERE d."userId" = u."id")
+`
+
+// Whose password a mailed link or code may set: not a demo account's (RV),
+// which has none of its own and is changed by the server's command only.
+func (q *Queries) UserForResetByEmail(ctx context.Context, email string) (string, error) {
+	row := q.db.QueryRow(ctx, userForResetByEmail, email)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const userIsBlocked = `-- name: UserIsBlocked :one
 SELECT EXISTS (SELECT 1 FROM "User" WHERE "id" = $1 AND "blockedAt" IS NOT NULL) AS blocked
 `

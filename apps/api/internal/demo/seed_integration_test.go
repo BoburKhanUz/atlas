@@ -136,8 +136,8 @@ func (w *world) seed(account demo.Account, text string, reset bool) (demo.Outcom
 }
 
 var (
-	demoAccount  = demo.Account{Email: "demo@lookly.uz", Password: "reviewer-pass-1"}
-	otherAccount = demo.Account{Email: "demo@lookly.uz", Password: "another-pass-2"}
+	demoAccount  = demo.Account{Email: "demo@lookly.uz", Password: "reviewer-pass-01"}
+	otherAccount = demo.Account{Email: "demo@lookly.uz", Password: "another-passw-02"}
 )
 
 func (w *world) count(sql string, args ...any) int {
@@ -211,7 +211,7 @@ func (w *world) users() *accounts.Service {
 
 func (w *world) signIn(a demo.Account) (string, error) {
 	w.t.Helper()
-	user, _, err := w.users().Login(context.Background(), accounts.LoginInput{Email: a.Email, Password: a.Password}, accounts.Client{Type: session.Mobile})
+	user, _, err := w.users().DemoLogin(context.Background(), accounts.LoginInput{Email: a.Email, Password: a.Password}, accounts.Client{Type: session.Mobile})
 	return user.ID, err
 }
 
@@ -260,9 +260,12 @@ func TestApplyCreatesTheAccountWithItsWardrobe(t *testing.T) {
 	if got := w.text(`SELECT "email" || '|' || "name" FROM "User" WHERE "id" = $1`, id); got != "demo@lookly.uz|Dilnoza" {
 		t.Errorf("user %q", got)
 	}
-	hash := w.text(`SELECT "passwordHash" FROM "User" WHERE "id" = $1`, id)
+	hash := w.text(`SELECT "passwordHash" FROM "DemoAccount" WHERE "userId" = $1`, id)
 	if !auth.VerifyPassword(demoAccount.Password, hash) || auth.NeedsRehash(hash) {
 		t.Errorf("the password hash does not verify at cost %d", auth.PasswordCost)
+	}
+	if n := w.count(`SELECT count(*) FROM "User" WHERE "passwordHash" IS NOT NULL OR "emailVerifiedAt" IS NOT NULL`); n != 0 {
+		t.Error("the user has a password of its own, or a confirmed address")
 	}
 	if n := w.count(`SELECT count(*) FROM "UserProfile" WHERE "userId" = $1`, id); n != 1 {
 		t.Errorf("%d profiles", n)
@@ -381,14 +384,14 @@ func TestASecondApplyWithoutResetRefusesAndChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := w.text(`SELECT "name" || '|' || "passwordHash" || '|' || "updatedAt"::text FROM "User"`)
+	before := w.text(`SELECT "name" || '|' || d."passwordHash" || '|' || "updatedAt"::text FROM "User" u JOIN "DemoAccount" d ON d."userId" = u.id`)
 	files := w.stored()
 	_, err = w.seed(otherAccount, twoItems, false)
 	var exists *demo.WardrobeExistsError
 	if !errors.As(err, &exists) || exists.Items != 3 {
 		t.Fatalf("err %v", err)
 	}
-	if after := w.text(`SELECT "name" || '|' || "passwordHash" || '|' || "updatedAt"::text FROM "User"`); after != before {
+	if after := w.text(`SELECT "name" || '|' || d."passwordHash" || '|' || "updatedAt"::text FROM "User" u JOIN "DemoAccount" d ON d."userId" = u.id`); after != before {
 		t.Errorf("the user changed: %s → %s", before, after)
 	}
 	if prefs := w.text(`SELECT "preferredStyles" FROM "UserPreferences"`); prefs != `["smart_casual","minimal"]` {
@@ -414,15 +417,9 @@ func TestResetReplacesTheWardrobeAndRemovesTheEarlierFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The reviewer's Telegram signs in to the account.
-	w.text(`INSERT INTO "TelegramAccount" ("telegramId", "userId") SELECT 7, id FROM "User" RETURNING "userId"`)
-
 	out, err := w.seed(otherAccount, twoItems, true)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if n := w.count(`SELECT count(*) FROM "TelegramAccount"`); n != 0 {
-		t.Error("the reviewer's Telegram still signs in")
 	}
 	if out.Created || out.UserID != first.UserID || out.Removed != 3 || out.Items != 2 || out.SessionsEnded != 1 {
 		t.Errorf("outcome %+v", out)
@@ -464,13 +461,13 @@ func TestResetReplacesTheWardrobeAndRemovesTheEarlierFiles(t *testing.T) {
 	}
 
 	// Again with the same password: the hash and the sessions stay.
-	hash := w.text(`SELECT "passwordHash" FROM "User"`)
+	hash := w.text(`SELECT "passwordHash" FROM "DemoAccount"`)
 	again, err := w.seed(otherAccount, twoItems, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again.SessionsEnded != 0 || again.Removed != 2 || w.text(`SELECT "passwordHash" FROM "User"`) != hash {
-		t.Errorf("outcome %+v; hash kept: %v", again, w.text(`SELECT "passwordHash" FROM "User"`) == hash)
+	if again.SessionsEnded != 0 || again.Removed != 2 || w.text(`SELECT "passwordHash" FROM "DemoAccount"`) != hash {
+		t.Errorf("outcome %+v; hash kept: %v", again, w.text(`SELECT "passwordHash" FROM "DemoAccount"`) == hash)
 	}
 	if n := w.count(`SELECT count(*) FROM "SessionFamily" WHERE "revokedAt" IS NULL`); n != 1 {
 		t.Errorf("%d live families", n)
@@ -480,41 +477,36 @@ func TestResetReplacesTheWardrobeAndRemovesTheEarlierFiles(t *testing.T) {
 	}
 }
 
-// An account that exists without a wardrobe (registered, or made by hand
-// with an old hash and without its other rows) becomes the demo account:
-// its id stays, the missing rows are made.
-func TestAnExistingAccountWithoutItemsBecomesTheDemoAccount(t *testing.T) {
+// An account somebody has, even an empty one, never becomes a demo account:
+// not its password, its name or its wardrobe is touched.
+func TestAnOrdinaryAccountNeverBecomesADemoAccount(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.threePhotos()
-	if _, err := w.pool.Exec(context.Background(), `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt") VALUES ('u_old', 'demo@lookly.uz', 'not-a-hash', now())`); err != nil {
+	if _, err := w.pool.Exec(context.Background(), `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt") VALUES ('u_old', 'demo@lookly.uz', 'their-own', now())`); err != nil {
 		t.Fatal(err)
 	}
-	out, err := w.seed(demoAccount, threeItems, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Created || out.UserID != "u_old" || out.Items != 3 {
-		t.Errorf("outcome %+v", out)
-	}
-	for _, table := range []string{"UserProfile", "UserPreferences"} {
-		if n := w.count(`SELECT count(*) FROM "` + table + `" WHERE "userId" = 'u_old'`); n != 1 {
-			t.Errorf("%d rows in %s", n, table)
+	row := `SELECT u::text FROM "User" u`
+	before := w.text(row)
+	for _, reset := range []bool{false, true} {
+		if out, err := w.seed(demoAccount, threeItems, reset); !errors.Is(err, demo.ErrNotADemoAccount) || out != (demo.Outcome{}) {
+			t.Errorf("reset %v: outcome %+v, %v", reset, out, err)
 		}
 	}
-	// It was not made by this tool: its birth date and its consents are its
-	// user's to give, never the server's.
-	if n := w.count(`SELECT (SELECT count(*) FROM "UserConsent") + (SELECT count(*) FROM "LegalConsent") + (SELECT count(*) FROM "User" WHERE "birthDate" IS NOT NULL)`); n != 0 || !out.ConsentsLeft {
-		t.Errorf("%d consents and birth dates made up for an account that is not a demo account; outcome %+v", n, out)
+	if after := w.text(row); after != before {
+		t.Errorf("the account changed: %s → %s", before, after)
 	}
-	if id, err := w.signIn(demoAccount); err != nil || id != "u_old" {
-		t.Errorf("sign-in %q, %v", id, err)
+	if n := w.count(`SELECT (SELECT count(*) FROM "DemoAccount") + (SELECT count(*) FROM "WardrobeItem") + (SELECT count(*) FROM "UserConsent")`); n != 0 || len(w.stored()) != 0 {
+		t.Errorf("%d rows, files %v", n, w.stored())
+	}
+	if _, err := w.signIn(demoAccount); !unauthorized(err) {
+		t.Errorf("sign-in: %v", err)
 	}
 }
 
-// A demo account made before A1 has neither a birth date nor the AI
-// consents: a run that replaces its wardrobe adds both.
-func TestAnEarlierDemoAccountGetsWhatItLacks(t *testing.T) {
+// A reviewer may have withdrawn the consents: the next run gives what the
+// account lacks.
+func TestADemoAccountGetsWhatItLacks(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.threePhotos()
@@ -526,7 +518,7 @@ func TestAnEarlierDemoAccountGetsWhatItLacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := w.seed(demoAccount, threeItems, true)
-	if err != nil || out.UserID != first.UserID || out.ConsentsLeft {
+	if err != nil || out.UserID != first.UserID {
 		t.Fatalf("outcome %+v, %v", out, err)
 	}
 	w.everyFunctionOpen(first.UserID)

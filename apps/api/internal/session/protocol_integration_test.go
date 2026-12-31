@@ -166,6 +166,74 @@ func (w *world) login(client session.ClientType) login {
 	return login{Issued: issued, user: user}
 }
 
+// The store reviewers' sign-in (RV) and a demo account are held to each
+// other when the session is made, by what is true then: not by what the
+// sign-in read before.
+func TestADemoSessionNeedsTheDemoPasswordOfThatMoment(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, false)
+	old, current := "$2a$12$old", "$2a$12$current"
+	demo, real := w.newUser(), w.newUser()
+	w.exec(`INSERT INTO "DemoAccount" ("userId", "passwordHash") VALUES ($1, $2)`, demo.ID, current)
+	gone := session.User{ID: "pu_gone"}
+	for name, c := range map[string]struct {
+		user session.User
+		hash *string
+		want error
+	}{
+		"the password changed meanwhile":            {demo, &old, session.ErrPasswordChanged},
+		"the account went meanwhile":                {gone, &current, session.ErrPasswordChanged},
+		"an ordinary account by the reviewers' way": {real, &current, session.ErrPasswordChanged},
+		"the password of now":                       {demo, &current, nil},
+	} {
+		if _, err := w.a.Start(t.Context(), c.user, session.StartOptions{ClientType: session.Mobile, DemoPasswordHash: c.hash}); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+	if _, err := w.a.Start(t.Context(), demo, session.StartOptions{ClientType: session.Mobile}); err == nil {
+		t.Error("an ordinary sign-in opened a demo account")
+	}
+	if n := scan[int](w, `SELECT count(*)::int FROM "SessionFamily"`); n != 1 {
+		t.Errorf("%d sessions, want the one with the password of now", n)
+	}
+}
+
+// The account's deletion takes the user's row and then what belongs to it.
+// A demo sign-in that meets it takes them in the same order: it waits, and
+// neither ends in a deadlock.
+func TestADemoSignInWaitsForTheAccountsDeletion(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, false)
+	hash := "$2a$12$current"
+	demo := w.newUser()
+	w.exec(`INSERT INTO "DemoAccount" ("userId", "passwordHash") VALUES ($1, $2)`, demo.ID, hash)
+	tx, err := w.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `SELECT id FROM "User" WHERE id = $1 FOR UPDATE`, demo.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := w.a.Start(context.Background(), demo, session.StartOptions{ClientType: session.Mobile, DemoPasswordHash: &hash})
+		done <- err
+	}()
+	for scan[int](w, `SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := tx.Exec(t.Context(), `DELETE FROM "User" WHERE id = $1`, demo.ID); err != nil {
+		t.Fatalf("the deletion: %v", err)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, session.ErrPasswordChanged) {
+		t.Errorf("the sign-in: %v", err)
+	}
+}
+
 func web(s *session.Service, token string) (session.Refreshed, error) {
 	return s.Refresh(context.Background(), token, session.RefreshOptions{ClientType: session.Web})
 }

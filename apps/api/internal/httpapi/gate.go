@@ -69,6 +69,8 @@ type Gate struct {
 	Users interface {
 		Exists(ctx context.Context, userID string) (bool, error)
 		Blocked(ctx context.Context, userID string) (bool, error)
+		// Demo: a store reviewers' demo account (RV).
+		Demo(ctx context.Context, userID string) (bool, error)
 	}
 	// Admins finds the signed-in admin of an admin session token (the
 	// admin panel's routes, B8).
@@ -151,6 +153,10 @@ type routeRule struct {
 	// read. The outfit generation is not one: without them it answers with
 	// the engine's outfits and asks for no choice of the stylist.
 	ai bool
+	// notDemo: refused to the store reviewers' demo accounts (RV): what
+	// costs money or gives Premium, and what changes how the account is
+	// signed in to.
+	notDemo bool
 	// bodyLimit and timeout replace DefaultBodyLimit and RequestTimeout for
 	// the route (zero: the defaults).
 	bodyLimit int64
@@ -198,6 +204,7 @@ var routes = map[string]routeRule{
 	"GET /api/health":                       {access: public, versionExempt: true, maintenanceExempt: true},
 	"POST /api/v1/auth/register":            {access: public, body: RegisterBody},
 	"POST /api/v1/auth/login":               {access: public, body: LoginBody},
+	"POST /api/v1/auth/demo/login":          {access: public, body: LoginBody},
 	"POST /api/v1/auth/refresh":             {access: public, body: RefreshBody, mobileBodyOnly: true, versionExempt: true, maintenanceExempt: true},
 	"POST /api/v1/auth/logout":              {access: sessionOptional, body: LogoutBody, mobileBodyOnly: true, versionExempt: true, maintenanceExempt: true},
 	"GET /api/v1/auth/me":                   {consentExempt: true},
@@ -221,21 +228,21 @@ var routes = map[string]routeRule{
 	"DELETE /api/v1/account":                {consentExempt: true, goneIsNotFound: true},
 	"GET /api/v1/profile":                   {},
 	"PATCH /api/v1/profile":                 {body: ProfilePatchBody},
-	"POST /api/v1/profile/phone/code":       {body: PhoneCodeBody},
-	"POST /api/v1/profile/phone/verify":     {body: PhoneLinkVerifyBody},
-	"POST /api/v1/profile/email/code":       {body: EmailCodeBody},
-	"POST /api/v1/profile/email/verify":     {body: EmailLinkVerifyBody},
-	"POST /api/v1/profile/password":         {body: PasswordChangeBody},
+	"POST /api/v1/profile/phone/code":       {notDemo: true, body: PhoneCodeBody},
+	"POST /api/v1/profile/phone/verify":     {notDemo: true, body: PhoneLinkVerifyBody},
+	"POST /api/v1/profile/email/code":       {notDemo: true, body: EmailCodeBody},
+	"POST /api/v1/profile/email/verify":     {notDemo: true, body: EmailLinkVerifyBody},
+	"POST /api/v1/profile/password":         {notDemo: true, body: PasswordChangeBody},
 
 	"POST /api/v1/profile/sign-out-others":     {},
 	"GET /api/v1/profile/method-proof":         {},
-	"POST /api/v1/profile/method-proof/code":   {body: MethodProofCodeBody},
-	"POST /api/v1/profile/method-proof/verify": {body: MethodProofVerifyBody},
+	"POST /api/v1/profile/method-proof/code":   {notDemo: true, body: MethodProofCodeBody},
+	"POST /api/v1/profile/method-proof/verify": {notDemo: true, body: MethodProofVerifyBody},
 
 	"GET /api/v1/profile/telegram":               {},
 	"DELETE /api/v1/profile/telegram":            {},
-	"POST /api/v1/profile/telegram/link":         {},
-	"POST /api/v1/profile/telegram/link/verify":  {body: TelegramLinkVerifyBody},
+	"POST /api/v1/profile/telegram/link":         {notDemo: true},
+	"POST /api/v1/profile/telegram/link/verify":  {notDemo: true, body: TelegramLinkVerifyBody},
 	"PUT /api/v1/profile/telegram/notifications": {body: TelegramNotificationsBody},
 
 	mediaRoute: {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
@@ -297,12 +304,12 @@ var routes = map[string]routeRule{
 	// buyer who has paid sees the order. Each callback checks its
 	// provider's signature or key itself.
 	"GET /api/v1/subscription":          {},
-	"POST /api/v1/subscription/trial":   {},
-	"POST /api/v1/subscription/google":  {body: GooglePurchaseBody},
-	"POST /api/v1/subscription/apple":   {body: ApplePurchaseBody},
-	"POST /api/v1/subscription/restore": {body: RestorePurchasesBody, bodyLimit: RestoreBodyLimit},
+	"POST /api/v1/subscription/trial":   {notDemo: true},
+	"POST /api/v1/subscription/google":  {notDemo: true, body: GooglePurchaseBody},
+	"POST /api/v1/subscription/apple":   {notDemo: true, body: ApplePurchaseBody},
+	"POST /api/v1/subscription/restore": {notDemo: true, body: RestorePurchasesBody, bodyLimit: RestoreBodyLimit},
 	"GET /api/v1/billing/plans":         {access: sessionOptional, versionExempt: true, maintenanceExempt: true},
-	"POST /api/v1/billing/checkout":     {body: CheckoutBody, versionExempt: true},
+	"POST /api/v1/billing/checkout":     {notDemo: true, body: CheckoutBody, versionExempt: true},
 	"GET /api/v1/billing/orders/{id}":   {itemID: true, versionExempt: true, maintenanceExempt: true},
 	clickPrepareRoute:                   {access: public, versionExempt: true, maintenanceExempt: true},
 	clickCompleteRoute:                  {access: public, versionExempt: true, maintenanceExempt: true},
@@ -517,6 +524,16 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 					return
 				case rule.ai && !standing.AIAllowed:
 					WriteError(w, r, apierr.New(apierr.AiConsentRequired))
+					return
+				}
+			}
+			if ok && rule.notDemo {
+				demo, err := g.Users.Demo(ctx, id.UserID)
+				if err == nil && demo {
+					err = apierr.With(apierr.Forbidden, session.MsgDemoAccount)
+				}
+				if err != nil {
+					WriteError(w, r, err)
 					return
 				}
 			}

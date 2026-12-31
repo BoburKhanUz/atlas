@@ -241,9 +241,7 @@ Migration 00027 adds a column the old release does not read.
 ## Open, before release
 
 - Done with `PX-payment-keys.md`: the website's `/premium` signs in with a code too.
-- **The store reviewers' demo account signs in with a password** (`play-store-listing-uz.md`,
-  `deploy/demo/README.md`), which the new app does not offer. It needs a way in before the first
-  store submission; how is the owner's decision (`mobile-release-readiness.md`).
+- Done with `RV-store-reviewers.md`: the store reviewers' demo account has a sign-in of its own.
 - **The legal texts** still describe passwords and what the mail service gets as before:
   `docs/release/legal-update.md` lists what the lawyer has to update.
 - **Mail or SMS must be on** where the new app is used: with both off nobody can sign in.

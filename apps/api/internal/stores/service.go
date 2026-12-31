@@ -35,7 +35,7 @@ type Keeper interface {
 	StoreTokenOf(ctx context.Context, userID string) (string, error)
 	UserOfStoreToken(ctx context.Context, token string) (string, bool, error)
 	// PaymentsEnabled says whether payments are on for the user.
-	PaymentsEnabled(ctx context.Context, userID string) bool
+	PaymentsEnabled(ctx context.Context, userID string) (bool, error)
 	// TestAccount says whether the user is one of the test accounts.
 	TestAccount(ctx context.Context, userID string) bool
 }
@@ -119,7 +119,9 @@ func (s *Service) acknowledge(ctx context.Context, sub GoogleSubscription, purch
 // while payments are off for the user, ErrUnavailable when the store is not
 // configured.
 func (s *Service) takes(ctx context.Context, userID string, configured bool) error {
-	if !s.keeper.PaymentsEnabled(ctx, userID) {
+	if on, err := s.keeper.PaymentsEnabled(ctx, userID); err != nil {
+		return err
+	} else if !on {
 		return ErrPaymentsOff
 	}
 	if !configured {
@@ -401,9 +403,15 @@ func (s *Service) applyNotified(ctx context.Context, word subscriptions.StoreWor
 		s.log.InfoContext(ctx, "stores: a notification of a purchase no user has", "source", word.Source, "type", kind)
 		return false, nil
 	}
-	if word.Environment == subscriptions.Sandbox && !(s.keeper.TestAccount(ctx, userID) && s.keeper.PaymentsEnabled(ctx, userID)) {
-		s.log.InfoContext(ctx, "stores: a notification of a test purchase not taken", "source", word.Source, "type", kind)
-		return false, nil
+	if word.Environment == subscriptions.Sandbox {
+		on, err := s.keeper.PaymentsEnabled(ctx, userID)
+		if err != nil {
+			return false, err // the store sends the notification again
+		}
+		if !on || !s.keeper.TestAccount(ctx, userID) {
+			s.log.InfoContext(ctx, "stores: a notification of a test purchase not taken", "source", word.Source, "type", kind)
+			return false, nil
+		}
 	}
 	_, err = s.keeper.ApplyStoreWord(ctx, userID, word, false)
 	if errors.Is(err, subscriptions.ErrPurchaseInUse) {
