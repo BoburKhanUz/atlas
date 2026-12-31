@@ -288,6 +288,10 @@ func TestAPurchaseCheckIsAnalysedAndJudgedAgainstTheWardrobeAsItIsNow(t *testing
 	// Listed with its verdict, in the request's language.
 	listed := w.do(checksCall(w.m))
 	w.is(listed, http.StatusOK, "")
+	// The development mock takes no unit of the day.
+	if listed.body["remainingToday"] != 5.0 {
+		t.Errorf("remainingToday %v", listed.body["remainingToday"])
+	}
 	summaries := listed.body["checks"].([]any)
 	if len(summaries) != 1 {
 		t.Fatalf("listed %s", listed.raw)
@@ -334,8 +338,9 @@ func TestAPurchaseCheckIsAnalysedAndJudgedAgainstTheWardrobeAsItIsNow(t *testing
 	other := w.mobileRegister(nil)
 	w.is(w.do(checkOne(other, http.MethodGet, id)), http.StatusNotFound, "NOT_FOUND")
 	w.is(w.do(checkOne(other, http.MethodDelete, id)), http.StatusNotFound, "NOT_FOUND")
-	if n := len(w.do(checksCall(other)).body["checks"].([]any)); n != 0 {
-		t.Errorf("another user lists %d checks", n)
+	theirs := w.do(checksCall(other)).body
+	if n := len(theirs["checks"].([]any)); n != 0 || theirs["remainingToday"] != 5.0 {
+		t.Errorf("another user lists %d checks, %v left today", n, theirs["remainingToday"])
 	}
 
 	// Deleted with its files; the key's replay then says it is gone.
@@ -511,6 +516,12 @@ func TestAPurchaseCheckTakesOneUnitOfItsOwnLimit(t *testing.T) {
 	}
 	w.advisorOn(true)
 
+	// The list says how many are left of the day's five.
+	left := func() any { return w.do(checksCall(w.m)).body["remainingToday"] }
+	if n := left(); n != 3.0 {
+		t.Errorf("two of five used: %v left today", n)
+	}
+
 	// The built-in limit is five: three more, then the day's limit.
 	for range 3 {
 		next := w.accepted(photo)
@@ -520,6 +531,9 @@ func TestAPurchaseCheckTakesOneUnitOfItsOwnLimit(t *testing.T) {
 	}
 	if w.checksCharged() != 5 {
 		t.Fatalf("%d units", w.checksCharged())
+	}
+	if n := left(); n != 0.0 {
+		t.Errorf("all used: %v left today", n)
 	}
 	checks, files := w.checks(), len(w.files())
 	w.is(w.do(checkCall(t, w.m, "sixth-check", filePart("photo.png", "image/png", photo))), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")

@@ -364,6 +364,8 @@ Changes to existing operations (additive):
   only while its feature switch is on (Premium never promises a feature nobody can use).
 - The app's feature switches answer (P1.4): `buyingAdvisor`, on only while its switch is
   on and the vision AI is not switched off.
+- The list also says how many checks the user can still start today (`remainingToday`,
+  the tier's limit less today's units; added with BA2.6 for the approved start screen).
 - `POST /api/v1/ai-reports` (R4): a new kind for a verdict text, with a copy of it.
 - Admin: the payments limits and features calls take `purchaseCheck` and `buyingAdvisor`,
   both optional (an admin tab opened before the deploy keeps the stored values);

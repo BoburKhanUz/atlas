@@ -23,6 +23,13 @@ SELECT clock.local::date AS day,
        COALESCE((SELECT "count" FROM charged), 0)::int AS count
   FROM clock;
 
+-- name: AIUsageToday :one
+-- The calls of a feature the user has used today.
+SELECT COALESCE((
+  SELECT "count" FROM "AiUsage"
+   WHERE "userId" = $1 AND "feature" = $2 AND "day" = (atlas_now() + interval '5 hours')::date
+), 0)::int AS used;
+
 -- name: RefundAIUsage :exec
 -- Gives one call of a day back. Never below zero.
 UPDATE "AiUsage" SET "count" = "count" - 1, "updatedAt" = atlas_now()

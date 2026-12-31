@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"lookly/internal/advisor"
+	"lookly/internal/ai"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/engine"
@@ -184,9 +185,13 @@ func (s *Server) ListPurchaseChecks(ctx context.Context, _ contract.ListPurchase
 	if err != nil {
 		return nil, err
 	}
+	left, err := s.s.Quotas.Remaining(ctx, id.UserID, ai.PurchaseCheck)
+	if err != nil {
+		return nil, err
+	}
 	lang := i18n.FromContext(ctx)
 	now := s.now()
-	body := checkListBody{Checks: make([]checkSummaryBody, len(checks))}
+	body := checkListBody{Checks: make([]checkSummaryBody, len(checks)), RemainingToday: left}
 	for i, c := range checks {
 		summary := checkSummaryBody{
 			ID: c.ID, State: c.State, Image: s.imageBody(c.Image, now), AddedItemID: c.AddedItemID,
@@ -591,7 +596,8 @@ type checkSummaryBody struct {
 }
 
 type checkListBody struct {
-	Checks []checkSummaryBody `json:"checks"`
+	Checks         []checkSummaryBody `json:"checks"`
+	RemainingToday int                `json:"remainingToday"`
 }
 
 type checkCreatedResponse struct {

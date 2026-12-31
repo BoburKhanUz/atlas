@@ -524,6 +524,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
 			Tiers: tiers,
 		}),
+		Quotas: quota.New(pool, colorMonitor, log, quota.WithTiers(tiers)),
 		Checks: wardrobe.NewChecks(wardrobe.ChecksConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: checkAnalyzer, Limiter: limiter, Keys: keys, Queue: checkQueue, Log: log,
 			Tiers: tiers,

@@ -7848,6 +7848,9 @@ type PurchaseCheckGarment struct {
 // PurchaseCheckListResponse defines model for PurchaseCheckListResponse.
 type PurchaseCheckListResponse struct {
 	Checks []PurchaseCheckSummary `json:"checks"`
+
+	// RemainingToday How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent from servers older than this field.
+	RemainingToday *int `json:"remainingToday,omitempty"`
 }
 
 // PurchaseCheckOccasion defines model for PurchaseCheckOccasion.

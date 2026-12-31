@@ -9,11 +9,13 @@ part of 'purchase_check_list_response.dart';
 class _$PurchaseCheckListResponse extends PurchaseCheckListResponse {
   @override
   final BuiltList<PurchaseCheckSummary> checks;
+  @override
+  final int? remainingToday;
 
   factory _$PurchaseCheckListResponse([void Function(PurchaseCheckListResponseBuilder)? updates]) =>
       (PurchaseCheckListResponseBuilder()..update(updates))._build();
 
-  _$PurchaseCheckListResponse._({required this.checks}) : super._();
+  _$PurchaseCheckListResponse._({required this.checks, this.remainingToday}) : super._();
   @override
   PurchaseCheckListResponse rebuild(void Function(PurchaseCheckListResponseBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -24,20 +26,24 @@ class _$PurchaseCheckListResponse extends PurchaseCheckListResponse {
   @override
   bool operator ==(Object other) {
     if (identical(other, this)) return true;
-    return other is PurchaseCheckListResponse && checks == other.checks;
+    return other is PurchaseCheckListResponse && checks == other.checks && remainingToday == other.remainingToday;
   }
 
   @override
   int get hashCode {
     var _$hash = 0;
     _$hash = $jc(_$hash, checks.hashCode);
+    _$hash = $jc(_$hash, remainingToday.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
 
   @override
   String toString() {
-    return (newBuiltValueToStringHelper(r'PurchaseCheckListResponse')..add('checks', checks)).toString();
+    return (newBuiltValueToStringHelper(r'PurchaseCheckListResponse')
+          ..add('checks', checks)
+          ..add('remainingToday', remainingToday))
+        .toString();
   }
 }
 
@@ -48,6 +54,10 @@ class PurchaseCheckListResponseBuilder implements Builder<PurchaseCheckListRespo
   ListBuilder<PurchaseCheckSummary> get checks => _$this._checks ??= ListBuilder<PurchaseCheckSummary>();
   set checks(ListBuilder<PurchaseCheckSummary>? checks) => _$this._checks = checks;
 
+  int? _remainingToday;
+  int? get remainingToday => _$this._remainingToday;
+  set remainingToday(int? remainingToday) => _$this._remainingToday = remainingToday;
+
   PurchaseCheckListResponseBuilder() {
     PurchaseCheckListResponse._defaults(this);
   }
@@ -56,6 +66,7 @@ class PurchaseCheckListResponseBuilder implements Builder<PurchaseCheckListRespo
     final $v = _$v;
     if ($v != null) {
       _checks = $v.checks.toBuilder();
+      _remainingToday = $v.remainingToday;
       _$v = null;
     }
     return this;
@@ -77,7 +88,7 @@ class PurchaseCheckListResponseBuilder implements Builder<PurchaseCheckListRespo
   _$PurchaseCheckListResponse _build() {
     _$PurchaseCheckListResponse _$result;
     try {
-      _$result = _$v ?? _$PurchaseCheckListResponse._(checks: checks.build());
+      _$result = _$v ?? _$PurchaseCheckListResponse._(checks: checks.build(), remainingToday: remainingToday);
     } catch (_) {
       late String _$failedField;
       try {
