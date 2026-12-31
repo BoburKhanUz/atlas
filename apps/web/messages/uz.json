@@ -37,67 +37,131 @@
     },
     "nav": {
       "label": "Bo‘limlar",
-      "features": "Imkoniyatlar",
+      "home": "Lookly bosh sahifasi",
+      "try": "Sinab ko‘ring",
       "how": "Qanday ishlaydi",
       "faq": "Savollar",
-      "download": "Ilovani yuklab olish",
-      "menu": "Menyu",
-      "home": "Lookly bosh sahifasi"
+      "language": "Til",
+      "download": "Yuklab olish"
     },
     "hero": {
-      "title": "Shaxsiy AI stilistingiz",
-      "subtitle": "Kiyimlaringizdan har kuni yangi obraz",
-      "text": "Garderobingizni suratga oling — Lookly ob-havo va tadbirga mos obrazni o‘zingizning kiyimlaringizdan tuzib beradi.",
-      "trustFree": "Bepul",
-      "trustUzbek": "O‘zbek tilida",
-      "trustPrivate": "Rasmlaringiz faqat sizniki",
-      "imageAlt": "Lookly ilovasi: oq futbolka, ko‘k jinsi shim va oq krossovkadan tuzilgan obraz"
+      "title": "Garderobingizdan har kuni tayyor obraz",
+      "text": "Lookly — shaxsiy AI stilistingiz. Kiyimlaringizni suratga oling, u ob-havo va kuningizga qarab nima kiyishni aytadi.",
+      "today": "Bugun shuni kiying",
+      "weather": "Toshkent, +8°. Ish kuni.",
+      "imageAlt": "Bugungi obraz: kulrang palto, bej trikotaj, to‘q ko‘k shim, qora botinka va jigarrang sumka"
     },
     "stores": {
       "googlePlay": "Google Play orqali oling",
       "appStore": "Download on the App Store",
       "soon": "Tez kunda"
     },
-    "features": {
-      "title": "Lookly nimalar qila oladi",
-      "wardrobeTitle": "Raqamli garderob",
-      "wardrobeText": "Kiyimni suratga oling, AI turi, rangi va mavsumini o‘zi aniqlaydi.",
-      "outfitTitle": "Har kunga obraz",
-      "outfitText": "Ob-havo va tadbirga qarab kiyimlaringizdan tayyor obraz.",
-      "stylistTitle": "AI stilist",
-      "stylistText": "Savol bering: stilist faqat sizdagi kiyimlardan maslahat beradi."
+    "garments": {
+      "coat": "Kulrang palto",
+      "knit": "Bej trikotaj",
+      "trousers": "To‘q ko‘k shim",
+      "boots": "Qora botinka",
+      "shirt": "Oq ko‘ylak",
+      "bag": "Jigarrang sumka"
+    },
+    "try": {
+      "title": "Olti kiyim, uch xil kun",
+      "text": "Kunni tanlang: Lookly shu garderobdan mosini yig‘adi.",
+      "greeting": "Xayrli tong, Aziza",
+      "worn": "Bugun kiydim",
+      "view": "Ko‘rish",
+      "days": {
+        "work": {
+          "name": "Ish",
+          "date": "Dushanba, 5-oktabr",
+          "temp": "+8°",
+          "why": "Havo salqin, shuning uchun ko‘ylak ustidan palto."
+        },
+        "walk": {
+          "name": "Sayr",
+          "date": "Shanba, 10-oktabr",
+          "temp": "+12°",
+          "why": "Trikotaj iliq tutadi, botinka uzoq yurishga qulay."
+        },
+        "meeting": {
+          "name": "Uchrashuv",
+          "date": "Juma, 9-oktabr",
+          "temp": "+20°",
+          "why": "Kun iliq, palto kerak emas. Ko‘ylak va sumka yetarli."
+        }
+      }
     },
     "how": {
-      "title": "Qanday ishlaydi",
-      "step1": "Kiyimlaringizni suratga oling",
-      "step2": "Lookly obraz tuzadi",
-      "step3": "Kiying va saqlang"
+      "title": "Uch qadamda tayyor",
+      "photoTitle": "Suratga oling",
+      "photoText": "Kiyimni telefon bilan suratga oling yoki galereyadan tanlang.",
+      "outfitTitle": "Obrazni oling",
+      "outfitText": "Lookly ob-havo va tadbirga mos kiyimlarni birga qo‘yadi.",
+      "saveTitle": "Kiying va saqlang",
+      "saveText": "Yoqqan obraz saqlanadi, keyin ham qo‘l ostingizda turadi."
     },
-    "privacy": {
-      "title": "Ma’lumotlaringiz himoyada",
-      "photos": "Kiyim rasmlaringizni faqat siz ko‘rasiz",
-      "delete": "Hisobingizni istalgan vaqtda o‘chirishingiz mumkin"
+    "can": {
+      "title": "Lookly nimalar qila oladi",
+      "recogniseTitle": "Kiyimni AI o‘zi taniydi",
+      "recogniseText": "Turi, rangi va mavsumini yozadi. Xato bo‘lsa, o‘zingiz tuzatasiz.",
+      "type": "Turi",
+      "typeValue": "Palto",
+      "color": "Rangi",
+      "colorValue": "Kulrang",
+      "season": "Mavsumi",
+      "seasonValue": "Kuz, qish",
+      "askTitle": "Stilistdan so‘rang",
+      "askText": "Faqat sizda bor kiyimlardan maslahat beradi.",
+      "question": "Ertaga uchrashuvim bor. Nima kiyay?",
+      "answer": "Oq ko‘ylak va to‘q ko‘k shim. Jigarrang sumka obrazni iliq qiladi.",
+      "calendarTitle": "Nima kiyganingiz esda qoladi",
+      "calendarText": "“Bugun kiydim” tugmasini bosing, obraz kalendarga tushadi. Xohlasangiz, ertalab eslatma ham keladi."
     },
-    "banner": {
-      "title": "Lookly bilan har kuni chiroyli kiyining"
+    "week": {
+      "mon": "Du",
+      "tue": "Se",
+      "wed": "Ch",
+      "thu": "Pa",
+      "fri": "Ju",
+      "sat": "Sh",
+      "sun": "Ya"
+    },
+    "free": {
+      "title": "Hozir bepul",
+      "text": "To‘lov kartasi so‘ralmaydi.",
+      "chat": "stilistga savol, har kuni",
+      "outfit": "AI tanlagan obraz, har kuni",
+      "photo": "kiyim rasmi tahlili, har kuni"
     },
     "faq": {
-      "title": "Ko‘p beriladigan savollar",
+      "title": "Savollar",
       "freeQ": "Lookly bepulmi?",
       "freeA": "Ha, hozir Lookly bepul. Har bir imkoniyatning kunlik chegarasi bor. Keyinchalik ko‘proq imkoniyat beradigan Premium obuna ham qo‘shiladi.",
       "phonesQ": "Qaysi telefonlarda ishlaydi?",
       "phonesA": "Android (7.0 va undan yangi) va iPhone (iOS 15 va undan yangi) telefonlarda. Ilova Google Play va App Store’da chiqadi.",
+      "ageQ": "Kimlar foydalana oladi?",
+      "ageA": "Lookly’dan 18 yoshdan boshlab foydalanish mumkin.",
+      "languagesQ": "Qaysi tillarda ishlaydi?",
+      "languagesA": "Ilova o‘zbek, rus va ingliz tillarida.",
       "photosQ": "Rasmlarim qayerda saqlanadi?",
       "photosA": "Kiyim rasmlaringiz Lookly serverida, faqat sizning hisobingizda saqlanadi va ularni faqat siz ko‘rasiz. Kiyimning turi va rangini aniqlash uchun rasm AI xizmatiga yuboriladi. Hisobingizni o‘chirsangiz, rasmlaringiz ham o‘chiriladi.",
       "stylistQ": "AI stilist qanday ishlaydi?",
-      "stylistA": "Savolingizni yozasiz — stilist garderobingizdagi kiyimlarni, ob-havo va tadbirni hisobga olib, faqat sizdagi kiyimlardan obraz taklif qiladi. Javoblar o‘zbek tilida."
+      "stylistA": "Savolingizni yozasiz — stilist garderobingizdagi kiyimlarni, ob-havo va tadbirni hisobga olib, faqat sizdagi kiyimlardan obraz taklif qiladi. Odatda o‘zbek tilida javob beradi; boshqa tilda yozsangiz, o‘sha tilda."
+    },
+    "privacy": {
+      "title": "Rasmlaringiz faqat sizniki",
+      "text": "Kiyim rasmlaringizni faqat siz ko‘rasiz. Hisobingizni istalgan vaqtda o‘chirishingiz mumkin."
+    },
+    "banner": {
+      "title": "Ertaga nima kiyishni bugun biling"
     },
     "footer": {
-      "tagline": "Shaxsiy AI stilist",
+      "label": "Hujjatlar va aloqa",
       "privacy": "Maxfiylik siyosati",
       "terms": "Foydalanish shartlari",
-      "copyright": "© {year} Lookly",
-      "deleteAccount": "Hisobni o‘chirish"
+      "deleteAccount": "Hisobni o‘chirish",
+      "contact": "Bizga yozing",
+      "copyright": "© {year} Lookly"
     }
   },
   "deleteAccount": {

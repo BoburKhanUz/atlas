@@ -38,9 +38,9 @@ function Notice({ tone, children }: { tone: 'error' | 'success'; children: React
 }
 
 /**
- * The link home: a full page load, not a client-side navigation, because the
- * home page is Uzbek and the root layout (its `<html lang>` and messages) is
- * this page's language.
+ * The link home: a full page load, not a client-side navigation, because
+ * without `lang` the home page is Uzbek, and a client-side navigation would keep
+ * the root layout (its `<html lang>` and messages) in this page's language.
  */
 function HomeLink({ className, children }: { className: string; children: React.ReactNode }) {
   return (

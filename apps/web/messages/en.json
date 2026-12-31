@@ -24,5 +24,139 @@
     "saved": "Your new password is saved. You have been signed out on every device: sign in again in the Lookly app with the new password.",
     "invalidLink": "The link is invalid or has expired. Request a password reset again in the Lookly app (“Forgot your password?”).",
     "toHome": "Go to the home page"
+  },
+  "landing": {
+    "meta": {
+      "title": "Lookly — your personal AI stylist",
+      "description": "Photograph your wardrobe and Lookly puts together an outfit for the weather and the occasion from the clothes you own. For Android and iPhone."
+    },
+    "nav": {
+      "label": "Sections",
+      "home": "Lookly home page",
+      "try": "Try it",
+      "how": "How it works",
+      "faq": "Questions",
+      "language": "Language",
+      "download": "Download"
+    },
+    "hero": {
+      "title": "An outfit from your own wardrobe, every day",
+      "text": "Lookly is your personal AI stylist. Photograph your clothes and it tells you what to wear for the weather and your day.",
+      "today": "Wear this today",
+      "weather": "Tashkent, +8°. A work day.",
+      "imageAlt": "Today’s outfit: a grey coat, a beige sweater, navy trousers, black boots and a brown bag"
+    },
+    "stores": {
+      "googlePlay": "Get it on Google Play",
+      "appStore": "Download on the App Store",
+      "soon": "Coming soon"
+    },
+    "garments": {
+      "coat": "Grey coat",
+      "knit": "Beige sweater",
+      "trousers": "Navy trousers",
+      "boots": "Black boots",
+      "shirt": "White shirt",
+      "bag": "Brown bag"
+    },
+    "try": {
+      "title": "Six garments, three different days",
+      "text": "Pick a day and Lookly puts together the right outfit from this wardrobe.",
+      "greeting": "Good morning, Aziza",
+      "worn": "I wore it today",
+      "view": "View",
+      "days": {
+        "work": {
+          "name": "Work",
+          "date": "Monday, 5 October",
+          "temp": "+8°",
+          "why": "It’s cool outside, so a coat goes over the shirt."
+        },
+        "walk": {
+          "name": "Walk",
+          "date": "Saturday, 10 October",
+          "temp": "+12°",
+          "why": "The sweater keeps you warm and the boots suit a long walk."
+        },
+        "meeting": {
+          "name": "Meeting",
+          "date": "Friday, 9 October",
+          "temp": "+20°",
+          "why": "It’s a warm day, so no coat. The shirt and the bag are enough."
+        }
+      }
+    },
+    "how": {
+      "title": "Ready in three steps",
+      "photoTitle": "Take a photo",
+      "photoText": "Photograph a garment with your phone or pick a photo from the gallery.",
+      "outfitTitle": "Get an outfit",
+      "outfitText": "Lookly puts together clothes that suit the weather and the occasion.",
+      "saveTitle": "Wear it and save it",
+      "saveText": "An outfit you like is saved, so you can always find it again."
+    },
+    "can": {
+      "title": "What Lookly can do",
+      "recogniseTitle": "AI recognises the garment",
+      "recogniseText": "It fills in the type, colour and season. If something is wrong, you can correct it.",
+      "type": "Type",
+      "typeValue": "Coat",
+      "color": "Colour",
+      "colorValue": "Grey",
+      "season": "Season",
+      "seasonValue": "Autumn, winter",
+      "askTitle": "Ask the stylist",
+      "askText": "It only suggests clothes you already have.",
+      "question": "I have a meeting tomorrow. What should I wear?",
+      "answer": "The white shirt and navy trousers. The brown bag warms up the outfit.",
+      "calendarTitle": "Lookly remembers what you wore",
+      "calendarText": "Mark an outfit as worn today and it goes into your calendar. You can also turn on a morning reminder."
+    },
+    "week": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "free": {
+      "title": "Free for now",
+      "text": "No payment card needed.",
+      "chat": "questions to the stylist, every day",
+      "outfit": "outfits picked by AI, every day",
+      "photo": "garment photos analysed, every day"
+    },
+    "faq": {
+      "title": "Questions",
+      "freeQ": "Is Lookly free?",
+      "freeA": "Yes, Lookly is free for now. Each feature has a daily limit. A Premium subscription with more features will be added later.",
+      "phonesQ": "Which phones does it work on?",
+      "phonesA": "Android (7.0 and newer) and iPhone (iOS 15 and newer). The app will be released on Google Play and the App Store.",
+      "ageQ": "Who can use it?",
+      "ageA": "You can use Lookly from the age of 18.",
+      "languagesQ": "Which languages does it speak?",
+      "languagesA": "The app is available in Uzbek, Russian and English.",
+      "photosQ": "Where are my photos kept?",
+      "photosA": "Photos of your clothes are kept on Lookly’s server, in your account only, and only you can see them. To recognise the type and colour of a garment, its photo is sent to an AI service. If you delete your account, your photos are deleted too.",
+      "stylistQ": "How does the AI stylist work?",
+      "stylistA": "You write a question. The stylist looks at the clothes in your wardrobe, the weather and the occasion, and suggests an outfit only from what you own. It answers in Uzbek by default; write in another language and it answers in that one."
+    },
+    "privacy": {
+      "title": "Your photos are yours alone",
+      "text": "Only you can see the photos of your clothes. You can delete your account at any time."
+    },
+    "banner": {
+      "title": "Know today what to wear tomorrow"
+    },
+    "footer": {
+      "label": "Documents and contact",
+      "privacy": "Privacy policy",
+      "terms": "Terms of use",
+      "deleteAccount": "Delete account",
+      "contact": "Write to us",
+      "copyright": "© {year} Lookly"
+    }
   }
 }
