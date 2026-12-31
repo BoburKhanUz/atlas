@@ -131,6 +131,9 @@ func TestAUserLinksATelegramAccountInTheProfile(t *testing.T) {
 	if len(m) != 1 || m[0]["text"] != want {
 		t.Fatalf("the code's message: %v", m)
 	}
+	if got := jsonOf(t, m[0]["reply_markup"]); got != fmt.Sprintf(tgCopy, code, "Kodni nusxalash") {
+		t.Errorf("the button under the code: %s", got)
+	}
 	// The link alone linked nobody.
 	if w.linkedTo(800) != "" || w.profileOf(p).body["linked"] != false {
 		t.Fatal("linked without the code")
