@@ -17,6 +17,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/subscription/providers.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
+import 'package:atlas_mobile/features/buying/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:flutter/rendering.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/buying/buying_fixtures.dart' hide summaryJson;
 import '../features/outfits/outfit_fixtures.dart';
 import '../features/profile/profile_fixtures.dart';
 import '../features/stylist/stylist_fixtures.dart';
@@ -262,8 +264,11 @@ class ScreensApp {
     // The location was allowed before: the weather is known.
     h.locator.current = LocationAccess.granted;
     final b = h.backend;
-    b.handlers[P.wardrobe] = (_) => JsonReply(200, {
-      'items': [for (final (id, category, sub, colors) in screensWardrobe) _item(id, category, sub, colors)],
+    b.handlers[P.wardrobe] = (r) => JsonReply(200, {
+      'items': [
+        for (final (id, category, sub, colors) in screensWardrobe)
+          if ((r.uri.queryParameters['category'] ?? category) == category) _item(id, category, sub, colors),
+      ],
       'nextCursor': null,
     });
     for (final (id, category, sub, colors) in screensWardrobe) {
@@ -348,6 +353,7 @@ class ScreensApp {
         reminderClockProvider.overrideWithValue(() => screensNow),
         weatherClockProvider.overrideWithValue(() => screensNow),
         premiumClockProvider.overrideWithValue(() => screensNow),
+        buyingClockProvider.overrideWithValue(() => screensNow),
         linkLauncherProvider.overrideWithValue((_) async => true),
       ],
     );
@@ -362,6 +368,32 @@ class ScreensApp {
   Future<void> enablePayments([Map<String, Object?>? subscription]) async {
     h.backend.script(P.subscription, [JsonReply(200, subscription ?? subscriptionJson(payments: true))]);
     unawaited(container.read(subscriptionProvider.notifier).refresh());
+    await settle();
+  }
+
+  /// "Olishga arziydimi?" switched on (BA2), with the approved start
+  /// screen's two checks and [check] as the one opened.
+  Future<void> openBuying(String location, {Map<String, Object?>? check}) async {
+    h.backend.checks(list: checksReply(recentJson()));
+    if (check != null) h.backend.check([checkReply(check)]);
+    container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(emailSignIn: true, colorProfile: true, buyingAdvisor: true));
+    await go(location);
+  }
+
+  /// The "+" button's sheet while the buying check is on.
+  Future<void> openAddSheet() async {
+    await openBuying(AtlasRoutes.home);
+    await tap(find.byKey(const Key('shell.addItem')));
+  }
+
+  /// Ends the app: a screen that reads again later (a check being analysed)
+  /// leaves no timer behind.
+  Future<void> close() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    // What closing a screen sends (a check that is not kept) is answered.
     await settle();
   }
 

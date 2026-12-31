@@ -14,19 +14,21 @@ import '../../../core/media/providers.dart';
 import '../../../core/media/upload_job.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/subscription/providers.dart';
 import '../providers.dart';
 
 /// A new check, until the server has its photo:
 ///
-///   choose → preparing → sending → choose, with [NewCheckState.sentId]
-///                                → failed   (the same photo can be sent again)
-///                                → choose, with why it was refused
-enum NewCheckPhase { choose, preparing, sending, failed }
+///   choose → picking → preparing → sending → sent
+///                                          → failed (the same photo can be sent again)
+///                                          → choose, with why it was refused
+enum NewCheckPhase { choose, picking, preparing, sending, sent, failed }
 
 @immutable
 class NewCheckState {
   const NewCheckState({
     this.phase = NewCheckPhase.choose,
+    this.photo,
     this.job,
     this.failure,
     this.reject,
@@ -36,8 +38,11 @@ class NewCheckState {
 
   final NewCheckPhase phase;
 
-  /// The photo and its one Idempotency-Key: while sending, after a failure
-  /// and once accepted (the check's page shows the photo at once).
+  /// The photo to show: as it was taken, then without its background. Kept
+  /// once accepted, so the check's page shows it at once.
+  final Uint8List? photo;
+
+  /// The prepared photo and its one Idempotency-Key.
   final UploadJob? job;
 
   /// Why it was not sent or was refused.
@@ -50,7 +55,10 @@ class NewCheckState {
   /// The check the server made of the photo.
   final String? sentId;
 
-  bool get busy => phase == NewCheckPhase.preparing || phase == NewCheckPhase.sending;
+  bool get busy => switch (phase) {
+    NewCheckPhase.picking || NewCheckPhase.preparing || NewCheckPhase.sending => true,
+    NewCheckPhase.choose || NewCheckPhase.sent || NewCheckPhase.failed => false,
+  };
 }
 
 /// Takes one photo of a garment, removes its background on the phone and
@@ -67,6 +75,10 @@ class NewCheckController extends Notifier<NewCheckState> {
   @override
   NewCheckState build() {
     ref.onDispose(() => _cancel?.cancel());
+    refreshWhenPremiumGained(ref, () {
+      reset();
+      unawaited(ref.read(recentChecksProvider.notifier).refresh());
+    });
     unawaited(Future.microtask(_recoverLostPhoto));
     return const NewCheckState();
   }
@@ -87,7 +99,7 @@ class NewCheckController extends Notifier<NewCheckState> {
     if (state.busy) return;
     final run = ++_run;
     bool gone() => !ref.mounted || run != _run;
-    state = const NewCheckState(phase: NewCheckPhase.preparing);
+    state = const NewCheckState(phase: NewCheckPhase.picking);
     try {
       final picked = await obtain();
       if (gone()) return;
@@ -95,6 +107,7 @@ class NewCheckController extends Notifier<NewCheckState> {
         state = const NewCheckState();
         return;
       }
+      state = NewCheckState(phase: NewCheckPhase.preparing, photo: picked.bytes);
       final photo = await prepareGarmentPhoto(
         ref.read(imagePreparerProvider),
         ref.read(backgroundRemoverProvider),
@@ -143,14 +156,14 @@ class NewCheckController extends Notifier<NewCheckState> {
     final cancel = _cancel = CancelToken();
     final untie = tieUploadToSession(ref, cancel);
     bool gone() => !ref.mounted || run != _run;
-    state = NewCheckState(phase: NewCheckPhase.sending, job: job);
+    state = NewCheckState(phase: NewCheckPhase.sending, photo: job.image.bytes, job: job);
     var waits = 0;
     try {
       while (true) {
         try {
           final check = await ref.read(purchaseCheckRepositoryProvider).create(job, cancelToken: cancel);
           if (gone()) return;
-          state = NewCheckState(job: job, sentId: check.id);
+          state = NewCheckState(phase: NewCheckPhase.sent, photo: job.image.bytes, job: job, sentId: check.id);
           return;
         } catch (error, stack) {
           final f = failureOf(error, stack);
@@ -174,6 +187,8 @@ class NewCheckController extends Notifier<NewCheckState> {
 
   NewCheckState _afterFailure(UploadJob job, ApiFailure f) {
     if (f is SessionEndedFailure) return const NewCheckState(); // the router leaves for sign-in
+    // How many are left today may have changed.
+    unawaited(ref.read(recentChecksProvider.notifier).refresh());
     if (rejectionFor(f) case final reject?) return NewCheckState(reject: reject, failure: f);
     if (f is ApiHttpFailure && f.code == ApiErrorCode.featureDisabled) {
       ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.buyingAdvisor);
@@ -181,6 +196,6 @@ class NewCheckController extends Notifier<NewCheckState> {
     }
     // Premium-only, too few clothes: the same photo cannot help now.
     if (!f.retryable) return NewCheckState(failure: f);
-    return NewCheckState(phase: NewCheckPhase.failed, job: job, failure: f);
+    return NewCheckState(phase: NewCheckPhase.failed, photo: job.image.bytes, job: job, failure: f);
   }
 }

@@ -26,6 +26,9 @@ import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
 import '../features/auth/presentation/telegram_sign_in_screen.dart';
 import '../features/auth/presentation/telegram_steps_screen.dart';
+import '../features/buying/presentation/buying_screen.dart';
+import '../features/buying/presentation/check_edit_screen.dart';
+import '../features/buying/presentation/check_screen.dart';
 import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
 import '../features/intro/providers.dart';
@@ -64,6 +67,7 @@ import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_stats_screen.dart';
+import '../features/wardrobe/providers.dart' show wardrobeListProvider;
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
 import 'premium_keeper.dart';
@@ -212,6 +216,32 @@ GoRoute atlasFullScreenRoute({
       MaterialPage<void>(key: state.pageKey, fullscreenDialog: modal, child: builder(context, state)),
 );
 
+/// A page that comes in at once and leaves like any other (iOS: also by a
+/// swipe from the edge).
+class _StillPage extends Page<void> {
+  const _StillPage({required super.key, required this.child});
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _StillRoute(this);
+}
+
+class _StillRoute extends PageRoute<void> with MaterialRouteTransitionMixin<void> {
+  _StillRoute(_StillPage page) : super(settings: page);
+
+  @override
+  Widget buildContent(BuildContext context) => (settings as _StillPage).child;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
+}
+
 GoRouter buildRouter({
   required SessionController session,
   required ConsentGate consent,
@@ -354,6 +384,32 @@ GoRouter buildRouter({
     atlasFullScreenRoute(
       path: '/wardrobe/item/:id/edit',
       builder: (_, state) => EditItemScreen(id: state.pathParameters['id']!),
+    ),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.check,
+      builder: (_, _) => const FeatureRecheck(feature: AppFeature.buyingAdvisor, child: BuyingScreen()),
+    ),
+    GoRoute(
+      path: '/check/item/:id',
+      pageBuilder: (context, state) {
+        final page = CheckScreen(
+          id: state.pathParameters['id']!,
+          onOpenItem: (itemId) => context.push(AtlasRoutes.wardrobeItem(itemId)),
+          onBought: (itemId) {
+            unawaited(ProviderScope.containerOf(context, listen: false).read(wardrobeListProvider.notifier).refresh());
+            unawaited(context.push(AtlasRoutes.wardrobeItem(itemId)));
+          },
+        );
+        // A check just sent takes the place of the page that sent it, which
+        // looks the same: it does not slide in.
+        return state.extra == true
+            ? _StillPage(key: state.pageKey, child: page)
+            : MaterialPage<void>(key: state.pageKey, child: page);
+      },
+    ),
+    atlasFullScreenRoute(
+      path: '/check/item/:id/edit',
+      builder: (_, state) => CheckEditScreen(id: state.pathParameters['id']!),
     ),
     atlasFullScreenRoute(path: AtlasRoutes.stylistChats, builder: (_, _) => const ConversationsScreen()),
     atlasFullScreenRoute(

@@ -21,6 +21,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/outfit_composition.dart';
 import '../../../core/widgets/profile_button.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../features/buying/providers.dart' show buyingOnProvider;
 import '../../../features/outfits/domain/calendar.dart';
 import '../../../features/outfits/presentation/candidate_actions.dart';
 import '../../../features/outfits/presentation/candidate_card.dart';
@@ -120,7 +121,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: AtlasSpacing.md),
               const ReminderCard(),
               if (!weatherKnown) ...[const WeatherCard(), const SizedBox(height: AtlasSpacing.md)],
-              const _AskStylist(),
+              const _Ways(),
               const SizedBox(height: AtlasSpacing.md),
               _Week(today: CalendarDate.tashkentToday(ref.read(calendarClockProvider)())),
             ],
@@ -355,7 +356,82 @@ class _Actions extends StatelessWidget {
   );
 }
 
-/// "Stilistdan so‘rash": the way to the Stylist tab.
+/// "Stilistdan so‘rash", the way to the Stylist tab; while the buying check
+/// is on, with "Olishga arziydimi?" beside it.
+class _Ways extends ConsumerWidget {
+  const _Ways();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(buyingOnProvider)) return const _AskStylist();
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _WayTile(
+              tapKey: const Key('home.stylist'),
+              glyph: LucideGlyph.sparkles,
+              label: context.l10n.homeAskStylistAction,
+              onTap: () => context.go(AtlasRoutes.stylist),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _WayTile(
+              tapKey: const Key('home.buying'),
+              glyph: LucideGlyph.shoppingBag,
+              label: context.l10n.buyingTitle,
+              onTap: () => context.push(AtlasRoutes.check),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WayTile extends StatelessWidget {
+  const _WayTile({required this.tapKey, required this.glyph, required this.label, required this.onTap});
+  final Key tapKey;
+  final LucideGlyph glyph;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.palette.accent;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: context.palette.accentSoft,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: tapKey,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 84),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AtlasSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  LucideIcon(glyph, size: 22, color: accent),
+                  const SizedBox(height: AtlasSpacing.xs),
+                  Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(height: 1.25, color: accent)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way to the Stylist tab across the page.
 class _AskStylist extends StatelessWidget {
   const _AskStylist();
 

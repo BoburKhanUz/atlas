@@ -44,3 +44,6 @@ final buyingLockedProvider = Provider<bool>(
     subscriptionProvider.select((s) => s.entitlement?.lockedFeatures.contains(PremiumFeature.buyingAdvisor) ?? false),
   ),
 );
+
+/// The time the recent checks' days are counted from.
+final buyingClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

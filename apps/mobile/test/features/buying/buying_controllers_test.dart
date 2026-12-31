@@ -97,9 +97,9 @@ void main() {
       final c = t.openNew();
       unawaited(c.pick(PhotoSource.camera));
       await t.flush();
-      expect(t.fresh.phase, NewCheckPhase.choose);
+      expect(t.fresh.phase, NewCheckPhase.sent);
       expect(t.fresh.sentId, checkId);
-      expect(t.fresh.job, isNotNull, reason: 'the check’s page shows it at once');
+      expect(t.fresh.photo, isNotNull, reason: 'the check’s page shows it at once');
       final sent = t.b.to(P.checks).where((r) => r.method == 'POST').single;
       expect(sent.header('Idempotency-Key'), t.fresh.job!.idempotencyKey);
       t.container.dispose();

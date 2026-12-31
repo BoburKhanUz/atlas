@@ -3603,4 +3603,294 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get telegramToSms => 'SMS kod bilan kirish';
+
+  @override
+  String get buyingIntro => 'Do‘kondagi yoki internetdagi kiyim rasmini bering. Garderobingizga mosligini aytamiz.';
+
+  @override
+  String get buyingCamera => 'Suratga olish';
+
+  @override
+  String buyingLeft(int count) {
+    return 'Bugun yana $count ta tekshiruv qoldi';
+  }
+
+  @override
+  String get buyingNoneLeft => 'Bugungi tekshiruvlar tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.';
+
+  @override
+  String get buyingRecent => 'Oxirgi tekshiruvlar';
+
+  @override
+  String get buyingRecentKept => '7 kun saqlanadi';
+
+  @override
+  String get buyingRecentFailed => 'Oxirgi tekshiruvlar ochilmadi.';
+
+  @override
+  String get buyingStateAnalysing => 'Tekshirilmoqda';
+
+  @override
+  String get buyingStateFailed => 'Tahlil qilinmadi';
+
+  @override
+  String get buyingStateUnclear => 'Aniqlanmadi';
+
+  @override
+  String get buyingTooMany =>
+      'Oldingi tekshiruvlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.';
+
+  @override
+  String get buyingWaitTitle => 'Garderobingiz bilan solishtiryapmiz';
+
+  @override
+  String get buyingStepSending => 'Rasm yuklanmoqda';
+
+  @override
+  String get buyingStepSent => 'Rasm yuklandi';
+
+  @override
+  String get buyingStepRecognise => 'Kiyim aniqlanmoqda';
+
+  @override
+  String get buyingStepOutfits => 'Obrazlar tuziladi';
+
+  @override
+  String get buyingPhoto => 'Tekshirilayotgan kiyim';
+
+  @override
+  String get buyingSendFailed => 'Rasm yuborilmadi';
+
+  @override
+  String get buyingResend => 'Qayta yuborish';
+
+  @override
+  String get buyingOtherPhoto => 'Boshqa rasm tanlash';
+
+  @override
+  String get buyingRetryCost => 'Qayta urinish bugungi tekshiruvlardan birini oladi.';
+
+  @override
+  String get buyingUnclearTitle => 'Bitta kiyim aniq ko‘rinmadi';
+
+  @override
+  String get buyingUnclearBody => 'Bitta kiyimni yaqinroqdan suratga oling yoki rasmni qirqing.';
+
+  @override
+  String get buyingTipOne => 'Kadrda bitta kiyim bo‘lsin';
+
+  @override
+  String get buyingTipLight => 'Yorug‘ joyda oling';
+
+  @override
+  String get buyingTipCrop => 'Skrinshotdan ortiqcha joyni qirqing';
+
+  @override
+  String get buyingRetake => 'Qayta suratga olish';
+
+  @override
+  String get buyingWrong => 'Noto‘g‘ri tanidimi?';
+
+  @override
+  String buyingStyleLine(String type, String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'kundalik uslub',
+      'smart_casual': 'smart-casual uslub',
+      'formal': 'rasmiy uslub',
+      'sporty': 'sport uslubi',
+      'bohemian': 'bogema uslubi',
+      'minimal': 'minimalist uslub',
+      'streetwear': 'ko‘cha uslubi',
+      'classic': 'klassik uslub',
+      'preppy': 'preppi uslubi',
+      'other': 'boshqa uslub',
+    });
+    return '$type, $_temp0';
+  }
+
+  @override
+  String get buyingWithYours => 'Kiyimlaringiz bilan';
+
+  @override
+  String buyingOutfit(int number) {
+    return '$number-obraz';
+  }
+
+  @override
+  String get buyingWhy => 'Nega shunday';
+
+  @override
+  String get buyingGapTitle => 'Bo‘shliqni to‘ldiradi';
+
+  @override
+  String buyingGapSeason(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'ko‘ylagingiz',
+      'bottom': 'shimingiz',
+      'shoes': 'poyabzalingiz',
+      'outerwear': 'ustki kiyimingiz',
+      'other': 'kiyimingiz',
+    });
+    return 'Bu mavsum uchun $_temp0 yetishmayapti.';
+  }
+
+  @override
+  String buyingGapKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'ko‘ylak',
+      'bottom': 'shim',
+      'shoes': 'poyabzal',
+      'outerwear': 'ustki kiyim',
+      'other': 'bunday kiyim',
+    });
+    return 'Garderobingizda $_temp0 yetishmayapti.';
+  }
+
+  @override
+  String get buyingUniqueTitle => 'O‘xshashi yo‘q';
+
+  @override
+  String get buyingUniqueBody => 'Garderobingizda bunga o‘xshash kiyim topilmadi.';
+
+  @override
+  String get buyingStyleTitle => 'Uslubingizga mos';
+
+  @override
+  String buyingStyleBody(String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'kundalik',
+      'smart_casual': 'smart-casual',
+      'formal': 'rasmiy',
+      'sporty': 'sport uslubidagi',
+      'bohemian': 'bogema uslubidagi',
+      'minimal': 'minimalist',
+      'streetwear': 'ko‘cha uslubidagi',
+      'classic': 'klassik',
+      'preppy': 'preppi uslubidagi',
+      'other': 'shu uslubdagi',
+    });
+    return 'Siz ko‘proq $_temp0 kiyimlarni tanlaysiz.';
+  }
+
+  @override
+  String get buyingMissingTitle => 'Obrazga nima yetishmayapti';
+
+  @override
+  String buyingNewKind(String type) {
+    return 'Yangi $type';
+  }
+
+  @override
+  String get buyingHave => 'Sizda bor';
+
+  @override
+  String buyingKindMissing(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Ko‘ylak yo‘q',
+      'bottom': 'Shim yo‘q',
+      'shoes': 'Poyabzal yo‘q',
+      'outerwear': 'Ustki kiyim yo‘q',
+      'other': 'Kiyim yo‘q',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String buyingMissingHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Ko‘ylagingiz',
+      'bottom': 'Shimingiz',
+      'shoes': 'Poyabzalingiz',
+      'outerwear': 'Ustki kiyimingiz',
+      'other': 'Shunday kiyimingiz',
+    });
+    return '$_temp0 bor bo‘lsa, uni garderobga qo‘shing: xulosa o‘zi yangilanadi.';
+  }
+
+  @override
+  String buyingAddKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Ko‘ylak qo‘shish',
+      'bottom': 'Shim qo‘shish',
+      'shoes': 'Poyabzal qo‘shish',
+      'outerwear': 'Ustki kiyim qo‘shish',
+      'other': 'Kiyim qo‘shish',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get buyingCompare => 'Solishtiring';
+
+  @override
+  String get buyingInStore => 'Do‘konda';
+
+  @override
+  String buyingSameKind(int count, String type) {
+    return 'Garderobingizda hozir $count ta $type bor.';
+  }
+
+  @override
+  String get buyingBought => 'Sotib oldim, garderobga qo‘sh';
+
+  @override
+  String get buyingAnother => 'Boshqasini tekshirish';
+
+  @override
+  String get buyingInWardrobe => 'Garderobda ko‘rish';
+
+  @override
+  String get buyingDeleteTitle => 'Tekshiruv o‘chirilsinmi?';
+
+  @override
+  String get buyingDeleteBody => 'Rasm va xulosa o‘chadi. Garderobingizdagi kiyimlar o‘zgarmaydi.';
+
+  @override
+  String get buyingGone => 'Bu tekshiruv topilmadi. U o‘chirilgan bo‘lishi mumkin.';
+
+  @override
+  String get buyingEditTitle => 'Tuzatish';
+
+  @override
+  String get buyingEditBody =>
+      'Turi yoki rangini to‘g‘rilang. Xulosa shu zahoti yangilanadi, kunlik tekshiruv sarflanmaydi.';
+
+  @override
+  String get buyingEditKind => 'Turi';
+
+  @override
+  String get buyingEditColor => 'Asosiy rangi';
+
+  @override
+  String get buyingEditPattern => 'Naqshi';
+
+  @override
+  String get buyingOtherKind => 'Boshqa tur';
+
+  @override
+  String get buyingOtherColor => 'Boshqa rang';
+
+  @override
+  String get buyingWordSweater => 'Sviter';
+
+  @override
+  String get buyingWordWindbreaker => 'Vetrovka';
+
+  @override
+  String get buyingWordPlain => 'Bir xil rang';
+
+  @override
+  String get addSheetTitle => 'Nima qilamiz?';
+
+  @override
+  String get addSheetOwn => 'Kiyimimni qo‘shish';
+
+  @override
+  String get addSheetOwnBody => 'O‘zimda bor kiyimni garderobga qo‘shaman';
+
+  @override
+  String get addSheetCheck => 'Do‘kondagi kiyimni tekshirish';
+
+  @override
+  String get addSheetCheckBody => 'Olishdan oldin menga mosligini bilaman';
 }

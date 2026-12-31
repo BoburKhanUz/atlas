@@ -102,7 +102,7 @@ CheckResult _resultOf(api.PurchaseCheckAdvice r) => CheckResult(
   },
   outfits: [
     for (final o in r.outfits)
-      [for (final p in o.pieces) OutfitMember(picture: _thumbnail(p.image), checked: p.garment)],
+      [for (final p in _laidOut(o.pieces)) OutfitMember(picture: _thumbnail(p.image), checked: p.garment)],
   ],
   occasions: [for (final o in r.occasions) ?_occasionOf(o)],
   missing: [for (final m in r.missing) ?_missingOf(m)],
@@ -119,6 +119,23 @@ CheckResult _resultOf(api.PurchaseCheckAdvice r) => CheckResult(
   matchesStyle: r.style.matches,
   gaps: [for (final g in r.gaps) ?_gapOf(g)],
 );
+
+/// An outfit's pieces as they lie in its picture: the coat, the shirt or
+/// dress, the trousers, the shoes, the rest.
+List<api.PurchaseCheckOutfitPiece> _laidOut(Iterable<api.PurchaseCheckOutfitPiece> pieces) {
+  int place(api.PurchaseCheckOutfitPiece p) => switch (p.slot) {
+    api.PurchaseCheckOutfitPieceSlotEnum.outerwear => 0,
+    api.PurchaseCheckOutfitPieceSlotEnum.top || api.PurchaseCheckOutfitPieceSlotEnum.dress => 1,
+    api.PurchaseCheckOutfitPieceSlotEnum.bottom => 2,
+    api.PurchaseCheckOutfitPieceSlotEnum.footwear => 3,
+    _ => 4,
+  };
+  return [
+    for (var i = 0; i <= 4; i++)
+      for (final p in pieces)
+        if (place(p) == i) p,
+  ];
+}
 
 OccasionOutfits? _occasionOf(api.PurchaseCheckOccasion o) =>
     o.count <= 0 || o.occasion == api.PurchaseCheckOccasionOccasionEnum.unknownDefaultOpenApi

@@ -44,6 +44,10 @@ abstract final class AtlasColors {
   static const errorSoft = Color(0xFFFDECEA);
   static const warning = Color(0xFF92400E);
   static const warningSoft = Color(0xFFFEF3E2);
+
+  /// The dashed edge of what an outfit still lacks (owner's canvas,
+  /// 2026-12-30), in both themes.
+  static const missingEdge = Color(0xFFC98A4B);
   static const successSoft = Color(0xFFE8F8EE);
 
   /// Text placed on the accent colour.
