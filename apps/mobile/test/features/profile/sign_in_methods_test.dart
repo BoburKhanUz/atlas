@@ -7,7 +7,6 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
-import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
@@ -751,10 +750,10 @@ void main() {
         final logo = _key('${m.channel.name}.logo');
         final picture = _key('${m.channel.name}.illustration');
         expect((tester.getCenter(_key('auth.back')).dy - tester.getCenter(logo).dy).abs(), lessThan(1));
-        final icon = tester.widget<LucideIcon>(find.descendant(of: picture, matching: find.byType(LucideIcon)));
-        expect(icon.glyph, switch (m.channel) {
-          _phone => LucideGlyph.messageCircle,
-          _email => LucideGlyph.mail,
+        final image = tester.widget<Image>(find.descendant(of: picture, matching: find.byType(Image)));
+        expect((image.image as AssetImage).assetName, switch (m.channel) {
+          _phone => 'assets/illustrations/sms_bubble.webp',
+          _email => 'assets/illustrations/envelope.webp',
         });
         expect(tester.getRect(picture).bottom, lessThan(tester.getRect(find.text(m.linkTitle)).top));
         await t.askCode(m);

@@ -12,9 +12,8 @@ import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/empty_picture_card.dart';
 import '../../../core/widgets/fitted_title.dart';
-import '../../../core/widgets/illustrated_page.dart';
-import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_header.dart';
 import '../../../core/widgets/lookly_notice.dart';
@@ -593,43 +592,18 @@ class _Empty extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return LooklyCard(
-      key: const Key('wardrobe.empty'),
-      padding: const EdgeInsets.all(AtlasSpacing.lg),
-      child: Column(
-        children: [
-          const IllustrationTile(
-            child: Image(
-              image: AssetImage('assets/illustrations/intro_photo.webp'),
-              height: 220,
-              excludeFromSemantics: true,
-            ),
-          ),
-          const SizedBox(height: AtlasSpacing.md),
-          Text(
-            all ? context.l10n.wardrobeEmpty : context.l10n.wardrobeEmptyCategory,
-            textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
-          ),
-          const SizedBox(height: AtlasSpacing.xs),
-          Text(
-            context.l10n.wardrobeEmptyBody,
-            textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-          ),
-          const SizedBox(height: AtlasSpacing.lg),
-          LooklyPillButton(
-            tapKey: const Key('wardrobe.emptyAdd'),
-            label: context.l10n.wardrobeAddItem,
-            onPressed: onAdd,
-            expand: true,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EmptyPictureCard(
+    key: const Key('wardrobe.empty'),
+    illustration: 'assets/illustrations/intro_photo.webp',
+    title: all ? context.l10n.wardrobeEmpty : context.l10n.wardrobeEmptyCategory,
+    message: context.l10n.wardrobeEmptyBody,
+    action: LooklyPillButton(
+      tapKey: const Key('wardrobe.emptyAdd'),
+      label: context.l10n.wardrobeAddItem,
+      onPressed: onAdd,
+      expand: true,
+    ),
+  );
 }
 
 /// Loading: the grid's shape in skeletons.

@@ -242,20 +242,29 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('nothing saved, nothing made: an icon and the words', (tester) async {
+  testWidgets('nothing saved, nothing made: the finished pictures and the words', (tester) async {
     final (_, c) = await pumpHome(tester, before: (h) => serve(h, savedEmpty: true));
     c.read(routerProvider).go(AtlasRoutes.outfits);
     await settle(tester);
     await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+    String pictureIn(Finder card) {
+      final image = tester.widget<Image>(find.descendant(of: card, matching: find.byType(Image))).image;
+      return (image as AssetImage).assetName;
+    }
+
     final empty = find.byKey(const Key('outfits.saved.empty'));
     expect(empty, findsOneWidget);
     expect(find.descendant(of: empty, matching: find.text('Saqlangan obrazlar yo‘q')), findsOneWidget);
-    expect(find.descendant(of: empty, matching: _glyph(LucideGlyph.bookmark)), findsOneWidget);
+    expect(pictureIn(empty), 'assets/illustrations/empty_saved.webp');
     await tap(tester, find.byKey(const Key('outfits.tab.recent')));
     final recent = find.byKey(const Key('outfits.recent.empty'));
     expect(find.descendant(of: recent, matching: find.text('Hali obraz yo‘q')), findsOneWidget);
-    expect(find.descendant(of: recent, matching: _glyph(LucideGlyph.shirt)), findsOneWidget);
-    expect(find.byType(Image), findsNothing, reason: 'no drawings beside the clothes');
+    expect(pictureIn(recent), 'assets/illustrations/intro_outfit.webp');
+    expect(
+      find.descendant(of: recent, matching: find.text('+18°')),
+      findsOneWidget,
+      reason: 'its weather pill',
+    );
   });
 
   for (final (w, scale) in [(360.0, 1.3), (375.0, 1.6), (393.0, 1.3), (412.0, 1.6)]) {

@@ -13,8 +13,8 @@ import 'package:atlas_mobile/core/widgets/atlas_brand.dart';
 import 'package:atlas_mobile/core/widgets/code_boxes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/rack_picture.dart';
 import 'package:atlas_mobile/features/auth/presentation/sign_in_code_screen.dart';
-import 'package:atlas_mobile/features/auth/presentation/sign_in_page.dart';
 import 'package:atlas_mobile/features/auth/presentation/sign_in_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/splash_screen.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
@@ -102,7 +102,7 @@ const _ways = <_Way>[
 void main() {
   group('the sign-in screen', () {
     testWidgets(
-      'SMS sign-in on: the phone screen first: the logo, the garments, a fixed +998; no back, no password and nothing about registration',
+      'SMS sign-in on: the phone screen first: the logo, the clothes rack, a fixed +998; no back, no password and nothing about registration',
       (tester) async {
         final app = SignInApp(tester);
         await app.start();
@@ -112,12 +112,17 @@ void main() {
         expect(find.text('Kirish yoki ro‘yxatdan o‘tish uchun raqamingizni yozing.'), findsOneWidget);
         final screen = find.byType(SignInScreen);
         expect(find.descendant(of: screen, matching: find.byType(AtlasLogo)), findsOneWidget);
-        expect(find.descendant(of: screen, matching: find.byType(SignInGarments)), findsOneWidget);
+        expect(find.descendant(of: screen, matching: find.byType(RackPicture)), findsOneWidget);
         expect(
           tester.getTopLeft(find.descendant(of: screen, matching: find.byType(AtlasLogo))).dy,
-          lessThan(tester.getTopLeft(find.byType(SignInGarments)).dy),
+          lessThan(tester.getTopLeft(find.byType(RackPicture)).dy),
           reason: 'the logo above the picture',
         );
+        // The owner's finished picture, not one drawn from shapes.
+        final picture = tester.widget<Image>(
+          find.descendant(of: find.byType(RackPicture), matching: find.byType(Image)),
+        );
+        expect((picture.image as AssetImage).assetName, 'assets/illustrations/language.webp');
         // +998 shows before anything is typed, in front of the number.
         final code = find.text('+998');
         expect(code, findsOneWidget);
@@ -141,7 +146,7 @@ void main() {
       },
     );
 
-    testWidgets('the order: logo, garments, title, field, "Kod olish", "Email bilan kirish", legal line', (
+    testWidgets('the order: logo, picture, title, field, "Kod olish", "Email bilan kirish", legal line', (
       tester,
     ) async {
       final app = SignInApp(tester);
@@ -149,7 +154,7 @@ void main() {
       final screen = find.byType(SignInScreen);
       final order = [
         find.descendant(of: screen, matching: find.byType(AtlasLogo)),
-        find.byType(SignInGarments),
+        find.byType(RackPicture),
         find.text('Garderobingizdan tayyor obraz'),
         _key('phone.number'),
         _key('phone.submit'),
@@ -185,7 +190,7 @@ void main() {
       await app.open(_email);
       final order = [
         find.byType(AtlasLogo),
-        _key('email.garments'),
+        _key('email.picture'),
         find.text('Garderobingizdan tayyor obraz'),
         find.text('Kirish yoki ro‘yxatdan o‘tish uchun emailingizni yozing.'),
         _key('email.address'),
