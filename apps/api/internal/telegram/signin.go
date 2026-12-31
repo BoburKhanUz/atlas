@@ -101,6 +101,14 @@ func numberKeyboard(lang i18n.Lang) any {
 
 func noKeyboard(i18n.Lang) any { return map[string]any{"remove_keyboard": true} }
 
+// copyButton copies the code on the person's own device: Telegram tells the
+// bot nothing about the tap.
+func copyButton(lang i18n.Lang, code string) any {
+	return map[string]any{"inline_keyboard": [][]map[string]any{{
+		{"text": textCopyCode.In(lang), "copy_text": map[string]any{"text": code}},
+	}}}
+}
+
 // answered is what the bot says at once to a message of a sign-in; the zero
 // value is nothing (a job says it, or nothing is to be said).
 type answered struct {
@@ -463,14 +471,17 @@ func (s *Messenger) send(ctx context.Context, q *store.Queries, body map[string]
 }
 
 // codeMessage is a message with a code: the warning before it, the code
-// written so that a tap copies it.
+// written so that a tap copies it, and a button that copies it too. A message
+// has one set of buttons, so this one cannot also take the button "Share my
+// number" away: that one folds itself up when it is used (one_time_keyboard), and the
+// answer to a later press removes it.
 func codeMessage(chatID int64, lang i18n.Lang, words i18n.Text, code string) map[string]any {
 	text := words.Format(code).In(lang)
 	before, _, _ := strings.Cut(text, code)
 	body := message(chatID, text)
 	// Telegram counts in UTF-16 units.
 	body["entities"] = []map[string]any{{"type": "code", "offset": len(utf16.Encode([]rune(before))), "length": len(code)}}
-	body["reply_markup"] = noKeyboard(lang)
+	body["reply_markup"] = copyButton(lang, code)
 	return body
 }
 

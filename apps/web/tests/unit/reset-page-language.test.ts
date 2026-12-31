@@ -1,8 +1,9 @@
 /**
  * The reset page speaks the language the e-mailed link names (docs/plan/B10.md,
  * open item 5): the Go server adds `lang=en` or `lang=ru` to the link of an
- * English or Russian user; src/proxy.ts turns it into the page's locale. Only
- * the reset page takes it, only the three languages are taken, and a locale a
+ * English or Russian user; src/proxy.ts turns it into the page's locale. The
+ * landing page takes it from its language menu (docs/plan/W0.md). Only these
+ * two pages take it, only the three languages are taken, and a locale a
  * client sends itself is never believed. Every other page stays Uzbek.
  */
 import { NextRequest } from 'next/server'
@@ -20,6 +21,13 @@ describe('pageLocale', () => {
     expect(pageLocale('/reset-password', 'uz')).toBe('uz')
   })
 
+  it('the landing page takes them from its language menu', () => {
+    expect(pageLocale('/', 'en')).toBe('en')
+    expect(pageLocale('/', 'ru')).toBe('ru')
+    expect(pageLocale('/', 'de')).toBe('uz')
+    expect(pageLocale('/', null)).toBe('uz')
+  })
+
   it('the reset page is Uzbek for a missing or unknown value', () => {
     for (const lang of [null, '', 'de', 'EN', 'Ru', ' en', 'en ', 'en-US', 'en&lang=ru', '../en', 'en\n', 'uz,en', '<script>']) {
       expect(pageLocale('/reset-password', lang), JSON.stringify(lang)).toBe('uz')
@@ -27,7 +35,7 @@ describe('pageLocale', () => {
   })
 
   it('every other page is Uzbek whatever it is asked', () => {
-    for (const path of ['/', '/privacy', '/terms', '/delete-account', '/premium', '/admin/login', '/reset-password/x', '/reset-passwordx', '/no-such-page']) {
+    for (const path of ['/privacy', '/terms', '/delete-account', '/premium', '/admin/login', '/reset-password/x', '/reset-passwordx', '/no-such-page']) {
       expect(pageLocale(path, 'en'), path).toBe('uz')
       expect(pageLocale(path, 'ru'), path).toBe('uz')
     }
@@ -76,9 +84,13 @@ function shape(tree: Tree, prefix = ''): string[] {
   )
 }
 
+function texts(tree: Tree): string[] {
+  return Object.values(tree).flatMap((value) => (typeof value === 'string' ? [value] : texts(value)))
+}
+
 describe('the English and Russian messages', () => {
-  it("hold the reset page's namespaces and the 404 view's, and nothing else", () => {
-    expect([...MULTILINGUAL_NAMESPACES].sort()).toEqual(['auth', 'common', 'errors', 'passwordReset'])
+  it("hold the two pages' namespaces and the 404 view's, and nothing else", () => {
+    expect([...MULTILINGUAL_NAMESPACES].sort()).toEqual(['auth', 'common', 'errors', 'landing', 'passwordReset'])
     expect(Object.keys(en).sort()).toEqual([...MULTILINGUAL_NAMESPACES].sort())
     expect(Object.keys(ru).sort()).toEqual([...MULTILINGUAL_NAMESPACES].sort())
   })
@@ -88,7 +100,7 @@ describe('the English and Russian messages', () => {
       for (const ns of MULTILINGUAL_NAMESPACES) {
         const translated = (messages as unknown as Record<string, Tree>)[ns]
         expect(shape(translated), ns).toEqual(shape((uz as unknown as Record<string, Tree>)[ns]))
-        for (const [key, text] of Object.entries(translated)) expect(typeof text === 'string' && text.trim() !== '', `${ns}.${key}`).toBe(true)
+        expect(texts(translated).filter((text) => text.trim() === ''), ns).toEqual([])
       }
     })
   }

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures'
 import { signedInSuperAdmin as signedInOnPanel } from './admin-helpers'
 
 /**
- * The landing page (docs/plan/W0.md): public, built to the approved mockup, with the
+ * The landing page (docs/plan/W0.md): public, built to the owner's canvas, with the
  * store badges in their "Tez kunda" state until a Super Admin sets the links (B8.6).
  * The store-badge tests run in order in one worker: they clear the links before they
  * start and after they end, whatever an earlier run on the same database left.
@@ -75,17 +75,18 @@ test.describe('landing page', () => {
     const res = await page.goto(LANDING)
     expect(res?.status()).toBe(200)
     await expect(page).toHaveURL(LANDING)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shaxsiy AI stilistingiz')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Garderobingizdan har kuni tayyor obraz')
     for (const title of [
+      'Olti kiyim, uch xil kun',
+      'Uch qadamda tayyor',
       'Lookly nimalar qila oladi',
-      'Qanday ishlaydi',
-      'Ma’lumotlaringiz himoyada',
-      'Lookly bilan har kuni chiroyli kiyining',
-      'Ko‘p beriladigan savollar',
+      'Hozir bepul',
+      'Savollar',
+      'Ertaga nima kiyishni bugun biling',
     ]) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
     }
-    for (const feature of ['Raqamli garderob', 'Har kunga obraz', 'AI stilist']) {
+    for (const feature of ['Kiyimni AI o‘zi taniydi', 'Stilistdan so‘rang', 'Nima kiyganingiz esda qoladi', 'Rasmlaringiz faqat sizniki']) {
       await expect(page.getByRole('heading', { level: 3, name: feature })).toBeVisible()
     }
     // No web version of the app (ADR 0012).
@@ -98,7 +99,7 @@ test.describe('landing page', () => {
     const nav = page.getByRole('navigation', { name: 'Bo‘limlar' })
     await nav.getByRole('link', { name: 'Savollar' }).click()
     await expect(page).toHaveURL(`${LANDING}#savollar`)
-    await page.getByRole('link', { name: 'Ilovani yuklab olish' }).first().click()
+    await page.getByRole('banner').getByRole('link', { name: 'Yuklab olish' }).click()
     await expect(page).toHaveURL(`${LANDING}#yuklab-olish`)
 
     for (const [name, path] of [['Maxfiylik siyosati', '/privacy'], ['Foydalanish shartlari', '/terms']]) {
@@ -112,24 +113,95 @@ test.describe('landing page', () => {
   test('an answer opens and closes', async ({ page }) => {
     await page.goto(LANDING)
     const answer = page.getByText('Ha, hozir Lookly bepul.', { exact: false })
-    await expect(answer).toBeHidden()
-    await page.getByText('Lookly bepulmi?').click()
+    // The first answer is open from the start.
     await expect(answer).toBeVisible()
     await page.getByText('Lookly bepulmi?').click()
     await expect(answer).toBeHidden()
+    await page.getByText('Lookly bepulmi?').click()
+    await expect(answer).toBeVisible()
   })
 
-  test('at phone width nothing scrolls sideways, and the menu opens', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 })
+  test('a chosen day lights up its clothes and fills the phone with its outfit', async ({ page }) => {
     await page.goto(LANDING)
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    expect(overflow).toBeLessThanOrEqual(0)
-    // The section links sit behind the menu button on a phone.
-    await expect(page.getByRole('navigation', { name: 'Bo‘limlar' })).toBeHidden()
-    await page.locator('summary', { hasText: 'Menyu' }).click()
-    const menu = page.getByRole('navigation', { name: 'Menyu' })
-    await menu.getByRole('link', { name: 'Qanday ishlaydi' }).click()
-    await expect(page).toHaveURL(`${LANDING}#qanday-ishlaydi`)
+    const band = page.getByRole('region', { name: 'Olti kiyim, uch xil kun' })
+    const worn = () => band.getByRole('img').evaluateAll((all) => all.map((i) => i.getAttribute('alt')).filter(Boolean))
+    await expect(band.getByRole('button', { name: 'Ish, +8°' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await worn()).toEqual(['Kulrang palto', 'Oq ko‘ylak', 'To‘q ko‘k shim', 'Jigarrang sumka', 'Qora botinka'])
+
+    await band.getByRole('button', { name: 'Sayr, +12°' }).click()
+    await expect(band.getByText('Trikotaj iliq tutadi', { exact: false })).toBeVisible()
+    await expect(band.getByRole('button', { name: 'Ish, +8°' })).toHaveAttribute('aria-pressed', 'false')
+    expect(await worn()).toEqual(['Bej trikotaj', 'To‘q ko‘k shim', 'Qora botinka'])
+    await expect(band.locator('li[data-used="true"]')).toHaveText(['Bej trikotaj', 'To‘q ko‘k shim', 'Qora botinka'])
+  })
+
+  test('the language menu turns the page Russian, English and back', async ({ page }) => {
+    await page.goto(LANDING)
+    const choose = async (from: string, to: string) => {
+      await page.locator('summary', { hasText: from }).click()
+      await page.getByRole('banner').getByRole('link', { name: to, exact: true }).click()
+    }
+    await choose('O‘zbekcha', 'Русский')
+    await expect(page).toHaveURL('/?lang=ru')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Готовый образ из вашего гардероба каждый день')
+    await page.getByRole('button', { name: 'Прогулка, +12°' }).click()
+    await expect(page.getByText('В свитере тепло', { exact: false })).toBeVisible()
+    await choose('Русский', 'English')
+    await expect(page).toHaveURL('/?lang=en')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('An outfit from your own wardrobe, every day')
+    await choose('English', 'O‘zbekcha')
+    await expect(page).toHaveURL(LANDING)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uz')
+  })
+
+  test('the title stays off the picture between a tablet and a computer, in any language', async ({ page }) => {
+    for (const lang of ['uz', 'ru', 'en']) {
+      for (const width of [901, 1024, 1180, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto(`/?lang=${lang}`)
+        const over = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].filter((heading) => {
+          const range = document.createRange()
+          range.selectNodeContents(heading)
+          return range.getBoundingClientRect().width > 1 && range.getBoundingClientRect().right > heading.parentElement!.getBoundingClientRect().right + 1
+        }).map((heading) => heading.textContent))
+        expect(over, `${lang} at ${width}`).toEqual([])
+      }
+    }
+  })
+
+  test('the legal pages open in Uzbek from the Russian page', async ({ page }) => {
+    await page.goto('/?lang=ru')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Политика конфиденциальности' }).click()
+    await expect(page).toHaveURL('/privacy')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uz')
+  })
+
+  test('at phone width no word is cut off, in any language', async ({ page }) => {
+    for (const lang of ['uz', 'ru', 'en']) {
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 780 })
+        await page.goto(`/?lang=${lang}`)
+        // The page clips what passes its edge, so the text's own boxes are measured.
+        const cut = await page.evaluate(() => {
+          const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT)
+          const out: string[] = []
+          while (walker.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(walker.currentNode)
+            const box = range.getBoundingClientRect()
+            if (box.width > 1 && (box.right > innerWidth || box.left < 0)) out.push(walker.currentNode.textContent!)
+          }
+          return out
+        })
+        expect(cut, `${lang} at ${width}`).toEqual([])
+        // Both badges, of one size, stay in one row (owner, 2026-12-31).
+        for (const place of ['main > section:first-child', '#yuklab-olish']) {
+          const [play, apple] = await page.locator(`${place} li img`).evaluateAll((all) => all.map((i) => i.getBoundingClientRect().toJSON()))
+          expect([apple.top, apple.width, apple.height], `${place}, ${lang} at ${width}`).toEqual([play.top, play.width, play.height])
+        }
+      }
+    }
   })
 })
 

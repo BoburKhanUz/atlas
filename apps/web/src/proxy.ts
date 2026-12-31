@@ -26,8 +26,8 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
 }
 
 /**
- * Every page gets a fresh nonce policy and its locale: the reset page's from
- * the link's `lang`, every other page Uzbek (src/i18n/config.ts). The locale
+ * Every page gets a fresh nonce policy and its locale: the landing and reset
+ * pages' from the address's `lang`, every other page Uzbek (src/i18n/config.ts). The locale
  * header is always set here, so one the client sent is overwritten.
  */
 export function proxy(request: NextRequest) {
