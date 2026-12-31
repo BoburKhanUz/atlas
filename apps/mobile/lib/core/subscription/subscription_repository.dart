@@ -25,6 +25,7 @@ Entitlement entitlementFromApi(api.SubscriptionEntitlement e) {
     outfitExplanation: l.outfitExplanation,
     clothingAnalysis: l.clothingAnalysis,
     colorAnalysis: l.colorAnalysis,
+    purchaseCheck: l.purchaseCheck,
     wardrobeItems: l.wardrobeItems,
   );
   PremiumFeature? feature(api.PremiumFeature f) => switch (f) {
@@ -32,6 +33,7 @@ Entitlement entitlementFromApi(api.SubscriptionEntitlement e) {
     api.PremiumFeature.wardrobeInsights => PremiumFeature.wardrobeInsights,
     api.PremiumFeature.unlimitedWardrobe => PremiumFeature.unlimitedWardrobe,
     api.PremiumFeature.calendar => PremiumFeature.calendar,
+    api.PremiumFeature.buyingAdvisor => PremiumFeature.buyingAdvisor,
     _ => null,
   };
   final products = e.storeProducts;

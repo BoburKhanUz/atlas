@@ -84,6 +84,11 @@ enum AppFeature {
   /// connected and the notifications are switched on; while off nothing can be
   /// linked, but a linked account is still shown and can be unlinked.
   telegramNotifications,
+
+  /// Checking a garment before buying it (BA2). Off until the server says it
+  /// is on; while off its entry points are hidden, and the checks already
+  /// made can still be read and deleted.
+  buyingAdvisor,
 }
 
 /// Which [AppFeature]s are on.
@@ -96,11 +101,13 @@ class AppFeatures {
     this.emailSignIn = false,
     this.telegramSignIn = false,
     this.telegramNotifications = false,
+    this.buyingAdvisor = false,
   });
 
   /// What the app assumes until the server answers, and what an answer
   /// without `features` means: the stylist on; the colour profile and
-  /// every way to sign in off, and Telegram's notifications too.
+  /// every way to sign in off, and Telegram's notifications and the buying
+  /// check too.
   static const defaults = AppFeatures();
 
   final bool stylist;
@@ -109,6 +116,7 @@ class AppFeatures {
   final bool emailSignIn;
   final bool telegramSignIn;
   final bool telegramNotifications;
+  final bool buyingAdvisor;
 
   bool isOn(AppFeature feature) => switch (feature) {
     AppFeature.stylist => stylist,
@@ -117,6 +125,7 @@ class AppFeatures {
     AppFeature.emailSignIn => emailSignIn,
     AppFeature.telegramSignIn => telegramSignIn,
     AppFeature.telegramNotifications => telegramNotifications,
+    AppFeature.buyingAdvisor => buyingAdvisor,
   };
 
   /// The same with [feature] off.
@@ -127,6 +136,7 @@ class AppFeatures {
     emailSignIn: emailSignIn && feature != AppFeature.emailSignIn,
     telegramSignIn: telegramSignIn && feature != AppFeature.telegramSignIn,
     telegramNotifications: telegramNotifications && feature != AppFeature.telegramNotifications,
+    buyingAdvisor: buyingAdvisor && feature != AppFeature.buyingAdvisor,
   );
 
   @override
@@ -137,13 +147,16 @@ class AppFeatures {
       other.smsSignIn == smsSignIn &&
       other.emailSignIn == emailSignIn &&
       other.telegramSignIn == telegramSignIn &&
-      other.telegramNotifications == telegramNotifications;
+      other.telegramNotifications == telegramNotifications &&
+      other.buyingAdvisor == buyingAdvisor;
 
   @override
-  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn, emailSignIn, telegramSignIn, telegramNotifications);
+  int get hashCode =>
+      Object.hash(stylist, colorProfile, smsSignIn, emailSignIn, telegramSignIn, telegramNotifications, buyingAdvisor);
 
   @override
   String toString() =>
       'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
-      'emailSignIn: $emailSignIn, telegramSignIn: $telegramSignIn, telegramNotifications: $telegramNotifications)';
+      'emailSignIn: $emailSignIn, telegramSignIn: $telegramSignIn, telegramNotifications: $telegramNotifications, '
+      'buyingAdvisor: $buyingAdvisor)';
 }

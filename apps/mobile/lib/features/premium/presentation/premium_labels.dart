@@ -14,6 +14,7 @@ abstract final class PremiumLabels {
     PremiumFeature.wardrobeInsights => _l.premiumFeatureInsights,
     PremiumFeature.unlimitedWardrobe => _l.premiumFeatureUnlimited,
     PremiumFeature.calendar => _l.premiumFeatureCalendar,
+    PremiumFeature.buyingAdvisor => _l.buyingTitle,
   };
 
   static String featureHint(FeatureBenefit b) => switch (b.feature) {
@@ -22,6 +23,7 @@ abstract final class PremiumLabels {
     PremiumFeature.unlimitedWardrobe when b.freeLimit != null => _l.premiumFeatureUnlimitedHint(b.freeLimit!),
     PremiumFeature.unlimitedWardrobe => _l.premiumFeatureUnlimitedPlain,
     PremiumFeature.calendar => _l.premiumFeatureCalendarHint,
+    PremiumFeature.buyingAdvisor => _l.premiumFeatureBuyingHint,
   };
 
   static LucideGlyph featureGlyph(PremiumFeature f) => switch (f) {
@@ -29,6 +31,7 @@ abstract final class PremiumLabels {
     PremiumFeature.wardrobeInsights => LucideGlyph.chartColumn,
     PremiumFeature.unlimitedWardrobe => LucideGlyph.shirt,
     PremiumFeature.calendar => LucideGlyph.calendar,
+    PremiumFeature.buyingAdvisor => LucideGlyph.shoppingBag,
   };
 
   /// A daily limit of Premium: "Kuniga 50 ta stilist xabari".
@@ -37,6 +40,7 @@ abstract final class PremiumLabels {
     AiKind.outfitExplanation => _l.premiumLimitChoice(b.premium),
     AiKind.clothingAnalysis => _l.premiumLimitClothes(b.premium),
     AiKind.colorAnalysis => _l.premiumLimitColor(b.premium),
+    AiKind.purchaseCheck => _l.premiumLimitChecks(b.premium),
   };
 
   /// What there is without Premium, or null for a Premium user.
@@ -50,6 +54,7 @@ abstract final class PremiumLabels {
     AiKind.outfitExplanation => LucideGlyph.sparkles,
     AiKind.clothingAnalysis => LucideGlyph.camera,
     AiKind.colorAnalysis => LucideGlyph.contrast,
+    AiKind.purchaseCheck => LucideGlyph.shoppingBag,
   };
 
   /// The trial button: with the server's number of days when the app knows

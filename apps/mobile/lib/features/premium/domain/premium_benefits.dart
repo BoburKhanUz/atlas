@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/subscription/entitlement.dart';
 
 /// The AI kinds with a daily limit per tier.
-enum AiKind { stylistChat, outfitExplanation, clothingAnalysis, colorAnalysis }
+enum AiKind { stylistChat, outfitExplanation, clothingAnalysis, colorAnalysis, purchaseCheck }
 
 /// One line of what Premium gives (the paywall's list).
 @immutable
@@ -52,6 +52,7 @@ int _of(TierLimits l, AiKind kind) => switch (kind) {
   AiKind.outfitExplanation => l.outfitExplanation,
   AiKind.clothingAnalysis => l.clothingAnalysis,
   AiKind.colorAnalysis => l.colorAnalysis,
+  AiKind.purchaseCheck => l.purchaseCheck,
 };
 
 /// What Premium gives this user, from the server's answer alone: the
@@ -60,20 +61,31 @@ int _of(TierLimits l, AiKind kind) => switch (kind) {
 /// server's order. A Premium user's own
 /// limits are Premium's, so each kind is listed with its Premium limit only.
 /// Nothing while payments are off (no Premium limits are answered then), and
-/// nothing of the colour profile while it is switched off ([colorProfile]).
-List<PremiumBenefit> premiumBenefits(Entitlement e, {required bool colorProfile}) {
+/// nothing of the colour profile or the buying check while it is switched off
+/// ([colorProfile], [buyingAdvisor]).
+List<PremiumBenefit> premiumBenefits(Entitlement e, {required bool colorProfile, required bool buyingAdvisor}) {
+  bool kindOn(AiKind k) => switch (k) {
+    AiKind.colorAnalysis => colorProfile,
+    AiKind.purchaseCheck => buyingAdvisor,
+    _ => true,
+  };
+  bool featureOn(PremiumFeature f) => switch (f) {
+    PremiumFeature.colorProfile => colorProfile,
+    PremiumFeature.buyingAdvisor => buyingAdvisor,
+    PremiumFeature.unlimitedWardrobe => false, // the first line already
+    _ => true,
+  };
   final premium = e.premiumLimits;
   if (!e.paymentsEnabled || premium == null) return const [];
   return [
     if (e.premiumFeatures.contains(PremiumFeature.unlimitedWardrobe))
       FeatureBenefit(PremiumFeature.unlimitedWardrobe, freeLimit: e.isPremium ? null : e.limits.wardrobeItems),
-    for (final kind in AiKind.values.where((k) => colorProfile || k != AiKind.colorAnalysis))
+    for (final kind in AiKind.values.where(kindOn))
       if (e.isPremium)
         LimitBenefit(kind, premium: _of(premium, kind))
       else if (_of(premium, kind) > _of(e.limits, kind))
         LimitBenefit(kind, premium: _of(premium, kind), free: _of(e.limits, kind)),
     for (final f in e.premiumFeatures)
-      if (f != PremiumFeature.unlimitedWardrobe && (colorProfile || f != PremiumFeature.colorProfile))
-        FeatureBenefit(f),
+      if (featureOn(f)) FeatureBenefit(f),
   ];
 }

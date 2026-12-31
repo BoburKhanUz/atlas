@@ -6081,6 +6081,18 @@ abstract class AppLocalizations {
   /// **'Kunlar bo‘yicha obrazlarni rejalashtirish'**
   String get premiumFeatureCalendarHint;
 
+  /// The check of a garment before buying it: its name everywhere (Home's tile, its page, the paywall).
+  ///
+  /// In uz, this message translates to:
+  /// **'Olishga arziydimi?'**
+  String get buyingTitle;
+
+  /// The line under the buying check on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kondagi kiyim garderobingizga mosmi'**
+  String get premiumFeatureBuyingHint;
+
   /// The monthly plan.
   ///
   /// In uz, this message translates to:
@@ -6626,6 +6638,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Kuniga {count} ta rang tahlili'**
   String premiumLimitColor(int count);
+
+  /// No description provided for @premiumLimitChecks.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta xarid tekshiruvi'**
+  String premiumLimitChecks(int count);
 
   /// No description provided for @premiumLimitFree.
   ///

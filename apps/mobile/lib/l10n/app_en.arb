@@ -998,6 +998,8 @@
   "premiumFeatureUnlimitedHint": "{limit, plural, one{Up to {limit} item on the free plan} other{Up to {limit} items on the free plan}}",
   "premiumFeatureCalendar": "Outfit calendar",
   "premiumFeatureCalendarHint": "Plan your outfits day by day",
+  "buyingTitle": "Worth buying?",
+  "premiumFeatureBuyingHint": "Does it go with what you own",
   "paywallPlanMonthly": "Monthly",
   "paywallPlanYearly": "Yearly",
   "paywallBuy": "Subscribe",
@@ -1089,6 +1091,7 @@
   "premiumLimitChoice": "{count, plural, one{{count} stylist’s choice a day} other{{count} stylist’s choices a day}}",
   "premiumLimitClothes": "{count, plural, one{{count} clothing analysis a day} other{{count} clothing analyses a day}}",
   "premiumLimitColor": "{count, plural, one{{count} colour analysis a day} other{{count} colour analyses a day}}",
+  "premiumLimitChecks": "{count, plural, one{{count} buying check a day} other{{count} buying checks a day}}",
   "premiumLimitFree": "{count} on the free plan",
   "telegramToSms": "Sign in with an SMS code"
 }

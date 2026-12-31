@@ -3321,6 +3321,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Plan your outfits day by day';
 
   @override
+  String get buyingTitle => 'Worth buying?';
+
+  @override
+  String get premiumFeatureBuyingHint => 'Does it go with what you own';
+
+  @override
   String get paywallPlanMonthly => 'Monthly';
 
   @override
@@ -3682,6 +3688,17 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count colour analyses a day',
       one: '$count colour analysis a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitChecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count buying checks a day',
+      one: '$count buying check a day',
     );
     return '$_temp0';
   }

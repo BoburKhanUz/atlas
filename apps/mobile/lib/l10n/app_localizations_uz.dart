@@ -3233,6 +3233,12 @@ class AppLocalizationsUz extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Kunlar bo‘yicha obrazlarni rejalashtirish';
 
   @override
+  String get buyingTitle => 'Olishga arziydimi?';
+
+  @override
+  String get premiumFeatureBuyingHint => 'Do‘kondagi kiyim garderobingizga mosmi';
+
+  @override
   String get paywallPlanMonthly => 'Oylik';
 
   @override
@@ -3552,6 +3558,11 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String premiumLimitColor(int count) {
     return 'Kuniga $count ta rang tahlili';
+  }
+
+  @override
+  String premiumLimitChecks(int count) {
+    return 'Kuniga $count ta xarid tekshiruvi';
   }
 
   @override

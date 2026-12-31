@@ -3409,6 +3409,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Планируйте образы по дням';
 
   @override
+  String get buyingTitle => 'Стоит ли покупать?';
+
+  @override
+  String get premiumFeatureBuyingHint => 'Подойдёт ли вещь к вашему гардеробу';
+
+  @override
   String get paywallPlanMonthly => 'На месяц';
 
   @override
@@ -3795,6 +3801,19 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count анализов цвета в день',
       few: '$count анализа цвета в день',
       one: '$count анализ цвета в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumLimitChecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count проверок покупок в день',
+      many: '$count проверок покупок в день',
+      few: '$count проверки покупок в день',
+      one: '$count проверка покупки в день',
     );
     return '$_temp0';
   }

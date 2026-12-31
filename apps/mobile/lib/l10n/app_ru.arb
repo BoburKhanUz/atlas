@@ -998,6 +998,8 @@
   "premiumFeatureUnlimitedHint": "{limit, plural, one{Бесплатно: до {limit} вещи} few{Бесплатно: до {limit} вещей} many{Бесплатно: до {limit} вещей} other{Бесплатно: до {limit} вещей}}",
   "premiumFeatureCalendar": "Календарь образов",
   "premiumFeatureCalendarHint": "Планируйте образы по дням",
+  "buyingTitle": "Стоит ли покупать?",
+  "premiumFeatureBuyingHint": "Подойдёт ли вещь к вашему гардеробу",
   "paywallPlanMonthly": "На месяц",
   "paywallPlanYearly": "На год",
   "paywallBuy": "Оформить подписку",
@@ -1089,6 +1091,7 @@
   "premiumLimitChoice": "{count, plural, one{{count} выбор стилиста в день} few{{count} выбора стилиста в день} many{{count} выборов стилиста в день} other{{count} выборов стилиста в день}}",
   "premiumLimitClothes": "{count, plural, one{{count} анализ одежды в день} few{{count} анализа одежды в день} many{{count} анализов одежды в день} other{{count} анализов одежды в день}}",
   "premiumLimitColor": "{count, plural, one{{count} анализ цвета в день} few{{count} анализа цвета в день} many{{count} анализов цвета в день} other{{count} анализов цвета в день}}",
+  "premiumLimitChecks": "{count, plural, one{{count} проверка покупки в день} few{{count} проверки покупок в день} many{{count} проверок покупок в день} other{{count} проверок покупок в день}}",
   "premiumLimitFree": "Бесплатно: {count}",
   "telegramToSms": "Войти по коду из SMS"
 }

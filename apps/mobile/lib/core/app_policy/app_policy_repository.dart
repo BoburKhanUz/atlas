@@ -25,7 +25,7 @@ class AppPolicyRepository {
           : AppMaintenanceState(active: m.active, message: _text(m.message), endsAt: m.endsAt?.toUtc()),
       features: f == null
           ? AppFeatures.defaults
-          // A way to sign in, or Telegram's notifications, that is absent (an older server): off.
+          // A way to sign in, Telegram's notifications or the buying check that is absent (an older server): off.
           : AppFeatures(
               stylist: f.stylist,
               colorProfile: f.colorProfile,
@@ -33,6 +33,7 @@ class AppPolicyRepository {
               emailSignIn: f.emailSignIn ?? false,
               telegramSignIn: f.telegramSignIn ?? false,
               telegramNotifications: f.telegramNotifications ?? false,
+              buyingAdvisor: f.buyingAdvisor ?? false,
             ),
     );
     _onAnswer?.call(policy);

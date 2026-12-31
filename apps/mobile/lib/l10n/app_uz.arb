@@ -1880,6 +1880,14 @@
   "@premiumFeatureCalendarHint": {
     "description": "The line under the calendar on the paywall."
   },
+  "buyingTitle": "Olishga arziydimi?",
+  "@buyingTitle": {
+    "description": "The check of a garment before buying it: its name everywhere (Home's tile, its page, the paywall)."
+  },
+  "premiumFeatureBuyingHint": "Do‘kondagi kiyim garderobingizga mosmi",
+  "@premiumFeatureBuyingHint": {
+    "description": "The line under the buying check on the paywall."
+  },
   "paywallPlanMonthly": "Oylik",
   "@paywallPlanMonthly": {
     "description": "The monthly plan."
@@ -2179,6 +2187,14 @@
   },
   "premiumLimitColor": "Kuniga {count} ta rang tahlili",
   "@premiumLimitColor": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumLimitChecks": "Kuniga {count} ta xarid tekshiruvi",
+  "@premiumLimitChecks": {
     "placeholders": {
       "count": {
         "type": "int"
