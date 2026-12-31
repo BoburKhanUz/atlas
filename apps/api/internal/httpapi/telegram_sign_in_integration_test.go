@@ -44,6 +44,7 @@ const (
 	tgTooMany   = "Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring yoki ilovada boshqa kirish usulini tanlang."
 	tgKeyboard  = `{"keyboard":[[{"request_contact":true,"text":"Raqamni ulashish"}]],"one_time_keyboard":true,"resize_keyboard":true}`
 	tgNoButtons = `{"remove_keyboard":true}`
+	tgCopy      = `{"inline_keyboard":[[{"copy_text":{"text":"%s"},"text":"%s"}]]}`
 )
 
 // tgWorld is a server with a connected bot, the sign-in through it switched
@@ -282,7 +283,7 @@ func TestANewNumberSignsInThroughTheBot(t *testing.T) {
 	code := sixDigits.FindString(sent[1]["text"].(string))
 	want := "Bu kodni hech kimga aytmang. Uni faqat Lookly ilovasining o‘ziga yozing: Lookly xodimlari kodni hech qachon so‘ramaydi.\n\nKirish kodingiz: " + code +
 		"\n\nKod 5 daqiqa amal qiladi. Uni siz so‘ramagan bo‘lsangiz, bu xabarga e’tibor bermang."
-	if sent[1]["text"] != want || jsonOf(t, sent[1]["reply_markup"]) != tgNoButtons {
+	if sent[1]["text"] != want || jsonOf(t, sent[1]["reply_markup"]) != fmt.Sprintf(tgCopy, code, "Kodni nusxalash") {
 		t.Errorf("the code's message: %v", sent[1])
 	}
 
@@ -339,10 +340,10 @@ func TestANewNumberSignsInThroughTheBot(t *testing.T) {
 func TestTheBotWritesInTheLanguageOfTheApp(t *testing.T) {
 	t.Parallel()
 	w := newTGWorld(t, apiOptions{})
-	for i, c := range []struct{ lang, ask, button, warning, code, ignore string }{
-		{"uz", "Lookly ilovasiga kirish uchun", "Raqamni ulashish", "Bu kodni hech kimga aytmang.", "Kirish kodingiz: ", "Uni siz so‘ramagan bo‘lsangiz, bu xabarga e’tibor bermang."},
-		{"en", "To sign in to the Lookly app", "Share my number", "Never tell anyone this code.", "Your sign-in code: ", "If you did not ask for this, ignore this message."},
-		{"ru", "Чтобы войти в приложение Lookly", "Поделиться номером", "Никому не сообщайте этот код.", "Ваш код для входа: ", "Если вы его не запрашивали, не обращайте внимания на это сообщение."},
+	for i, c := range []struct{ lang, ask, button, warning, code, ignore, copy string }{
+		{"uz", "Lookly ilovasiga kirish uchun", "Raqamni ulashish", "Bu kodni hech kimga aytmang.", "Kirish kodingiz: ", "Uni siz so‘ramagan bo‘lsangiz, bu xabarga e’tibor bermang.", "Kodni nusxalash"},
+		{"en", "To sign in to the Lookly app", "Share my number", "Never tell anyone this code.", "Your sign-in code: ", "If you did not ask for this, ignore this message.", "Copy the code"},
+		{"ru", "Чтобы войти в приложение Lookly", "Поделиться номером", "Никому не сообщайте этот код.", "Ваш код для входа: ", "Если вы его не запрашивали, не обращайте внимания на это сообщение.", "Скопировать код"},
 	} {
 		tg := 710 + i
 		at := w.startIn(c.lang)
@@ -361,6 +362,9 @@ func TestTheBotWritesInTheLanguageOfTheApp(t *testing.T) {
 		from := int(entity["offset"].(float64))
 		if entity["type"] != "code" || string(utf16.Decode(units[from:from+int(entity["length"].(float64))])) != code {
 			t.Errorf("%s: the part to copy: %v", c.lang, entity)
+		}
+		if got := jsonOf(t, m[1]["reply_markup"]); got != fmt.Sprintf(tgCopy, code, c.copy) {
+			t.Errorf("%s: the button under the code: %s", c.lang, got)
 		}
 		in := w.post(tgVerify, at.with(code))
 		w.is(in, http.StatusCreated, "")

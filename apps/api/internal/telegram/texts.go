@@ -52,6 +52,7 @@ var (
 		"Bu kodni hech kimga aytmang. Uni faqat Lookly ilovasining o‘ziga yozing: Lookly xodimlari kodni hech qachon so‘ramaydi.\n\nKirish kodingiz: %s\n\nKod 5 daqiqa amal qiladi. Uni siz so‘ramagan bo‘lsangiz, bu xabarga e’tibor bermang.",
 		"Never tell anyone this code. Type it only in the Lookly app itself: nobody from Lookly will ever ask for it.\n\nYour sign-in code: %s\n\nThe code works for 5 minutes. If you did not ask for this, ignore this message.",
 		"Никому не сообщайте этот код. Введите его только в самом приложении Lookly: сотрудники Lookly никогда его не спрашивают.\n\nВаш код для входа: %s\n\nКод действует 5 минут. Если вы его не запрашивали, не обращайте внимания на это сообщение.")
+	textCopyCode = i18n.T("Kodni nusxalash", "Copy the code", "Скопировать код")
 	textCodeSent = i18n.T(
 		"Kod yuborilgan: yuqoridagi xabarga qarang va uni Lookly ilovasiga yozing. Kod kelmagan yoki eskirgan bo‘lsa, kirishni ilovada qaytadan boshlang.",
 		"The code has been sent: see the message above and type it in the Lookly app. If it did not come or has expired, start signing in again in the app.",

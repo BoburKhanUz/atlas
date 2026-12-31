@@ -185,7 +185,13 @@ first in the answer of `sms-code`.
    account ends its earlier ones, so a shared contact belongs to one attempt.
    A linked account goes straight to step 4.
 3. **Asked for the number**, by a job, with the button "Raqamni ulashish".
-4. **Code sent**, by a job: 5 minutes, five tries, once. The keyboard is removed.
+4. **Code sent**, by a job: 5 minutes, five tries, once. Under the message is the button
+   "Kodni nusxalash" (owner, 2026-12-31), which copies the code on the person's own device.
+   A message has one set of buttons, so "Raqamni ulashish" is not removed here: it folds
+   itself up when used, and a later press gets an answer that removes it ("the code was sent",
+   or "this link is no longer valid" once the attempt is over). One case stays open: a person
+   who left the question unanswered and then links from the profile still sees that button for
+   the old attempt; pressing it sends its code, with its warning, to that person only.
 5. **Proven.** The right code either signs in and ends the attempt, or, for a known number,
    gives 10 minutes for the SMS proof. The code is over then: with the attempt's id and secret
    `verify` gives the same 409 whatever is typed, makes no session and counts no try, also when
