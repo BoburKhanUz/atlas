@@ -45,8 +45,8 @@ class CheckController extends Notifier<CheckViewState> {
   static const firstWait = Duration(seconds: 2);
   static const lastWait = Duration(seconds: 30);
 
-  /// How many times the check is read for clothes added from its page: about
-  /// four minutes, as the waits grow. An analysis takes seconds as a rule.
+  /// How many times the check is read for clothes added from its page once
+  /// none is being analysed any more, at most.
   static const readsAfterAdding = 10;
 
   /// An expired picture reloads the check at most this often.
@@ -59,10 +59,14 @@ class CheckController extends Notifier<CheckViewState> {
   DateTime? _pictureReloadedAt;
   var _rejected = false;
 
-  /// The result before clothes were added, and the reads left to see it
-  /// change.
-  CheckResult? _before;
+  /// Clothes were added from the page: whether photos of the wardrobe are
+  /// still being analysed, and the reads left once none is (0: nothing is
+  /// waited for).
+  bool Function() _analysing = _none;
   int _readsLeft = 0;
+
+  /// The result of the last read that began with no photo being analysed.
+  CheckResult? _settled;
 
   @override
   CheckViewState build() {
@@ -82,11 +86,12 @@ class CheckController extends Notifier<CheckViewState> {
     if (!ref.mounted || state.deleted) return;
     _poll.cancel();
     final version = ++_version;
+    final analysing = _readsLeft > 0 && _analysing();
     if (state.failure != null) state = const CheckViewState(); // "Qayta urinish": loading again
     try {
       final check = await ref.read(purchaseCheckRepositoryProvider).get(id);
       if (!ref.mounted || version != _version) return;
-      _show(check);
+      _show(check, analysing: analysing);
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted || version != _version) return;
@@ -96,16 +101,18 @@ class CheckController extends Notifier<CheckViewState> {
         _poll.stop();
         state = CheckViewState(failure: f);
       } else {
-        _follow(state.check!);
+        _follow(state.check!, analysing: analysing);
       }
     }
   }
 
   /// Clothes may have been added to the wardrobe, whose photos are analysed
-  /// in the background: the check is read again after growing waits until its
-  /// result changes, [readsAfterAdding] times at most.
-  void clothesAdded() {
-    _before = state.check?.result;
+  /// in the background: the check is read again after growing waits while
+  /// [analysing] says any still is, then until two reads in a row give the
+  /// same result ([readsAfterAdding] at most).
+  void clothesAdded({required bool Function() analysing}) {
+    _analysing = analysing;
+    _settled = null;
     _readsLeft = readsAfterAdding;
     _poll.restart();
     unawaited(refresh());
@@ -192,21 +199,24 @@ class CheckController extends Notifier<CheckViewState> {
     if (!ref.mounted) return;
     _version++;
     // The clothes just added are still waited for.
-    if (_readsLeft > 0) _before = check.result;
-    _show(check);
+    _show(check, analysing: _readsLeft > 0 && _analysing());
   }
 
-  void _show(PurchaseCheck check) {
+  void _show(PurchaseCheck check, {required bool analysing}) {
     _rejected = check.state == CheckState.rejected;
     state = state.copyWith(check: check);
-    if (!(check.result?.sameAs(_before) ?? false)) _readsLeft = 0;
-    _follow(check);
+    final result = check.result;
+    if (result == null ? !check.pending : !analysing && result.sameAs(_settled)) _readsLeft = 0;
+    _settled = analysing ? null : result;
+    _follow(check, analysing: analysing);
   }
 
+  static bool _none() => false;
+
   /// Reads [check] again later while the server still works on it, or on
-  /// clothes added for it.
-  void _follow(PurchaseCheck check) {
-    if (_readsLeft > 0) _readsLeft--;
+  /// clothes added for it ([analysing]: when the last read began).
+  void _follow(PurchaseCheck check, {required bool analysing}) {
+    if (_readsLeft > 0 && !analysing) _readsLeft--;
     if (check.pending || _readsLeft > 0) {
       _poll.next();
     } else {

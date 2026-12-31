@@ -165,6 +165,11 @@ class FakeBackend implements HttpClientAdapter {
   /// Held replies for a path (completed by the test).
   final gates = <String, Gate>{};
 
+  /// Held request bodies for a path: only the first part of the body is
+  /// taken until the test opens the gate. A request cancelled meanwhile never
+  /// arrives (it is not in [sent]).
+  final bodyGates = <String, Gate>{};
+
   /// Runs before a reply for a path is returned (e.g. "another isolate
   /// stored a newer pair while this refresh was in flight").
   final sideEffects = <String, void Function(int call)>{};
@@ -188,6 +193,9 @@ class FakeBackend implements HttpClientAdapter {
     if (requestStream != null) {
       await for (final chunk in requestStream) {
         bytes.addAll(chunk);
+        if (bodyGates[options.uri.path] case final gate?) {
+          await Future.any([gate.future, ?cancelFuture]);
+        }
       }
     }
     final request = SentRequest(options, Uint8List.fromList(bytes));

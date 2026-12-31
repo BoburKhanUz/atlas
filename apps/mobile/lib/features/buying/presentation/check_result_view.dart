@@ -67,8 +67,9 @@ class CheckResultView extends StatelessWidget {
         (
           LucideGlyph.heart,
           l.buyingStyleTitle,
-          // The user's own style is named only when it is the garment's: a
-          // match can also be a style of the same family.
+          // Named only when most of the wardrobe has the garment's own
+          // style: a match can also be a preferred style or one of the
+          // same family.
           result.matchedStyle == garment.style && BuyingLabels.knownStyle(garment.style)
               ? l.buyingStyleBody(garment.style!)
               : l.buyingStyleNear,

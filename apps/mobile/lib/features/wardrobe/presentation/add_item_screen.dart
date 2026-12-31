@@ -32,11 +32,12 @@ class AddItemScreen extends ConsumerWidget {
   const AddItemScreen({super.key, this.returns = false});
 
   /// Opened from a page that waits for the clothes: it goes back there with
-  /// true, not to the wardrobe, once a photo is accepted.
+  /// true, not to the wardrobe, once a photo is accepted, also when the rest
+  /// of a batch was not.
   final bool returns;
 
-  void _done(BuildContext context) =>
-      returns && context.canPop() ? context.pop(true) : context.go(AtlasRoutes.wardrobe);
+  void _done(BuildContext context, {bool added = true}) =>
+      returns && context.canPop() ? context.pop(added) : context.go(AtlasRoutes.wardrobe);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,12 +57,15 @@ class AddItemScreen extends ConsumerWidget {
       c.closed();
       _done(context);
     });
+    // A batch is over with some photos added: back says so to the page that
+    // waits for them.
+    final partly = returns && batch.active && !batch.busy && batch.added > 0;
     return PopScope(
       // Back while preparing just leaves (nothing was sent). Back while
       // uploading or saving cancels first; the server may already have
       // accepted the photo, so the wardrobe reloads when this screen closes.
       // A batch is cancelled the same way (after the photo being sent).
-      canPop: (!s.busy || s.phase == AddPhase.preparing) && !batch.busy,
+      canPop: (!s.busy || s.phase == AddPhase.preparing) && !batch.busy && !partly,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           b.closed();
@@ -72,6 +76,7 @@ class AddItemScreen extends ConsumerWidget {
           b.cancel();
           return;
         }
+        if (partly) return _done(context); // closes both flows as it pops
         if (!s.busy) return;
         c.cancel();
         // Leave once the cancel has settled the state; never retried per
@@ -98,7 +103,10 @@ class AddItemScreen extends ConsumerWidget {
                     stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
                   ).createShader(rect),
                   child: switch (s.phase) {
-                    _ when batch.active => _Batch(state: batch, onDone: () => _done(context)),
+                    _ when batch.active => _Batch(
+                      state: batch,
+                      onDone: () => _done(context, added: batch.added > 0),
+                    ),
                     // The photo goes to the AI service: the consents come
                     // before the photo is taken.
                     AddPhase.choose => _Choose(onPick: (source) => _whenConsented(context, ref, () => c.pick(source))),

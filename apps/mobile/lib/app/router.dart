@@ -67,7 +67,7 @@ import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_stats_screen.dart';
-import '../features/wardrobe/providers.dart' show wardrobeListProvider;
+import '../features/wardrobe/providers.dart' show uploadsProvider, wardrobeListProvider;
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
 import 'premium_keeper.dart';
@@ -402,6 +402,7 @@ GoRouter buildRouter({
           onOpenItem: (itemId) => context.push(AtlasRoutes.wardrobeItem(itemId)),
           // The page may be gone by then.
           onBought: () => unawaited(container.read(wardrobeListProvider.notifier).refresh()),
+          clothesAnalysing: () => container.read(uploadsProvider).analysing,
         );
         // A check just sent takes the place of the page that sent it, which
         // looks the same: it does not slide in.

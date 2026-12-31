@@ -9,10 +9,12 @@ import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/subscription/providers.dart';
 import 'package:atlas_mobile/features/buying/domain/garment_correction.dart';
 import 'package:atlas_mobile/features/buying/domain/purchase_check.dart';
 import 'package:atlas_mobile/features/buying/presentation/check_controller.dart';
 import 'package:atlas_mobile/features/buying/presentation/new_check_controller.dart';
+import 'package:atlas_mobile/features/buying/presentation/recent_checks_controller.dart';
 import 'package:atlas_mobile/features/buying/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -21,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
+import '../../support/premium_fixtures.dart';
 import '../wardrobe/wardrobe_fixtures.dart' show FakePicker, StubCompressor, inPlace, itemJson, photo;
 import 'buying_fixtures.dart';
 
@@ -167,6 +170,137 @@ void main() {
         t.container.dispose();
       });
     }
+
+    group('cancelled', () {
+      Future<Buying> opened(WidgetTester tester, FakeReply Function(int post) create) async {
+        final t = Buying(tester);
+        await t.start();
+        var posts = 0;
+        t.b.checks(create: (_) => create(++posts));
+        t.b.check([checkReply(checkJson(state: 'analysing'))]);
+        t.openNew();
+        await t.flush();
+        return t;
+      }
+
+      FakeReply made() => checkReply(checkJson(state: 'analysing'), 202);
+      List<SentRequest> posts(Buying t) => t.b.to(P.checks).where((r) => r.method == 'POST').toList();
+      int deletes(Buying t) => t.b.to(P.check(checkId)).where((r) => r.method == 'DELETE').length;
+
+      testWidgets('before the photo is fully sent: the request is cut short, nothing arrives', (tester) async {
+        final t = await opened(tester, (_) => made());
+        final body = t.b.bodyGates[P.checks] = Gate();
+        unawaited(t.container.read(newCheckProvider.notifier).pick(PhotoSource.camera));
+        await t.flush();
+        expect(t.fresh.phase, NewCheckPhase.sending);
+        t.container.read(newCheckProvider.notifier).cancel();
+        await t.flush();
+        body.open();
+        await t.flush(const Duration(minutes: 1));
+        expect((posts(t).length, deletes(t)), (0, 0));
+        expect((t.fresh.phase, t.fresh.failure), (NewCheckPhase.choose, null));
+        t.container.dispose();
+      });
+
+      for (final (name, second, deleted) in [
+        ('the repeat names the check, which is deleted', made(), 1),
+        ('a repeat that fails too is the last', TransportFailure(DioExceptionType.connectionError), 0),
+      ]) {
+        testWidgets('once sent, the answer lost: sent once more under the same key; $name', (tester) async {
+          final t = await opened(
+            tester,
+            (post) => post == 1 ? TransportFailure(DioExceptionType.receiveTimeout) : second,
+          );
+          final answer = t.b.gates[P.checks] = Gate();
+          unawaited(t.container.read(newCheckProvider.notifier).pick(PhotoSource.camera));
+          await t.flush();
+          t.container.read(newCheckProvider.notifier).cancel();
+          t.b.gates.remove(P.checks);
+          answer.open();
+          await t.flush();
+          await t.flush(const Duration(minutes: 1));
+          expect(posts(t), hasLength(2));
+          expect({for (final r in posts(t)) r.header('Idempotency-Key')}, hasLength(1));
+          expect(deletes(t), deleted);
+          expect((t.fresh.phase, t.fresh.failure), (NewCheckPhase.choose, null));
+          t.container.dispose();
+        });
+      }
+
+      testWidgets('while sending again a photo that may have arrived: goes on, and the check is deleted', (
+        tester,
+      ) async {
+        final t = await opened(
+          tester,
+          (post) => post == 1 ? TransportFailure(DioExceptionType.receiveTimeout) : made(),
+        );
+        final c = t.container.read(newCheckProvider.notifier);
+        unawaited(c.pick(PhotoSource.camera));
+        await t.flush();
+        expect(t.fresh.phase, NewCheckPhase.failed);
+        final body = t.b.bodyGates[P.checks] = Gate();
+        unawaited(c.resend());
+        await t.flush();
+        c.cancel();
+        body.open();
+        await t.flush();
+        expect((posts(t).length, deletes(t)), (2, 1));
+        t.container.dispose();
+      });
+    });
+
+    group('Premium bought', () {
+      Future<void> buy(Buying t) async {
+        Future<void> tier(String tier) async {
+          t.b.script(P.subscription, [JsonReply(200, subscriptionJson(payments: true, tier: tier))]);
+          unawaited(t.container.read(subscriptionProvider.notifier).refresh());
+          await t.flush();
+        }
+
+        await tier('free');
+        await tier('premium');
+      }
+
+      testWidgets('the photo found after the app was closed still waits', (tester) async {
+        final t = Buying(tester, picker: FakePicker(lost: photo()));
+        await t.start();
+        t.b.checks(create: (_) => checkReply(checkJson(state: 'analysing'), 202));
+        t.openNew();
+        await t.flush();
+        expect(t.fresh.phase, NewCheckPhase.kept);
+        await buy(t);
+        expect(t.fresh.phase, NewCheckPhase.kept);
+        expect(t.fresh.kept, isNotNull);
+        expect(t.fresh.photo, isNotNull);
+        t.container.dispose();
+      });
+
+      testWidgets('the photo that could not be sent can still be sent again', (tester) async {
+        final t = Buying(tester);
+        await t.start();
+        t.b.checks(create: (_) => TransportFailure(DioExceptionType.connectionError));
+        unawaited(t.openNew().pick(PhotoSource.camera));
+        await t.flush();
+        final key = t.fresh.job!.idempotencyKey;
+        await buy(t);
+        expect((t.fresh.phase, t.fresh.job?.idempotencyKey), (NewCheckPhase.failed, key));
+        t.container.dispose();
+      });
+
+      testWidgets('the refusal for Premium goes, and the list is read again', (tester) async {
+        final t = Buying(tester);
+        await t.start();
+        t.b.checks(create: (_) => refusal(403, 'PREMIUM_REQUIRED'));
+        unawaited(t.openNew().pick(PhotoSource.camera));
+        await t.flush();
+        expect(t.fresh.failure, isNotNull);
+        final reads = t.b.calls(P.checks);
+        await buy(t);
+        expect((t.fresh.phase, t.fresh.failure), (NewCheckPhase.choose, null));
+        expect(t.b.calls(P.checks), reads + 1);
+        t.container.dispose();
+      });
+    });
 
     for (final (status, code, expected) in [
       (409, 'WARDROBE_TOO_SMALL', ApiErrorCode.wardrobeTooSmall),
@@ -407,6 +541,39 @@ void main() {
       expect(t.b.calls(P.checks), 1);
       await t.flush(const Duration(minutes: 2));
       expect(left(t), 5);
+      t.container.dispose();
+    });
+
+    testWidgets('a failed read at midnight is tried again, a few times only', (tester) async {
+      final t = await opened(tester, [
+        checksReply(const [], left: 0),
+        refusal(500, 'INTERNAL'),
+        refusal(500, 'INTERNAL'),
+        checksReply(const [], left: 5),
+      ], clock: () => DateTime.utc(2026, 10, 5, 18, 50));
+      Future<void> minutes(int n) async {
+        for (var i = 0; i < n; i++) {
+          await t.flush(const Duration(minutes: 1));
+        }
+      }
+
+      await minutes(18);
+      expect(left(t), 5);
+      final reads = t.b.calls(P.checks);
+      await minutes(1);
+      expect(t.b.calls(P.checks), reads, reason: 'read: nothing more until the next midnight');
+      t.container.dispose();
+    });
+
+    testWidgets('a server that stays down at midnight is not asked for ever', (tester) async {
+      var now = DateTime.utc(2026, 10, 5, 18, 50);
+      final t = await opened(tester, [checksReply(const [], left: 0), refusal(500, 'INTERNAL')], clock: () => now);
+      now = DateTime.utc(2026, 10, 5, 19, 1); // what the timer sees once it fires
+      for (var i = 0; i < 120; i++) {
+        await t.flush(const Duration(minutes: 1));
+      }
+      expect(t.b.calls(P.checks), 2 + RecentChecksController.midnightRetries);
+      expect(left(t), 0);
       t.container.dispose();
     });
   });

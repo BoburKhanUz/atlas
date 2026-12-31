@@ -32,7 +32,13 @@ import 'check_result_view.dart';
 /// analysis, its verdict, or why there is none. Pops with where to take
 /// another photo from when this one was not clear.
 class CheckScreen extends ConsumerStatefulWidget {
-  const CheckScreen({super.key, required this.id, required this.onOpenItem, required this.onBought});
+  const CheckScreen({
+    super.key,
+    required this.id,
+    required this.onOpenItem,
+    required this.onBought,
+    required this.clothesAnalysing,
+  });
   final String id;
 
   /// Opens a wardrobe item.
@@ -41,6 +47,10 @@ class CheckScreen extends ConsumerStatefulWidget {
   /// The garment became the wardrobe item: the wardrobe is read again. Also
   /// called when the page was left before the answer.
   final VoidCallback onBought;
+
+  /// Whether photos added to the wardrobe are still being analysed. Asked
+  /// also after the page is left.
+  final bool Function() clothesAnalysing;
 
   @override
   ConsumerState<CheckScreen> createState() => _CheckScreenState();
@@ -96,12 +106,12 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   }
 
   /// Clothes are added on another page, which leads back here; the result
-  /// changes once their photos are analysed.
+  /// changes as their photos are analysed.
   Future<void> _addClothes() async {
     final added = await context.push<bool>(AtlasRoutes.wardrobeAdd, extra: true);
     if (!mounted) return;
     setState(() => _refused = null);
-    added == true ? _check.clothesAdded() : unawaited(_check.refresh());
+    added == true ? _check.clothesAdded(analysing: widget.clothesAnalysing) : unawaited(_check.refresh());
   }
 
   void _more() => unawaited(

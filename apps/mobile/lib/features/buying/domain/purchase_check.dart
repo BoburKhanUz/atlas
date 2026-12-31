@@ -201,8 +201,9 @@ class CheckResult {
   final int sameKind;
   final bool matchesStyle;
 
-  /// Which style of the user's it matches: the garment's own or one of its
-  /// family. Null when it matches none or the server does not say.
+  /// The wardrobe's most common style, when the garment matches it. Null
+  /// when it matches only a preferred style or none, or the server does not
+  /// say.
   final String? matchedStyle;
   final List<WardrobeGap> gaps;
 

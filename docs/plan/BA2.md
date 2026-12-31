@@ -114,8 +114,13 @@ are the same every time for the same wardrobe.
   clear" page says so.
 - A photo Android kept when it closed the app is shown and sent only on a tap: it may
   have been taken for the wardrobe.
-- "Bekor qilish" while the photo is sent: the sending ends unseen and the check it made
-  is deleted.
+- "Bekor qilish" while the photo is sent. Until the photo is fully sent, the request is
+  cut short: no check is made, no unit of the day is taken and nothing more of the photo
+  is sent. Once it is fully sent, the server may have made the check: the request goes
+  on unseen and the check it names is deleted. If the connection fails at that point, the
+  same photo is sent once more under the same key and the check that names is deleted; if
+  that fails too, a check the server made stays in the list. The day's unit of a check
+  already made is **not** given back (open question for the owner, "Known limits").
 - The photo goes through the same checks and pictures as a wardrobe upload (size, format,
   dimensions, blur; master, display and thumbnail, no metadata kept, ADR 0009).
 - Entry points (recorded default; the owner approves the screens): a card on Home
@@ -623,6 +628,9 @@ garment being checked: it is not owned):
 
 - A garment added with "Sotib oldim" and then deleted from the wardrobe: its check offers
   "Sotib oldim" again, and the server refuses it with `CONFLICT` (added once already).
+- **Open question for the owner:** a check cancelled after its photo was fully sent (or
+  while it is analysed) is deleted, but the unit it took of the day's checks is not given
+  back. Should it be?
 
 ## Out of scope
 

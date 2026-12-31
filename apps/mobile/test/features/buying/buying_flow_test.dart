@@ -266,12 +266,100 @@ void main() {
       await tester.pump(CheckController.firstWait * 2);
       await app.settle();
       expect(key('check.verdict.worthIt'), findsOneWidget);
+      // One more read, to see it does not change again.
+      await tester.pump(CheckController.lastWait);
+      await app.settle();
       final reads = sent(app, 'GET', P.check(checkId)).length;
       await tester.pump(const Duration(minutes: 5));
       await app.settle();
       expect(sent(app, 'GET', P.check(checkId)), hasLength(reads), reason: 'nothing more to wait for');
       await end(app);
     });
+
+    /// Opens the check, then adds two photos from the gallery at once. The
+    /// server analyses the uploads in [analysing] until the test removes
+    /// them; the check is what the wardrobe gives by then.
+    Future<(App, Set<String>)> addTwo(WidgetTester tester, {bool secondRefused = false}) async {
+      final app = await openApp(tester);
+      final analysing = <String>{};
+      var posts = 0;
+      app.h.backend.handlers[P.uploads] = (_) => JsonReply(200, {
+        'uploads': [for (final id in analysing) acceptedUploadJson(id)],
+        'hasMore': false,
+      });
+      app.h.backend.handlers[P.wardrobe] = (r) {
+        if (r.method != 'POST') return JsonReply(200, pageJson(['a', 'b']));
+        final id = 'new-${++posts}';
+        if (secondRefused && posts == 2) return refusal(422, 'NOT_A_GARMENT');
+        analysing.add(id);
+        return accepted(id);
+      };
+      app.h.backend.handlers[P.check(checkId)] = (_) => checkReply(switch (analysing.length) {
+        2 => thinkJson(),
+        1 when !secondRefused => thinkJson(missing: const ['bottom']),
+        1 => thinkJson(),
+        _ => posts == 0 ? thinkJson() : checkJson(),
+      });
+      await go(app, AtlasRoutes.check);
+      app.router.push(AtlasRoutes.checkItem(checkId)).ignore();
+      await second(app);
+      await app.tap(key('check.addKind'));
+      await second(app);
+      app.picker.gallery = [photo('a.jpg'), photo('b.jpg')];
+      await app.tap(key('add.gallery'));
+      await second(app);
+      return (app, analysing);
+    }
+
+    Future<void> minutes(App app, int n) async {
+      for (var i = 0; i < n * 2; i++) {
+        await app.tester.pump(CheckController.lastWait);
+        await app.settle();
+      }
+    }
+
+    Future<void> readsEnd(App app) async {
+      final reads = sent(app, 'GET', P.check(checkId)).length;
+      await minutes(app, 5);
+      expect(sent(app, 'GET', P.check(checkId)), hasLength(reads), reason: 'nothing more to wait for');
+    }
+
+    testWidgets('two clothes at once: read until both are analysed, however long the second takes', (tester) async {
+      final (app, analysing) = await addTwo(tester);
+      expect(find.byType(AddItemScreen), findsNothing);
+      analysing.remove('new-1');
+      await minutes(app, 8);
+      expect(key('check.verdict.think'), findsOneWidget);
+      analysing.clear();
+      await minutes(app, 2);
+      expect(key('check.verdict.worthIt'), findsOneWidget);
+      await readsEnd(app);
+      await end(app);
+    });
+
+    for (final header in [true, false]) {
+      testWidgets('one of two added, then left by the ${header ? 'page’s back' : 'phone’s back'}: counts as added', (
+        tester,
+      ) async {
+        final (app, analysing) = await addTwo(tester, secondRefused: true);
+        expect(key('batch.summary'), findsOneWidget);
+        if (header) {
+          await app.tap(key('add.back'));
+        } else {
+          await tester.binding.handlePopRoute();
+          await app.settle();
+        }
+        await second(app);
+        expect(find.byType(AddItemScreen), findsNothing);
+        await minutes(app, 1);
+        expect(key('check.verdict.think'), findsOneWidget);
+        analysing.clear();
+        await minutes(app, 2);
+        expect(key('check.verdict.worthIt'), findsOneWidget);
+        await readsEnd(app);
+        await end(app);
+      });
+    }
 
     testWidgets('the waiting has an end', (tester) async {
       final app = await add(tester, (_) => checkReply(thinkJson()));

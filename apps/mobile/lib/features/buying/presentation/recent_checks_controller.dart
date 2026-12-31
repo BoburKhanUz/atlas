@@ -12,11 +12,17 @@ import '../providers.dart';
 
 /// "Oxirgi tekshiruvlar" and how many checks are left today. Read when the
 /// page opens and again after every change, when the app comes back and at
-/// midnight in Tashkent (a new day's checks); while a listed check is
+/// midnight in Tashkent (a new day's checks; tried again
+/// [midnightRetries] times at most when that read fails); while a listed check is
 /// analysing, read after growing waits. A failed repeat keeps what is shown.
 class RecentChecksController extends AsyncNotifier<RecentChecks> {
   static const firstWait = Duration(seconds: 3);
   static const lastWait = Duration(seconds: 30);
+
+  /// How many times a failed read at midnight is tried again: after 1, 2, 4,
+  /// 8 and 16 minutes.
+  static const midnightRetries = 5;
+  static const _midnightRetry = Duration(minutes: 1);
 
   late final _poll = ForegroundPoll(first: firstWait, last: lastWait, read: () => unawaited(refresh()));
 
@@ -81,12 +87,22 @@ class RecentChecksController extends AsyncNotifier<RecentChecks> {
     final now = ref.read(buyingClockProvider)().toUtc().add(const Duration(hours: 5)); // Tashkent
     // A little after it: the server's clock decides.
     final wait = DateTime.utc(now.year, now.month, now.day + 1).difference(now) + const Duration(seconds: 5);
-    final timer = Timer(wait, () {
-      unawaited(refresh());
+    _after(wait, () {
+      unawaited(_readNewDay(_version));
       _readAtMidnight();
     });
-    ref.onDispose(timer.cancel);
   }
+
+  /// Reads the new day's number, unless a read later than [since] already
+  /// has.
+  Future<void> _readNewDay(int since, [int retried = 0]) async {
+    if (_applied > since) return;
+    await refresh();
+    if (!ref.mounted || _applied > since || retried == midnightRetries) return;
+    _after(_midnightRetry * (1 << retried), () => unawaited(_readNewDay(since, retried + 1)));
+  }
+
+  void _after(Duration wait, void Function() run) => ref.onDispose(Timer(wait, run).cancel);
 
   /// A picture's address ran out: the list is read again for a new one.
   void pictureExpired() {

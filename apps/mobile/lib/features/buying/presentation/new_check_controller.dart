@@ -67,8 +67,9 @@ class NewCheckState {
 }
 
 /// Takes one photo of a garment, removes its background on the phone and
-/// sends it (docs/plan/BA2.md). Leaving the page ends it. A sending the user
-/// stops runs on without the page, only to delete the check it makes.
+/// sends it (docs/plan/BA2.md). Leaving the page ends it. A sending stopped
+/// once the photo is fully sent runs on without the page, only to delete the
+/// check it makes ([cancel]).
 class NewCheckController extends Notifier<NewCheckState> {
   /// Counts the photos chosen and the cancels: the preparation of an earlier
   /// photo is dropped.
@@ -77,11 +78,16 @@ class NewCheckController extends Notifier<NewCheckState> {
   /// The running upload's cancel token.
   CancelToken? _cancel;
 
+  /// The job whose photo has been fully sent at least once: the server may
+  /// have made its check.
+  UploadJob? _arrived;
+
   @override
   NewCheckState build() {
     ref.onDispose(() => _cancel?.cancel());
     refreshWhenPremiumGained(ref, () {
-      reset();
+      // Only a refusal goes: a photo found or not yet sent is kept.
+      if (state.phase == NewCheckPhase.choose) reset();
       unawaited(ref.read(recentChecksProvider.notifier).refresh());
     });
     unawaited(Future.microtask(_recoverLostPhoto));
@@ -144,12 +150,18 @@ class NewCheckController extends Notifier<NewCheckState> {
     await _send(job);
   }
 
-  /// Stops preparing or sending. The server may already have the photo, and
-  /// a request cut short would leave its check behind: the sending goes on
-  /// unseen, and the check it makes is deleted ([_send]).
+  /// Stops preparing or sending. While the photo is not fully sent, the
+  /// request is cut short: no check is made and no unit of the day's checks
+  /// is taken. Once it is, the server may have made the check: the request
+  /// goes on unseen and the check it names is deleted; when the answer is
+  /// lost, the same photo is sent once more under the same key and the check
+  /// that names is deleted ([_send]). The unit such a check took is not given
+  /// back.
   void cancel() {
     if (!state.busy) return;
     _run++;
+    final job = state.job;
+    if (job == null || !identical(job, _arrived)) _cancel?.cancel();
     _cancel = null; // the page's end does not stop it
     state = const NewCheckState();
   }
@@ -170,10 +182,17 @@ class NewCheckController extends Notifier<NewCheckState> {
     bool stopped() => run != _run;
     state = NewCheckState(phase: NewCheckPhase.sending, photo: job.image.bytes, job: job);
     var waits = 0;
+    var repeated = false;
     try {
       while (true) {
         try {
-          final check = await repository.create(job, cancelToken: cancel);
+          final check = await repository.create(
+            job,
+            cancelToken: cancel,
+            onSendProgress: (sent, total) {
+              if (sent >= total) _arrived = job;
+            },
+          );
           if (stopped()) {
             await discarded.discard(check.id);
             _readRecent();
@@ -192,7 +211,15 @@ class NewCheckController extends Notifier<NewCheckState> {
             await Future.any([sleep(wait), cancel.whenCancel]);
             continue; // same job; a cancelled token ends it with its reason
           }
-          if (stopped()) return _readRecent();
+          if (stopped()) {
+            // The answer was lost: the same key names the check, if any.
+            final lost = f.mayHaveArrived || f is NoNetworkFailure || f is ApiUnreachableFailure;
+            if (lost && !repeated && !cancel.isCancelled) {
+              repeated = true;
+              continue;
+            }
+            return _readRecent();
+          }
           state = _afterFailure(job, f);
           return;
         }

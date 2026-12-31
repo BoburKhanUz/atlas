@@ -21,7 +21,7 @@ class PurchaseCheckRepository {
 
   /// Sends the job's photo with its Idempotency-Key; the analysis then runs
   /// on the server. Takes a unit of the day's checks. Never retried here.
-  Future<PurchaseCheck> create(UploadJob job, {CancelToken? cancelToken}) async {
+  Future<PurchaseCheck> create(UploadJob job, {ProgressCallback? onSendProgress, CancelToken? cancelToken}) async {
     final r = await _client.call(
       (api) => api.getWardrobeApi().createPurchaseCheck(
         file: MultipartFile.fromBytes(
@@ -31,6 +31,7 @@ class PurchaseCheckRepository {
         ),
         idempotencyKey: job.idempotencyKey,
         cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
       ),
     );
     return purchaseCheckOf(r.check);
