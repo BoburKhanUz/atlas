@@ -190,7 +190,7 @@ func (s *Server) ListPurchaseChecks(ctx context.Context, _ contract.ListPurchase
 	var left *int
 	if n, err := s.s.Quotas.Remaining(ctx, id.UserID, ai.PurchaseCheck); err == nil {
 		left = &n
-	} else if info := infoFrom(ctx); info != nil {
+	} else if info := infoFrom(ctx); info != nil && !errors.Is(ctx.Err(), context.Canceled) { // the user did not just leave
 		info.log.Error("today's remaining purchase checks could not be read", "requestId", info.id, "userId", id.UserID, "err", err.Error())
 	}
 	lang := i18n.FromContext(ctx)
@@ -417,8 +417,10 @@ func (s *Server) resultBody(a wardrobe.Advice, c wardrobe.Check, lang i18n.Lang,
 	}
 	if r.Style.Matches {
 		label := advisor.StyleMatchesLabel().In(lang)
-		matched := r.Style.MatchedStyle
-		body.Style.Label, body.Style.MatchedStyle = &label, &matched
+		body.Style.Label = &label
+		if matched := r.Style.MatchedStyle; matched != "" {
+			body.Style.MatchedStyle = &matched
+		}
 	}
 	if r.Slot != "" {
 		slot := string(r.Slot)

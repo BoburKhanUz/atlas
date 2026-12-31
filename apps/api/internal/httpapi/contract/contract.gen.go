@@ -7964,7 +7964,7 @@ type PurchaseCheckStyle struct {
 	// Label "Uslubingizga mos" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label).
 	Label nullable.Nullable[string] `json:"label"`
 
-	// MatchedStyle When matches: the style of the user's that the garment's style matches (a preferred style, else the wardrobe's most common one): the garment's own style when it is one of them, else one of its family. Absent when matches is false and from servers older than this field.
+	// MatchedStyle When matches: the wardrobe's most common style, when it is the style the garment matches (its own, or one of its family) and no other style is as common. Absent when matches is false, when the garment matches only a preferred style of the profile, and from servers older than this field.
 	MatchedStyle *string `json:"matchedStyle,omitempty"`
 
 	// Matches Uslubingizga mos.

@@ -187,9 +187,12 @@ wardrobe items count; uploads never do.
    disliked styles or colours (profile preferences); a "Uslubingizga mos" note when its
    style is the user's preferred style or the most common style in the wardrobe (or in
    the same style family). The answer carries the note's words (`style.label`, null when
-   there is no note), as the other parts carry theirs, and which style of the user's it
-   matches (`style.matchedStyle`): the app names the style only when it is the
-   garment's own, else it says the garment is close to a style the user likes.
+   there is no note), as the other parts carry theirs, and `style.matchedStyle`, the
+   wardrobe's most common style, only when the garment matches that one and no other
+   style is as common. The app says "Siz ko‘proq X kiyimlarni tanlaysiz" only when that
+   style is also the garment's own, as only then is it true; for a preferred style of the
+   profile, or one of the same family, it says the garment is close to a style the user
+   likes.
 7. **Gaps and balance.** Whether the garment adds a key kind the wardrobe lacks or fills
    the current season's gap (G1's rules), and, for a wardrobe of at least 5 items whose
    balance the user may see (B11), the balance score before and after. The app does not
