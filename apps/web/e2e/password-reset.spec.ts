@@ -127,8 +127,9 @@ test.describe('the page an e-mailed reset link opens', () => {
     })
   }
 
-  test('the other pages stay Uzbek whatever the address or the request headers say', async ({ request }) => {
-    for (const path of ['/?lang=en', '/privacy?lang=ru', '/reset-password?token=e2e']) {
+  test('the other pages stay Uzbek whatever the address says, and no page takes a language from the request headers', async ({ request }) => {
+    // The landing page has a language menu of its own (docs/plan/W0.md): without `lang` it is Uzbek.
+    for (const path of ['/', '/privacy?lang=ru', '/delete-account?lang=en', '/reset-password?token=e2e']) {
       const html = await (await request.get(path, { headers: { 'X-NEXT-INTL-LOCALE': 'en' } })).text()
       expect(html, path).toContain('<html lang="uz"')
     }

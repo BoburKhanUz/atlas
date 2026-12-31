@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { StoreBadges } from '@/components/landing/store-badges'
@@ -6,9 +7,10 @@ import { storeLink } from '@/lib/landing/store-links'
 const labels = { googlePlay: 'Google Play orqali oling', appStore: 'Download on the App Store', soon: 'Tez kunda' }
 
 describe('store badges', () => {
-  it('without links: no link, "Tez kunda" under each badge', () => {
+  it('without links: no link, "Tez kunda" on each badge', () => {
     const html = renderToStaticMarkup(<StoreBadges links={{ googlePlay: null, appStore: null }} labels={labels} />)
     expect(html).not.toContain('<a ')
+    expect(html.match(/<img /g)).toHaveLength(2)
     expect(html.match(/Tez kunda/g)).toHaveLength(2)
   })
 
@@ -25,6 +27,15 @@ describe('store badges', () => {
     const html = renderToStaticMarkup(<StoreBadges links={{ googlePlay: 'https://play.google.com/store/apps/details?id=uz.lookly', appStore: null }} labels={labels} />)
     expect(html.match(/<a /g)).toHaveLength(1)
     expect(html.match(/Tez kunda/g)).toHaveLength(1)
+  })
+
+  it('both badges are drawn in the same size (owner, 2026-12-31)', () => {
+    const html = renderToStaticMarkup(<StoreBadges links={{ googlePlay: null, appStore: null }} labels={labels} />)
+    const sizes = [...html.matchAll(/width="(\d+)" height="(\d+)"/g)].map((m) => [m[1], m[2]])
+    expect(sizes).toEqual([['161', '48'], ['161', '48']])
+    const svg = readFileSync('public/landing/app-store.svg', 'utf8')
+    const [, width, height] = svg.match(/<svg [^>]*width="([\d.]+)" height="([\d.]+)"/)!
+    expect(Number(width) / Number(height)).toBeCloseTo(564 / 168, 3)
   })
 })
 
