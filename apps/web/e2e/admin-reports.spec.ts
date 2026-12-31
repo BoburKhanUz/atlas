@@ -267,6 +267,57 @@ test.describe('admin reports (Shikoyatlar)', () => {
     expect(listParams(await read)).toEqual({ status: 'open', page: '1' })
   })
 
+  test('a filter changed while the change before it is still loading: both are kept; a change the menu replaced does not come back', async ({ page }) => {
+    await page.route('**/api/admin/v1/ai-reports?*', (route: Route) => route.fulfill({ json: { reports: [], page: 1, pageSize: 25, total: 0 }, headers }))
+    await signedInSuperAdmin(page, 'reports-quick')
+    // the navigations to one kind wait until they are let go
+    let held: { kind: string; asked: () => void; release: Promise<void> } | null = null
+    await page.route(
+      (url) => url.pathname === '/admin/reports' && url.searchParams.has('_rsc'),
+      async (route: Route) => {
+        if (held && new URL(route.request().url()).searchParams.get('kind') === held.kind) {
+          held.asked()
+          await held.release
+        }
+        await route.continue()
+      }
+    )
+    const hold = (kind: string) => {
+      let release = () => {}
+      let asked = () => {}
+      const waiting = new Promise<void>((r) => (asked = r))
+      held = { kind, asked, release: new Promise<void>((r) => (release = r)) }
+      return { waiting, release }
+    }
+
+    await page.goto('/admin/reports?kind=saved_outfit&page=2')
+    await expect(kindFilter(page)).toHaveValue('saved_outfit')
+    const first = hold('stylist_answer')
+    await kindFilter(page).selectOption({ label: 'Stilist javobi' })
+    await first.waiting
+    await expect(page).toHaveURL(/kind=saved_outfit/)
+    await statusFilter(page).selectOption({ label: 'Hammasi' })
+    first.release()
+    await expect(statusFilter(page)).toHaveValue('all')
+    await expect(kindFilter(page)).toHaveValue('stylist_answer')
+    await expect(page).toHaveURL((url) => url.search === '?kind=stylist_answer&status=all')
+
+    // the menu's link to the same page replaces a change still loading
+    await page.goto('/admin/reports')
+    await expect(kindFilter(page)).toHaveValue('all')
+    const second = hold('saved_outfit')
+    await kindFilter(page).selectOption({ label: 'Saqlangan obraz' })
+    await second.waiting
+    const menu = page.waitForResponse((r) => new URL(r.url()).pathname === '/admin/reports' && !new URL(r.url()).searchParams.has('kind'))
+    await page.getByRole('link', { name: 'Shikoyatlar' }).click()
+    await menu
+    second.release()
+    await page.waitForLoadState('networkidle')
+    await statusFilter(page).selectOption({ label: 'Hammasi' })
+    await expect(page).toHaveURL((url) => url.search === '?status=all')
+    await expect(kindFilter(page)).toHaveValue('all')
+  })
+
   test('25 a page: Keyingi and Oldingi move through the pages; a page past the last offers the last page', async ({ page }) => {
     // 60 reports matched: 25, 25 and 10 rows
     await page.route('**/api/admin/v1/ai-reports?*', async (route: Route) => {
