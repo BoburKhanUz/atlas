@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react'
@@ -22,20 +22,30 @@ export function pageOf(value: string | null): number {
 /**
  * Changes the list's address: a null or empty value, or the filter's default
  * (`defaults`), leaves its key out; any change but the page's starts from page 1.
+ *
+ * The address follows a change only when its navigation ends, so a change made
+ * before that starts from the last address asked for, not from the one still
+ * shown: two filters changed quickly are both kept.
  */
 export function useListAddress(defaults: Record<string, string> = {}) {
   const router = useRouter()
   const pathname = usePathname()
-  const params = useSearchParams()
+  const shown = useSearchParams().toString()
+  const [navigating, startNavigation] = useTransition()
+  const asked = useRef<string | null>(null)
+  useEffect(() => {
+    if (!navigating) asked.current = null
+  }, [navigating])
   return (changes: Record<string, string | null>) => {
-    const next = new URLSearchParams(params.toString())
+    const next = new URLSearchParams(asked.current ?? shown)
     for (const [key, value] of Object.entries(changes)) {
       if (value === null || value === '' || value === defaults[key]) next.delete(key)
       else next.set(key, value)
     }
     if (!('page' in changes)) next.delete('page')
     const query = next.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
+    asked.current = query
+    startNavigation(() => router.push(query ? `${pathname}?${query}` : pathname))
   }
 }
 
