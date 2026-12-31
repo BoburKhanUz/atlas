@@ -13,6 +13,7 @@ import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/language/providers.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
@@ -29,7 +30,6 @@ import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.da
 import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/misc.dart' show Override;

@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/core/media/background_remover.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';

@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:atlas_mobile/core/media/background_remover.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';

@@ -4,13 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/media/garment_photo.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/foreground_poll.dart';
 import '../../../core/session/providers.dart';
 import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
-import 'upload_steps.dart' show RejectReason;
 
 @immutable
 class UploadsState {

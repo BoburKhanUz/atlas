@@ -8,6 +8,8 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/ai_consent_sheet.dart';
 import '../../../core/legal/providers.dart';
+import '../../../core/media/garment_photo.dart';
+import '../../../core/media/garment_rejection.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -31,7 +33,6 @@ import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
 import 'item_images.dart';
-import 'upload_steps.dart' show RejectReason;
 import 'wardrobe_list_controller.dart';
 import 'wardrobe_messages.dart';
 
@@ -564,7 +565,7 @@ class _RejectedNotice extends StatelessWidget {
         compact: true,
         liveRegion: true,
         glyph: LucideGlyph.imageOff,
-        message: context.l10n.wardrobeNotAdded(WardrobeMessages.reject(reason)),
+        message: context.l10n.wardrobeNotAdded(garmentRejection(reason)),
         actions: [
           LooklyNoticeAction(
             key: const Key('wardrobe.rejected.dismiss'),

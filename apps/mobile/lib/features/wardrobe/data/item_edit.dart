@@ -1,9 +1,9 @@
 import 'package:atlas_api/atlas_api.dart' show WardrobeItemPatchRequest, standardSerializers;
 import 'package:flutter/foundation.dart';
 
+import '../../../core/catalog/wardrobe_catalog.dart';
 import '../domain/wardrobe_item.dart';
 import 'analysis_review.dart';
-import 'wardrobe_catalog.dart';
 
 /// Contract limits of WardrobeItemPatchRequest.
 abstract final class EditLimits {

@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Both phones answer the channel the Dart side calls
-/// (lib/features/wardrobe/data/background_remover.dart): a rename on one side
+/// (lib/core/media/background_remover.dart): a rename on one side
 /// only would silently give every user of that platform the original photo.
 /// The native code itself runs only on a phone (Android) or in the macOS CI
 /// job (iOS); this keeps the names in step.
 void main() {
-  final dart = File('lib/features/wardrobe/data/background_remover.dart').readAsStringSync();
+  final dart = File('lib/core/media/background_remover.dart').readAsStringSync();
   final sides = {
     'Android': File('android/app/src/main/kotlin/uz/lookly/app/SubjectCutout.kt').readAsStringSync(),
     'iOS': File('ios/Runner/SubjectCutout.swift').readAsStringSync(),

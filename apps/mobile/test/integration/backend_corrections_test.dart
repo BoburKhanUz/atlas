@@ -4,10 +4,12 @@
 // backend_session_test.dart).
 import 'dart:io';
 
+import 'package:atlas_mobile/core/catalog/wardrobe_catalog.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
+import 'package:atlas_mobile/core/media/upload_job.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
@@ -15,8 +17,6 @@ import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart' show ItemAttribute;
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
-import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';

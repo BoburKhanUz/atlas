@@ -1,12 +1,12 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/media/upload_job.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_list.dart';
 import '../domain/wardrobe_stats.dart';
 import '../domain/wardrobe_upload.dart';
 import 'item_edit.dart';
-import 'upload_job.dart';
 import 'wardrobe_mapping.dart';
 
 /// Wardrobe categories of the list filter (contract enum, `all` = no filter).

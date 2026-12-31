@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/core/media/background_remover.dart';
+import 'package:atlas_mobile/core/media/garment_rejection.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
@@ -10,7 +12,6 @@ import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
@@ -389,9 +390,9 @@ void main() {
       ]);
       await s.c.upload();
       expect((s.state.phase, s.state.reject), (AddPhase.rejected, RejectReason.aiQuota));
-      expect(WardrobeMessages.reject(RejectReason.aiQuota), contains('yarim tunda'));
+      expect(garmentRejection(RejectReason.aiQuota), contains('yarim tunda'));
       // The server decides the limit (and may change it): the text names no number.
-      expect(WardrobeMessages.reject(RejectReason.aiQuota), isNot(matches(RegExp(r'\d'))));
+      expect(garmentRejection(RejectReason.aiQuota), isNot(matches(RegExp(r'\d'))));
       expect(s.uploads, hasLength(1));
     });
 
@@ -405,7 +406,7 @@ void main() {
       await s.c.upload(); // Retry: the same key, whose upload is gone
       expect((s.state.phase, s.state.reject, s.state.job), (AddPhase.rejected, RejectReason.removed, null));
       expect(await s.container.read(pendingUploadStoreProvider).read('u1'), isNull, reason: 'the key is never reused');
-      expect(WardrobeMessages.reject(RejectReason.removed), contains('o‘chirilgan'));
+      expect(garmentRejection(RejectReason.removed), contains('o‘chirilgan'));
       expect(s.uploads, hasLength(2));
     });
 

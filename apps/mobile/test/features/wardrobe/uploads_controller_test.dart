@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:atlas_mobile/core/media/garment_rejection.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
@@ -312,7 +313,7 @@ void main() {
       ]);
       final f = await u.done(u.c.retry('new-1'));
       expect(f, isA<ApiHttpFailure>().having((x) => x.code, 'code', ApiErrorCode.aiQuotaExceeded));
-      expect(WardrobeMessages.uploadFailed(f), WardrobeMessages.reject(RejectReason.aiQuota));
+      expect(WardrobeMessages.uploadFailed(f), garmentRejection(RejectReason.aiQuota));
       expect(u.state.uploads.single.state, UploadState.failed);
       u.end();
     });

@@ -1,8 +1,8 @@
 import '../../../core/l10n/l10n.dart';
-import '../../../core/media/photo_picker.dart';
+import '../../../core/media/garment_photo.dart';
+import '../../../core/media/garment_rejection.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/network/user_messages.dart';
 import 'add_item_controller.dart';
 import 'batch_add_controller.dart';
 
@@ -34,7 +34,7 @@ abstract final class WardrobeMessages {
 
   /// Why a photo of the batch is not in the wardrobe.
   static String batchItem(BatchItem item) => switch (item.status) {
-    BatchItemStatus.refused => reject(item.reject ?? RejectReason.unreadable, failure: item.failure),
+    BatchItemStatus.refused => garmentRejection(item.reject ?? RejectReason.unreadable, failure: item.failure),
     BatchItemStatus.failed => uploadFailed(item.failure),
     BatchItemStatus.cancelled => _l.batchCancelled,
     BatchItemStatus.notSent when item.reject == RejectReason.aiQuota => _l.batchNotSentQuota,
@@ -69,29 +69,9 @@ abstract final class WardrobeMessages {
     // upload it also means a busy server.
     ApiHttpFailure(code: ApiErrorCode.aiUnavailable) => uploadBusy,
     // "Qayta urinish" on a failed analysis at the day's limit.
-    ApiHttpFailure(code: ApiErrorCode.aiQuotaExceeded) => reject(RejectReason.aiQuota),
+    ApiHttpFailure(code: ApiErrorCode.aiQuotaExceeded) => garmentRejection(RejectReason.aiQuota),
     ApiHttpFailure(code: ApiErrorCode.rateLimited) => tooManyAnalysing,
     final f? => f.userMessage,
     null => _l.commonLoadFailed,
-  };
-
-  /// Why a photo was refused; [failure] is the server's refusal, when there
-  /// was one (WARDROBE_LIMIT_REACHED carries the free limit).
-  static String reject(RejectReason r, {PhotoSource? source, ApiFailure? failure}) => switch (r) {
-    RejectReason.tooSmall => _l.rejectTooSmall,
-    RejectReason.dimensions => _l.rejectDimensions,
-    RejectReason.tooLarge => _l.rejectTooLarge,
-    RejectReason.unsupported => _l.rejectUnsupported,
-    RejectReason.unreadable => _l.rejectUnreadable,
-    RejectReason.orientation => _l.rejectOrientation,
-    RejectReason.keyMismatch => _l.rejectKeyMismatch,
-    RejectReason.notAGarment => _l.rejectNotAGarment,
-    RejectReason.multipleGarments => _l.rejectMultiple,
-    RejectReason.unclearPhoto => _l.rejectUnclear,
-    RejectReason.imageRejected => _l.rejectImage,
-    RejectReason.aiQuota => _l.rejectQuota,
-    RejectReason.removed => _l.rejectRemoved,
-    RejectReason.wardrobeFull => UserMessages.wardrobeLimitReached(failure is ApiHttpFailure ? failure : null),
-    RejectReason.accessDenied => source == PhotoSource.camera ? _l.rejectCameraDenied : _l.rejectPhotosDenied,
   };
 }

@@ -118,7 +118,7 @@ Source: [Your data](https://developers.openai.com/api/docs/guides/your-data).
 
 ## On-device background removal (Android, iOS 17+)
 
-Before upload, the app removes the background of a garment photo on the phone: on Android with ML Kit subject segmentation from Google Play services (`android/…/SubjectCutout.kt`), on iOS 17 and later with Apple's Vision framework (`ios/Runner/SubjectCutout.swift`). The app itself then adds the backdrop and the shadow (`lib/features/wardrobe/data/studio_cutout.dart`, ADR 0015).
+Before upload, the app removes the background of a garment photo on the phone: on Android with ML Kit subject segmentation from Google Play services (`android/…/SubjectCutout.kt`), on iOS 17 and later with Apple's Vision framework (`ios/Runner/SubjectCutout.swift`). The app itself then adds the backdrop and the shadow (`lib/core/media/studio_cutout.dart`, ADR 0015).
 
 - The photo is processed only on the device; no photo or result goes to Google, Apple or us before the user taps "Yuklash". Our server then receives the version the user chose (the cut-out or the original), with no metadata, as before.
 - Android: Play services downloads the segmentation model with the app (`com.google.mlkit.vision.DEPENDENCIES` = `subject_segment`). The library adds the `ACCESS_NETWORK_STATE` permission for that download.

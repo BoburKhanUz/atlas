@@ -63,7 +63,7 @@ const notUserText = <String, Set<String>>{
     r'not read: $',
     'done without an outfit; nothing shown',
   },
-  'lib/features/wardrobe/data/studio_cutout.dart': {
+  'lib/core/media/studio_cutout.dart': {
     'no pixels',
     'no garment',
     'too little of a garment',

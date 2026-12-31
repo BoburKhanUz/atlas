@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
-import '../../../core/logging/app_log.dart';
+import '../logging/app_log.dart';
 import 'studio_cutout.dart';
 
 /// Removes the background of a garment photo on the phone, before upload.

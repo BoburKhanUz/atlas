@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/media/image_preparer.dart';
-import '../../../core/network/idempotency_key.dart';
+import '../media/image_preparer.dart';
+import '../network/idempotency_key.dart';
 
 /// One user upload action: the prepared bytes, their file name and ONE
 /// Idempotency-Key. Every retry of the action sends exactly this job; a new

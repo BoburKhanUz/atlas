@@ -5,16 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/media/garment_photo.dart';
 import '../../../core/media/image_preparer.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/media/providers.dart';
+import '../../../core/media/upload_job.dart';
 import '../../../core/network/api_failure.dart';
-import '../data/upload_job.dart';
 import '../providers.dart';
 import 'batch_add_controller.dart';
 import 'upload_steps.dart';
 
-export 'upload_steps.dart' show RejectReason;
+export '../../../core/media/garment_photo.dart' show RejectReason;
 
 /// The add-item lifecycle. The server accepts the photo and analyses it in
 /// the background (docs/plan/B12.md); the wardrobe follows the analysis
@@ -160,7 +161,7 @@ class AddItemController extends Notifier<AddItemState> {
       }
     } on ImagePreparationException catch (e) {
       AppLog.info('photo rejected before upload: ${e.error.name}');
-      if (ref.mounted) state = AddItemState(phase: AddPhase.rejected, reject: UploadSteps.fromPreparation(e.error));
+      if (ref.mounted) state = AddItemState(phase: AddPhase.rejected, reject: rejectionOfPreparation(e.error));
     } catch (error, stack) {
       logDeviceFailure('add item: picking or preparing the photo', error, stack);
       if (ref.mounted) state = const AddItemState(phase: AddPhase.rejected, reject: RejectReason.unreadable);
@@ -201,7 +202,7 @@ class AddItemController extends Notifier<AddItemState> {
     final recovered = state.recovered;
     state = AddItemState(phase: AddPhase.uploading, job: job, recovered: recovered);
     final cancel = _cancel = CancelToken();
-    final untie = UploadSteps.tieToSession(ref, cancel);
+    final untie = tieUploadToSession(ref, cancel);
     // The screen can close while the upload runs (a maintenance or update
     // screen replaces it): the server's answer must still clear the
     // recovery record and put the upload in the wardrobe.
@@ -277,7 +278,7 @@ class AddItemController extends Notifier<AddItemState> {
         final f = failureOf(error, stack);
         if (!ref.mounted) return;
         AppLog.info('upload failed: ${f.describe()}');
-        if (UploadSteps.inProgressWait(f, waits) case final wait?) {
+        if (uploadInProgressWait(f, waits) case final wait?) {
           waits++;
           state = AddItemState(phase: AddPhase.saving, job: job, progress: 1, recovered: recovered);
           // A cancel ends the wait at once.
@@ -312,7 +313,7 @@ class AddItemController extends Notifier<AddItemState> {
 
   AddItemState _afterFailure(UploadJob job, ApiFailure f, bool recovered) {
     if (f is SessionEndedFailure) return const AddItemState(); // the router leaves for sign-in
-    final reject = UploadSteps.rejectFor(f);
+    final reject = rejectionFor(f);
     if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject, failure: f);
     // Network, timeout, 5xx, busy, rate limit, still in progress: keep the
     // job; the user retries it (never automatically).

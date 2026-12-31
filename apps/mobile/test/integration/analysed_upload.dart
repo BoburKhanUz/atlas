@@ -1,6 +1,6 @@
+import 'package:atlas_mobile/core/media/upload_job.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 

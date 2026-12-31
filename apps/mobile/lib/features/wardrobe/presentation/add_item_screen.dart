@@ -9,6 +9,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/ai_consent_sheet.dart';
 import '../../../core/legal/providers.dart';
+import '../../../core/media/garment_rejection.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/subscription/premium_offer_button.dart';
@@ -767,7 +768,7 @@ class _Rejected extends StatelessWidget {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              WardrobeMessages.reject(reject, source: state.deniedSource, failure: state.failure),
+              garmentRejection(reject, source: state.deniedSource, failure: state.failure),
               key: const Key('add.rejected'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textPrimary),

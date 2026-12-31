@@ -7,6 +7,7 @@
 import 'dart:io';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/media/upload_job.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
@@ -18,7 +19,6 @@ import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
 import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
