@@ -25,3 +25,13 @@ fdb7d47ded15e6b7ea47d88bfb0523bd9dbaa7d6:apps/api/internal/admin/totp_test.go:ge
 # no key. A later commit renames the constant.
 47d890f53577051760cce1cadc87791363030e8e:apps/mobile/lib/features/auth/data/telegram_attempt.dart:generic-api-key:133
 eabde5f259006efc8513acebb6880034efb0c4d0:apps/mobile/lib/features/auth/data/telegram_attempt.dart:generic-api-key:133
+
+# Made-up demo passwords ("tekshiruvchi-12" and "tekshiruvchi-123") in the test
+# of the rules DEMO_PASSWORD is held to: no account has them. A later commit
+# names them in constants.
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:351
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:356
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:360
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:361
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:362
+8110c234938944ba0ddbcb8698bdaeb162235602:apps/api/internal/demo/manifest_test.go:generic-api-key:367

@@ -348,23 +348,25 @@ func env(vars map[string]string) func(string) (string, bool) {
 
 func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 	t.Parallel()
-	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": "tekshiruvchi-123"}))
-	if err != nil || a.Email != "demo@atlas.uz" || a.Password != "tekshiruvchi-123" {
+	const fifteen = "tekshiruvchi-12" // characters
+	const sixteen = fifteen + "3"
+	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": sixteen}))
+	if err != nil || a.Email != "demo@atlas.uz" || a.Password != sixteen {
 		t.Errorf("account %q, err %v", a.Email, err)
 	}
 	// The password as it is: white space is part of it.
-	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " tekshiruvchi-12"})); err != nil || a.Password != " tekshiruvchi-12" {
+	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " "+fifteen})); err != nil || a.Password != " "+fifteen {
 		t.Errorf("a password with a space: err %v", err)
 	}
 	for name, vars := range map[string]map[string]string{
-		"DEMO_EMAIL":    {"DEMO_PASSWORD": "tekshiruvchi-123"},
-		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": "tekshiruvchi-123"},
-		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": "tekshiruvchi-123"},
+		"DEMO_EMAIL":    {"DEMO_PASSWORD": sixteen},
+		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": sixteen},
+		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": sixteen},
 		"DEMO_PASSWORD": {"DEMO_EMAIL": "demo@atlas.uz"},
 		// Fifteen characters; sixteen without a digit; sixteen without a
 		// letter; then 36 characters of two bytes and a digit: 73 bytes,
 		// more than bcrypt reads.
-		"DEMO_PASSWORD ":    {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "tekshiruvchi-12"},
+		"DEMO_PASSWORD ":    {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": fifteen},
 		"DEMO_PASSWORD   ":  {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "tekshiruvchi-bir"},
 		"DEMO_PASSWORD    ": {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "1234567812345678"},
 		"DEMO_PASSWORD  ":   {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 36) + "1"},
