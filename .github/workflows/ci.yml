@@ -536,6 +536,13 @@ jobs:
         run: pipx run zizmor==1.14.2 --offline .github/workflows
       - name: Project skills are well-formed
         run: python3 -I .github/scripts/check_skills.py
+      # What runs the journeys on the iPhone simulator, with stand-ins for
+      # flutter and the simulator: here, where a Mac is not needed.
+      - name: The iPhone journeys' runner (shellcheck, its tests)
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0 \
+            apps/mobile/tool/device_journeys/ios_simulator.sh apps/mobile/tool/device_journeys/ios_simulator_test.sh
+          apps/mobile/tool/device_journeys/ios_simulator_test.sh
 
   monitor:
     # The server monitor (deploy/monitor, docs/deploy/monitoring.md): shellcheck
@@ -1028,11 +1035,12 @@ jobs:
           exit 1
       - name: The five journeys on an iPhone simulator (iOS 17 or later)
         # The simulator shares the Mac's network: the server is on 127.0.0.1.
+        # The script runs them once more only when no test began at all.
         working-directory: apps/mobile
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
-          flutter test integration_test/journeys_test.dart -d "$UDID" \
+          tool/device_journeys/ios_simulator.sh "$UDID" integration_test/journeys_test.dart \
             --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
       - name: Server log and the Mac's load on failure
         # The load is taken after the run has ended, not when a request failed.
