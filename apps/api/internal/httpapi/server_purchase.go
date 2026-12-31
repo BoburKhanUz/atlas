@@ -185,9 +185,13 @@ func (s *Server) ListPurchaseChecks(ctx context.Context, _ contract.ListPurchase
 	if err != nil {
 		return nil, err
 	}
-	left, err := s.s.Quotas.Remaining(ctx, id.UserID, ai.PurchaseCheck)
-	if err != nil {
-		return nil, err
+	// The count is for showing: the list comes without it when it cannot be
+	// read.
+	var left *int
+	if n, err := s.s.Quotas.Remaining(ctx, id.UserID, ai.PurchaseCheck); err == nil {
+		left = &n
+	} else if info := infoFrom(ctx); info != nil {
+		info.log.Error("today's remaining purchase checks could not be read", "requestId", info.id, "userId", id.UserID, "err", err.Error())
 	}
 	lang := i18n.FromContext(ctx)
 	now := s.now()
@@ -413,7 +417,8 @@ func (s *Server) resultBody(a wardrobe.Advice, c wardrobe.Check, lang i18n.Lang,
 	}
 	if r.Style.Matches {
 		label := advisor.StyleMatchesLabel().In(lang)
-		body.Style.Label = &label
+		matched := r.Style.MatchedStyle
+		body.Style.Label, body.Style.MatchedStyle = &label, &matched
 	}
 	if r.Slot != "" {
 		slot := string(r.Slot)
@@ -534,6 +539,7 @@ type checkStyleBody struct {
 	DislikedStyle bool    `json:"dislikedStyle"`
 	DislikedColor bool    `json:"dislikedColor"`
 	Matches       bool    `json:"matches"`
+	MatchedStyle  *string `json:"matchedStyle,omitempty"`
 	Label         *string `json:"label"`
 }
 
@@ -597,7 +603,7 @@ type checkSummaryBody struct {
 
 type checkListBody struct {
 	Checks         []checkSummaryBody `json:"checks"`
-	RemainingToday int                `json:"remainingToday"`
+	RemainingToday *int               `json:"remainingToday,omitempty"`
 }
 
 type checkCreatedResponse struct {

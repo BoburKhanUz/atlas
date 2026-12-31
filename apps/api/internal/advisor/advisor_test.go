@@ -227,14 +227,15 @@ func TestTheStyleNotes(t *testing.T) {
 		profile *engine.Profile
 		want    Style
 	}{
-		{"a preferred style", item("", "shirt", "", []string{"white"}, "", "classic"), profile, Style{Matches: true}},
-		{"in one family with a preferred style", item("", "shirt", "", []string{"white"}, "", "preppy"), profile, Style{Matches: true}},
-		{"the wardrobe's most common style's family", item("", "shirt", "", []string{"white"}, "", "sporty"), profile, Style{Matches: true}},
+		{"a preferred style", item("", "shirt", "", []string{"white"}, "", "classic"), profile, Style{Matches: true, MatchedStyle: "classic"}},
+		{"in one family with a preferred style", item("", "shirt", "", []string{"white"}, "", "preppy"), profile, Style{Matches: true, MatchedStyle: "classic"}},
+		{"the wardrobe's most common style's family", item("", "shirt", "", []string{"white"}, "", "sporty"), profile, Style{Matches: true, MatchedStyle: "streetwear"}},
 		{"neither", item("", "shirt", "", []string{"white"}, "", "formal"), &engine.Profile{PreferredStyles: []string{"bohemian"}}, Style{}},
 		{"a disliked style never matches", item("", "shirt", "", []string{"white"}, "", "bohemian"), profile, Style{DislikedStyle: true}},
-		{"a disliked colour, a matching style", item("", "shirt", "", []string{"pink", "white"}, "", "classic"), profile, Style{DislikedColor: true, Matches: true}},
+		{"a disliked colour, a matching style", item("", "shirt", "", []string{"pink", "white"}, "", "classic"), profile, Style{DislikedColor: true, Matches: true, MatchedStyle: "classic"}},
 		{"only the main colour counts", item("", "shirt", "", []string{"white", "pink"}, "", ""), profile, Style{}},
-		{"no profile: the wardrobe's style", item("", "shirt", "", []string{"white"}, "", "casual"), nil, Style{Matches: true}},
+		{"no profile: the wardrobe's style", item("", "shirt", "", []string{"white"}, "", "casual"), nil, Style{Matches: true, MatchedStyle: "streetwear"}},
+		{"the garment's own style before its family's", item("", "shirt", "", []string{"white"}, "", "classic"), &engine.Profile{PreferredStyles: []string{"preppy", "classic"}}, Style{Matches: true, MatchedStyle: "classic"}},
 		{"no style", item("", "shirt", "", []string{"white"}, "", ""), profile, Style{}},
 	}
 	for _, c := range cases {

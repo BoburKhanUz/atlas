@@ -12403,6 +12403,10 @@
             "type": "boolean",
             "description": "Uslubingizga mos."
           },
+          "matchedStyle": {
+            "type": "string",
+            "description": "When matches: the style of the user's that the garment's style matches (a preferred style, else the wardrobe's most common one): the garment's own style when it is one of them, else one of its family. Absent when matches is false and from servers older than this field."
+          },
           "label": {
             "anyOf": [
               {
@@ -12663,7 +12667,7 @@
           "remainingToday": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent from servers older than this field."
+            "description": "How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field."
           }
         }
       },

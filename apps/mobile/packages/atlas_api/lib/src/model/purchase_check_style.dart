@@ -14,6 +14,7 @@ part 'purchase_check_style.g.dart';
 /// * [dislikedStyle]
 /// * [dislikedColor]
 /// * [matches] - Uslubingizga mos.
+/// * [matchedStyle] - When matches: the style of the user's that the garment's style matches (a preferred style, else the wardrobe's most common one): the garment's own style when it is one of them, else one of its family. Absent when matches is false and from servers older than this field.
 /// * [label]
 @BuiltValue()
 abstract class PurchaseCheckStyle implements Built<PurchaseCheckStyle, PurchaseCheckStyleBuilder> {
@@ -26,6 +27,10 @@ abstract class PurchaseCheckStyle implements Built<PurchaseCheckStyle, PurchaseC
   /// Uslubingizga mos.
   @BuiltValueField(wireName: r'matches')
   bool get matches;
+
+  /// When matches: the style of the user's that the garment's style matches (a preferred style, else the wardrobe's most common one): the garment's own style when it is one of them, else one of its family. Absent when matches is false and from servers older than this field.
+  @BuiltValueField(wireName: r'matchedStyle')
+  String? get matchedStyle;
 
   @BuiltValueField(wireName: r'label')
   String? get label;
@@ -59,6 +64,10 @@ class _$PurchaseCheckStyleSerializer implements PrimitiveSerializer<PurchaseChec
     yield serializers.serialize(object.dislikedColor, specifiedType: const FullType(bool));
     yield r'matches';
     yield serializers.serialize(object.matches, specifiedType: const FullType(bool));
+    if (object.matchedStyle != null) {
+      yield r'matchedStyle';
+      yield serializers.serialize(object.matchedStyle, specifiedType: const FullType(String));
+    }
     yield r'label';
     yield object.label == null
         ? null
@@ -97,6 +106,10 @@ class _$PurchaseCheckStyleSerializer implements PrimitiveSerializer<PurchaseChec
         case r'matches':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.matches = valueDes;
+          break;
+        case r'matchedStyle':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
+          result.matchedStyle = valueDes;
           break;
         case r'label':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;

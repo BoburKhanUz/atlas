@@ -107,6 +107,9 @@ type Style struct {
 	// most common one, or in one family with it; never with a disliked
 	// style.
 	Matches bool
+	// MatchedStyle is the style of the user's it matches, when it does: the
+	// garment's own when it is one of theirs, else the first of its family.
+	MatchedStyle string
 }
 
 // Gap is a gap the garment fills: its kind and the key kinds.
@@ -349,7 +352,11 @@ func styleOf(garment engine.Item, wardrobe []engine.Item, profile *engine.Profil
 	if common := mostCommonStyle(wardrobe); common != "" {
 		preferred = append(slices.Clone(preferred), common)
 	}
-	out.Matches = slices.ContainsFunc(preferred, func(p string) bool { return engine.SameStyleFamily(style, p) })
+	if slices.Contains(preferred, style) {
+		out.Matches, out.MatchedStyle = true, style
+	} else if i := slices.IndexFunc(preferred, func(p string) bool { return engine.SameStyleFamily(style, p) }); i >= 0 {
+		out.Matches, out.MatchedStyle = true, preferred[i]
+	}
 	return out
 }
 

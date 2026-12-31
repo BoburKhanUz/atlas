@@ -14,13 +14,13 @@ part 'purchase_check_list_response.g.dart';
 ///
 /// Properties:
 /// * [checks]
-/// * [remainingToday] - How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent from servers older than this field.
+/// * [remainingToday] - How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
 @BuiltValue()
 abstract class PurchaseCheckListResponse implements Built<PurchaseCheckListResponse, PurchaseCheckListResponseBuilder> {
   @BuiltValueField(wireName: r'checks')
   BuiltList<PurchaseCheckSummary> get checks;
 
-  /// How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent from servers older than this field.
+  /// How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
   @BuiltValueField(wireName: r'remainingToday')
   int? get remainingToday;
 

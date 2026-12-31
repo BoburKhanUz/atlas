@@ -7876,7 +7876,7 @@ type PurchaseCheckGarment struct {
 type PurchaseCheckListResponse struct {
 	Checks []PurchaseCheckSummary `json:"checks"`
 
-	// RemainingToday How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent from servers older than this field.
+	// RemainingToday How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
 	RemainingToday *int `json:"remainingToday,omitempty"`
 }
 
@@ -7963,6 +7963,9 @@ type PurchaseCheckStyle struct {
 
 	// Label "Uslubingizga mos" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label).
 	Label nullable.Nullable[string] `json:"label"`
+
+	// MatchedStyle When matches: the style of the user's that the garment's style matches (a preferred style, else the wardrobe's most common one): the garment's own style when it is one of them, else one of its family. Absent when matches is false and from servers older than this field.
+	MatchedStyle *string `json:"matchedStyle,omitempty"`
 
 	// Matches Uslubingizga mos.
 	Matches bool `json:"matches"`

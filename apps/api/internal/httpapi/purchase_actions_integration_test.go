@@ -405,6 +405,32 @@ func TestTheStylePartIsWorded(t *testing.T) {
 	if s := prefer(`["casual"]`, `[]`); s["matches"] != true || s["label"] != "Uslubingizga mos" {
 		t.Errorf("the user's style %v", s)
 	}
+	// Which of the user's styles it matches: its own first, else one of its
+	// family; left out when there is none.
+	if s := prefer(`["streetwear","casual"]`, `[]`); s["matchedStyle"] != "casual" {
+		t.Errorf("the garment's own style %v", s)
+	}
+	w.exec(`UPDATE "WardrobeItem" SET style = 'streetwear' WHERE "userId" = $1`, w.user)
+	if s := prefer(`["streetwear"]`, `[]`); s["matches"] != true || s["matchedStyle"] != "streetwear" {
+		t.Errorf("a style of its family %v", s)
+	}
+	if s := prefer(`[]`, `["casual"]`); s["matches"] != false || s["matchedStyle"] != nil {
+		t.Errorf("no match %v", s)
+	}
+}
+
+// The list is the user's own checks: a count of today's units that could not
+// be read is left out, and the checks still come.
+func TestTheChecksAreListedWhenTheDaysCountCannotBeRead(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans()))
+	w.ready(garmentPhoto(t))
+	w.exec(`ALTER TABLE "AiUsage" RENAME TO "AiUsageAway"`)
+	got := w.do(checksCall(w.m))
+	w.is(got, http.StatusOK, "")
+	if _, said := got.body["remainingToday"]; said || len(got.body["checks"].([]any)) != 1 {
+		t.Errorf("the list %v", got.body)
+	}
 }
 
 // With payments on, the day's checks are the tier's: a free user's 4th
