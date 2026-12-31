@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests of ios_simulator.sh with stand-ins for flutter and xcrun: when a run
-# is started again, when it is not, and that nothing is left running.
+# is started again, when it is not, and that nothing is left running. The
+# cases run at the same time, each in its own folder.
 # shellcheck disable=SC2317 # the helpers below are called through check
 set -euo pipefail
 
@@ -12,91 +13,139 @@ mkdir "$work/bin"
 # flutter: the nth call plays the nth word of PLAN.
 cat > "$work/bin/flutter" <<'FAKE'
 #!/usr/bin/env bash
-echo "flutter $*" >> "$WORK/calls"
-n=$(( $(cat "$WORK/runs" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$WORK/runs"
-hang() { sleep 300 & echo "$!" >> "$WORK/children"; wait; }
+echo "flutter $*" >> "$CASE/calls"
+n=$(( $(cat "$CASE/runs" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CASE/runs"
+arguments="$*"; events="${arguments##*json:}"
+event() { echo "{\"test\":{\"id\":1,\"name\":\"$1\"},\"type\":\"testStart\",\"time\":0}" >> "$events"; }
+hang() { sleep 300 & echo "$!" >> "$CASE/children"; wait; }
 read -r -a plan <<< "$PLAN"
-case "${plan[$((n - 1))]}" in
-  pass) echo "Xcode build done.   1.0s"; echo "::group::✅ (setUpAll)"; echo "🎉 5 tests passed." ;;
-  slow) echo "Xcode build done.   1.0s"; echo "::group::✅ (setUpAll)"; sleep 5; echo "🎉 5 tests passed." ;;
-  fail) echo "Xcode build done.   1.0s"; echo "::group::❌ 1 sign up"; sleep 5; exit 1 ;;
-  nolaunch) echo "Xcode build done.   1.0s"; echo "Unable to start the app on the device."; exit 1 ;;
-  hang) echo "Xcode build done.   1.0s"; hang ;;
-  nobuild) echo "Running Xcode build..."; hang ;;
+play="${plan[$((n - 1))]}"
+event "loading journeys_test.dart"
+if [ "$play" = nobuild ]; then echo "Running Xcode build..."; hang; fi
+echo "Xcode build done.   1.0s"
+case "$play" in
+  pass) event "(setUpAll)"; echo "::group::✅ (setUpAll)"; echo "🎉 5 tests passed." ;;
+  slow) event "(setUpAll)"; sleep 7; echo "::group::✅ (setUpAll)"; echo "🎉 5 tests passed." ;;
+  fail) event "(setUpAll)"; sleep 7; echo "::group::❌ (setUpAll) (failed)"; exit 79 ;;
+  nolaunch) echo "Unable to start the app on the device."; exit 79 ;;
+  hang) hang ;;
+  stubborn) trap '' TERM; hang ;;
+  lastmoment) trap 'echo "::group::❌ 1 sign up (failed)"; exit 0' TERM; hang ;;
 esac
 FAKE
-# xcrun: records its calls; with STUCK set, simctl never answers.
+# xcrun: a simulator that can be shut down, unless STAYS_ON is set; with STUCK
+# set, simctl never answers.
 cat > "$work/bin/xcrun" <<'FAKE'
 #!/usr/bin/env bash
-echo "xcrun $*" >> "$WORK/calls"
-if [ -n "${STUCK:-}" ]; then sleep 300 & echo "$!" >> "$WORK/children"; wait; fi
-case "$*" in *"log show"*) echo "The Dart VM service is listening on http://127.0.0.1:1/" ;; esac
+echo "xcrun $*" >> "$CASE/calls"
+if [ -n "${STUCK:-}" ]; then sleep 300 & echo "$!" >> "$CASE/children"; wait; fi
+case "$*" in
+  *"log show"*) echo "The Dart VM service is listening on http://127.0.0.1:1/" ;;
+  "simctl shutdown UDID-1") [ -n "${STAYS_ON:-}" ] || touch "$CASE/off" ;;
+  "simctl list devices") if [ -f "$CASE/off" ]; then echo "iPhone (UDID-1) (Shutdown)"; else echo "iPhone (UDID-1) (Booted)"; fi ;;
+esac
 FAKE
 chmod +x "$work/bin/flutter" "$work/bin/xcrun"
 
+start() { # start <case> <plan> [variables...]
+  local case="$work/$1" plan="$2"; shift 2
+  mkdir "$case"
+  (
+    code=0
+    env PATH="$work/bin:$PATH" CASE="$case" PLAN="$plan" BUILD_LIMIT=8 START_LIMIT=4 COMMAND_LIMIT=4 POLL=1 "$@" \
+      "$script" UDID-1 integration_test/journeys_test.dart --dart-define=A=b > "$case/out" 2>&1 || code=$?
+    echo "$code" > "$case/code"
+  ) &
+}
+start pass pass
+start slow slow
+start fail "fail pass"
+start nolaunch "nolaunch pass"
+start again "hang pass"
+start againfail "hang fail pass"
+start twice "hang hang pass"
+start stubborn "stubborn pass"
+start lastmoment "lastmoment pass"
+start nobuild "nobuild pass"
+start stuck "hang pass" STUCK=1
+start stayson "hang pass" STAYS_ON=1
+# A run that is interrupted, as by Ctrl-C.
+mkdir "$work/interrupted"
+env PATH="$work/bin:$PATH" CASE="$work/interrupted" PLAN=hang START_LIMIT=60 POLL=1 \
+  "$script" UDID-1 integration_test/journeys_test.dart > "$work/interrupted/out" 2>&1 &
+interrupted=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$work/interrupted/children" ] && break; sleep 1; done
+kill -TERM "$interrupted"
+code=0; wait "$interrupted" || code=$?
+echo "$code" > "$work/interrupted/code"
+wait
+
 failed=0
-check() { # check <what> <command...>
-  local what="$1"; shift
-  if "$@"; then echo "ok   $what"; else echo "FAIL $what"; sed 's/^/     | /' "$work/out"; failed=1; fi
+check() { # check <case> <what> <command...>
+  here="$work/$1"
+  local what="$1: $2"; shift 2
+  if "$@"; then echo "ok   $what"; else echo "FAIL $what"; sed 's/^/     | /' "$here/out"; failed=1; fi
 }
-run() { # run <plan> [variables...]: sets $code; the output is in $work/out
-  rm -f "$work/calls" "$work/runs" "$work/children"
-  local plan="$1"; shift
-  code=0
-  env PATH="$work/bin:$PATH" WORK="$work" PLAN="$plan" BUILD_LIMIT=6 START_LIMIT=2 COMMAND_LIMIT=2 POLL=1 "$@" \
-    "$script" UDID-1 integration_test/journeys_test.dart --dart-define=A=b > "$work/out" 2>&1 || code=$?
-}
-ran() { [ "$(cat "$work/runs")" = "$1" ]; }
-exited() { [ "$code" = "$1" ]; }
-said() { grep -q -- "$1" "$work/out"; }
-called() { grep -q -- "$1" "$work/calls"; }
+ran() { [ "$(cat "$here/runs")" = "$1" ]; }
+exited() { [ "$(cat "$here/code")" = "$1" ]; }
+said() { grep -q -- "$1" "$here/out"; }
+called() { grep -q -- "$1" "$here/calls"; }
 not() { ! "$@"; }
 nothing_left() {
   local pid
-  [ -f "$work/children" ] || return 0
-  while read -r pid; do if kill -0 "$pid" 2>/dev/null; then return 1; fi; done < "$work/children"
+  [ -s "$here/children" ] || return 1
+  while read -r pid; do if kill -0 "$pid" 2>/dev/null; then return 1; fi; done < "$here/children"
 }
 
-run pass
-check "a run that passes: exit 0" exited 0
-check "a run that passes: once" ran 1
-check "the arguments reach flutter" called "flutter test integration_test/journeys_test.dart --dart-define=A=b -d UDID-1"
-check "the simulator is left alone" not called shutdown
+check pass "exit 0" exited 0
+check pass "one run" ran 1
+check pass "the arguments reach flutter" called "flutter test integration_test/journeys_test.dart --dart-define=A=b -d UDID-1"
+check pass "the simulator is left alone" not called shutdown
 
-run slow
-check "tests that began may outlast the start limit" exited 0
-check "tests that began: once" ran 1
+check slow "a test that began may end after the start limit" exited 0
+check slow "one run" ran 1
 
-run "fail pass"
-check "a failed journey: its exit code" exited 1
-check "a failed journey is never run again" ran 1
+check fail "a test that began and failed after the start limit: flutter's exit code" exited 79
+check fail "never run again" ran 1
 
-run "nolaunch pass"
-check "a run that ends by itself before a test: its exit code" exited 1
-check "a run that ends by itself is never run again" ran 1
+check nolaunch "ended by itself before a test: flutter's exit code" exited 79
+check nolaunch "never run again" ran 1
 
-run "hang pass"
-check "no test began: the second run decides" exited 0
-check "no test began: two runs" ran 2
-check "the simulator is restarted between them" called "simctl bootstatus UDID-1 -b"
-check "the hang is a warning in the run's summary" said "::warning::"
-check "the app's log is shown" said "Dart VM service is listening"
-check "nothing of the first run is left" nothing_left
+check again "no test began: the second run decides" exited 0
+check again "two runs" ran 2
+check again "the simulator is shut down" called "simctl shutdown UDID-1"
+check again "the simulator is started" called "simctl bootstatus UDID-1 -b"
+check again "a warning on the run's page" said "::warning::"
+check again "the app's log is shown" said "Dart VM service is listening"
+check again "nothing is left" nothing_left
 
-run "hang hang pass"
-check "no test began twice: failure" exited 1
-check "no test began twice: no third run" ran 2
-check "no test began twice: an error" said "::error::"
-check "nothing of either run is left" nothing_left
+check againfail "the second run's failure stands: flutter's exit code" exited 79
+check againfail "two runs" ran 2
 
-run "nobuild pass"
-check "a build that never ends: failure" exited 1
-check "a build that never ends is not run again" ran 1
-check "nothing of the build is left" nothing_left
+check twice "no test began twice: failure" exited 1
+check twice "no third run" ran 2
+check twice "an error on the run's page" said "::error::No journey began"
+check twice "nothing is left" nothing_left
 
-run "hang pass" STUCK=1
-check "a simulator that does not answer: failure, not a wait" exited 1
-check "a simulator that does not answer: no second run" ran 1
-check "no simulator command is left" nothing_left
+check stubborn "a run that ignores being asked to stop is ended" nothing_left
+check stubborn "the second run decides" exited 0
+
+check lastmoment "a test that failed while the run was stopped: failure" exited 1
+check lastmoment "never run again" ran 1
+
+check nobuild "a build that never ends: failure" exited 1
+check nobuild "never run again" ran 1
+check nobuild "the reason" said "::error::The app was not built"
+check nobuild "nothing is left" nothing_left
+
+check stuck "a simulator that does not answer: failure" exited 1
+check stuck "no second run" ran 1
+check stuck "nothing is left" nothing_left
+
+check stayson "a simulator that does not go off: failure" exited 1
+check stayson "no second run" ran 1
+
+check interrupted "its exit code" exited 130
+check interrupted "nothing is left" nothing_left
 
 exit "$failed"
