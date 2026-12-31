@@ -355,7 +355,7 @@ func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 		t.Errorf("account %q, err %v", a.Email, err)
 	}
 	// The password as it is: white space is part of it.
-	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " "+fifteen})); err != nil || a.Password != " "+fifteen {
+	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " " + fifteen})); err != nil || a.Password != " "+fifteen {
 		t.Errorf("a password with a space: err %v", err)
 	}
 	for name, vars := range map[string]map[string]string{
