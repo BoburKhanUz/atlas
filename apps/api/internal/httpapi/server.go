@@ -270,6 +270,23 @@ func (s *Server) Login(ctx context.Context, request contract.LoginRequestObject)
 	return signedIn{status: http.StatusOK, mode: c.Type, user: user, issued: issued, secure: s.s.CookieSecure}, nil
 }
 
+// DemoLogin: a store reviewer's sign-in to a demo account (RV), in the app
+// only and only while the owner's switch is on.
+func (s *Server) DemoLogin(ctx context.Context, request contract.DemoLoginRequestObject) (contract.DemoLoginResponseObject, error) {
+	c := s.client(requestFrom(ctx), request.Body.DeviceName)
+	if c.Type != session.Mobile {
+		return nil, apierr.New(apierr.Forbidden)
+	}
+	if !s.features(ctx).DemoSignInOn {
+		return nil, apierr.New(apierr.FeatureDisabled)
+	}
+	user, issued, err := s.s.Accounts.DemoLogin(ctx, accounts.LoginInput{Email: request.Body.Email, Password: request.Body.Password}, c)
+	if err != nil {
+		return nil, err
+	}
+	return signedIn{status: http.StatusOK, mode: c.Type, user: user, issued: issued, secure: s.s.CookieSecure}, nil
+}
+
 // terminal are the refresh refusals after which a client discards its
 // tokens: a web client's cookies are cleared with the answer. SESSION_RACE
 // and SESSION_BUSY are retried, so the cookies stay.
@@ -426,6 +443,7 @@ func (r signedIn) write(w http.ResponseWriter) error {
 
 func (r signedIn) VisitRegisterResponse(w http.ResponseWriter) error       { return r.write(w) }
 func (r signedIn) VisitLoginResponse(w http.ResponseWriter) error          { return r.write(w) }
+func (r signedIn) VisitDemoLoginResponse(w http.ResponseWriter) error      { return r.write(w) }
 func (r signedIn) VisitRefreshSessionResponse(w http.ResponseWriter) error { return r.write(w) }
 
 // signedOut answers a web refresh that ended the session for good: the

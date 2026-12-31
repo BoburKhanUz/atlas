@@ -4335,6 +4335,21 @@ func (e GetAdminWardrobeStatisticsParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for DemoLoginParamsXAtlasClient.
+const (
+	DemoLoginParamsXAtlasClientMobile DemoLoginParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the DemoLoginParamsXAtlasClient enum.
+func (e DemoLoginParamsXAtlasClient) Valid() bool {
+	switch e {
+	case DemoLoginParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VerifyEmailCodeParamsXAtlasClient.
 const (
 	VerifyEmailCodeParamsXAtlasClientMobile VerifyEmailCodeParamsXAtlasClient = "mobile"
@@ -5356,6 +5371,9 @@ type AdminFeatureSettings struct {
 	// ColorProfile Rang profili: off by default; off, no colour profile is made, read, reported or used, by the app, the outfits or the buying advisor (FEATURE_DISABLED); a saved one can still be deleted. It is on only when the server allows it too (serverColorProfile): saved as on without that, it is stored and answered as off.
 	ColorProfile bool `json:"colorProfile"`
 
+	// DemoSignIn Do‘kon tekshiruvchilari uchun kirish: off by default; off refuses the sign-in to a demo account (FEATURE_DISABLED) and the app hides it. It never opens any other account.
+	DemoSignIn bool `json:"demoSignIn"`
+
 	// EmailVerification Emailni kod bilan tasdiqlash: off by default; on, registration needs the code e-mailed to the address (POST /api/v1/auth/register/code), and the app asks for it.
 	EmailVerification bool `json:"emailVerification"`
 
@@ -5384,11 +5402,14 @@ type AdminFeatureSettings struct {
 	VisionAi bool `json:"visionAi"`
 }
 
-// AdminFeatureSettingsRequest The switches; emailVerification and buyingAdvisor may be left out.
+// AdminFeatureSettingsRequest The switches; emailVerification, buyingAdvisor and demoSignIn may be left out.
 type AdminFeatureSettingsRequest struct {
 	// BuyingAdvisor Absent: unchanged (admin pages released before it).
 	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
 	ColorProfile  bool  `json:"colorProfile"`
+
+	// DemoSignIn Absent: unchanged (admin pages released before it).
+	DemoSignIn *bool `json:"demoSignIn,omitempty"`
 
 	// EmailVerification Absent: unchanged (admin pages released before it).
 	EmailVerification *bool `json:"emailVerification,omitempty"`
@@ -6320,6 +6341,9 @@ type AdminUserListPageSize int
 type AdminUserRow struct {
 	CreatedAt time.Time `json:"createdAt"`
 
+	// Demo A store reviewers' demo account (lookly demo-seed), left out of the panel's user, wardrobe and outfit statistics.
+	Demo bool `json:"demo"`
+
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
 	Id    string                    `json:"id"`
@@ -6525,6 +6549,9 @@ type AppFeatures struct {
 
 	// ColorProfile The colour profile can be used: the owner switched it on and the server allows it. Off, making or reading one is refused with FEATURE_DISABLED and nothing uses a saved one; deleting it still works.
 	ColorProfile bool `json:"colorProfile"`
+
+	// DemoSignIn The store reviewers' sign-in to a demo account (POST /api/v1/auth/demo/login) is open: the owner switched it on. Absent (older servers): off.
+	DemoSignIn *bool `json:"demoSignIn,omitempty"`
 
 	// EmailSignIn Sign-in with an e-mail address and an e-mailed code, and linking an address in the profile, are available (the server can send mail). Absent (older servers): off.
 	EmailSignIn *bool `json:"emailSignIn,omitempty"`
@@ -8710,6 +8737,15 @@ type GetAdminWardrobeStatisticsParams struct {
 // GetAdminWardrobeStatisticsParamsPeriod defines parameters for GetAdminWardrobeStatistics.
 type GetAdminWardrobeStatisticsParamsPeriod string
 
+// DemoLoginParams defines parameters for DemoLogin.
+type DemoLoginParams struct {
+	// XAtlasClient Must be `mobile`: a request without it is refused (403 FORBIDDEN).
+	XAtlasClient *DemoLoginParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// DemoLoginParamsXAtlasClient defines parameters for DemoLogin.
+type DemoLoginParamsXAtlasClient string
+
 // VerifyEmailCodeParams defines parameters for VerifyEmailCode.
 type VerifyEmailCodeParams struct {
 	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
@@ -8958,6 +8994,9 @@ type EndAdminUserPremiumJSONRequestBody = AdminEndPremiumRequest
 
 // ReportAiContentJSONRequestBody defines body for ReportAiContent for application/json ContentType.
 type ReportAiContentJSONRequestBody = AiReportRequest
+
+// DemoLoginJSONRequestBody defines body for DemoLogin for application/json ContentType.
+type DemoLoginJSONRequestBody = LoginRequest
 
 // RequestEmailCodeJSONRequestBody defines body for RequestEmailCode for application/json ContentType.
 type RequestEmailCodeJSONRequestBody = EmailSignInCodeRequest
@@ -9544,6 +9583,9 @@ type ServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(w http.ResponseWriter, r *http.Request)
+	// DemoLogin A store reviewer's sign-in to a demo account
+	// (POST /api/v1/auth/demo/login)
+	DemoLogin(w http.ResponseWriter, r *http.Request, params DemoLoginParams)
 	// RequestEmailCode E-mail a six-digit sign-in code to an address
 	// (POST /api/v1/auth/email/code)
 	RequestEmailCode(w http.ResponseWriter, r *http.Request)
@@ -11271,6 +11313,47 @@ func (siw *ServerInterfaceWrapper) GetAppVersion(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppVersion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DemoLogin operation middleware
+func (siw *ServerInterfaceWrapper) DemoLogin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DemoLoginParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient DemoLoginParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DemoLogin(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13284,6 +13367,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/version", wrapper.GetAppVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/demo/login", wrapper.DemoLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/forgot", wrapper.RequestPasswordReset)
@@ -20440,6 +20524,169 @@ func (response GetAppVersion500JSONResponse) VisitGetAppVersionResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLoginRequestObject struct {
+	Params DemoLoginParams
+	Body   *DemoLoginJSONRequestBody
+}
+
+type DemoLoginResponseObject interface {
+	VisitDemoLoginResponse(w http.ResponseWriter) error
+}
+
+type DemoLogin200JSONResponse AuthResponse
+
+func (t DemoLogin200JSONResponse) MarshalJSON() ([]byte, error) {
+	return AuthResponse(t).MarshalJSON()
+}
+
+func (t *DemoLogin200JSONResponse) UnmarshalJSON(b []byte) error {
+	return (*AuthResponse)(t).UnmarshalJSON(b)
+}
+
+func (response DemoLogin200JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin400JSONResponse ErrorResponse
+
+func (response DemoLogin400JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin401JSONResponse ErrorResponse
+
+func (response DemoLogin401JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin403JSONResponse ErrorResponse
+
+func (response DemoLogin403JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin413JSONResponse ErrorResponse
+
+func (response DemoLogin413JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin426JSONResponse ErrorResponse
+
+func (response DemoLogin426JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DemoLogin429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DemoLogin429ResponseHeaders
+}
+
+func (response DemoLogin429JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin500JSONResponse ErrorResponse
+
+func (response DemoLogin500JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DemoLogin503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DemoLogin503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DemoLogin503ResponseHeaders
+}
+
+func (response DemoLogin503JSONResponse) VisitDemoLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -32260,6 +32507,9 @@ type StrictServerInterface interface {
 	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
+	// DemoLogin A store reviewer's sign-in to a demo account
+	// (POST /api/v1/auth/demo/login)
+	DemoLogin(ctx context.Context, request DemoLoginRequestObject) (DemoLoginResponseObject, error)
 	// RequestEmailCode E-mail a six-digit sign-in code to an address
 	// (POST /api/v1/auth/email/code)
 	RequestEmailCode(ctx context.Context, request RequestEmailCodeRequestObject) (RequestEmailCodeResponseObject, error)
@@ -34505,6 +34755,39 @@ func (sh *strictHandler) GetAppVersion(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppVersionResponseObject); ok {
 		if err := validResponse.VisitGetAppVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DemoLogin operation middleware
+func (sh *strictHandler) DemoLogin(w http.ResponseWriter, r *http.Request, params DemoLoginParams) {
+	var request DemoLoginRequestObject
+
+	request.Params = params
+
+	var body DemoLoginJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DemoLogin(ctx, request.(DemoLoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DemoLogin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DemoLoginResponseObject); ok {
+		if err := validResponse.VisitDemoLoginResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

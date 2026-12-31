@@ -72,5 +72,5 @@ audience" below and in the terms.
 - **Change the answers when:** subscriptions ship (digital purchases: Yes); any feature
   lets users see each other's content; ads are ever added.
 - The demo account for reviewers (`lookly demo-seed`) should show ordinary clothing
-  only, so reviewers see what the rating describes. They cannot sign in to it yet: an open
-  release blocker (`mobile-release-readiness.md`).
+  only, so reviewers see what the rating describes. How they sign in:
+  `docs/plan/RV-store-reviewers.md`.

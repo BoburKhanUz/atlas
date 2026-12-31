@@ -1717,6 +1717,16 @@
   "@signInClosedTitle": {
     "description": "The server has no way to sign in: no codes by SMS, by e-mail or through Telegram."
   },
+  "demoSignInLink": "Demo hisob bilan kirish",
+  "demoSignInTitle": "Demo hisob",
+  "demoSignInLine": "Google Play va App Store tekshiruvchilari uchun. Sizga berilgan email va parolni yozing.",
+  "demoSignInPassword": "Parol",
+  "demoSignInShowPassword": "Parolni ko‘rsatish",
+  "demoSignInHidePassword": "Parolni yashirish",
+  "demoSignInSubmit": "Kirish",
+  "demoSignInPasswordMissing": "Parolni yozing",
+  "demoSignInWrong": "Email yoki parol noto‘g‘ri.",
+  "demoSignInSwitchedOff": "Demo hisob bilan kirish hozir yopiq.",
   "signInClosedBody": "Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
   "supportTelegram": "Telegram orqali yozish",
   "supportEmail": "Email orqali yozish",

@@ -5817,6 +5817,66 @@ abstract class AppLocalizations {
   /// **'Kirish hozircha yopiq'**
   String get signInClosedTitle;
 
+  /// No description provided for @demoSignInLink.
+  ///
+  /// In uz, this message translates to:
+  /// **'Demo hisob bilan kirish'**
+  String get demoSignInLink;
+
+  /// No description provided for @demoSignInTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Demo hisob'**
+  String get demoSignInTitle;
+
+  /// No description provided for @demoSignInLine.
+  ///
+  /// In uz, this message translates to:
+  /// **'Google Play va App Store tekshiruvchilari uchun. Sizga berilgan email va parolni yozing.'**
+  String get demoSignInLine;
+
+  /// No description provided for @demoSignInPassword.
+  ///
+  /// In uz, this message translates to:
+  /// **'Parol'**
+  String get demoSignInPassword;
+
+  /// No description provided for @demoSignInShowPassword.
+  ///
+  /// In uz, this message translates to:
+  /// **'Parolni ko‘rsatish'**
+  String get demoSignInShowPassword;
+
+  /// No description provided for @demoSignInHidePassword.
+  ///
+  /// In uz, this message translates to:
+  /// **'Parolni yashirish'**
+  String get demoSignInHidePassword;
+
+  /// No description provided for @demoSignInSubmit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kirish'**
+  String get demoSignInSubmit;
+
+  /// No description provided for @demoSignInPasswordMissing.
+  ///
+  /// In uz, this message translates to:
+  /// **'Parolni yozing'**
+  String get demoSignInPasswordMissing;
+
+  /// No description provided for @demoSignInWrong.
+  ///
+  /// In uz, this message translates to:
+  /// **'Email yoki parol noto‘g‘ri.'**
+  String get demoSignInWrong;
+
+  /// No description provided for @demoSignInSwitchedOff.
+  ///
+  /// In uz, this message translates to:
+  /// **'Demo hisob bilan kirish hozir yopiq.'**
+  String get demoSignInSwitchedOff;
+
   /// No description provided for @signInClosedBody.
   ///
   /// In uz, this message translates to:

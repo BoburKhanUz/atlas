@@ -7,6 +7,7 @@ import '../../core/session/providers.dart';
 import 'data/sign_in_code_repository.dart';
 import 'data/telegram_attempt.dart';
 import 'data/telegram_sign_in_repository.dart';
+import 'presentation/demo_sign_in.dart';
 import 'presentation/sign_in_closed_controller.dart';
 import 'presentation/sign_in_flow.dart';
 import 'presentation/telegram_proof_flow.dart';
@@ -44,3 +45,6 @@ final telegramProofFlowProvider = NotifierProvider.autoDispose<TelegramProofFlow
 final signInClosedControllerProvider = NotifierProvider.autoDispose<SignInClosedController, SignInClosedState>(
   SignInClosedController.new,
 );
+
+/// The store reviewers' sign-in to a demo account (RV).
+final demoSignInProvider = NotifierProvider.autoDispose<DemoSignIn, DemoSignInState>(DemoSignIn.new);

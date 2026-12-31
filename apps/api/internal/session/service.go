@@ -16,6 +16,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/store"
 )
@@ -197,7 +198,21 @@ type StartOptions struct {
 	// of a way to sign in for a while (AP, accounts.MethodProofTTL). A
 	// password is none, and a refresh does not renew it.
 	Proven bool
+	// DemoPasswordHash, when set, says the sign-in is the store reviewers'
+	// (RV) and is the hash the caller verified: the session is made only for
+	// a demo account that still has it (ErrPasswordChanged otherwise). When
+	// it is not set, no session is made for a demo account (errDemoAccount).
+	DemoPasswordHash *string
 }
+
+// errDemoAccount: a sign-in other than the reviewers' own reached a demo
+// account (a code sent to its address, a password set for it).
+func errDemoAccount() error {
+	return apierr.With(apierr.Forbidden, MsgDemoAccount)
+}
+
+// MsgDemoAccount refuses what a demo account cannot do.
+var MsgDemoAccount = i18n.T("Demo hisobda bu amal yopiq.", "This is not available in a demo account.", "Это действие недоступно в демо-аккаунте.")
 
 // ErrPasswordChanged: the account's password changed (or the account went)
 // after the sign-in checked it; no session was made.
@@ -247,6 +262,13 @@ func stillTheirs(ctx context.Context, q *store.Queries, userID string, o StartOp
 			return ErrPasswordChanged
 		}
 	}
+	if o.DemoPasswordHash != nil { // compared in StartIn
+		if _, err := q.ShareDemoUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return ErrPasswordChanged // the account went
+		} else if err != nil {
+			return fmt.Errorf("lock the demo account's user: %w", err)
+		}
+	}
 	if o.Phone != nil {
 		stored, err := q.SharePhoneForSignIn(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -265,8 +287,24 @@ func stillTheirs(ctx context.Context, q *store.Queries, userID string, o StartOp
 // t: for a sign-in that checks its proof and makes the session together
 // (AU). The caller holds the account's row, so what it checked stays true;
 // StartOptions.PasswordHash and Phone are not looked at.
+//
+// Every session is made here, so here a demo account and the store
+// reviewers' sign-in are held to each other (RV): neither works without the
+// other, whatever way led here.
 func (s *Service) StartIn(ctx context.Context, tx pgx.Tx, t time.Time, user User, o StartOptions) (Issued, error) {
 	q := store.New(tx)
+	switch demoHash, err := q.ShareDemoPassword(ctx, user.ID); {
+	case errors.Is(err, pgx.ErrNoRows):
+		if o.DemoPasswordHash != nil {
+			return Issued{}, ErrPasswordChanged // the account went
+		}
+	case err != nil:
+		return Issued{}, fmt.Errorf("look for a demo account: %w", err)
+	case o.DemoPasswordHash == nil:
+		return Issued{}, errDemoAccount()
+	case demoHash != *o.DemoPasswordHash:
+		return Issued{}, ErrPasswordChanged
+	}
 	refreshToken := auth.NewRefreshToken()
 	absolute := t.Add(AbsoluteTTL)
 	familyID, sessionID := platform.NewID(), platform.NewID()

@@ -3166,6 +3166,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInClosedTitle => 'Sign-in is closed for now';
 
   @override
+  String get demoSignInLink => 'Sign in with a demo account';
+
+  @override
+  String get demoSignInTitle => 'Demo account';
+
+  @override
+  String get demoSignInLine => 'For Google Play and App Store reviewers. Enter the email and password you were given.';
+
+  @override
+  String get demoSignInPassword => 'Password';
+
+  @override
+  String get demoSignInShowPassword => 'Show password';
+
+  @override
+  String get demoSignInHidePassword => 'Hide password';
+
+  @override
+  String get demoSignInSubmit => 'Sign in';
+
+  @override
+  String get demoSignInPasswordMissing => 'Enter the password';
+
+  @override
+  String get demoSignInWrong => 'Incorrect email or password.';
+
+  @override
+  String get demoSignInSwitchedOff => 'Demo sign-in is closed right now.';
+
+  @override
   String get signInClosedBody => 'Codes can’t be sent for the moment. Please try again a little later.';
 
   @override

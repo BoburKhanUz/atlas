@@ -143,6 +143,7 @@ export type AdminFeatureSettings = {
   visionAi: boolean
   outfitAi: boolean
   smsSignIn: boolean
+  demoSignIn: boolean
   emailVerification: boolean
   buyingAdvisor: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
@@ -196,6 +197,8 @@ export type AdminUserRow = {
   items: number
   savedOutfits: number
   status: UserStatus
+  /** A store reviewers' demo account (RV): no statistics count it, and it cannot buy. */
+  demo: boolean
 }
 
 export type AdminUserList = { users: AdminUserRow[]; page: number; pageSize: 25; total: number }

@@ -19,6 +19,7 @@ import '../core/session/auth_state.dart';
 import '../core/session/providers.dart';
 import '../core/session/session_controller.dart';
 import '../features/about/presentation/about_screen.dart';
+import '../features/auth/presentation/demo_sign_in_screen.dart';
 import '../features/auth/presentation/sign_in_closed_screen.dart';
 import '../features/auth/presentation/sign_in_code_screen.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
@@ -95,6 +96,7 @@ String? authRedirect(
     AtlasRoutes.telegramSignIn,
     AtlasRoutes.telegramSignInCode,
     AtlasRoutes.signInClosed,
+    AtlasRoutes.demoSignIn,
   }.contains(location);
   final onLegalPage = location == AtlasRoutes.privacy || location == AtlasRoutes.terms;
   String? stay(String target) => location == target ? null : target;
@@ -264,6 +266,7 @@ GoRouter buildRouter({
     // first then.
     GoRoute(path: AtlasRoutes.telegramSignInCode, builder: (_, _) => const TelegramStepsScreen()),
     GoRoute(path: AtlasRoutes.signInClosed, builder: (_, _) => const SignInClosedScreen()),
+    GoRoute(path: AtlasRoutes.demoSignIn, builder: (_, _) => const DemoSignInScreen()),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
     GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),

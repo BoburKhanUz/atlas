@@ -15,6 +15,7 @@ import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/rack_picture.dart';
+import 'demo_sign_in_link.dart';
 import 'sign_in_options.dart';
 
 /// The first sign-in screen's route while [features] are on: the number, the
@@ -29,8 +30,8 @@ String firstSignInRoute(AppFeatures features) => switch (features) {
 /// The layout of every first step of the sign-in (owner's canvas,
 /// 2026-12-30): the Lookly logo, the owner's picture of the clothes rack (in
 /// place of the drawn garments, owner 2026-12-31), the title and the [line]
-/// under it, the way itself ([body]) with the [others] below, and the legal
-/// line. [keys] starts the widget keys.
+/// under it, the way itself ([body]) with the [others] below, the legal line
+/// and, during a store review, [DemoSignInLink]. [keys] starts the widget keys.
 class SignInPage extends StatelessWidget {
   const SignInPage({
     super.key,
@@ -101,6 +102,7 @@ class SignInPage extends StatelessWidget {
                       key: Key('$keys.legal'),
                       onOpen: busy ? null : (kind) => context.push(AtlasRoutes.legal(kind)),
                     ),
+                    DemoSignInLink(enabled: !busy),
                   ],
                 ),
               ),

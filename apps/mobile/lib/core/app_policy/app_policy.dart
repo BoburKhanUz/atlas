@@ -89,6 +89,11 @@ enum AppFeature {
   /// is on; while off its entry points are hidden, and the checks already
   /// made can still be read and deleted.
   buyingAdvisor,
+
+  /// The store reviewers' sign-in to a demo account (RV): its line on the
+  /// sign-in screens. Off until the server says it is on, and hidden while
+  /// off, like [smsSignIn].
+  demoSignIn,
 }
 
 /// Which [AppFeature]s are on.
@@ -102,6 +107,7 @@ class AppFeatures {
     this.telegramSignIn = false,
     this.telegramNotifications = false,
     this.buyingAdvisor = false,
+    this.demoSignIn = false,
   });
 
   /// What the app assumes until the server answers, and what an answer
@@ -117,6 +123,7 @@ class AppFeatures {
   final bool telegramSignIn;
   final bool telegramNotifications;
   final bool buyingAdvisor;
+  final bool demoSignIn;
 
   bool isOn(AppFeature feature) => switch (feature) {
     AppFeature.stylist => stylist,
@@ -126,6 +133,7 @@ class AppFeatures {
     AppFeature.telegramSignIn => telegramSignIn,
     AppFeature.telegramNotifications => telegramNotifications,
     AppFeature.buyingAdvisor => buyingAdvisor,
+    AppFeature.demoSignIn => demoSignIn,
   };
 
   /// The same with [feature] off.
@@ -137,6 +145,7 @@ class AppFeatures {
     telegramSignIn: telegramSignIn && feature != AppFeature.telegramSignIn,
     telegramNotifications: telegramNotifications && feature != AppFeature.telegramNotifications,
     buyingAdvisor: buyingAdvisor && feature != AppFeature.buyingAdvisor,
+    demoSignIn: demoSignIn && feature != AppFeature.demoSignIn,
   );
 
   @override
@@ -148,15 +157,24 @@ class AppFeatures {
       other.emailSignIn == emailSignIn &&
       other.telegramSignIn == telegramSignIn &&
       other.telegramNotifications == telegramNotifications &&
-      other.buyingAdvisor == buyingAdvisor;
+      other.buyingAdvisor == buyingAdvisor &&
+      other.demoSignIn == demoSignIn;
 
   @override
-  int get hashCode =>
-      Object.hash(stylist, colorProfile, smsSignIn, emailSignIn, telegramSignIn, telegramNotifications, buyingAdvisor);
+  int get hashCode => Object.hash(
+    stylist,
+    colorProfile,
+    smsSignIn,
+    emailSignIn,
+    telegramSignIn,
+    telegramNotifications,
+    buyingAdvisor,
+    demoSignIn,
+  );
 
   @override
   String toString() =>
       'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
       'emailSignIn: $emailSignIn, telegramSignIn: $telegramSignIn, telegramNotifications: $telegramNotifications, '
-      'buyingAdvisor: $buyingAdvisor)';
+      'buyingAdvisor: $buyingAdvisor, demoSignIn: $demoSignIn)';
 }

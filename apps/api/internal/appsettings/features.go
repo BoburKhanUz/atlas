@@ -27,6 +27,10 @@ package appsettings
 // iPhones (docs/plan/TG-telegram-bot.md, TG2 design), are off by default:
 // an iPhone needs both, so that the App Store's review can go without it.
 //
+// The tenth, the store reviewers' sign-in to a demo account
+// (docs/plan/RV-store-reviewers.md), is off by default: the owner turns it
+// on before an app is sent to a store.
+//
 // The last five are the bot's notifications (TG3 design): the main switch
 // and one for each kind of message, all off by default.
 const (
@@ -39,6 +43,7 @@ const (
 	KeyFeatureBuyingAdvisor     = "features.buyingAdvisor"
 	KeyFeatureTelegramSignIn    = "features.telegramSignIn"
 	KeyFeatureTelegramSignInIOS = "features.telegramSignInIos"
+	KeyFeatureDemoSignIn        = "features.demoSignIn"
 
 	KeyFeatureTelegramNotifications = "features.telegramNotifications"
 	KeyTelegramNewSignIn            = "telegram.notify.newSignIn"
@@ -51,7 +56,7 @@ const (
 var TelegramNoticeKeys = []string{KeyFeatureTelegramNotifications, KeyTelegramNewSignIn, KeyTelegramPremium, KeyTelegramMorningOutfit, KeyTelegramGarmentAnalysis}
 
 // FeatureKeys are the switches' keys.
-var FeatureKeys = append([]string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode, KeyFeatureBuyingAdvisor, KeyFeatureTelegramSignIn, KeyFeatureTelegramSignInIOS}, TelegramNoticeKeys...)
+var FeatureKeys = append([]string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode, KeyFeatureBuyingAdvisor, KeyFeatureTelegramSignIn, KeyFeatureTelegramSignInIOS, KeyFeatureDemoSignIn}, TelegramNoticeKeys...)
 
 // TelegramKinds are the kinds of message the bot sends to its users.
 type TelegramKinds struct {
@@ -63,8 +68,8 @@ type TelegramKinds struct {
 // and the bot's notifications are on. The zero value is every section on and those off, so a
 // policy that could not be read (apppolicy's fail-open) turns no section
 // off, uses no colour profile, opens no SMS sending, asks no registration
-// for a code, takes no purchase check, signs nobody in through the bot and
-// sends no notification.
+// for a code, takes no purchase check, signs nobody in through the bot or to
+// a demo account and sends no notification.
 type Features struct {
 	StylistOff, VisionAIOff, OutfitAIOff  bool
 	ColorProfileOn                        bool
@@ -72,6 +77,7 @@ type Features struct {
 	EmailCodeOn                           bool
 	BuyingAdvisorOn                       bool
 	TelegramSignInOn, TelegramSignInIOSOn bool
+	DemoSignInOn                          bool
 	TelegramNotificationsOn               bool
 	// TelegramNotices are the kinds' own switches; NoticesSent says which
 	// are sent.
@@ -89,7 +95,7 @@ func (f Features) NoticesSent() TelegramKinds {
 
 // featuresFrom reads the switches: a section is off only when stored as
 // "false"; the colour profile, SMS sign-in, the e-mail code, the buying
-// advisor and Telegram's switches are on only when stored as "true".
+// advisor, Telegram's switches and the reviewers' sign-in are on only when stored as "true".
 func featuresFrom(text func(key string) *string) Features {
 	is := func(key, want string) bool {
 		v := text(key)
@@ -101,6 +107,7 @@ func featuresFrom(text func(key string) *string) Features {
 		SMSSignInOn:    is(KeyFeatureSMSSignIn, "true"), EmailCodeOn: is(KeyFeatureEmailCode, "true"),
 		BuyingAdvisorOn:  is(KeyFeatureBuyingAdvisor, "true"),
 		TelegramSignInOn: is(KeyFeatureTelegramSignIn, "true"), TelegramSignInIOSOn: is(KeyFeatureTelegramSignInIOS, "true"),
+		DemoSignInOn:            is(KeyFeatureDemoSignIn, "true"),
 		TelegramNotificationsOn: is(KeyFeatureTelegramNotifications, "true"),
 		TelegramNotices: TelegramKinds{
 			NewSignIn: is(KeyTelegramNewSignIn, "true"), Premium: is(KeyTelegramPremium, "true"),

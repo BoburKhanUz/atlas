@@ -123,6 +123,24 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('signed-out screens: the store reviewers\' line and their sign-in (RV)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = A11yApp(tester, signedIn: false);
+    await app.start();
+    app.container
+        .read(featureSwitchesProvider.notifier)
+        .apply(const AppFeatures(smsSignIn: true, emailSignIn: true, demoSignIn: true));
+    await app.go(AtlasRoutes.phoneSignIn);
+    await app.reveal('demo.open');
+    await expectGuidelines(tester, 'the line');
+    await app.tap(find.byKey(const Key('demo.open')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byKey(const Key('demo.password')), findsOneWidget);
+    await expectGuidelines(tester, 'the form');
+    semantics.dispose();
+  });
+
   testWidgets('protecting the account: the proof, its code, and signing the others out (AP)', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = A11yApp(tester);

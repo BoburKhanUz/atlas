@@ -314,6 +314,7 @@ abstract final class P {
   static const emailVerify = '/api/v1/auth/email/verify';
   static const emailLinkCode = '/api/v1/profile/email/code';
   static const emailLinkVerify = '/api/v1/profile/email/verify';
+  static const demoLogin = '/api/v1/auth/demo/login';
   static const phoneCode = '/api/v1/auth/phone/code';
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';

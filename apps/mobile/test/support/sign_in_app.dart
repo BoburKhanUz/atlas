@@ -56,7 +56,13 @@ Map<String, Object?> telegramStartJson([int n = 1]) => {
 };
 
 /// The version answer with these ways to sign in.
-Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool? telegramOn, bool? noticesOn}) => {
+Map<String, Object?> versionJson({
+  bool smsOn = true,
+  bool? emailOn = true,
+  bool? telegramOn,
+  bool? noticesOn,
+  bool? demoOn,
+}) => {
   'minimumVersion': null,
   'features': {
     'stylist': true,
@@ -65,6 +71,7 @@ Map<String, Object?> versionJson({bool smsOn = true, bool? emailOn = true, bool?
     'emailSignIn': ?emailOn,
     'telegramSignIn': ?telegramOn,
     'telegramNotifications': ?noticesOn,
+    'demoSignIn': ?demoOn,
   },
 };
 
@@ -90,12 +97,13 @@ class SignInApp {
     bool smsOn = true,
     bool? emailOn = true,
     bool? telegramOn,
+    bool? demoOn,
     bool? consentRequired = false,
     FakeReply? version,
     String? expectAt,
   }) async {
     h.backend.script(versionPath, [
-      version ?? JsonReply(200, versionJson(smsOn: smsOn, emailOn: emailOn, telegramOn: telegramOn)),
+      version ?? JsonReply(200, versionJson(smsOn: smsOn, emailOn: emailOn, telegramOn: telegramOn, demoOn: demoOn)),
     ]);
     container = ProviderContainer(
       overrides: [

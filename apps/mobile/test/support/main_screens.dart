@@ -61,6 +61,9 @@ final mainScreens = <MainScreen>[
   (name: 'sign_in_phone', signedIn: false, open: (a) => a.openSignIn(ContactChannel.phone)),
   (name: 'sign_in_email', signedIn: false, open: (a) => a.openSignIn(ContactChannel.email)),
   (name: 'sign_in_code', signedIn: false, open: (a) => a.openEmailCode()),
+  // RV: the store reviewers' line on the first screen, and their sign-in.
+  (name: 'demo_entry', signedIn: false, open: (a) => a.openDemoEntry()),
+  (name: 'demo_sign_in', signedIn: false, open: (a) => a.openDemoSignIn()),
   // TG2: the sign-in through the Telegram bot.
   (name: 'telegram_phone', signedIn: false, open: (a) => a.openTelegramEntry()),
   (name: 'telegram_only', signedIn: false, open: (a) => a.openTelegramEntry(smsOn: false, emailOn: false)),

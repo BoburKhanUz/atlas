@@ -50,7 +50,9 @@ switch had two positions: nobody or everybody.
   in the others, and while the settings cannot be read the last list read still holds.
   A trial the account started is its own and runs to its end, as for anyone.
 - Before each review somebody must check that the reviewers' account is listed
-  (`docs/release/mobile-release-readiness.md`).
+  (`docs/release/mobile-release-readiness.md`). *Changed by ADR 0028 (2026-12-31): the
+  reviewers' demo accounts cannot be listed and cannot buy; how a review of Premium is done is
+  decided before payments are turned on in a store build.*
 - `GET /api/v1/billing/plans` now depends on who is signed in, so the website asks for the
   user first and for the plans again after a sign-in or sign-out.
 - The payment tests cover every combination of audience, listed or not, store environment

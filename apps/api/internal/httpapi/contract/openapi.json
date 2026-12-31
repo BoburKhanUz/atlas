@@ -2029,6 +2029,10 @@
               }
             ],
             "description": "The phone number, +998 and 9 digits; null when none."
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "A store reviewers' demo account (lookly demo-seed), left out of the panel's user, wardrobe and outfit statistics."
           }
         },
         "required": [
@@ -2040,7 +2044,8 @@
           "lastActiveAt",
           "items",
           "savedOutfits",
-          "status"
+          "status",
+          "demo"
         ],
         "type": "object"
       },
@@ -8321,6 +8326,10 @@
           "telegramNotifications": {
             "type": "boolean",
             "description": "A Telegram account can be linked in the profile and the bot sends notifications: the owner switched them on, and the bot is connected and its webhook works. Independent of telegramSignIn. Absent (older servers): off."
+          },
+          "demoSignIn": {
+            "type": "boolean",
+            "description": "The store reviewers' sign-in to a demo account (POST /api/v1/auth/demo/login) is open: the owner switched it on. Absent (older servers): off."
           }
         },
         "required": [
@@ -8375,6 +8384,10 @@
           "serverColorProfile": {
             "type": "boolean",
             "description": "The server allows the colour profile (LOOKLY_COLOR_PROFILE_ENABLED); without it the colour profile stays off whatever the switch says. Read only."
+          },
+          "demoSignIn": {
+            "type": "boolean",
+            "description": "Do‘kon tekshiruvchilari uchun kirish: off by default; off refuses the sign-in to a demo account (FEATURE_DISABLED) and the app hides it. It never opens any other account."
           }
         },
         "required": [
@@ -8388,13 +8401,14 @@
           "emailVerification",
           "serverMail",
           "buyingAdvisor",
-          "serverColorProfile"
+          "serverColorProfile",
+          "demoSignIn"
         ],
         "type": "object"
       },
       "AdminFeatureSettingsRequest": {
         "additionalProperties": false,
-        "description": "The switches; emailVerification and buyingAdvisor may be left out.",
+        "description": "The switches; emailVerification, buyingAdvisor and demoSignIn may be left out.",
         "properties": {
           "stylist": {
             "type": "boolean"
@@ -8416,6 +8430,10 @@
             "description": "Absent: unchanged (admin pages released before it)."
           },
           "buyingAdvisor": {
+            "type": "boolean",
+            "description": "Absent: unchanged (admin pages released before it)."
+          },
+          "demoSignIn": {
             "type": "boolean",
             "description": "Absent: unchanged (admin pages released before it)."
           }
@@ -18160,6 +18178,177 @@
         "tags": [
           "auth"
         ]
+      }
+    },
+    "/api/v1/auth/demo/login": {
+      "post": {
+        "operationId": "demoLogin",
+        "parameters": [
+          {
+            "description": "Must be `mobile`: a request without it is refused (403 FORBIDDEN).",
+            "in": "header",
+            "name": "X-Atlas-Client",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mobile"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Signed in"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | FEATURE_DISABLED | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "A store reviewer's sign-in to a demo account",
+        "tags": [
+          "auth"
+        ],
+        "description": "For the Google Play and App Store reviewers, in the app only. It signs in to the demo accounts the server's own command makes (lookly demo-seed) and to no other account: any other e-mail is answered as a wrong password, whatever its own password is. FEATURE_DISABLED while the owner's switch is off. A demo account cannot buy or start Premium, nor change its ways to sign in (FORBIDDEN)."
       }
     },
     "/api/v1/auth/logout": {
@@ -29736,9 +29925,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -29879,9 +30069,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -30069,9 +30260,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -30259,9 +30451,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },

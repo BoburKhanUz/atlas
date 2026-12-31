@@ -48,6 +48,10 @@ func (e *WardrobeExistsError) Error() string {
 	return fmt.Sprintf("demo: the account already has %d items", e.Items)
 }
 
+// ErrNotADemoAccount: the e-mail belongs to an account this tool did not
+// make. It is somebody's: it never becomes a demo account.
+var ErrNotADemoAccount = errors.New("demo: the e-mail belongs to an ordinary account, which never becomes a demo account; choose another DEMO_EMAIL")
+
 // errChanged: the account changed while the run was preparing its own
 // change; a second run sees the new state.
 var errChanged = errors.New("the account changed while this run was preparing (was it deleted, or its password changed?); run again")
@@ -65,9 +69,6 @@ type Outcome struct {
 	// SessionsEnded is how many of the account's sessions ended because its
 	// password changed.
 	SessionsEnded int
-	// ConsentsLeft: the account existed and this tool had not made it, so its
-	// consents and its birth date were left to its user.
-	ConsentsLeft bool
 }
 
 // SeederConfig is what a Seeder works with: the server's database, image
@@ -95,13 +96,15 @@ func NewSeeder(c SeederConfig) *Seeder {
 
 // Seed brings the demo account to the manifest.
 //
-// The account: made as registration makes one (profile, preferences, an
+// The account: made when the e-mail has none (profile, preferences, an
 // adult's birth date, the current legal version accepted with 18+ confirmed,
-// both AI consents given) when the e-mail has none; an existing one keeps
-// its id and birth date and gets the manifest's name, the password, the
+// both AI consents given) and marked as a demo account in the same
+// transaction; the mark holds the password, and only the reviewers' sign-in
+// opens it (docs/plan/RV-store-reviewers.md). A demo account keeps its id
+// and birth date and gets the manifest's name, the password, the
 // preferences and the consents, with any missing row made. A changed
-// password ends the account's sessions, as a password reset does; the same
-// password keeps its hash and the sessions.
+// password ends its sessions; the same password keeps its hash and the
+// sessions. Any other account is ErrNotADemoAccount, and nothing is changed.
 //
 // The wardrobe: an account that has items is refused with
 // *WardrobeExistsError, and nothing is changed, unless reset is set: then
@@ -113,17 +116,23 @@ func NewSeeder(c SeederConfig) *Seeder {
 // the run, the items before it staying (run again with reset). The photos
 // are meant to have passed Check.
 func (s *Seeder) Seed(ctx context.Context, a Account, m Manifest, photos *Photos, reset bool) (Outcome, error) {
-	existing, err := store.New(s.pool).UserByEmail(ctx, a.Email)
+	q := store.New(s.pool)
+	existing, err := q.DemoAccountByEmail(ctx, a.Email)
 	found := err == nil
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		if taken, err := q.EmailTaken(ctx, a.Email); err != nil {
+			return Outcome{}, fmt.Errorf("look up the address: %w", err)
+		} else if taken {
+			return Outcome{}, ErrNotADemoAccount
+		}
+	} else if err != nil {
 		return Outcome{}, fmt.Errorf("look up the account: %w", err)
 	}
 	// The same password keeps its hash (and the sessions) unless the hash
-	// is weaker than the server's cost; a new one is hashed as at
-	// registration.
-	samePassword := found && auth.VerifyPassword(a.Password, text(existing.PasswordHash))
+	// is weaker than the server's cost.
+	samePassword := found && auth.VerifyPassword(a.Password, existing.PasswordHash)
 	var hash string
-	if !samePassword || auth.NeedsRehash(text(existing.PasswordHash)) {
+	if !samePassword || auth.NeedsRehash(existing.PasswordHash) {
 		if hash, err = auth.HashPassword(a.Password); err != nil {
 			return Outcome{}, fmt.Errorf("hash the password: %w", err)
 		}
@@ -173,14 +182,17 @@ func preferences(userID string, m Manifest) store.UpsertUserPreferencesParams {
 	}
 }
 
-// create makes the account as registration does, in one transaction.
+// create makes the account and marks it as a demo one, in one transaction.
 func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manifest) error {
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CreateUser(ctx, store.CreateUserParams{ID: userID, Email: email, Name: &m.Name, PasswordHash: hash, BirthDate: &birthDate}); err != nil {
+		if err := q.CreateDemoUser(ctx, store.CreateDemoUserParams{ID: userID, Email: email, Name: &m.Name, BirthDate: &birthDate}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
+		}
+		if err := q.MarkDemoAccount(ctx, store.MarkDemoAccountParams{UserID: userID, PasswordHash: hash}); err != nil {
+			return fmt.Errorf("mark the demo account: %w", err)
 		}
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: userID}); err != nil {
 			return fmt.Errorf("create the profile: %w", err)
@@ -205,7 +217,7 @@ func (s *Seeder) create(ctx context.Context, userID, email, hash string, m Manif
 // that takes the session protocol's locks (the user's session families,
 // then the user's row). It returns the storage keys of the items it
 // deleted, for removal after the commit.
-func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash string, samePassword bool, m Manifest, reset bool, out *Outcome) ([]string, error) {
+func (s *Seeder) update(ctx context.Context, existing store.DemoAccountByEmailRow, hash string, samePassword bool, m Manifest, reset bool, out *Outcome) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
 	id := existing.ID
@@ -221,8 +233,8 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 			return fmt.Errorf("lock the user: %w", err)
 		}
 		// What was decided before the lock still holds.
-		now, err := q.UserByEmail(ctx, text(existing.Email))
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (now.ID != id || text(now.PasswordHash) != text(existing.PasswordHash))) {
+		now, err := q.DemoAccountByEmail(ctx, *existing.Email)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (now.ID != id || now.PasswordHash != existing.PasswordHash)) {
 			return errChanged
 		} else if err != nil {
 			return fmt.Errorf("look up the account: %w", err)
@@ -239,7 +251,7 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 			return fmt.Errorf("set the name: %w", err)
 		}
 		if hash != "" {
-			if err := q.SetPasswordHash(ctx, store.SetPasswordHashParams{ID: id, PasswordHash: hash}); err != nil {
+			if err := q.SetDemoPassword(ctx, store.SetDemoPasswordParams{UserID: id, PasswordHash: hash}); err != nil {
 				return fmt.Errorf("set the password: %w", err)
 			}
 		}
@@ -259,24 +271,8 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 		if err := q.UpsertUserPreferences(ctx, preferences(id, m)); err != nil {
 			return fmt.Errorf("the preferences: %w", err)
 		}
-		// The consents and the birth date of an account this tool did not
-		// make are its user's to give, never the server's.
-		ours, err := q.MadeByDemoSeed(ctx, store.MadeByDemoSeedParams{UserID: id, AnalysisProvider: AnalysisProvider, Via: string(legal.ViaServer)})
-		if err != nil {
-			return fmt.Errorf("read who made the account: %w", err)
-		}
-		if ours {
-			if err := consent(ctx, q, id); err != nil {
-				return err
-			}
-		}
-		out.ConsentsLeft = !ours
-
-		if reset {
-			// Whoever tried the demo account may have linked their Telegram.
-			if _, err := q.UnlinkTelegram(ctx, id); err != nil {
-				return fmt.Errorf("remove the Telegram account: %w", err)
-			}
+		if err := consent(ctx, q, id); err != nil {
+			return err
 		}
 
 		if n > 0 {
@@ -395,12 +391,3 @@ func jsonText(list []string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
-
-// text is a nullable column, "" for none: an account found by its e-mail may
-// have no password (one made by an e-mailed code, AU).
-func text(v *string) string {
-	if v == nil {
-		return ""
-	}
-	return *v
-}

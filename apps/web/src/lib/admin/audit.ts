@@ -78,6 +78,7 @@ const SETTING_LABELS: Record<string, string> = {
   'features.smsSignIn': 'SMS orqali kirish',
   'features.emailVerification': 'Emailni kod bilan tasdiqlash',
   'features.buyingAdvisor': 'Xarid maslahati',
+  'features.demoSignIn': 'Do‘kon tekshiruvchilari uchun kirish',
   'features.telegramSignIn': 'Telegram orqali kirish',
   'features.telegramSignInIos': 'Telegram orqali kirish: iPhone',
   'features.telegramNotifications': 'Telegram bildirishnomalari',

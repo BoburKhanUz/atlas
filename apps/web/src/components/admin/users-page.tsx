@@ -72,6 +72,11 @@ function UsersTable({ list }: { list: AdminUserList }) {
                   <Link href={href} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">
                     {accountName(u)}
                   </Link>
+                  {u.demo && (
+                    <span className="ml-2 inline-block align-middle">
+                      <Pill tone="muted">{t('demo')}</Pill>
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3">{u.name ?? none}</td>
                 <td className="whitespace-nowrap px-4 py-3">{tashkentDate(u.createdAt)}</td>

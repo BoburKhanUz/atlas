@@ -23,6 +23,9 @@ abstract final class AtlasRoutes {
 
   /// No way to sign in is known, or the server has none for now.
   static const signInClosed = '/sign-in/closed';
+
+  /// The store reviewers' sign-in to a demo account (RV).
+  static const demoSignIn = '/sign-in/demo';
   static const home = '/home';
   static const wardrobe = '/wardrobe';
   static const outfits = '/outfits';

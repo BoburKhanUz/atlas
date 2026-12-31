@@ -30,6 +30,7 @@ const _authPages = [
   AtlasRoutes.emailSignInCode,
   AtlasRoutes.telegramSignIn,
   AtlasRoutes.telegramSignInCode,
+  AtlasRoutes.demoSignIn,
 ];
 
 /// The sign-in methods, from the profile (AU).

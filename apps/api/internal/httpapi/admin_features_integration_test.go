@@ -28,10 +28,10 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	// turned on (owner decision of 2026-12-28).
 	got := a.adminSettings(token)
 	a.is(got, http.StatusOK, "")
-	if want := `{"buyingAdvisor":false,"colorProfile":false,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverColorProfile":true,"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
+	if want := `{"buyingAdvisor":false,"colorProfile":false,"demoSignIn":false,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverColorProfile":true,"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
 		t.Errorf("features before %s, want %s", section(t, got, "features"), want)
 	}
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":true,"telegramNotifications":false,"telegramSignIn":false}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"demoSignIn":false,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":true,"telegramNotifications":false,"telegramSignIn":false}` {
 		t.Errorf("the app before: %s", v.raw)
 	}
 
@@ -41,7 +41,7 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 		t.Errorf("features after the save: %v", f)
 	}
 	// The cache was refreshed by the save: the app is told at once.
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":false,"telegramNotifications":false,"telegramSignIn":false}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"demoSignIn":false,"emailSignIn":true,"emailVerification":false,"smsSignIn":false,"stylist":false,"telegramNotifications":false,"telegramSignIn":false}` {
 		t.Errorf("the app after: %s", v.raw)
 	}
 

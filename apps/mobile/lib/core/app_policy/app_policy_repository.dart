@@ -34,6 +34,7 @@ class AppPolicyRepository {
               telegramSignIn: f.telegramSignIn ?? false,
               telegramNotifications: f.telegramNotifications ?? false,
               buyingAdvisor: f.buyingAdvisor ?? false,
+              demoSignIn: f.demoSignIn ?? false,
             ),
     );
     _onAnswer?.call(policy);

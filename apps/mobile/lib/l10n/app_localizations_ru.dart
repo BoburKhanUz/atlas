@@ -3237,6 +3237,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInClosedTitle => 'Вход временно закрыт';
 
   @override
+  String get demoSignInLink => 'Войти в демо-аккаунт';
+
+  @override
+  String get demoSignInTitle => 'Демо-аккаунт';
+
+  @override
+  String get demoSignInLine => 'Для проверяющих Google Play и App Store. Введите выданные вам эл. почту и пароль.';
+
+  @override
+  String get demoSignInPassword => 'Пароль';
+
+  @override
+  String get demoSignInShowPassword => 'Показать пароль';
+
+  @override
+  String get demoSignInHidePassword => 'Скрыть пароль';
+
+  @override
+  String get demoSignInSubmit => 'Войти';
+
+  @override
+  String get demoSignInPasswordMissing => 'Введите пароль';
+
+  @override
+  String get demoSignInWrong => 'Неверная эл. почта или пароль.';
+
+  @override
+  String get demoSignInSwitchedOff => 'Вход в демо-аккаунт сейчас закрыт.';
+
+  @override
   String get signInClosedBody => 'Отправка кодов временно не работает. Попробуйте чуть позже.';
 
   @override

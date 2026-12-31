@@ -16,6 +16,7 @@ SELECT floor(extract(epoch FROM (g."at" - $1::timestamptz)) / $2::int)::int AS b
        COALESCE(sum(g."outfits"), 0)::int AS candidates
   FROM "OutfitGeneration" g
  WHERE g."at" >= $1::timestamptz AND g."at" < $3::timestamptz
+   AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -56,19 +57,19 @@ WITH b AS (
   SELECT $1::timestamptz AT TIME ZONE 'UTC' AS f, $2::timestamptz AT TIME ZONE 'UTC' AS t
 )
 SELECT (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
-         WHERE g."at" >= $1::timestamptz AND g."at" < $2::timestamptz)::int AS candidates,
+         WHERE g."at" >= $1::timestamptz AND g."at" < $2::timestamptz AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS candidates,
        (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
-         WHERE g."at" >= $3::timestamptz AND g."at" < $4::timestamptz)::int AS candidates_previous,
+         WHERE g."at" >= $3::timestamptz AND g."at" < $4::timestamptz AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS candidates_previous,
        (SELECT count(*) FROM "Outfit" o
-         WHERE o."savedAt" >= $1::timestamptz AND o."savedAt" < $2::timestamptz)::int AS saved,
+         WHERE o."savedAt" >= $1::timestamptz AND o."savedAt" < $2::timestamptz AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS saved,
        (SELECT count(*) FROM "Outfit" o
-         WHERE o."savedAt" >= $3::timestamptz AND o."savedAt" < $4::timestamptz)::int AS saved_previous,
+         WHERE o."savedAt" >= $3::timestamptz AND o."savedAt" < $4::timestamptz AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS saved_previous,
        f.liked, f.disliked, f.saved_feedback, f.rejected
   FROM (SELECT (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'liked'))::int AS liked,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'disliked'))::int AS disliked,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'saved'))::int AS saved_feedback,
                (count(DISTINCT x."outfitId") FILTER (WHERE x."feedback" = 'rejected'))::int AS rejected
-          FROM "OutfitFeedback" x, b WHERE x."createdAt" >= b.f AND x."createdAt" < b.t) f
+          FROM "OutfitFeedback" x, b WHERE x."createdAt" >= b.f AND x."createdAt" < b.t AND x."userId" NOT IN (SELECT "userId" FROM "DemoAccount")) f
 `
 
 type AdminOutfitCountsParams struct {
@@ -120,6 +121,7 @@ const adminOutfitOccasions = `-- name: AdminOutfitOccasions :many
 SELECT g."occasion", COALESCE(sum(g."outfits"), 0)::int AS candidates
   FROM "OutfitGeneration" g
  WHERE g."at" >= $1::timestamptz AND g."at" < $2::timestamptz
+   AND g."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -160,6 +162,7 @@ SELECT floor(extract(epoch FROM (o."savedAt" - $1::timestamptz)) / $2::int)::int
        count(*)::int AS outfits
   FROM "Outfit" o
  WHERE o."savedAt" >= $1::timestamptz AND o."savedAt" < $3::timestamptz
+   AND o."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -200,6 +203,7 @@ SELECT floor(extract(epoch FROM (w."createdAt" AT TIME ZONE 'UTC' - $1::timestam
        count(*)::int AS items
   FROM "WardrobeItem" w
  WHERE w."createdAt" >= $1::timestamptz AT TIME ZONE 'UTC' AND w."createdAt" < $3::timestamptz AT TIME ZONE 'UTC'
+   AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -237,7 +241,8 @@ func (q *Queries) AdminWardrobeAdded(ctx context.Context, arg AdminWardrobeAdded
 }
 
 const adminWardrobeCategories = `-- name: AdminWardrobeCategories :many
-SELECT w."category", count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1
+SELECT w."category", count(*)::int AS items FROM "WardrobeItem" w
+ WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount") GROUP BY 1
 `
 
 type AdminWardrobeCategoriesRow struct {
@@ -272,6 +277,7 @@ SELECT w."category",
        (count(*) FILTER (WHERE w."analyzedAt" IS NOT NULL AND w."wasCorrected"))::int AS corrected
   FROM "WardrobeItem" w
  WHERE w."createdAt" >= $1::timestamptz AT TIME ZONE 'UTC' AND w."createdAt" < $2::timestamptz AT TIME ZONE 'UTC'
+   AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount")
  GROUP BY 1
 `
 
@@ -314,10 +320,10 @@ WITH b AS (
   SELECT $1::timestamptz AT TIME ZONE 'UTC' AS f, $2::timestamptz AT TIME ZONE 'UTC' AS t,
          $3::timestamptz AT TIME ZONE 'UTC' AS pf, $4::timestamptz AT TIME ZONE 'UTC' AS pt
 )
-SELECT (SELECT count(*) FROM "WardrobeItem")::int AS items_total,
-       (SELECT count(DISTINCT w."userId") FROM "WardrobeItem" w)::int AS owners,
-       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.f AND w."createdAt" < b.t)::int AS added,
-       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.pf AND w."createdAt" < b.pt)::int AS added_previous
+SELECT (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS items_total,
+       (SELECT count(DISTINCT w."userId") FROM "WardrobeItem" w WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS owners,
+       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.f AND w."createdAt" < b.t AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS added,
+       (SELECT count(*) FROM "WardrobeItem" w, b WHERE w."createdAt" >= b.pf AND w."createdAt" < b.pt AND w."userId" NOT IN (SELECT "userId" FROM "DemoAccount"))::int AS added_previous
 `
 
 type AdminWardrobeCountsParams struct {
@@ -338,7 +344,8 @@ type AdminWardrobeCountsRow struct {
 // Garderob statistikasi, Obrazlar statistikasi): counts computed on
 // request. Times are instants; the old tables hold the UTC wall clock
 // ("timestamp without time zone"), so the bounds are turned into it for
-// them. Counts only: no user, no picture, no text.
+// them. Counts only: no user, no picture, no text. The store reviewers' demo
+// accounts ("DemoAccount") are left out.
 // All items and their owners now, and the items added in [from, to) and in
 // the period before, [prev_from, prev_to).
 func (q *Queries) AdminWardrobeCounts(ctx context.Context, arg AdminWardrobeCountsParams) (AdminWardrobeCountsRow, error) {
@@ -359,7 +366,8 @@ func (q *Queries) AdminWardrobeCounts(ctx context.Context, arg AdminWardrobeCoun
 }
 
 const adminWardrobeMainColors = `-- name: AdminWardrobeMainColors :many
-SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1
+SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w
+ WHERE w."userId" NOT IN (SELECT "userId" FROM "DemoAccount") GROUP BY 1
 `
 
 type AdminWardrobeMainColorsRow struct {

@@ -3084,6 +3084,37 @@ class AppLocalizationsUz extends AppLocalizations {
   String get signInClosedTitle => 'Kirish hozircha yopiq';
 
   @override
+  String get demoSignInLink => 'Demo hisob bilan kirish';
+
+  @override
+  String get demoSignInTitle => 'Demo hisob';
+
+  @override
+  String get demoSignInLine =>
+      'Google Play va App Store tekshiruvchilari uchun. Sizga berilgan email va parolni yozing.';
+
+  @override
+  String get demoSignInPassword => 'Parol';
+
+  @override
+  String get demoSignInShowPassword => 'Parolni ko‘rsatish';
+
+  @override
+  String get demoSignInHidePassword => 'Parolni yashirish';
+
+  @override
+  String get demoSignInSubmit => 'Kirish';
+
+  @override
+  String get demoSignInPasswordMissing => 'Parolni yozing';
+
+  @override
+  String get demoSignInWrong => 'Email yoki parol noto‘g‘ri.';
+
+  @override
+  String get demoSignInSwitchedOff => 'Demo hisob bilan kirish hozir yopiq.';
+
+  @override
   String get signInClosedBody => 'Kod yuborish vaqtincha ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.';
 
   @override

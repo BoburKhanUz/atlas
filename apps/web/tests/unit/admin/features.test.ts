@@ -18,6 +18,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   smsSignIn: false,
   emailVerification: false,
   buyingAdvisor: false,
+  demoSignIn: false,
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
   serverSms: true,
   serverMail: true,
@@ -26,8 +27,8 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
 })
 
 describe('the switches', () => {
-  it('are every switch the contract lets the owner save, the buying advisor after the AI, SMS sign-in then the e-mail code last', () => {
-    expect([...FEATURES]).toEqual(['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'buyingAdvisor', 'smsSignIn', 'emailVerification'])
+  it('are every switch the contract lets the owner save, the buying advisor after the AI, then SMS sign-in and the e-mail code, the store reviewers\' sign-in last', () => {
+    expect([...FEATURES]).toEqual(['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'buyingAdvisor', 'smsSignIn', 'emailVerification', 'demoSignIn'])
     expect([...FEATURES].sort()).toEqual(Object.keys(schemas.AdminFeatureSettingsRequest.properties).sort())
   })
 
@@ -37,7 +38,7 @@ describe('the switches', () => {
 })
 
 describe('a save', () => {
-  it('sends all seven switches as they are, with the one turned', () => {
+  it('sends all eight switches as they are, with the one turned', () => {
     expect(featuresRequest(features(), 'emailVerification', true)).toEqual({
       stylist: true,
       colorProfile: true,
@@ -46,6 +47,7 @@ describe('a save', () => {
       buyingAdvisor: false,
       smsSignIn: false,
       emailVerification: true,
+      demoSignIn: false,
     })
     expect(featuresRequest(features({ emailVerification: true, smsSignIn: true }), 'stylist', false)).toEqual({
       stylist: false,
@@ -55,8 +57,10 @@ describe('a save', () => {
       buyingAdvisor: false,
       smsSignIn: true,
       emailVerification: true,
+      demoSignIn: false,
     })
     expect(featuresRequest(features(), 'buyingAdvisor', true).buyingAdvisor).toBe(true)
+    expect(featuresRequest(features(), 'demoSignIn', true).demoSignIn).toBe(true)
   })
 
   it('never sends the read-only server fields', () => {
@@ -82,7 +86,7 @@ describe('what the server itself lacks', () => {
     expect([true, false].flatMap((smsSignIn) => [true, false].map((serverSms) => smsWorks(features({ smsSignIn, serverSms }))))).toEqual([true, false, false, false])
     expect(serverLack(features({ serverSms: false }), 'emailVerification')).toBeNull()
     const noAi = features({ serverAi: { stylist: false, visionAi: false, outfitAi: false } })
-    expect(FEATURES.map((k) => serverLack(noAi, k))).toEqual(['serverAiOff', null, 'serverAiOff', 'serverAiOff', 'serverAiOff', null, null])
+    expect(FEATURES.map((k) => serverLack(noAi, k))).toEqual(['serverAiOff', null, 'serverAiOff', 'serverAiOff', 'serverAiOff', null, null, null])
   })
 
   it('the buying advisor needs the server’s vision AI, and only that', () => {
@@ -130,11 +134,12 @@ describe('which turns ask first', () => {
     for (const k of FEATURES) expect(confirmMessage(k, false), k).toBe(`featureOff.${k}`)
   })
 
-  it('turning on asks only for SMS sign-in (paid SMS), the e-mail code (older apps cannot register), the buying advisor (paid AI) and the colour profile (the legal review)', () => {
+  it('turning on asks only for SMS sign-in (paid SMS), the e-mail code (older apps cannot register), the buying advisor (paid AI), the colour profile (the legal review) and the store reviewers\' sign-in (everybody sees it)', () => {
     expect(confirmMessage('colorProfile', true)).toBe('featureOn.colorProfile')
     expect(confirmMessage('smsSignIn', true)).toBe('featureOn.smsSignIn')
     expect(confirmMessage('emailVerification', true)).toBe('featureOn.emailVerification')
     expect(confirmMessage('buyingAdvisor', true)).toBe('featureOn.buyingAdvisor')
+    expect(confirmMessage('demoSignIn', true)).toBe('featureOn.demoSignIn')
     for (const k of ['stylist', 'visionAi', 'outfitAi'] as const) expect(confirmMessage(k, true), k).toBeNull()
   })
 })

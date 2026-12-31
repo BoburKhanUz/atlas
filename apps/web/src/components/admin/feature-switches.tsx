@@ -11,11 +11,12 @@ import { FormDone, FormError, PrimaryButton } from './ui'
 
 /**
  * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md; SMS sign-in, docs/plan/B9.md; the e-mail code at registration,
- * docs/plan/B9-email.md; the buying advisor, docs/plan/BA2.md; applied at once since W3): seven switches, the same for
- * every platform. A switch is saved as soon as it is turned (PUT /settings/features with all seven). Turning one off
+ * docs/plan/B9-email.md; the buying advisor, docs/plan/BA2.md; applied at once since W3;
+ * the store reviewers' sign-in, docs/plan/RV-store-reviewers.md): eight switches, the same for
+ * every platform. A switch is saved as soon as it is turned (PUT /settings/features with all eight). Turning one off
  * asks first, naming what users lose; turning SMS sign-in on asks too, since every code is a paid SMS, so does turning
  * the e-mail code on, since older apps cannot register with it, and so does the buying advisor, every check being a
- * paid AI analysis. The server's own AI switch, whether the server has an SMS provider, and whether it can
+ * paid AI analysis, and the store reviewers' sign-in, which is for the time of a review only. The server's own AI switch, whether the server has an SMS provider, and whether it can
  * send mail, is shown beside its switch: the feature works only when both are on. The e-mail code cannot be turned on
  * while the server cannot send mail. An Admin sees the values only. `only`: the switches drawn, when not all
  * (the SMS tab draws SMS sign-in's own).
