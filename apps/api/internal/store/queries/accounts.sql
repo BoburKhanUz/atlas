@@ -5,6 +5,13 @@
 -- name: UserByEmail :one
 SELECT "id", "email", "phone", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = sqlc.arg(email)::text;
 
+-- name: UserForResetByEmail :one
+-- Whose password a mailed link or code may set: not a demo account's (RV),
+-- which has none of its own and is changed by the server's command only.
+SELECT u."id" FROM "User" u
+ WHERE u."email" = sqlc.arg(email)::text
+   AND NOT EXISTS (SELECT 1 FROM "DemoAccount" d WHERE d."userId" = u."id");
+
 -- name: UserIsBlocked :one
 -- Whether an account is blocked by an admin (B8); false for no account.
 SELECT EXISTS (SELECT 1 FROM "User" WHERE "id" = $1 AND "blockedAt" IS NOT NULL) AS blocked;

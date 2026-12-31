@@ -28,13 +28,14 @@ Store both have a field for a user name and a password.
 - **Off by default.** The owner turns it on in the panel (`features.demoSignIn`) for a review.
   Off, the endpoint answers `FEATURE_DISABLED` and the app shows no way to it.
 - **The app only.** The website has no such sign-in and is refused.
-- **A long password**: at least 16 characters, and limits of its own on tries, for one account,
-  for one address and for all together. A wrong password, an unknown address and an ordinary
+- **A long password**: at least 16 characters, and limits of its own on wrong tries, counted for
+  each client address, so that nobody can lock the reviewers out from elsewhere. A wrong password, an unknown address and an ordinary
   account's address get one answer for one amount of work.
 - **No money.** For a demo account payments are off whatever the payments audience says, and the
   gate refuses the trial, store purchases, restoring and the website's checkout. It cannot be
   added to the test accounts' list (ADR 0023).
-- **Its ways to sign in cannot be changed**: number, address, password and Telegram are refused.
+- **Its ways to sign in cannot be changed**: number, address, password and Telegram are
+  refused, and "forgot the password" treats it as no account.
 - **Counted apart**: the panel's statistics leave demo accounts out, and the users' list marks
   them "Demo".
 

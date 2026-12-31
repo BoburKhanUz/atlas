@@ -144,3 +144,16 @@ func (q *Queries) ShareDemoPassword(ctx context.Context, userID string) (string,
 	err := row.Scan(&passwordHash)
 	return passwordHash, err
 }
+
+const shareDemoUser = `-- name: ShareDemoUser :one
+SELECT "id" FROM "User" WHERE "id" = $1 FOR SHARE
+`
+
+// The user's row before the demo account's: the account's deletion takes
+// them in this order.
+func (q *Queries) ShareDemoUser(ctx context.Context, userID string) (string, error) {
+	row := q.db.QueryRow(ctx, shareDemoUser, userID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}

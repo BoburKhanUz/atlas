@@ -771,7 +771,7 @@ until the cutover (B7.6; `docs/plan/B2.md`).
   `httpapi/gate.go`; payments are off for it in `internal/subscriptions`.
 - **Passwords**: bcrypt. New hashes use cost 12 and refuse more than 72 bytes (bcrypt
   would ignore the rest). A password being set (registration, reset; the demo seed's
-  account too) needs at least 8 characters counted as UTF-16 units, a letter of any
+  account too, with at least 16) needs at least 8 characters counted as UTF-16 units, a letter of any
   script and a digit 0-9 (`auth.AcceptableNewPassword`, owner decision 2026-11-28; the
   reset page of the website checks the same rule, `apps/web/src/lib/new-password.ts`).
   Sign-in never applies it: passwords set before the rule keep working. Hashes from the Next.js server (cost 10) verify, including

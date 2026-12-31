@@ -15,6 +15,9 @@ import (
 )
 
 // The limits of the store reviewers' sign-in: failed attempts, as Login's.
+// Every one of them is the client address's own: nobody can lock the
+// reviewers out from elsewhere, and a password of MinPasswordLength
+// (internal/demo) needs no limit over all addresses.
 var (
 	DemoLoginPerAccount = ratelimit.Rule{Name: "demo-login:account", Limit: 10, Window: 15 * time.Minute}
 	DemoLoginPerAddress = ratelimit.Rule{Name: "demo-login:address", Limit: 20, Window: 15 * time.Minute}
@@ -29,7 +32,8 @@ var (
 // checked the owner's switch.
 func (s *Service) DemoLogin(ctx context.Context, in LoginInput, c Client) (session.User, session.Issued, error) {
 	email := normalizeEmail(in.Email)
-	hits := []ratelimit.Hit{DemoLoginPerAccount.For(email), perClient(c, DemoLoginPerAddress, DemoLoginShared)}
+	client := perClient(c, DemoLoginPerAddress, DemoLoginShared)
+	hits := []ratelimit.Hit{DemoLoginPerAccount.For(email + " " + client.Subject), client}
 	if err := s.take(ctx, hits...); err != nil {
 		return session.User{}, session.Issued{}, err
 	}

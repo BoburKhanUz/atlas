@@ -62,13 +62,13 @@ async function answerFeatures(page: Page, server: Partial<Features>) {
 test.describe('admin settings: the feature switches', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('three on, the colour profile, the buying advisor, SMS sign-in and the e-mail code off by default; turning one off asks first, naming what users lose, then saves at once with the seven switches', async ({ page }) => {
+  test('three on, the colour profile, the buying advisor, SMS sign-in, the e-mail code and the store reviewers\' sign-in off by default; turning one off asks first, naming what users lose, then saves at once with all the switches', async ({ page }) => {
     // The server's own AI switches are shown as off here, so the panel's note that the AI needs both is drawn; no
     // SMS service is shown as connected (admin-sms.spec.ts connects one beside this), so the SMS switch says so; mail is shown as not configured, so the e-mail
     // code's switch is locked and says so.
     const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false }, serverSms: false, serverMail: false })
     await openSettings(page, 'features')
-    await expect(card(page).getByRole('switch')).toHaveCount(7)
+    await expect(card(page).getByRole('switch')).toHaveCount(8)
     for (const name of ON_BY_DEFAULT) await expect(card(page).getByRole('switch', { name })).toBeChecked()
     // The colour profile: off, and locked while the server's own flag does not allow it (the suite's server, as every
     // deployed one).
@@ -77,6 +77,7 @@ test.describe('admin settings: the feature switches', () => {
     await expect(card(page).getByText('Serverda rang profiliga ruxsat berilmagan', { exact: false })).toHaveCount(1)
     await expect(card(page).getByRole('switch', { name: ADVISOR })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: SMS })).not.toBeChecked()
+    await expect(card(page).getByRole('switch', { name: 'Do‘kon tekshiruvchilari uchun kirish' })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: EMAIL })).not.toBeChecked()
     await expect(card(page).getByRole('switch', { name: EMAIL })).toBeDisabled()
     await expect(card(page).getByText(NO_MAIL, { exact: false })).toHaveCount(1)

@@ -131,6 +131,7 @@ test.describe('admin users', () => {
         items: 0,
         savedOutfits: 0,
         status: 'active',
+        demo: false,
       }))
       await route.fulfill({ json: { users, page: n, pageSize: 25, total: 30 }, headers: { 'cache-control': 'no-store' } })
     })
@@ -196,6 +197,7 @@ test.describe('admin users', () => {
         items: 0,
         savedOutfits: 0,
         status: 'active',
+        demo: false,
       }))
       await route.fulfill({ json: { users, page: n, pageSize: 25, total: 60 }, headers: { 'cache-control': 'no-store' } })
     })
@@ -542,7 +544,7 @@ test.describe('admin users', () => {
     // server's side, deleting by the typed number, is the Go integration suite's.
     const id = 'phone-only-e2e'
     const createdAt = new Date().toISOString()
-    const row = { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, items: 0, savedOutfits: 0, status: 'active' }
+    const row = { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, items: 0, savedOutfits: 0, status: 'active', demo: false }
     await page.route('**/api/admin/v1/users?*', (route) => route.fulfill({ json: { users: [row], page: 1, pageSize: 25, total: 1 }, headers: { 'cache-control': 'no-store' } }))
     await page.route(`**/api/admin/v1/users/${id}`, (route) =>
       route.fulfill({

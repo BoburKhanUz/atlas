@@ -210,8 +210,8 @@ func (k keeper) StoreTokenOf(context.Context, string) (string, error) { return k
 func (k keeper) UserOfStoreToken(context.Context, string) (string, bool, error) {
 	return "", false, nil
 }
-func (k keeper) PaymentsEnabled(context.Context, string) bool { return true }
-func (k keeper) TestAccount(context.Context, string) bool     { return false }
+func (k keeper) PaymentsEnabled(context.Context, string) (bool, error) { return true, nil }
+func (k keeper) TestAccount(context.Context, string) bool              { return false }
 
 // A purchase token is a credential of the user's purchase: it is never in
 // an error or a log line, even when the request carrying it fails.

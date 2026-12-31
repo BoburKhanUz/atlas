@@ -151,8 +151,8 @@ func TestTheDemoSignInOpensNoOrdinaryAccount(t *testing.T) {
 }
 
 // The ordinary ways to sign in never open a demo account: not the password
-// sign-in of older apps, not a code sent to its address, not a password set
-// through that address, and its address cannot be registered.
+// sign-in of older apps, even with a password on the user's own row, not a code
+// sent to its address, and its address cannot be registered.
 func TestNoOtherSignInOpensADemoAccount(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
@@ -187,6 +187,34 @@ func TestNoOtherSignInOpensADemoAccount(t *testing.T) {
 	a.reviewer() // still opens for the reviewer
 }
 
+// "Forgot the password" for a demo account's address is answered as for an
+// address without an account, and changes nothing of it.
+func TestAResetNeverTouchesADemoAccount(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	id := a.demoAccount(demoEmail, demoPassword)
+	a.demoSwitch(a.signedInAdmin(), true)
+	m := a.reviewer()
+	a.is(a.do(forgot(demoEmail)), http.StatusOK, "")
+	a.is(a.do(call{path: resetCodePath, mobile: true, body: map[string]any{"email": demoEmail}}), http.StatusOK, "")
+	for _, kind := range []string{"password_reset_mail", "password_reset_code_mail"} {
+		if got := a.lastJob(kind)["userId"]; got != "" {
+			t.Errorf("%s is for %q", kind, got)
+		}
+	}
+	// Nor with a code that is there all the same.
+	box := &outbox{}
+	if err := a.codeMailer(box).SendResetCode(t.Context(), id, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	code := codeOf(t, box, demoEmail, "Lookly: parolni tiklash kodi")
+	a.is(a.resetByCode(demoEmail, code, newPassword), http.StatusBadRequest, apierr.EmailCodeExpired)
+	if query[int](a, `SELECT count(*)::int FROM "User" WHERE id = $1 AND "passwordHash" IS NULL AND "birthDate" IS NOT NULL`, id) != 1 || a.emailConfirmed(id) {
+		t.Error("the reset changed the demo account")
+	}
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/wardrobe/items", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+}
+
 func TestFailedDemoSignInsAreLimited(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{trustProxy: true})
@@ -199,14 +227,16 @@ func TestFailedDemoSignInsAreLimited(t *testing.T) {
 	for range 12 {
 		a.is(from("10.1.1.1", demoEmail, demoPassword), http.StatusOK, "")
 	}
-	for i := range 10 {
-		a.is(from("10.1.2."+string(rune('0'+i)), demoEmail, "wrong-password-1"), http.StatusUnauthorized, apierr.Unauthorized)
+	for range 10 {
+		a.is(from("10.1.2.1", demoEmail, "wrong-password-1"), http.StatusUnauthorized, apierr.Unauthorized)
 	}
-	limited := from("10.1.3.1", demoEmail, demoPassword)
+	limited := from("10.1.2.1", demoEmail, demoPassword)
 	a.is(limited, http.StatusTooManyRequests, apierr.RateLimited)
 	if limited.header.Get("Retry-After") == "" {
 		t.Error("no Retry-After")
 	}
+	// Only there: nobody locks the reviewers out from elsewhere.
+	a.is(from("10.1.3.1", demoEmail, demoPassword), http.StatusOK, "")
 	// One address, many e-mails.
 	for i := range 20 {
 		a.is(from("10.1.4.1", "x"+string(rune('a'+i))+"@test.local", demoPassword), http.StatusUnauthorized, apierr.Unauthorized)
@@ -253,8 +283,8 @@ func TestADemoAccountCannotBuyOrStartPremium(t *testing.T) {
 		}
 	}
 	// The service refuses by itself too, should a route forget to.
-	if a.subs.PaymentsEnabled(t.Context(), id) {
-		t.Error("payments are on for the demo account")
+	if on, err := a.subs.PaymentsEnabled(t.Context(), id); err != nil || on {
+		t.Errorf("payments for the demo account: %v %v", on, err)
 	}
 	if _, err := a.subs.StartTrial(t.Context(), id); err == nil {
 		t.Error("the trial started")
@@ -327,7 +357,8 @@ func TestDemoAccountsAreApartFromTheUsers(t *testing.T) {
 	real := a.mobileRegister(nil)
 	realID := a.userID(real.email)
 	now := a.databaseAtNoon().Add(-24 * time.Hour)
-	fill := func(id string) {
+	// In this period and in the one before it, which the panel compares with.
+	fillAt := func(id string, now time.Time) {
 		a.insertStatisticsItem(id, "shirt", `["white"]`, now, true, true)
 		a.insertOccasionGeneration(id, now, "work", 3)
 		a.insertFeedback(id, a.insertStatisticsOutfit(id, now, now), "liked", now)
@@ -337,6 +368,8 @@ func TestDemoAccountsAreApartFromTheUsers(t *testing.T) {
 		a.insertPurchaseCheck(id, now, "ready", true)
 		a.exec(`UPDATE "User" SET "createdAt" = $2 WHERE id = $1`, id, now.UTC())
 	}
+	before := now.Add(-9 * 24 * time.Hour)
+	fill := func(id string) { fillAt(id, before); fillAt(id, now) }
 	fill(realID)
 	figures := func() map[string]string {
 		out := map[string]string{}
@@ -350,14 +383,19 @@ func TestDemoAccountsAreApartFromTheUsers(t *testing.T) {
 		}
 		return out
 	}
-	before := figures()
-	id := a.demoAccount(demoEmail, demoPassword)
-	fill(id)
-	for name, got := range figures() {
-		if got != before[name] {
-			t.Errorf("%s counts the demo account:\n%s\nwas\n%s", name, got, before[name])
+	without := figures()
+	same := func() {
+		for name, got := range figures() {
+			if got != without[name] {
+				t.Errorf("%s counts the demo account:\n%s\nwas\n%s", name, got, without[name])
+			}
 		}
 	}
+	id := a.demoAccount(demoEmail, demoPassword)
+	fill(id)
+	same()
+	a.exec(`UPDATE "User" SET "createdAt" = $2 WHERE id = $1`, id, before.UTC()) // new in the period before
+	same()
 
 	list := a.adminUsers(token, nil)
 	a.is(list, http.StatusOK, "")

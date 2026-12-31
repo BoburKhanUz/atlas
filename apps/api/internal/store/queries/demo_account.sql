@@ -16,6 +16,11 @@ SELECT u."id", u."email", u."phone", u."name", u."blockedAt", d."passwordHash"
   FROM "DemoAccount" d JOIN "User" u ON u."id" = d."userId"
  WHERE u."email" = sqlc.arg(email)::text;
 
+-- name: ShareDemoUser :one
+-- The user's row before the demo account's: the account's deletion takes
+-- them in this order.
+SELECT "id" FROM "User" WHERE "id" = sqlc.arg(user_id) FOR SHARE;
+
 -- name: ShareDemoPassword :one
 -- Read while a session is being made, held FOR SHARE: a password change
 -- waits for the session's family to exist and then ends it, or has committed

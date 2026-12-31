@@ -318,7 +318,10 @@ func (s *Server) GetBillingPlans(ctx context.Context, _ contract.GetBillingPlans
 	b := policy.Billing
 	on := b.OnForEveryone()
 	if id, ok := identityFrom(ctx); ok {
-		on = s.s.Subscriptions.PaymentsEnabled(ctx, id.UserID)
+		var err error
+		if on, err = s.s.Subscriptions.PaymentsEnabled(ctx, id.UserID); err != nil {
+			return nil, err
+		}
 	}
 	body := contract.BillingPlansResponse{
 		Enabled: on, TrialDays: subscriptions.TrialDays,

@@ -569,14 +569,9 @@ func (s *Service) ApplyStore(ctx context.Context, userID string, w StoreWord, re
 }
 
 // PaymentsEnabled says whether payments are on for the user (the stores'
-// service takes no purchase from an account they are off for). They are off
-// when it cannot be read.
-func (s *Service) PaymentsEnabled(ctx context.Context, userID string) bool {
-	on, err := s.onFor(ctx, s.Billing(ctx), userID)
-	if err != nil {
-		s.log.WarnContext(ctx, "payments taken as off for the user", "err", err.Error())
-	}
-	return on
+// service takes no purchase from an account they are off for).
+func (s *Service) PaymentsEnabled(ctx context.Context, userID string) (bool, error) {
+	return s.onFor(ctx, s.Billing(ctx), userID)
 }
 
 // TestAccount says whether the user is one of the test accounts: only

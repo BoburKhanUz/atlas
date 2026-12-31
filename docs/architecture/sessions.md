@@ -91,7 +91,9 @@ and link codes, and starts the consent step over (`secureByNumber`). A number th
 meanwhile rolls the try back, and it is run again, up to three times.
 
 **The store reviewers' sign-in** (ADR 0028) does the same with the demo account's own hash:
-`session.StartIn` reads the row of `DemoAccount` `FOR SHARE` for every session it makes. Another
+`session.Start` holds the user's row `FOR SHARE`, then `session.StartIn` reads the row of
+`DemoAccount` `FOR SHARE`, as it does for every session it makes: the order of the account's
+deletion. Another
 sign-in finds a demo account there and is refused; the reviewers' finds its row gone or its hash
 changed and is refused as a wrong password. `lookly demo-seed`, which changes the password, takes
 the families, then the user's row, then this one.

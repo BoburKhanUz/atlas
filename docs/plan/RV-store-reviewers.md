@@ -29,11 +29,11 @@ app says so and returns to the first sign-in screen.
 
 | Case | Answer |
 |---|---|
-| The switch is off | 403 `FEATURE_DISABLED` |
+| The switch is off | 503 `FEATURE_DISABLED` |
 | Not the app | 403 `FORBIDDEN` |
-| Unknown address, an ordinary account's address, a wrong password | 401 `INVALID_CREDENTIALS`, the same for all |
+| Unknown address, an ordinary account's address, a wrong password | 401 `UNAUTHORIZED` with one text, the same for all |
 | The right password of a blocked demo account | 403 `ACCOUNT_BLOCKED` |
-| Too many tries | 429 `RATE_LIMITED`: in 15 minutes 10 for one account, 20 from one address, 100 for all; a successful sign-in gives its try back |
+| Too many tries | 429 `RATE_LIMITED`: from one address in 15 minutes 10 for one account and 20 in all, so nobody elsewhere can lock the reviewers out; a successful sign-in gives its try back |
 | The right password | 200, a session as any sign-in makes |
 
 **A demo account** (a row in `DemoAccount`, migration 00034):
@@ -42,6 +42,8 @@ app says so and returns to the first sign-in screen.
 - the trial, store purchases, restoring, the website's checkout and every change of the ways to
   sign in answer 403 `FORBIDDEN`, "Demo hisobda bu amal yopiq.";
 - payments are off for it, and the panel refuses it as a test account;
+- "forgot the password" for its address is answered as for an address without an account, and
+  changes nothing;
 - deleting the account works, because the stores test it;
 - the panel's statistics leave it out, and the users' list marks it "Demo".
 
@@ -53,7 +55,9 @@ directions ask first.
 
 ## Before a review (the owner, with Claude)
 
-1. Make one demo account for each store with the command, each with its own password.
+1. Make one demo account for each store with the command, each with its own password, at an
+   address of a mailbox we hold. Before every later review check in the panel that both are
+   still there: a reviewer may have deleted theirs.
 2. Turn the switch on, and sign in with each account once in the build that is sent.
 3. Put the address and the password into the store's console, never into the repository or a chat.
    The note for the reviewer: "Tap 'Demo hisob bilan kirish' at the bottom of the first screen."

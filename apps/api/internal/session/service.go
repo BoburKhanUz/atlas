@@ -262,6 +262,13 @@ func stillTheirs(ctx context.Context, q *store.Queries, userID string, o StartOp
 			return ErrPasswordChanged
 		}
 	}
+	if o.DemoPasswordHash != nil { // compared in StartIn
+		if _, err := q.ShareDemoUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return ErrPasswordChanged // the account went
+		} else if err != nil {
+			return fmt.Errorf("lock the demo account's user: %w", err)
+		}
+	}
 	if o.Phone != nil {
 		stored, err := q.SharePhoneForSignIn(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -68,7 +68,9 @@ land where the server reads them (or in the R2 bucket).
   updated, and a missing profile, birth date, acceptance or consent is made. A changed password
   ends its sessions; the same password keeps them.
 - **An address that belongs to any other account is refused** (exit 1) and nothing changes: a
-  demo account is made as one, and an account somebody registered never becomes one.
+  demo account is made as one, and an account somebody registered never becomes one. So is the
+  account of a `demo-seed` from before migration 00034, which is an ordinary account now: delete
+  it in the panel first.
 - **The wardrobe**: an account that already has items is refused (exit 1) and nothing
   changes, unless `--reset` is given: then the earlier items are deleted and their
   files removed. Each item is made as an upload makes one: the photo through the image
