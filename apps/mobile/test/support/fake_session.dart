@@ -13,6 +13,7 @@ import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/language/providers.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
@@ -29,7 +30,6 @@ import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.da
 import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -165,6 +165,11 @@ class FakeBackend implements HttpClientAdapter {
   /// Held replies for a path (completed by the test).
   final gates = <String, Gate>{};
 
+  /// Held request bodies for a path: only the first part of the body is
+  /// taken until the test opens the gate. A request cancelled meanwhile never
+  /// arrives (it is not in [sent]).
+  final bodyGates = <String, Gate>{};
+
   /// Runs before a reply for a path is returned (e.g. "another isolate
   /// stored a newer pair while this refresh was in flight").
   final sideEffects = <String, void Function(int call)>{};
@@ -188,6 +193,9 @@ class FakeBackend implements HttpClientAdapter {
     if (requestStream != null) {
       await for (final chunk in requestStream) {
         bytes.addAll(chunk);
+        if (bodyGates[options.uri.path] case final gate?) {
+          await Future.any([gate.future, ?cancelFuture]);
+        }
       }
     }
     final request = SentRequest(options, Uint8List.fromList(bytes));
@@ -291,6 +299,10 @@ abstract final class P {
   static const wardrobeStats = '/api/v1/wardrobe/stats';
   static const uploads = '/api/v1/wardrobe/uploads';
   static String retryUpload(String id) => '/api/v1/wardrobe/uploads/$id/retry';
+  static const checks = '/api/v1/purchase-checks';
+  static String check(String id) => '$checks/$id';
+  static String checkRetry(String id) => '$checks/$id/retry';
+  static String checkAdd(String id) => '$checks/$id/wardrobe';
   static const weather = '/api/v1/weather/current';
   static const outfits = '/api/v1/outfits';
   static const generate = '/api/v1/outfits/generate';
@@ -493,6 +505,10 @@ class SessionHarness {
     // Accepted uploads are analysed at once: none is left in the list.
     backend.script(P.uploads, [
       JsonReply(200, {'uploads': <Object>[], 'hasMore': false}),
+    ]);
+    // No purchase checks yet (BA2).
+    backend.script(P.checks, [
+      JsonReply(200, {'checks': <Object>[], 'remainingToday': 5}),
     ]);
     // Opening the Stylist tab lists conversations: none by default.
     backend.script(P.conversations, [

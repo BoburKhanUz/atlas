@@ -44,13 +44,13 @@ void main() {
     expect(e.canBuy, isFalse);
     expect(e.premiumLimits, isNull);
     expect(e.storeAccountToken, isNull);
-    expect(premiumBenefits(e, colorProfile: true), isEmpty);
+    expect(premiumBenefits(e, colorProfile: true, buyingAdvisor: false), isEmpty);
   });
 
   test('a free user: the unlimited wardrobe, each limit Premium raises, then the other Premium-only features', () {
     final e = _read(entitlementJson(payments: true, premiumFeatures: ['unlimitedWardrobe', 'calendar']));
     expect(e.canBuy, isTrue);
-    expect(premiumBenefits(e, colorProfile: true), const [
+    expect(premiumBenefits(e, colorProfile: true, buyingAdvisor: false), const [
       FeatureBenefit(PremiumFeature.unlimitedWardrobe, freeLimit: 10),
       LimitBenefit(AiKind.stylistChat, premium: 50, free: 10),
       LimitBenefit(AiKind.outfitExplanation, premium: 30, free: 10),
@@ -62,7 +62,7 @@ void main() {
   test('a Premium user: Premium\'s own limits, no free wardrobe limit', () {
     final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
     expect(e.canBuy, isFalse, reason: 'an active subscription is not sold again');
-    expect(premiumBenefits(e, colorProfile: true), const [
+    expect(premiumBenefits(e, colorProfile: true, buyingAdvisor: false), const [
       FeatureBenefit(PremiumFeature.unlimitedWardrobe),
       LimitBenefit(AiKind.stylistChat, premium: 50),
       LimitBenefit(AiKind.outfitExplanation, premium: 30),
@@ -75,12 +75,29 @@ void main() {
 
   test('the colour profile switched off: neither it nor its daily limit is listed', () {
     final e = _read(premiumJson()['subscription']! as Map<String, Object?>);
-    expect(premiumBenefits(e, colorProfile: false), const [
+    expect(premiumBenefits(e, colorProfile: false, buyingAdvisor: false), const [
       FeatureBenefit(PremiumFeature.unlimitedWardrobe),
       LimitBenefit(AiKind.stylistChat, premium: 50),
       LimitBenefit(AiKind.outfitExplanation, premium: 30),
       LimitBenefit(AiKind.clothingAnalysis, premium: 50),
       FeatureBenefit(PremiumFeature.wardrobeInsights),
+    ]);
+  });
+
+  test('the buying check: listed with its limit and as a feature only while it is switched on (BA2)', () {
+    final e = _read(entitlementJson(payments: true, premiumFeatures: ['buyingAdvisor']));
+    expect(e.premiumFeatures, [PremiumFeature.buyingAdvisor]);
+    expect(premiumBenefits(e, colorProfile: true, buyingAdvisor: true), const [
+      LimitBenefit(AiKind.stylistChat, premium: 50, free: 10),
+      LimitBenefit(AiKind.outfitExplanation, premium: 30, free: 10),
+      LimitBenefit(AiKind.clothingAnalysis, premium: 50, free: 30),
+      LimitBenefit(AiKind.purchaseCheck, premium: 20, free: 3),
+      FeatureBenefit(PremiumFeature.buyingAdvisor),
+    ]);
+    expect(premiumBenefits(e, colorProfile: true, buyingAdvisor: false), const [
+      LimitBenefit(AiKind.stylistChat, premium: 50, free: 10),
+      LimitBenefit(AiKind.outfitExplanation, premium: 30, free: 10),
+      LimitBenefit(AiKind.clothingAnalysis, premium: 50, free: 30),
     ]);
   });
 }

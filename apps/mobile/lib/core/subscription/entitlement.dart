@@ -17,7 +17,7 @@ enum PremiumSource { trial, website, googlePlay, appStore }
 enum PremiumPlan { trial, monthly, yearly }
 
 /// A feature the admin panel can make Premium-only.
-enum PremiumFeature { colorProfile, wardrobeInsights, unlimitedWardrobe, calendar }
+enum PremiumFeature { colorProfile, wardrobeInsights, unlimitedWardrobe, calendar, buyingAdvisor }
 
 /// Daily AI limits per kind and how many wardrobe items can be added
 /// ([wardrobeItems] null: no limit of the tier's own).
@@ -28,6 +28,7 @@ final class TierLimits {
     required this.outfitExplanation,
     required this.clothingAnalysis,
     required this.colorAnalysis,
+    required this.purchaseCheck,
     required this.wardrobeItems,
   });
 
@@ -35,6 +36,9 @@ final class TierLimits {
   final int outfitExplanation;
   final int clothingAnalysis;
   final int colorAnalysis;
+
+  /// Checks of a garment before buying it (BA2).
+  final int purchaseCheck;
   final int? wardrobeItems;
 
   @override
@@ -44,10 +48,12 @@ final class TierLimits {
       other.outfitExplanation == outfitExplanation &&
       other.clothingAnalysis == clothingAnalysis &&
       other.colorAnalysis == colorAnalysis &&
+      other.purchaseCheck == purchaseCheck &&
       other.wardrobeItems == wardrobeItems;
 
   @override
-  int get hashCode => Object.hash(stylistChat, outfitExplanation, clothingAnalysis, colorAnalysis, wardrobeItems);
+  int get hashCode =>
+      Object.hash(stylistChat, outfitExplanation, clothingAnalysis, colorAnalysis, purchaseCheck, wardrobeItems);
 }
 
 /// The store products Premium is sold as: Google Play's subscription and its

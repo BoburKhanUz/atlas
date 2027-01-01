@@ -12403,6 +12403,10 @@
             "type": "boolean",
             "description": "Uslubingizga mos."
           },
+          "matchedStyle": {
+            "type": "string",
+            "description": "When matches: the wardrobe's most common style, when it is the style the garment matches (its own, or one of its family) and no other style is as common. Absent when matches is false, when the garment matches only a preferred style of the profile, and from servers older than this field."
+          },
           "label": {
             "anyOf": [
               {
@@ -12659,6 +12663,11 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseCheckSummary"
             }
+          },
+          "remainingToday": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field."
           }
         }
       },

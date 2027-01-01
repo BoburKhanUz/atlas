@@ -85,6 +85,11 @@ enum AppFeature {
   /// linked, but a linked account is still shown and can be unlinked.
   telegramNotifications,
 
+  /// Checking a garment before buying it (BA2). Off until the server says it
+  /// is on; while off its entry points are hidden, and the checks already
+  /// made can still be read and deleted.
+  buyingAdvisor,
+
   /// The store reviewers' sign-in to a demo account (RV): its line on the
   /// sign-in screens. Off until the server says it is on, and hidden while
   /// off, like [smsSignIn].
@@ -101,12 +106,14 @@ class AppFeatures {
     this.emailSignIn = false,
     this.telegramSignIn = false,
     this.telegramNotifications = false,
+    this.buyingAdvisor = false,
     this.demoSignIn = false,
   });
 
   /// What the app assumes until the server answers, and what an answer
   /// without `features` means: the stylist on; the colour profile and
-  /// every way to sign in off, and Telegram's notifications too.
+  /// every way to sign in off, and Telegram's notifications and the buying
+  /// check too.
   static const defaults = AppFeatures();
 
   final bool stylist;
@@ -115,6 +122,7 @@ class AppFeatures {
   final bool emailSignIn;
   final bool telegramSignIn;
   final bool telegramNotifications;
+  final bool buyingAdvisor;
   final bool demoSignIn;
 
   bool isOn(AppFeature feature) => switch (feature) {
@@ -124,6 +132,7 @@ class AppFeatures {
     AppFeature.emailSignIn => emailSignIn,
     AppFeature.telegramSignIn => telegramSignIn,
     AppFeature.telegramNotifications => telegramNotifications,
+    AppFeature.buyingAdvisor => buyingAdvisor,
     AppFeature.demoSignIn => demoSignIn,
   };
 
@@ -135,6 +144,7 @@ class AppFeatures {
     emailSignIn: emailSignIn && feature != AppFeature.emailSignIn,
     telegramSignIn: telegramSignIn && feature != AppFeature.telegramSignIn,
     telegramNotifications: telegramNotifications && feature != AppFeature.telegramNotifications,
+    buyingAdvisor: buyingAdvisor && feature != AppFeature.buyingAdvisor,
     demoSignIn: demoSignIn && feature != AppFeature.demoSignIn,
   );
 
@@ -147,15 +157,24 @@ class AppFeatures {
       other.emailSignIn == emailSignIn &&
       other.telegramSignIn == telegramSignIn &&
       other.telegramNotifications == telegramNotifications &&
+      other.buyingAdvisor == buyingAdvisor &&
       other.demoSignIn == demoSignIn;
 
   @override
-  int get hashCode =>
-      Object.hash(stylist, colorProfile, smsSignIn, emailSignIn, telegramSignIn, telegramNotifications, demoSignIn);
+  int get hashCode => Object.hash(
+    stylist,
+    colorProfile,
+    smsSignIn,
+    emailSignIn,
+    telegramSignIn,
+    telegramNotifications,
+    buyingAdvisor,
+    demoSignIn,
+  );
 
   @override
   String toString() =>
       'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
       'emailSignIn: $emailSignIn, telegramSignIn: $telegramSignIn, telegramNotifications: $telegramNotifications, '
-      'demoSignIn: $demoSignIn)';
+      'buyingAdvisor: $buyingAdvisor, demoSignIn: $demoSignIn)';
 }

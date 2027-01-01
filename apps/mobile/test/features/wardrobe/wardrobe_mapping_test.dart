@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/upload_job.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';

@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aIUsageToday = `-- name: AIUsageToday :one
+SELECT COALESCE((
+  SELECT "count" FROM "AiUsage"
+   WHERE "userId" = $1 AND "feature" = $2 AND "day" = (atlas_now() + interval '5 hours')::date
+), 0)::int AS used
+`
+
+type AIUsageTodayParams struct {
+	UserId  string
+	Feature string
+}
+
+// The calls of a feature the user has used today.
+func (q *Queries) AIUsageToday(ctx context.Context, arg AIUsageTodayParams) (int32, error) {
+	row := q.db.QueryRow(ctx, aIUsageToday, arg.UserId, arg.Feature)
+	var used int32
+	err := row.Scan(&used)
+	return used, err
+}
+
 const chargeAIUsage = `-- name: ChargeAIUsage :one
 
 WITH clock AS (

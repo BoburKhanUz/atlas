@@ -9,6 +9,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/ai_consent_sheet.dart';
 import '../../../core/legal/providers.dart';
+import '../../../core/media/garment_rejection.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/subscription/premium_offer_button.dart';
@@ -28,7 +29,15 @@ import 'wardrobe_messages.dart';
 /// it while it is analysed, docs/plan/B12.md), or a clear failure with Retry
 /// (same upload) or "choose another photo".
 class AddItemScreen extends ConsumerWidget {
-  const AddItemScreen({super.key});
+  const AddItemScreen({super.key, this.returns = false});
+
+  /// Opened from a page that waits for the clothes: it goes back there with
+  /// true, not to the wardrobe, once a photo is accepted, also when the rest
+  /// of a batch was not.
+  final bool returns;
+
+  void _done(BuildContext context, {bool added = true}) =>
+      returns && context.canPop() ? context.pop(added) : context.go(AtlasRoutes.wardrobe);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,21 +48,24 @@ class AddItemScreen extends ConsumerWidget {
     ref.watch(aiConsentsProvider); // known by the time a source is tapped
     // Accepted: the wardrobe shows the photo while it is analysed.
     ref.listen(addItemControllerProvider.select((s) => s.phase), (_, phase) {
-      if (phase == AddPhase.sent) context.go(AtlasRoutes.wardrobe);
+      if (phase == AddPhase.sent) _done(context);
     });
     // Every photo of a batch accepted: nothing to explain.
     ref.listen(batchAddProvider.select((s) => s.allAdded), (_, all) {
       if (!all) return;
       b.closed();
       c.closed();
-      context.go(AtlasRoutes.wardrobe);
+      _done(context);
     });
+    // A batch is over with some photos added: back says so to the page that
+    // waits for them.
+    final partly = returns && batch.active && !batch.busy && batch.added > 0;
     return PopScope(
       // Back while preparing just leaves (nothing was sent). Back while
       // uploading or saving cancels first; the server may already have
       // accepted the photo, so the wardrobe reloads when this screen closes.
       // A batch is cancelled the same way (after the photo being sent).
-      canPop: (!s.busy || s.phase == AddPhase.preparing) && !batch.busy,
+      canPop: (!s.busy || s.phase == AddPhase.preparing) && !batch.busy && !partly,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           b.closed();
@@ -64,6 +76,7 @@ class AddItemScreen extends ConsumerWidget {
           b.cancel();
           return;
         }
+        if (partly) return _done(context); // closes both flows as it pops
         if (!s.busy) return;
         c.cancel();
         // Leave once the cancel has settled the state; never retried per
@@ -90,7 +103,10 @@ class AddItemScreen extends ConsumerWidget {
                     stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
                   ).createShader(rect),
                   child: switch (s.phase) {
-                    _ when batch.active => _Batch(state: batch),
+                    _ when batch.active => _Batch(
+                      state: batch,
+                      onDone: () => _done(context, added: batch.added > 0),
+                    ),
                     // The photo goes to the AI service: the consents come
                     // before the photo is taken.
                     AddPhase.choose => _Choose(onPick: (source) => _whenConsented(context, ref, () => c.pick(source))),
@@ -557,7 +573,10 @@ class _Upload extends ConsumerWidget {
 /// Several gallery photos (docs/plan/R1.md): the progress while they are
 /// sent, then what was added and why the others were not.
 class _Batch extends ConsumerWidget {
-  const _Batch({required this.state});
+  const _Batch({required this.state, required this.onDone});
+
+  /// Leaves once the summary was read.
+  final VoidCallback onDone;
   final BatchAddState state;
 
   @override
@@ -681,7 +700,7 @@ class _Batch extends ConsumerWidget {
           onPressed: () {
             b.closed();
             ref.read(addItemControllerProvider.notifier).closed();
-            context.go(AtlasRoutes.wardrobe);
+            onDone();
           },
         ),
       ],
@@ -767,7 +786,7 @@ class _Rejected extends StatelessWidget {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              WardrobeMessages.reject(reject, source: state.deniedSource, failure: state.failure),
+              garmentRejection(reject, source: state.deniedSource, failure: state.failure),
               key: const Key('add.rejected'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textPrimary),

@@ -447,6 +447,30 @@ class LucideGlyph {
   ]);
 
   static const clock = LucideGlyph._('clock', ['M12 6v6l4 2'], [(12, 12, 10)]);
+  static const shoppingBag = LucideGlyph._('shopping-bag', [
+    'M16 10a4 4 0 0 1-8 0',
+    'M3.103 6.034h17.794',
+    'M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z',
+  ]);
+  static const circle = LucideGlyph._('circle', [], [(12, 12, 10)]);
+  static const circleX = LucideGlyph._('circle-x', ['m15 9-6 6', 'm9 9 6 6'], [(12, 12, 10)]);
+  static const puzzle = LucideGlyph._('puzzle', [
+    'M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z',
+  ]);
+  static const copy = LucideGlyph._(
+    'copy',
+    ['M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
+    [],
+    [(8, 8, 14, 14, 2)],
+  );
+  static const footprints = LucideGlyph._('footprints', [
+    'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z',
+    'M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z',
+    'M16 17h4',
+    'M4 13h4',
+  ]);
+  static const crop = LucideGlyph._('crop', ['M6 2v14a2 2 0 0 0 2 2h14', 'M18 22V8a2 2 0 0 0-2-2H2']);
+  static const loaderCircle = LucideGlyph._('loader-circle', ['M21 12a9 9 0 1 1-6.219-8.56']);
 
   /// The whole drawing in the 24×24 box (cached: the data never changes).
   Path get outline => _outlines.putIfAbsent(name, () {

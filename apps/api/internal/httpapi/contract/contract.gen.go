@@ -7875,6 +7875,9 @@ type PurchaseCheckGarment struct {
 // PurchaseCheckListResponse defines model for PurchaseCheckListResponse.
 type PurchaseCheckListResponse struct {
 	Checks []PurchaseCheckSummary `json:"checks"`
+
+	// RemainingToday How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
+	RemainingToday *int `json:"remainingToday,omitempty"`
 }
 
 // PurchaseCheckOccasion defines model for PurchaseCheckOccasion.
@@ -7960,6 +7963,9 @@ type PurchaseCheckStyle struct {
 
 	// Label "Uslubingizga mos" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label).
 	Label nullable.Nullable[string] `json:"label"`
+
+	// MatchedStyle When matches: the wardrobe's most common style, when it is the style the garment matches (its own, or one of its family) and no other style is as common. Absent when matches is false, when the garment matches only a preferred style of the profile, and from servers older than this field.
+	MatchedStyle *string `json:"matchedStyle,omitempty"`
 
 	// Matches Uslubingizga mos.
 	Matches bool `json:"matches"`

@@ -1890,6 +1890,14 @@
   "@premiumFeatureCalendarHint": {
     "description": "The line under the calendar on the paywall."
   },
+  "buyingTitle": "Olishga arziydimi?",
+  "@buyingTitle": {
+    "description": "The check of a garment before buying it: its name everywhere (Home's tile, its page, the paywall)."
+  },
+  "premiumFeatureBuyingHint": "Do‘kondagi kiyim garderobingizga mosmi",
+  "@premiumFeatureBuyingHint": {
+    "description": "The line under the buying check on the paywall."
+  },
   "paywallPlanMonthly": "Oylik",
   "@paywallPlanMonthly": {
     "description": "The monthly plan."
@@ -2195,6 +2203,14 @@
       }
     }
   },
+  "premiumLimitChecks": "Kuniga {count} ta xarid tekshiruvi",
+  "@premiumLimitChecks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "premiumLimitFree": "Bepulda {count} ta",
   "@premiumLimitFree": {
     "placeholders": {
@@ -2203,5 +2219,174 @@
       }
     }
   },
-  "telegramToSms": "SMS kod bilan kirish"
+  "telegramToSms": "SMS kod bilan kirish",
+  "buyingIntro": "Do‘kondagi yoki internetdagi kiyim rasmini bering. Garderobingizga mosligini aytamiz.",
+  "@buyingIntro": {
+    "description": "Under the title of the buying check's first page."
+  },
+  "buyingCamera": "Suratga olish",
+  "buyingLeft": "Bugun yana {count} ta tekshiruv qoldi",
+  "@buyingLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buyingNoneLeft": "Bugungi tekshiruvlar tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+  "buyingRecent": "Oxirgi tekshiruvlar",
+  "buyingRecentKept": "7 kun saqlanadi",
+  "buyingRecentFailed": "Oxirgi tekshiruvlar ochilmadi.",
+  "buyingStateAnalysing": "Tekshirilmoqda",
+  "buyingStateFailed": "Tahlil qilinmadi",
+  "buyingStateUnclear": "Aniqlanmadi",
+  "buyingTooMany": "Oldingi tekshiruvlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.",
+  "buyingWaitTitle": "Garderobingiz bilan solishtiryapmiz",
+  "buyingStepSending": "Rasm yuklanmoqda",
+  "buyingStepSent": "Rasm yuklandi",
+  "buyingStepRecognise": "Kiyim aniqlanmoqda",
+  "buyingStepOutfits": "Obrazlar tuziladi",
+  "buyingPhoto": "Tekshirilayotgan kiyim",
+  "@buyingPhoto": {
+    "description": "Screen readers: the photo on the waiting page."
+  },
+  "buyingKeptTitle": "Shu rasm tekshirilsinmi?",
+  "buyingKeptBody": "Ilova yopilib qolganda olgan rasmingiz saqlanib qoldi. U hali yuborilmagan.",
+  "buyingSend": "Tekshirishga yuborish",
+  "buyingSendFailed": "Rasm yuborilmadi",
+  "buyingResend": "Qayta yuborish",
+  "buyingOtherPhoto": "Boshqa rasm tanlash",
+  "buyingRetryCost": "Qayta urinish bugungi tekshiruvlardan birini oladi.",
+  "buyingUnclearTitle": "Bitta kiyim aniq ko‘rinmadi",
+  "buyingUnclearBody": "Bitta kiyimni yaqinroqdan suratga oling yoki rasmni qirqing.",
+  "buyingTipOne": "Kadrda bitta kiyim bo‘lsin",
+  "buyingTipLight": "Yorug‘ joyda oling",
+  "buyingTipCrop": "Skrinshotdan ortiqcha joyni qirqing",
+  "buyingRetake": "Qayta suratga olish",
+  "buyingWrong": "Noto‘g‘ri tanidimi?",
+  "buyingStyleLine": "{type}, {style, select, casual{kundalik uslub} smart_casual{smart-casual uslub} formal{rasmiy uslub} sporty{sport uslubi} bohemian{bogema uslubi} minimal{minimalist uslub} streetwear{ko‘cha uslubi} classic{klassik uslub} preppy{preppi uslubi} other{boshqa uslub}}",
+  "@buyingStyleLine": {
+    "description": "What was recognised: \"Ustki kiyim, klassik uslub\". The style is a wire value of the contract.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingWithYours": "Kiyimlaringiz bilan",
+  "buyingOutfit": "{number}-obraz",
+  "@buyingOutfit": {
+    "description": "Screen readers: one outfit with the checked garment.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "buyingWhy": "Nega shunday",
+  "buyingGapTitle": "Bo‘shliqni to‘ldiradi",
+  "buyingGapSeason": "Bu mavsum uchun {kind, select, top{ko‘ylagingiz} bottom{shimingiz} shoes{poyabzalingiz} outerwear{ustki kiyimingiz} other{kiyimingiz}} yetishmayapti.",
+  "@buyingGapSeason": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingGapKind": "Garderobingizda {kind, select, top{ko‘ylak} bottom{shim} shoes{poyabzal} outerwear{ustki kiyim} other{bunday kiyim}} yetishmayapti.",
+  "@buyingGapKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingUniqueTitle": "O‘xshashi yo‘q",
+  "buyingUniqueBody": "Garderobingizda bunga o‘xshash kiyim topilmadi.",
+  "buyingStyleTitle": "Uslubingizga mos",
+  "buyingStyleNear": "Bu kiyim siz yoqtiradigan uslubga yaqin.",
+  "buyingStyleBody": "Siz ko‘proq {style, select, casual{kundalik} smart_casual{smart-casual} formal{rasmiy} sporty{sport uslubidagi} bohemian{bogema uslubidagi} minimal{minimalist} streetwear{ko‘cha uslubidagi} classic{klassik} preppy{preppi uslubidagi} other{shu uslubdagi}} kiyimlarni tanlaysiz.",
+  "@buyingStyleBody": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingMissingTitle": "Obrazga nima yetishmayapti",
+  "buyingNewKind": "Yangi {type}",
+  "@buyingNewKind": {
+    "description": "Under the checked garment; the type in lower case (\"ko‘ylak\").",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingHave": "Sizda bor",
+  "buyingKindMissing": "{kind, select, top{Ko‘ylak yo‘q} bottom{Shim yo‘q} shoes{Poyabzal yo‘q} outerwear{Ustki kiyim yo‘q} other{Kiyim yo‘q}}",
+  "@buyingKindMissing": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingMissingHint": "{kind, select, top{Ko‘ylagingiz} bottom{Shimingiz} shoes{Poyabzalingiz} outerwear{Ustki kiyimingiz} other{Shunday kiyimingiz}} bor bo‘lsa, uni garderobga qo‘shing: xulosa o‘zi yangilanadi.",
+  "@buyingMissingHint": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingAddKind": "{kind, select, top{Ko‘ylak qo‘shish} bottom{Shim qo‘shish} shoes{Poyabzal qo‘shish} outerwear{Ustki kiyim qo‘shish} other{Kiyim qo‘shish}}",
+  "@buyingAddKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingCompare": "Solishtiring",
+  "buyingInStore": "Do‘konda",
+  "buyingSameKind": "Garderobingizda hozir {count} ta {type} bor.",
+  "@buyingSameKind": {
+    "description": "How many items of the same type the user has; the type in lower case (\"sviter\").",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingBought": "Sotib oldim, garderobga qo‘sh",
+  "buyingAnother": "Boshqasini tekshirish",
+  "buyingInWardrobe": "Garderobda ko‘rish",
+  "buyingDeleteTitle": "Tekshiruv o‘chirilsinmi?",
+  "buyingDeleteBody": "Rasm va xulosa o‘chadi. Garderobingizdagi kiyimlar o‘zgarmaydi.",
+  "buyingGone": "Bu tekshiruv topilmadi. U o‘chirilgan bo‘lishi mumkin.",
+  "buyingEditTitle": "Tuzatish",
+  "buyingEditBody": "Turi yoki rangini to‘g‘rilang. Xulosa shu zahoti yangilanadi, kunlik tekshiruv sarflanmaydi.",
+  "buyingEditKind": "Turi",
+  "buyingEditColor": "Asosiy rangi",
+  "buyingEditPattern": "Naqshi",
+  "buyingOtherKind": "Boshqa tur",
+  "buyingOtherColor": "Boshqa rang",
+  "buyingWordSweater": "Sviter",
+  "buyingWordWindbreaker": "Vetrovka",
+  "buyingWordPlain": "Bir xil rang",
+  "addSheetTitle": "Nima qilamiz?",
+  "@addSheetTitle": {
+    "description": "The \"+\" button's sheet."
+  },
+  "addSheetOwn": "Kiyimimni qo‘shish",
+  "addSheetOwnBody": "O‘zimda bor kiyimni garderobga qo‘shaman",
+  "addSheetCheck": "Do‘kondagi kiyimni tekshirish",
+  "addSheetCheckBody": "Olishdan oldin menga mosligini bilaman"
 }

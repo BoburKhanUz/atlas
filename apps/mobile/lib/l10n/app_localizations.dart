@@ -6141,6 +6141,18 @@ abstract class AppLocalizations {
   /// **'Kunlar bo‘yicha obrazlarni rejalashtirish'**
   String get premiumFeatureCalendarHint;
 
+  /// The check of a garment before buying it: its name everywhere (Home's tile, its page, the paywall).
+  ///
+  /// In uz, this message translates to:
+  /// **'Olishga arziydimi?'**
+  String get buyingTitle;
+
+  /// The line under the buying check on the paywall.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kondagi kiyim garderobingizga mosmi'**
+  String get premiumFeatureBuyingHint;
+
   /// The monthly plan.
   ///
   /// In uz, this message translates to:
@@ -6687,6 +6699,12 @@ abstract class AppLocalizations {
   /// **'Kuniga {count} ta rang tahlili'**
   String premiumLimitColor(int count);
 
+  /// No description provided for @premiumLimitChecks.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kuniga {count} ta xarid tekshiruvi'**
+  String premiumLimitChecks(int count);
+
   /// No description provided for @premiumLimitFree.
   ///
   /// In uz, this message translates to:
@@ -6698,6 +6716,444 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'SMS kod bilan kirish'**
   String get telegramToSms;
+
+  /// Under the title of the buying check's first page.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kondagi yoki internetdagi kiyim rasmini bering. Garderobingizga mosligini aytamiz.'**
+  String get buyingIntro;
+
+  /// No description provided for @buyingCamera.
+  ///
+  /// In uz, this message translates to:
+  /// **'Suratga olish'**
+  String get buyingCamera;
+
+  /// No description provided for @buyingLeft.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bugun yana {count} ta tekshiruv qoldi'**
+  String buyingLeft(int count);
+
+  /// No description provided for @buyingNoneLeft.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bugungi tekshiruvlar tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.'**
+  String get buyingNoneLeft;
+
+  /// No description provided for @buyingRecent.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oxirgi tekshiruvlar'**
+  String get buyingRecent;
+
+  /// No description provided for @buyingRecentKept.
+  ///
+  /// In uz, this message translates to:
+  /// **'7 kun saqlanadi'**
+  String get buyingRecentKept;
+
+  /// No description provided for @buyingRecentFailed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oxirgi tekshiruvlar ochilmadi.'**
+  String get buyingRecentFailed;
+
+  /// No description provided for @buyingStateAnalysing.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshirilmoqda'**
+  String get buyingStateAnalysing;
+
+  /// No description provided for @buyingStateFailed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tahlil qilinmadi'**
+  String get buyingStateFailed;
+
+  /// No description provided for @buyingStateUnclear.
+  ///
+  /// In uz, this message translates to:
+  /// **'Aniqlanmadi'**
+  String get buyingStateUnclear;
+
+  /// No description provided for @buyingTooMany.
+  ///
+  /// In uz, this message translates to:
+  /// **'Oldingi tekshiruvlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.'**
+  String get buyingTooMany;
+
+  /// No description provided for @buyingWaitTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobingiz bilan solishtiryapmiz'**
+  String get buyingWaitTitle;
+
+  /// No description provided for @buyingStepSending.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rasm yuklanmoqda'**
+  String get buyingStepSending;
+
+  /// No description provided for @buyingStepSent.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rasm yuklandi'**
+  String get buyingStepSent;
+
+  /// No description provided for @buyingStepRecognise.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyim aniqlanmoqda'**
+  String get buyingStepRecognise;
+
+  /// No description provided for @buyingStepOutfits.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obrazlar tuziladi'**
+  String get buyingStepOutfits;
+
+  /// Screen readers: the photo on the waiting page.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshirilayotgan kiyim'**
+  String get buyingPhoto;
+
+  /// No description provided for @buyingKeptTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shu rasm tekshirilsinmi?'**
+  String get buyingKeptTitle;
+
+  /// No description provided for @buyingKeptBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ilova yopilib qolganda olgan rasmingiz saqlanib qoldi. U hali yuborilmagan.'**
+  String get buyingKeptBody;
+
+  /// No description provided for @buyingSend.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshirishga yuborish'**
+  String get buyingSend;
+
+  /// No description provided for @buyingSendFailed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rasm yuborilmadi'**
+  String get buyingSendFailed;
+
+  /// No description provided for @buyingResend.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qayta yuborish'**
+  String get buyingResend;
+
+  /// No description provided for @buyingOtherPhoto.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa rasm tanlash'**
+  String get buyingOtherPhoto;
+
+  /// No description provided for @buyingRetryCost.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qayta urinish bugungi tekshiruvlardan birini oladi.'**
+  String get buyingRetryCost;
+
+  /// No description provided for @buyingUnclearTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bitta kiyim aniq ko‘rinmadi'**
+  String get buyingUnclearTitle;
+
+  /// No description provided for @buyingUnclearBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bitta kiyimni yaqinroqdan suratga oling yoki rasmni qirqing.'**
+  String get buyingUnclearBody;
+
+  /// No description provided for @buyingTipOne.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kadrda bitta kiyim bo‘lsin'**
+  String get buyingTipOne;
+
+  /// No description provided for @buyingTipLight.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yorug‘ joyda oling'**
+  String get buyingTipLight;
+
+  /// No description provided for @buyingTipCrop.
+  ///
+  /// In uz, this message translates to:
+  /// **'Skrinshotdan ortiqcha joyni qirqing'**
+  String get buyingTipCrop;
+
+  /// No description provided for @buyingRetake.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qayta suratga olish'**
+  String get buyingRetake;
+
+  /// No description provided for @buyingWrong.
+  ///
+  /// In uz, this message translates to:
+  /// **'Noto‘g‘ri tanidimi?'**
+  String get buyingWrong;
+
+  /// What was recognised: "Ustki kiyim, klassik uslub". The style is a wire value of the contract.
+  ///
+  /// In uz, this message translates to:
+  /// **'{type}, {style, select, casual{kundalik uslub} smart_casual{smart-casual uslub} formal{rasmiy uslub} sporty{sport uslubi} bohemian{bogema uslubi} minimal{minimalist uslub} streetwear{ko‘cha uslubi} classic{klassik uslub} preppy{preppi uslubi} other{boshqa uslub}}'**
+  String buyingStyleLine(String type, String style);
+
+  /// No description provided for @buyingWithYours.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyimlaringiz bilan'**
+  String get buyingWithYours;
+
+  /// Screen readers: one outfit with the checked garment.
+  ///
+  /// In uz, this message translates to:
+  /// **'{number}-obraz'**
+  String buyingOutfit(int number);
+
+  /// No description provided for @buyingWhy.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nega shunday'**
+  String get buyingWhy;
+
+  /// No description provided for @buyingGapTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bo‘shliqni to‘ldiradi'**
+  String get buyingGapTitle;
+
+  /// No description provided for @buyingGapSeason.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu mavsum uchun {kind, select, top{ko‘ylagingiz} bottom{shimingiz} shoes{poyabzalingiz} outerwear{ustki kiyimingiz} other{kiyimingiz}} yetishmayapti.'**
+  String buyingGapSeason(String kind);
+
+  /// No description provided for @buyingGapKind.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobingizda {kind, select, top{ko‘ylak} bottom{shim} shoes{poyabzal} outerwear{ustki kiyim} other{bunday kiyim}} yetishmayapti.'**
+  String buyingGapKind(String kind);
+
+  /// No description provided for @buyingUniqueTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'O‘xshashi yo‘q'**
+  String get buyingUniqueTitle;
+
+  /// No description provided for @buyingUniqueBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobingizda bunga o‘xshash kiyim topilmadi.'**
+  String get buyingUniqueBody;
+
+  /// No description provided for @buyingStyleTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Uslubingizga mos'**
+  String get buyingStyleTitle;
+
+  /// No description provided for @buyingStyleNear.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu kiyim siz yoqtiradigan uslubga yaqin.'**
+  String get buyingStyleNear;
+
+  /// No description provided for @buyingStyleBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Siz ko‘proq {style, select, casual{kundalik} smart_casual{smart-casual} formal{rasmiy} sporty{sport uslubidagi} bohemian{bogema uslubidagi} minimal{minimalist} streetwear{ko‘cha uslubidagi} classic{klassik} preppy{preppi uslubidagi} other{shu uslubdagi}} kiyimlarni tanlaysiz.'**
+  String buyingStyleBody(String style);
+
+  /// No description provided for @buyingMissingTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Obrazga nima yetishmayapti'**
+  String get buyingMissingTitle;
+
+  /// Under the checked garment; the type in lower case ("ko‘ylak").
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi {type}'**
+  String buyingNewKind(String type);
+
+  /// No description provided for @buyingHave.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sizda bor'**
+  String get buyingHave;
+
+  /// No description provided for @buyingKindMissing.
+  ///
+  /// In uz, this message translates to:
+  /// **'{kind, select, top{Ko‘ylak yo‘q} bottom{Shim yo‘q} shoes{Poyabzal yo‘q} outerwear{Ustki kiyim yo‘q} other{Kiyim yo‘q}}'**
+  String buyingKindMissing(String kind);
+
+  /// No description provided for @buyingMissingHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'{kind, select, top{Ko‘ylagingiz} bottom{Shimingiz} shoes{Poyabzalingiz} outerwear{Ustki kiyimingiz} other{Shunday kiyimingiz}} bor bo‘lsa, uni garderobga qo‘shing: xulosa o‘zi yangilanadi.'**
+  String buyingMissingHint(String kind);
+
+  /// No description provided for @buyingAddKind.
+  ///
+  /// In uz, this message translates to:
+  /// **'{kind, select, top{Ko‘ylak qo‘shish} bottom{Shim qo‘shish} shoes{Poyabzal qo‘shish} outerwear{Ustki kiyim qo‘shish} other{Kiyim qo‘shish}}'**
+  String buyingAddKind(String kind);
+
+  /// No description provided for @buyingCompare.
+  ///
+  /// In uz, this message translates to:
+  /// **'Solishtiring'**
+  String get buyingCompare;
+
+  /// No description provided for @buyingInStore.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘konda'**
+  String get buyingInStore;
+
+  /// How many items of the same type the user has; the type in lower case ("sviter").
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobingizda hozir {count} ta {type} bor.'**
+  String buyingSameKind(int count, String type);
+
+  /// No description provided for @buyingBought.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sotib oldim, garderobga qo‘sh'**
+  String get buyingBought;
+
+  /// No description provided for @buyingAnother.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqasini tekshirish'**
+  String get buyingAnother;
+
+  /// No description provided for @buyingInWardrobe.
+  ///
+  /// In uz, this message translates to:
+  /// **'Garderobda ko‘rish'**
+  String get buyingInWardrobe;
+
+  /// No description provided for @buyingDeleteTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tekshiruv o‘chirilsinmi?'**
+  String get buyingDeleteTitle;
+
+  /// No description provided for @buyingDeleteBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rasm va xulosa o‘chadi. Garderobingizdagi kiyimlar o‘zgarmaydi.'**
+  String get buyingDeleteBody;
+
+  /// No description provided for @buyingGone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu tekshiruv topilmadi. U o‘chirilgan bo‘lishi mumkin.'**
+  String get buyingGone;
+
+  /// No description provided for @buyingEditTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tuzatish'**
+  String get buyingEditTitle;
+
+  /// No description provided for @buyingEditBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Turi yoki rangini to‘g‘rilang. Xulosa shu zahoti yangilanadi, kunlik tekshiruv sarflanmaydi.'**
+  String get buyingEditBody;
+
+  /// No description provided for @buyingEditKind.
+  ///
+  /// In uz, this message translates to:
+  /// **'Turi'**
+  String get buyingEditKind;
+
+  /// No description provided for @buyingEditColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Asosiy rangi'**
+  String get buyingEditColor;
+
+  /// No description provided for @buyingEditPattern.
+  ///
+  /// In uz, this message translates to:
+  /// **'Naqshi'**
+  String get buyingEditPattern;
+
+  /// No description provided for @buyingOtherKind.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa tur'**
+  String get buyingOtherKind;
+
+  /// No description provided for @buyingOtherColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Boshqa rang'**
+  String get buyingOtherColor;
+
+  /// No description provided for @buyingWordSweater.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sviter'**
+  String get buyingWordSweater;
+
+  /// No description provided for @buyingWordWindbreaker.
+  ///
+  /// In uz, this message translates to:
+  /// **'Vetrovka'**
+  String get buyingWordWindbreaker;
+
+  /// No description provided for @buyingWordPlain.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bir xil rang'**
+  String get buyingWordPlain;
+
+  /// The "+" button's sheet.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nima qilamiz?'**
+  String get addSheetTitle;
+
+  /// No description provided for @addSheetOwn.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kiyimimni qo‘shish'**
+  String get addSheetOwn;
+
+  /// No description provided for @addSheetOwnBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'O‘zimda bor kiyimni garderobga qo‘shaman'**
+  String get addSheetOwnBody;
+
+  /// No description provided for @addSheetCheck.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kondagi kiyimni tekshirish'**
+  String get addSheetCheck;
+
+  /// No description provided for @addSheetCheckBody.
+  ///
+  /// In uz, this message translates to:
+  /// **'Olishdan oldin menga mosligini bilaman'**
+  String get addSheetCheckBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:atlas_mobile/core/design/tokens.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
-import 'package:atlas_mobile/features/wardrobe/data/studio_cutout.dart';
+import 'package:atlas_mobile/core/media/background_remover.dart';
+import 'package:atlas_mobile/core/media/studio_cutout.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -24,8 +24,22 @@ void main() {
           await screen.open(app);
           expect(tester.takeException(), isNull);
           await expectLater(find.byType(AtlasApp), matchesGoldenFile('screens/$name.png'));
+          await app.close();
         });
       }
     }
+  }
+
+  // "Nega shunday" ends below an 800 high phone.
+  for (final brightness in Brightness.values) {
+    final look = brightness == Brightness.dark ? 'dark' : 'light';
+    testWidgets('buying_worth_it down to its end, $look', (tester) async {
+      final app = ScreensApp(tester, size: const Size(360, 1100), textScale: 1, brightness: brightness);
+      await app.start(signedIn: true);
+      await mainScreens.firstWhere((s) => s.name == 'buying_worth_it').open(app);
+      expect(tester.takeException(), isNull);
+      await expectLater(find.byType(AtlasApp), matchesGoldenFile('screens/buying_worth_it_whole.$look.png'));
+      await app.close();
+    });
   }
 }

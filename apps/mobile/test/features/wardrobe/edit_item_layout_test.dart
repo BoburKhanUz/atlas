@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/catalog/wardrobe_catalog.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
-import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/edit_item_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';

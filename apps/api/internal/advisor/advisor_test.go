@@ -229,12 +229,15 @@ func TestTheStyleNotes(t *testing.T) {
 	}{
 		{"a preferred style", item("", "shirt", "", []string{"white"}, "", "classic"), profile, Style{Matches: true}},
 		{"in one family with a preferred style", item("", "shirt", "", []string{"white"}, "", "preppy"), profile, Style{Matches: true}},
-		{"the wardrobe's most common style's family", item("", "shirt", "", []string{"white"}, "", "sporty"), profile, Style{Matches: true}},
+		{"the wardrobe's most common style's family", item("", "shirt", "", []string{"white"}, "", "sporty"), profile, Style{Matches: true, MatchedStyle: "streetwear"}},
 		{"neither", item("", "shirt", "", []string{"white"}, "", "formal"), &engine.Profile{PreferredStyles: []string{"bohemian"}}, Style{}},
 		{"a disliked style never matches", item("", "shirt", "", []string{"white"}, "", "bohemian"), profile, Style{DislikedStyle: true}},
 		{"a disliked colour, a matching style", item("", "shirt", "", []string{"pink", "white"}, "", "classic"), profile, Style{DislikedColor: true, Matches: true}},
 		{"only the main colour counts", item("", "shirt", "", []string{"white", "pink"}, "", ""), profile, Style{}},
-		{"no profile: the wardrobe's style", item("", "shirt", "", []string{"white"}, "", "casual"), nil, Style{Matches: true}},
+		{"no profile: the wardrobe's style", item("", "shirt", "", []string{"white"}, "", "casual"), nil, Style{Matches: true, MatchedStyle: "streetwear"}},
+		{"the wardrobe's most common style", item("", "shirt", "", []string{"white"}, "", "streetwear"), profile, Style{Matches: true, MatchedStyle: "streetwear"}},
+		{"preferred, and the wardrobe's most common one too", item("", "shirt", "", []string{"white"}, "", "streetwear"), &engine.Profile{PreferredStyles: []string{"streetwear"}}, Style{Matches: true, MatchedStyle: "streetwear"}},
+		{"preferred, worn in a family with the most common one", item("", "shirt", "", []string{"white"}, "", "casual"), &engine.Profile{PreferredStyles: []string{"casual"}}, Style{Matches: true, MatchedStyle: "streetwear"}},
 		{"no style", item("", "shirt", "", []string{"white"}, "", ""), profile, Style{}},
 	}
 	for _, c := range cases {
@@ -242,12 +245,17 @@ func TestTheStyleNotes(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}
-	// A tie: the catalog's first style is the most common.
-	if got := mostCommonStyle([]engine.Item{item("a", "shirt", "", nil, "", "classic"), item("b", "shirt", "", nil, "", "casual")}); got != "casual" {
-		t.Errorf("most common of a tie: %q", got)
+	// A tie: the catalog's first style is the most common, but the user does
+	// not wear it more than the other: a match does not name it.
+	tie := []engine.Item{item("a", "shirt", "", nil, "", "classic"), item("b", "shirt", "", nil, "", "casual")}
+	if got, alone := mostCommonStyle(tie); got != "casual" || alone {
+		t.Errorf("most common of a tie: %q, alone %v", got, alone)
 	}
-	if got := mostCommonStyle(nil); got != "" {
-		t.Errorf("most common of none: %q", got)
+	if got := styleOf(item("", "shirt", "", nil, "", "casual"), tie, nil); got != (Style{Matches: true}) {
+		t.Errorf("a match with a tie: %+v", got)
+	}
+	if got, alone := mostCommonStyle(nil); got != "" || alone {
+		t.Errorf("most common of none: %q, alone %v", got, alone)
 	}
 }
 

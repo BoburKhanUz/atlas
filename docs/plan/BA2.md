@@ -107,10 +107,20 @@ are the same every time for the same wardrobe.
 
 ### Taking the photo
 
-- One photo per check, from the camera or the gallery (screenshots included). The app
-  offers the same photo step as adding an item (the on-device cut-out on or off, ADR
-  0015) and a crop, so the user can cut a listing down to the garment and leave out
-  prices, a seller's name or a model's face.
+- One photo per check, from the camera or the gallery (screenshots included). On the
+  approved canvas (owner, 2026-12-30) the photo goes straight to the waiting page: no
+  preview, no crop, and the on-device cut-out (ADR 0015) is applied by itself where it
+  finds a garment. A screenshot is cropped in the phone's gallery beforehand; the "not
+  clear" page says so.
+- A photo Android kept when it closed the app is shown and sent only on a tap: it may
+  have been taken for the wardrobe.
+- "Bekor qilish" while the photo is sent. Until the photo is fully sent, the request is
+  cut short: no check is made, no unit of the day is taken and nothing more of the photo
+  is sent. Once it is fully sent, the server may have made the check: the request goes
+  on unseen and the check it names is deleted. If the connection fails at that point, the
+  same photo is sent once more under the same key and the check that names is deleted; if
+  that fails too, a check the server made stays in the list. The day's unit of a check
+  already made is **not** given back (open question for the owner, "Known limits").
 - The photo goes through the same checks and pictures as a wardrobe upload (size, format,
   dimensions, blur; master, display and thumbnail, no metadata kept, ADR 0009).
 - Entry points (recorded default; the owner approves the screens): a card on Home
@@ -137,7 +147,8 @@ are the same every time for the same wardrobe.
   refused with `AI_QUOTA_EXCEEDED` until the Tashkent midnight. An accepted check gives its
   attempt back, so the day's checks are bounded by the daily limit alone
   (`wardrobe.DailyCheckAttempts`).
-- Low-confidence attributes get the existing "Tekshiring" mark.
+- Low-confidence attributes get the existing "Tekshiring" mark (in the app, on the
+  correction page, as the approved canvas shows it).
 
 ### The result (deterministic, recomputed on every read)
 
@@ -175,15 +186,22 @@ wardrobe items count; uploads never do.
    (recommended, neutral, caution), only for the slots near the face (top, dress,
    outerwear) and only when the profile is strong enough for the engine to use it. Shown
    only when the user may see their colour profile (not locked by B11); otherwise
-   nothing, or for a user with no profile a link to make one.
+   nothing, or for a user with no profile a link to make one. **Not shown in the app**:
+   the approved canvas has no such row; it still counts in the verdict.
 6. **Style.** A warning when the garment's style or main colour is among the user's
    disliked styles or colours (profile preferences); a "Uslubingizga mos" note when its
    style is the user's preferred style or the most common style in the wardrobe (or in
    the same style family). The answer carries the note's words (`style.label`, null when
-   there is no note), as the other parts carry theirs.
+   there is no note), as the other parts carry theirs, and `style.matchedStyle`, the
+   wardrobe's most common style, only when the garment matches that one and no other
+   style is as common. The app says "Siz ko‘proq X kiyimlarni tanlaysiz" only when that
+   style is also the garment's own, as only then is it true; for a preferred style of the
+   profile, or one of the same family, it says the garment is close to a style the user
+   likes.
 7. **Gaps and balance.** Whether the garment adds a key kind the wardrobe lacks or fills
    the current season's gap (G1's rules), and, for a wardrobe of at least 5 items whose
-   balance the user may see (B11), the balance score before and after.
+   balance the user may see (B11), the balance score before and after. The app does not
+   show the balance: the approved canvas replaces it with "Nega shunday".
 
 ### The verdict level (fixed rules, owner decision 6)
 
@@ -198,7 +216,8 @@ Applied in order; the first that holds decides:
 | 5 | No outfit | **Shart emas** ("Garderobingizdagi kiyimlar bilan mos tushmaydi") |
 | 6 | Otherwise (1–2 outfits, or a warning) | **O‘ylab ko‘ring** |
 
-The reasons that led to the level are listed under it as short labels. The numbers (3
+The answer carries the reasons that led to the level as short labels; in the app the
+approved canvas replaces them with the verdict's text and "Nega shunday". The numbers (3
 outfits, the pairing threshold) live in the engine's tables and change only with the
 owner's approval, like G1's balance rules.
 
@@ -364,6 +383,8 @@ Changes to existing operations (additive):
   only while its feature switch is on (Premium never promises a feature nobody can use).
 - The app's feature switches answer (P1.4): `buyingAdvisor`, on only while its switch is
   on and the vision AI is not switched off.
+- The list also says how many checks the user can still start today (`remainingToday`,
+  the tier's limit less today's units; added with BA2.6 for the approved start screen).
 - `POST /api/v1/ai-reports` (R4): a new kind for a verdict text, with a copy of it.
 - Admin: the payments limits and features calls take `purchaseCheck` and `buyingAdvisor`,
   both optional (an admin tab opened before the deploy keeps the stored values);
@@ -586,7 +607,7 @@ the fixed text is shown and no new call is made (the verdict-text rules above).
 | BA2.3 | Correction, retry, "Sotib oldim" | Their integration tests green, including the free limit under concurrent calls |
 | BA2.4 | Admin panel: the feature switch, the tier switch and the limits, the AI centre part, Analitika's counts | Admin Playwright specs green; the admin security gate |
 | BA2.5 | The AI text: the approved prompt `v1`, the validator, the fallback, the server switch, R4's kind, `lookly eval` cases; then the live evaluation with the owner's cost cap | Offline eval and integration tests green; the live run's results in this file within the cap |
-| BA2.6 | The app: entry points, photo (camera, gallery, crop, cut-out), waiting, result (the three levels), corrections, history, "Sotib oldim", every unhappy path; the paywall prompt for `PREMIUM_REQUIRED` uses B11's app part | Controller, widget and golden tests green; screenshots approved by the owner; the Android device checks added to `docs/release/mobile-device-test-plan.md` |
+| BA2.6 | **Built 2026-12-31 and reviewed twice, not merged; not yet checked on a device.** The app: entry points, photo (camera, gallery, automatic cut-out; no crop step, as on the approved canvas), waiting, result (the three levels), corrections, history, "Sotib oldim", every unhappy path; the paywall prompt for `PREMIUM_REQUIRED` uses B11's app part | Controller, widget and golden tests green; screenshots approved by the owner; the Android device checks added to `docs/release/mobile-device-test-plan.md` |
 | BA2.7 | Docs: `GLOSSARY.md` (below), `docs/ai/privacy.md` (what the provider receives, the 7 days), the privacy-policy change for the lawyer, the Play listing (`docs/release/play-store-listing-uz.md`) and the Data safety answers, `README.md` status | The stage gate in `lookly-workflow`, with `lookly-code-review` and `lookly-security` (uploads, AI, quotas, admin) |
 
 BA2.1–BA2.4 and BA2.6 can start once decisions 1–3, 5, 6 and 9 are answered; only BA2.5
@@ -602,6 +623,14 @@ garment being checked: it is not owned):
 | Checked garment | Do‘kondagi kiyim | The garment in a purchase check; not a wardrobe item | product, candidate, item |
 | Verdict | Xulosa ("Olsa arziydi", "O‘ylab ko‘ring", "Shart emas") | The level fixed rules give a check, with its text | score, rating, recommendation |
 | Near-duplicate | Deyarli bir xil | A wardrobe item with the same kind, close main colour and pattern as the checked garment | clone, copy |
+
+## Known limits (BA2.6)
+
+- A garment added with "Sotib oldim" and then deleted from the wardrobe: its check offers
+  "Sotib oldim" again, and the server refuses it with `CONFLICT` (added once already).
+- **Open question for the owner:** a check cancelled after its photo was fully sent (or
+  while it is analysed) is deleted, but the unit it took of the day's checks is not given
+  back. Should it be?
 
 ## Out of scope
 
@@ -625,11 +654,11 @@ garment being checked: it is not owned):
 
 | Risk | What reduces it |
 |---|---|
-| A wrong analysis gives a wrong verdict (a listing's model wears several items; a similar colour) | What was recognised is shown first, with one-tap correction and a crop before sending; low-confidence marks |
+| A wrong analysis gives a wrong verdict (a listing's model wears several items; a similar colour) | What was recognised is shown first, with one-tap correction; low-confidence marks |
 | Near-duplicates called too often or too rarely with coarse attributes | Fixed, tested rules the owner approves; the reasons are shown, so the user sees why |
 | The pairing threshold does not match what users call a good outfit | Checked against the golden wardrobes in BA2.1; one number in the tables |
 | A free wardrobe of 10 items makes weak results | The verdict says what is missing; Premium removes the limit; minimum of 3 items |
-| Legal: shop photos and screenshots kept 7 days, possibly with a seller's details or a model's face | Crop and cut-out before sending; 7 days, deletion at any time; the privacy policy names it (lawyer, owner decision 11); no admin access to the pictures |
+| Legal: shop photos and screenshots kept 7 days, possibly with a seller's details or a model's face | Automatic cut-out before sending (no crop step on the approved canvas); 7 days, deletion at any time; the privacy policy names it (lawyer, owner decision 11); no admin access to the pictures |
 | AI cost abuse | One unit per check, daily limits per tier, 3 at once, the AI budget's warnings, the switches |
 | Google Play's AI-generated content policy | The verdict text is reportable (R4) and has a fixed-text fallback |
 | The AI text contradicts the level or invents facts | The level is fixed by rules; the validator refuses invented numbers and references; the evaluation's rubric |

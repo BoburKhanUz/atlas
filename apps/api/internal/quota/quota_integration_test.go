@@ -444,3 +444,71 @@ func TestRefusedAnswersAtOnceGiveBackExactlyThree(t *testing.T) {
 	}
 	equal(t, "rows", w.rows(u), []row{{"clothing_analysis", "2026-10-07", 17}, {"refused_answer", "2026-10-07", 3}})
 }
+
+func TestRemainingIsWhatTheDayStillAllows(t *testing.T) {
+	w := newWorld(t)
+	user, other := w.user("u1"), w.user("u2")
+	left := func(id string) int {
+		t.Helper()
+		n, err := w.quotas.Remaining(context.Background(), id, ai.PurchaseCheck)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := left(user); n != 5 {
+		t.Errorf("nothing used: %d left, want 5", n)
+	}
+	first := w.charge(user, ai.PurchaseCheck)
+	w.charge(user, ai.PurchaseCheck)
+	w.charge(user, ai.StylistChat) // another feature's own counter
+	if n := left(user); n != 3 {
+		t.Errorf("two used: %d left, want 3", n)
+	}
+	if n := left(other); n != 5 {
+		t.Errorf("another user: %d left, want 5", n)
+	}
+	w.quotas.Refund(context.Background(), first, "test")
+	if n := left(user); n != 4 {
+		t.Errorf("one given back: %d left, want 4", n)
+	}
+	for range 6 {
+		w.charge(user, ai.PurchaseCheck)
+	}
+	if n := left(user); n != 0 {
+		t.Errorf("all used: %d left, want 0", n)
+	}
+	// The next Tashkent day begins at 19:00 UTC.
+	dbtest.SetClock(t, w.pool, time.Date(2026, 10, 7, 18, 59, 59, 0, time.UTC))
+	if n := left(user); n != 0 {
+		t.Errorf("a second before midnight: %d left, want 0", n)
+	}
+	dbtest.SetClock(t, w.pool, time.Date(2026, 10, 7, 19, 0, 0, 0, time.UTC))
+	if n := left(user); n != 5 {
+		t.Errorf("the next day: %d left, want 5", n)
+	}
+	if _, err := w.quotas.Remaining(context.Background(), user, "unknown"); err == nil {
+		t.Error("a feature without a limit: no error")
+	}
+}
+
+// lowered is a tier whose limit is below what was already used today.
+type lowered struct{}
+
+func (lowered) DailyLimit(context.Context, string, ai.Feature) (int, bool, error) {
+	return 1, true, nil
+}
+
+func TestRemainingFollowsTheTierAndIsNeverNegative(t *testing.T) {
+	w := newWorld(t)
+	user := w.user("u1")
+	tiered := quota.New(w.pool, w.events, slog.New(slog.DiscardHandler), quota.WithTiers(lowered{}))
+	if n, err := tiered.Remaining(context.Background(), user, ai.PurchaseCheck); err != nil || n != 1 {
+		t.Errorf("the tier's limit: %d, %v", n, err)
+	}
+	w.charge(user, ai.PurchaseCheck)
+	w.charge(user, ai.PurchaseCheck)
+	if n, err := tiered.Remaining(context.Background(), user, ai.PurchaseCheck); err != nil || n != 0 {
+		t.Errorf("past the tier's limit: %d, %v", n, err)
+	}
+}

@@ -14,10 +14,15 @@ part 'purchase_check_list_response.g.dart';
 ///
 /// Properties:
 /// * [checks]
+/// * [remainingToday] - How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
 @BuiltValue()
 abstract class PurchaseCheckListResponse implements Built<PurchaseCheckListResponse, PurchaseCheckListResponseBuilder> {
   @BuiltValueField(wireName: r'checks')
   BuiltList<PurchaseCheckSummary> get checks;
+
+  /// How many more checks the user can start this Tashkent day, by their tier's daily limit; whatever the feature switch says. Absent when it could not be read and from servers older than this field.
+  @BuiltValueField(wireName: r'remainingToday')
+  int? get remainingToday;
 
   PurchaseCheckListResponse._();
 
@@ -47,6 +52,10 @@ class _$PurchaseCheckListResponseSerializer implements PrimitiveSerializer<Purch
       object.checks,
       specifiedType: const FullType(BuiltList, [FullType(PurchaseCheckSummary)]),
     );
+    if (object.remainingToday != null) {
+      yield r'remainingToday';
+      yield serializers.serialize(object.remainingToday, specifiedType: const FullType(int));
+    }
   }
 
   @override
@@ -76,6 +85,10 @@ class _$PurchaseCheckListResponseSerializer implements PrimitiveSerializer<Purch
             specifiedType: const FullType(BuiltList, [FullType(PurchaseCheckSummary)]),
           ) as BuiltList<PurchaseCheckSummary>;
           result.checks.replace(valueDes);
+          break;
+        case r'remainingToday':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(int)) as int;
+          result.remainingToday = valueDes;
           break;
         default:
           unhandled.add(key);

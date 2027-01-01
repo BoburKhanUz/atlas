@@ -7,10 +7,10 @@ import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
+import 'package:atlas_mobile/core/media/upload_job.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:dio/dio.dart';

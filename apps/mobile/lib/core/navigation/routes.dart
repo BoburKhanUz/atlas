@@ -37,6 +37,12 @@ abstract final class AtlasRoutes {
   static String wardrobeItem(String id) => '/wardrobe/item/$id';
   static String wardrobeItemEdit(String id) => '/wardrobe/item/$id/edit';
   static String outfitDetail(String id) => '/outfits/item/$id';
+
+  /// "Olishga arziydimi?" (BA2): a new check and the recent ones, one check,
+  /// its correction.
+  static const check = '/check';
+  static String checkItem(String id) => '/check/item/$id';
+  static String checkEdit(String id) => '/check/item/$id/edit';
   static const stylistChats = '/stylist/chats';
   static const profileEdit = '/profile/edit';
   static const profileColor = '/profile/color';

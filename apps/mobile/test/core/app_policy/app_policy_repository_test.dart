@@ -172,6 +172,27 @@ void main() {
     expect(AppFeatures.defaults.telegramNotifications, isFalse);
   });
 
+  test('the buying check: on only when the server says so; an older server without it means off (BA2)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false, 'buyingAdvisor': true},
+      }),
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false},
+      }),
+    ]);
+    final repo = AppPolicyRepository(h.client);
+    final on = (await repo.get()).features;
+    expect(on, const AppFeatures(buyingAdvisor: true));
+    expect(on, isNot(AppFeatures.defaults));
+    expect(on.isOn(AppFeature.buyingAdvisor), isTrue);
+    expect(on.without(AppFeature.stylist), const AppFeatures(stylist: false, buyingAdvisor: true));
+    expect(on.without(AppFeature.buyingAdvisor), AppFeatures.defaults);
+    expect((await repo.get()).features.isOn(AppFeature.buyingAdvisor), isFalse);
+  });
+
   test('every answer is told to onAnswer; a failed read tells nothing', () async {
     final told = <AppPolicy>[];
     final h = Harness([

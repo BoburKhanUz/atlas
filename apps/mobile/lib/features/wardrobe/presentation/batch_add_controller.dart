@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/media/garment_photo.dart';
 import '../../../core/media/image_preparer.dart';
 import '../../../core/media/photo_picker.dart';
+import '../../../core/media/providers.dart';
+import '../../../core/media/upload_job.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../data/pending_upload_store.dart';
-import '../data/upload_job.dart';
 import '../providers.dart';
 import 'upload_steps.dart';
 
@@ -324,7 +326,7 @@ class BatchAddController extends Notifier<BatchAddState> {
         (job, hash, earlier) = (made, madeHash, recovered);
       } on ImagePreparationException catch (e) {
         AppLog.info('batch photo rejected before upload: ${e.error.name}');
-        if (ref.mounted) _mark(i, BatchItemStatus.refused, reject: UploadSteps.fromPreparation(e.error));
+        if (ref.mounted) _mark(i, BatchItemStatus.refused, reject: rejectionOfPreparation(e.error));
         return _Next.goOn;
       } catch (error, stack) {
         logDeviceFailure('batch add: reading or preparing a photo', error, stack);
@@ -352,7 +354,7 @@ class BatchAddController extends Notifier<BatchAddState> {
     await steps.remember(job, hash, recovered: recovery);
     if (!ref.mounted) return _Next.holdRest;
     final cancel = _cancel = CancelToken();
-    final untie = UploadSteps.tieToSession(ref, cancel);
+    final untie = tieUploadToSession(ref, cancel);
     final repository = ref.read(wardrobeRepositoryProvider);
     var rateWaits = 0;
     var progressWaits = 0;
@@ -393,11 +395,11 @@ class BatchAddController extends Notifier<BatchAddState> {
             rateWaits++;
             wait = w;
             _mark(i, BatchItemStatus.sending, phase: BatchPhase.waiting);
-          } else if (UploadSteps.inProgressWait(f, progressWaits) case final w?) {
+          } else if (uploadInProgressWait(f, progressWaits) case final w?) {
             progressWaits++;
             wait = w;
           } else {
-            final reject = UploadSteps.rejectFor(f);
+            final reject = rejectionFor(f);
             if (reject != null) {
               await steps.forget();
               if (!ref.mounted) return _Next.holdRest;

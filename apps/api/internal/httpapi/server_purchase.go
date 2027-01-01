@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"lookly/internal/advisor"
+	"lookly/internal/ai"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/engine"
@@ -184,9 +185,17 @@ func (s *Server) ListPurchaseChecks(ctx context.Context, _ contract.ListPurchase
 	if err != nil {
 		return nil, err
 	}
+	// The count is for showing: the list comes without it when it cannot be
+	// read.
+	var left *int
+	if n, err := s.s.Quotas.Remaining(ctx, id.UserID, ai.PurchaseCheck); err == nil {
+		left = &n
+	} else if info := infoFrom(ctx); info != nil && !errors.Is(ctx.Err(), context.Canceled) { // the user did not just leave
+		info.log.Error("today's remaining purchase checks could not be read", "requestId", info.id, "userId", id.UserID, "err", err.Error())
+	}
 	lang := i18n.FromContext(ctx)
 	now := s.now()
-	body := checkListBody{Checks: make([]checkSummaryBody, len(checks))}
+	body := checkListBody{Checks: make([]checkSummaryBody, len(checks)), RemainingToday: left}
 	for i, c := range checks {
 		summary := checkSummaryBody{
 			ID: c.ID, State: c.State, Image: s.imageBody(c.Image, now), AddedItemID: c.AddedItemID,
@@ -409,6 +418,9 @@ func (s *Server) resultBody(a wardrobe.Advice, c wardrobe.Check, lang i18n.Lang,
 	if r.Style.Matches {
 		label := advisor.StyleMatchesLabel().In(lang)
 		body.Style.Label = &label
+		if matched := r.Style.MatchedStyle; matched != "" {
+			body.Style.MatchedStyle = &matched
+		}
 	}
 	if r.Slot != "" {
 		slot := string(r.Slot)
@@ -529,6 +541,7 @@ type checkStyleBody struct {
 	DislikedStyle bool    `json:"dislikedStyle"`
 	DislikedColor bool    `json:"dislikedColor"`
 	Matches       bool    `json:"matches"`
+	MatchedStyle  *string `json:"matchedStyle,omitempty"`
 	Label         *string `json:"label"`
 }
 
@@ -591,7 +604,8 @@ type checkSummaryBody struct {
 }
 
 type checkListBody struct {
-	Checks []checkSummaryBody `json:"checks"`
+	Checks         []checkSummaryBody `json:"checks"`
+	RemainingToday *int               `json:"remainingToday,omitempty"`
 }
 
 type checkCreatedResponse struct {

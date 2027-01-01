@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/media/background_remover.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
@@ -14,8 +15,6 @@ import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/data/location.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart' show HttpClientAdapter, RequestOptions, ResponseBody;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

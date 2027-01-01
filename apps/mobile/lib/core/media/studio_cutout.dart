@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import '../../../core/design/tokens.dart';
-import '../../../core/logging/app_log.dart';
-import '../../../core/media/image_preparer.dart';
+import '../design/tokens.dart';
+import '../logging/app_log.dart';
+import '../media/image_preparer.dart';
 
 /// The box around a garment in a foreground image, and how many of its
 /// pixels are part of it.

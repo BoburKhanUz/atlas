@@ -1,13 +1,13 @@
 import 'dart:async';
-
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/media/background_remover.dart';
+import 'package:atlas_mobile/core/media/garment_photo.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/batch_add_controller.dart';
@@ -538,7 +538,7 @@ void main() {
         JsonReply(409, errorBody('IDEMPOTENCY_IN_PROGRESS'), headers: {'Retry-After': '300'}),
       ]);
       await s.pick();
-      expect(s.sleeps, List.filled(UploadSteps.maxInProgressWaits, const Duration(seconds: 30)));
+      expect(s.sleeps, List.filled(maxInProgressWaits, const Duration(seconds: 30)));
       expect(s.phases, isNot(contains(BatchPhase.waiting)));
       expect(s.statuses.first, BatchItemStatus.failed);
     });

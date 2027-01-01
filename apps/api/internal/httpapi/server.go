@@ -25,6 +25,7 @@ import (
 	"lookly/internal/outfits"
 	"lookly/internal/payments"
 	"lookly/internal/profile"
+	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 	"lookly/internal/storage"
@@ -47,7 +48,9 @@ type Services struct {
 	Wardrobe *wardrobe.Service
 	Uploads  *wardrobe.Uploads
 	// Checks are the buying advisor's purchase checks (BA2).
-	Checks  *wardrobe.Checks
+	Checks *wardrobe.Checks
+	// Quotas says how many checks a user has left today.
+	Quotas  *quota.Service
 	Weather *weather.Service
 	Outfits *outfits.Service
 	Stylist *stylist.Service

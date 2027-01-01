@@ -25,7 +25,9 @@ void main() {
     // (M5.19); the offline state's icon circle (M5.19); the item page's
     // "Past ishonch" tag and the review's confidence dot (a tag and a dot,
     // not a notice); the sign-in screens' info line, one of three tones
-    // (error, info, success) drawn alike.
+    // (error, info, success) drawn alike; the buying check's verdict "O‘ylab
+    // ko‘ring" (one of three alike), the state pills of its list and the
+    // "Tekshiring" tag of its correction page (BA2.6, the owner's canvas).
     const kept = {
       'lib/core/design/tokens.dart': 1,
       'lib/core/design/palette.dart': 5,
@@ -33,6 +35,9 @@ void main() {
       'lib/core/widgets/network_banner.dart': 1,
       'lib/core/widgets/state_views.dart': 1,
       'lib/core/widgets/form_scaffold.dart': 1,
+      'lib/features/buying/presentation/buying_parts.dart': 1,
+      'lib/features/buying/presentation/buying_screen.dart': 2,
+      'lib/features/buying/presentation/check_edit_screen.dart': 1,
       'lib/features/wardrobe/presentation/edit_item_screen.dart': 1,
       'lib/features/wardrobe/presentation/review_panel.dart': 1,
     };

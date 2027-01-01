@@ -135,7 +135,9 @@ abstract final class WardrobeLabels {
   /// The swatch of a known colour (null for values the app does not know).
   static Color? swatch(String v) => ColorOption.values.where((o) => o.wire == v).firstOrNull?.swatch;
 
-  static String? _singular(String v) => switch (v) {
+  /// One item of a category ("Ustki kiyim", "Ko‘ylak"); null for a category
+  /// the app does not know.
+  static String? singular(String v) => switch (v) {
     'outerwear' => _l.wardrobeSingularOuterwear,
     'shirt' => _l.wardrobeSingularShirt,
     'pants' => _l.wardrobeSingularPants,
@@ -150,7 +152,7 @@ abstract final class WardrobeLabels {
   /// "To‘q ko‘k shim", "Футболка белого цвета"); the type alone when the
   /// colour is unknown.
   static String itemName({required String category, String? subcategory, Iterable<String> colors = const []}) {
-    final type = subcategory != null ? WardrobeLabels.subcategory(subcategory) : _singular(category) ?? category;
+    final type = subcategory != null ? WardrobeLabels.subcategory(subcategory) : singular(category) ?? category;
     final main = colors.firstOrNull;
     final known = main == null ? null : ColorOption.values.where((o) => o.wire == main).firstOrNull;
     if (known == null) return type;

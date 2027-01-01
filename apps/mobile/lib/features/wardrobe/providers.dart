@@ -4,7 +4,6 @@ import '../../core/network/api_failure.dart';
 import '../../core/network/providers.dart';
 import '../../core/session/providers.dart';
 import '../../core/subscription/providers.dart';
-import 'data/background_remover.dart';
 import 'data/pending_upload_store.dart';
 import 'data/wardrobe_repository.dart';
 import 'domain/wardrobe_item.dart';
@@ -20,11 +19,6 @@ import 'presentation/wardrobe_list_controller.dart';
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
   (ref) => WardrobeRepository(ref.watch(atlasApiClientProvider)),
 );
-
-final backgroundRemoverProvider = Provider<BackgroundRemover>((ref) => const PlatformBackgroundRemover());
-
-/// Waits used by the upload flow (IDEMPOTENCY_IN_PROGRESS); tests replace it.
-final uploadSleepProvider = Provider<Future<void> Function(Duration)>((ref) => Future<void>.delayed);
 
 final wardrobeListProvider = NotifierProvider<WardrobeListController, WardrobeListState>(WardrobeListController.new);
 

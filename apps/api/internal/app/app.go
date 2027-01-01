@@ -238,6 +238,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
 			}),
 		}),
+		Quotas: quotas,
 		Checks: wardrobe.NewChecks(wardrobe.ChecksConfig{
 			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
 			Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{

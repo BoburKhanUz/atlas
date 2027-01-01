@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/analysis/confidence_rules.dart';
+import '../../../core/catalog/wardrobe_catalog.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
@@ -19,7 +20,6 @@ import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
-import '../data/wardrobe_catalog.dart';
 import '../domain/wardrobe_item.dart';
 import '../providers.dart';
 import 'edit_item_controller.dart';

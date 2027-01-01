@@ -109,6 +109,7 @@ void main() {
         await screen.open(app);
         final report = await checkTexts(tester);
         expect(report.faint, isEmpty, reason: 'text too faint on its ground');
+        await app.close();
       });
     }
   }

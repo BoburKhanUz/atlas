@@ -3439,6 +3439,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Планируйте образы по дням';
 
   @override
+  String get buyingTitle => 'Стоит ли покупать?';
+
+  @override
+  String get premiumFeatureBuyingHint => 'Подойдёт ли вещь к вашему гардеробу';
+
+  @override
   String get paywallPlanMonthly => 'На месяц';
 
   @override
@@ -3830,10 +3836,332 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String premiumLimitChecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count проверок покупок в день',
+      many: '$count проверок покупок в день',
+      few: '$count проверки покупок в день',
+      one: '$count проверка покупки в день',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String premiumLimitFree(int count) {
     return 'Бесплатно: $count';
   }
 
   @override
   String get telegramToSms => 'Войти по коду из SMS';
+
+  @override
+  String get buyingIntro => 'Дайте фото вещи из магазина или интернета. Мы скажем, подходит ли она вашему гардеробу.';
+
+  @override
+  String get buyingCamera => 'Сфотографировать';
+
+  @override
+  String buyingLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Сегодня осталось $count проверки',
+      many: 'Сегодня осталось $count проверок',
+      few: 'Сегодня осталось $count проверки',
+      one: 'Сегодня осталась $count проверка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get buyingNoneLeft => 'Проверки на сегодня закончились. Лимит обновится в полночь по ташкентскому времени.';
+
+  @override
+  String get buyingRecent => 'Последние проверки';
+
+  @override
+  String get buyingRecentKept => 'Хранятся 7 дней';
+
+  @override
+  String get buyingRecentFailed => 'Не удалось открыть последние проверки.';
+
+  @override
+  String get buyingStateAnalysing => 'Проверяется';
+
+  @override
+  String get buyingStateFailed => 'Не проверено';
+
+  @override
+  String get buyingStateUnclear => 'Не распознано';
+
+  @override
+  String get buyingTooMany =>
+      'Ваши предыдущие проверки ещё анализируются. Попробуйте снова, когда одна из них завершится.';
+
+  @override
+  String get buyingWaitTitle => 'Сравниваем с вашим гардеробом';
+
+  @override
+  String get buyingStepSending => 'Загружаем фото';
+
+  @override
+  String get buyingStepSent => 'Фото загружено';
+
+  @override
+  String get buyingStepRecognise => 'Определяем вещь';
+
+  @override
+  String get buyingStepOutfits => 'Составим образы';
+
+  @override
+  String get buyingPhoto => 'Проверяемая вещь';
+
+  @override
+  String get buyingKeptTitle => 'Проверить это фото?';
+
+  @override
+  String get buyingKeptBody => 'Это фото сохранилось, когда приложение закрылось. Оно ещё не отправлено.';
+
+  @override
+  String get buyingSend => 'Отправить на проверку';
+
+  @override
+  String get buyingSendFailed => 'Фото не отправлено';
+
+  @override
+  String get buyingResend => 'Отправить снова';
+
+  @override
+  String get buyingOtherPhoto => 'Выбрать другое фото';
+
+  @override
+  String get buyingRetryCost => 'Повторная попытка расходует одну из сегодняшних проверок.';
+
+  @override
+  String get buyingUnclearTitle => 'Одна вещь не видна чётко';
+
+  @override
+  String get buyingUnclearBody => 'Сфотографируйте одну вещь ближе или обрежьте фото.';
+
+  @override
+  String get buyingTipOne => 'В кадре — одна вещь';
+
+  @override
+  String get buyingTipLight => 'Снимайте при хорошем свете';
+
+  @override
+  String get buyingTipCrop => 'Обрежьте лишнее на скриншоте';
+
+  @override
+  String get buyingRetake => 'Снять ещё раз';
+
+  @override
+  String get buyingWrong => 'Определено неверно?';
+
+  @override
+  String buyingStyleLine(String type, String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'повседневный стиль',
+      'smart_casual': 'смарт-кэжуал',
+      'formal': 'официальный стиль',
+      'sporty': 'спортивный стиль',
+      'bohemian': 'бохо',
+      'minimal': 'минимализм',
+      'streetwear': 'уличный стиль',
+      'classic': 'классический стиль',
+      'preppy': 'преппи',
+      'other': 'другой стиль',
+    });
+    return '$type, $_temp0';
+  }
+
+  @override
+  String get buyingWithYours => 'С вашими вещами';
+
+  @override
+  String buyingOutfit(int number) {
+    return 'Образ $number';
+  }
+
+  @override
+  String get buyingWhy => 'Почему так';
+
+  @override
+  String get buyingGapTitle => 'Заполняет пробел';
+
+  @override
+  String buyingGapSeason(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'верха',
+      'bottom': 'низа',
+      'shoes': 'обуви',
+      'outerwear': 'верхней одежды',
+      'other': 'одежды',
+    });
+    return 'На этот сезон вам не хватает $_temp0.';
+  }
+
+  @override
+  String buyingGapKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'верха',
+      'bottom': 'низа',
+      'shoes': 'обуви',
+      'outerwear': 'верхней одежды',
+      'other': 'таких вещей',
+    });
+    return 'В вашем гардеробе не хватает $_temp0.';
+  }
+
+  @override
+  String get buyingUniqueTitle => 'Похожих нет';
+
+  @override
+  String get buyingUniqueBody => 'В вашем гардеробе нет похожей вещи.';
+
+  @override
+  String get buyingStyleTitle => 'Подходит вашему стилю';
+
+  @override
+  String get buyingStyleNear => 'Эта вещь близка к стилю, который вам нравится.';
+
+  @override
+  String buyingStyleBody(String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'в повседневном стиле',
+      'smart_casual': 'в стиле смарт-кэжуал',
+      'formal': 'в официальном стиле',
+      'sporty': 'в спортивном стиле',
+      'bohemian': 'в стиле бохо',
+      'minimal': 'в стиле минимализм',
+      'streetwear': 'в уличном стиле',
+      'classic': 'в классическом стиле',
+      'preppy': 'в стиле преппи',
+      'other': 'в этом стиле',
+    });
+    return 'Вы чаще выбираете вещи $_temp0.';
+  }
+
+  @override
+  String get buyingMissingTitle => 'Чего не хватает образу';
+
+  @override
+  String buyingNewKind(String type) {
+    return 'Новое: $type';
+  }
+
+  @override
+  String get buyingHave => 'У вас есть';
+
+  @override
+  String buyingKindMissing(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Нет верха',
+      'bottom': 'Нет низа',
+      'shoes': 'Нет обуви',
+      'outerwear': 'Нет верхней одежды',
+      'other': 'Нет вещи',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String buyingMissingHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'верх',
+      'bottom': 'низ',
+      'shoes': 'обувь',
+      'outerwear': 'верхняя одежда',
+      'other': 'такая вещь',
+    });
+    return 'Если у вас есть $_temp0, добавьте в гардероб: вывод обновится сам.';
+  }
+
+  @override
+  String buyingAddKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Добавить верх',
+      'bottom': 'Добавить низ',
+      'shoes': 'Добавить обувь',
+      'outerwear': 'Добавить верхнюю одежду',
+      'other': 'Добавить вещь',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get buyingCompare => 'Сравните';
+
+  @override
+  String get buyingInStore => 'В магазине';
+
+  @override
+  String buyingSameKind(int count, String type) {
+    return 'Сейчас в вашем гардеробе: $count ($type).';
+  }
+
+  @override
+  String get buyingBought => 'Куплено, добавить в гардероб';
+
+  @override
+  String get buyingAnother => 'Проверить другую вещь';
+
+  @override
+  String get buyingInWardrobe => 'Посмотреть в гардеробе';
+
+  @override
+  String get buyingDeleteTitle => 'Удалить проверку?';
+
+  @override
+  String get buyingDeleteBody => 'Фото и вывод будут удалены. Вещи в вашем гардеробе не изменятся.';
+
+  @override
+  String get buyingGone => 'Эта проверка не найдена. Возможно, она удалена.';
+
+  @override
+  String get buyingEditTitle => 'Исправить';
+
+  @override
+  String get buyingEditBody => 'Исправьте тип или цвет. Вывод обновится сразу, дневная проверка не расходуется.';
+
+  @override
+  String get buyingEditKind => 'Тип';
+
+  @override
+  String get buyingEditColor => 'Основной цвет';
+
+  @override
+  String get buyingEditPattern => 'Узор';
+
+  @override
+  String get buyingOtherKind => 'Другой тип';
+
+  @override
+  String get buyingOtherColor => 'Другой цвет';
+
+  @override
+  String get buyingWordSweater => 'Свитер';
+
+  @override
+  String get buyingWordWindbreaker => 'Ветровка';
+
+  @override
+  String get buyingWordPlain => 'Однотонный';
+
+  @override
+  String get addSheetTitle => 'Что сделаем?';
+
+  @override
+  String get addSheetOwn => 'Добавить свою вещь';
+
+  @override
+  String get addSheetOwnBody => 'Добавлю в гардероб вещь, которая у меня есть';
+
+  @override
+  String get addSheetCheck => 'Проверить вещь в магазине';
+
+  @override
+  String get addSheetCheckBody => 'Узнаю до покупки, подходит ли она мне';
 }

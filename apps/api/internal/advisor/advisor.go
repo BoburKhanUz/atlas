@@ -107,6 +107,11 @@ type Style struct {
 	// most common one, or in one family with it; never with a disliked
 	// style.
 	Matches bool
+	// MatchedStyle is the wardrobe's most common style, when the garment
+	// matches it and no other style is as common: only then does the user
+	// wear that style more than any other. Empty for a match with a
+	// preferred style alone.
+	MatchedStyle string
 }
 
 // Gap is a gap the garment fills: its kind and the key kinds.
@@ -346,29 +351,37 @@ func styleOf(garment engine.Item, wardrobe []engine.Item, profile *engine.Profil
 	if style == "" || out.DislikedStyle {
 		return out
 	}
-	if common := mostCommonStyle(wardrobe); common != "" {
-		preferred = append(slices.Clone(preferred), common)
+	common, alone := mostCommonStyle(wardrobe)
+	if engine.SameStyleFamily(style, common) {
+		out.Matches = true
+		if alone {
+			out.MatchedStyle = common
+		}
+		return out
 	}
 	out.Matches = slices.ContainsFunc(preferred, func(p string) bool { return engine.SameStyleFamily(style, p) })
 	return out
 }
 
 // mostCommonStyle is the style most items have (a tie: the catalog's
-// first); "" when no item has a style.
-func mostCommonStyle(wardrobe []engine.Item) string {
+// first), and whether no other is as common; "" when no item has a style.
+func mostCommonStyle(wardrobe []engine.Item) (style string, alone bool) {
 	count := map[string]int{}
 	for _, item := range wardrobe {
 		if s := str(item.Style); s != "" {
 			count[s]++
 		}
 	}
-	best, most := "", 0
+	most := 0
 	for _, s := range catalog.Styles {
-		if count[s] > most {
-			best, most = s, count[s]
+		switch {
+		case count[s] > most:
+			style, most, alone = s, count[s], true
+		case count[s] == most:
+			alone = false
 		}
 	}
-	return best
+	return style, alone && style != ""
 }
 
 func statsItem(item engine.Item) wardrobestats.Item {

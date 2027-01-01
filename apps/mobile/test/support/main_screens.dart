@@ -4,6 +4,7 @@ import 'package:atlas_mobile/core/contact_code/contact_channel.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../features/buying/buying_fixtures.dart';
 import 'fake_session.dart';
 import 'screens_app.dart';
 
@@ -97,6 +98,17 @@ final mainScreens = <MainScreen>[
     open: (a) => a.openTelegram(profileTelegramJson(settings: telegramNoticesJson(), canUnlink: false)),
   ),
   (name: 'telegram_unlink', signedIn: true, open: (a) => a.openTelegramUnlink()),
+  // BA2: "Olishga arziydimi?" switched on.
+  (name: 'home_buying', signedIn: true, open: (a) => a.openBuying(AtlasRoutes.home)),
+  (name: 'add_sheet', signedIn: true, open: (a) => a.openAddSheet()),
+  (name: 'buying', signedIn: true, open: (a) => a.openBuying(AtlasRoutes.check)),
+  (name: 'buying_waiting', signedIn: true, open: (a) => _check(a, checkJson(state: 'analysing'))),
+  (name: 'buying_worth_it', signedIn: true, open: (a) => _check(a, checkJson())),
+  (name: 'buying_think', signedIn: true, open: (a) => _check(a, thinkJson())),
+  (name: 'buying_skip', signedIn: true, open: (a) => _check(a, skipJson())),
+  (name: 'buying_edit', signedIn: true, open: (a) => a.openBuying(AtlasRoutes.checkEdit(checkId), check: checkJson())),
+  (name: 'buying_not_clear', signedIn: true, open: (a) => _check(a, checkJson(state: 'rejected'))),
+  (name: 'buying_failed', signedIn: true, open: (a) => _check(a, checkJson(state: 'failed'))),
   (name: 'telegram_over', signedIn: false, open: (a) => a.openTelegramRefused('TELEGRAM_SIGN_IN_EXPIRED')),
 ];
 
@@ -104,3 +116,6 @@ Future<void> _colorOff(ScreensApp app, String location) async {
   app.container.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
   await app.go(location);
 }
+
+Future<void> _check(ScreensApp app, Map<String, Object?> check) =>
+    app.openBuying(AtlasRoutes.checkItem(checkId), check: check);

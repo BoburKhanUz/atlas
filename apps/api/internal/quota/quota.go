@@ -139,19 +139,13 @@ type Charge struct {
 // user's limit for the day is reached. provider names who will be asked
 // (for the monitoring).
 func (s *Service) Charge(ctx context.Context, userID string, feature ai.Feature, provider string) (Charge, error) {
-	limit, ok := limits[feature]
-	if !ok {
+	if _, ok := limits[feature]; !ok {
 		return Charge{}, fmt.Errorf("quota: no limit for feature %q", feature)
 	}
-	if s.tiers != nil {
-		tier, tiered, err := s.tiers.DailyLimit(ctx, userID, feature)
-		if err != nil {
-			s.events.RecordQuota(ctx, feature, provider, "store_error", "tier_failed")
-			return Charge{}, fmt.Errorf("quota: the tier's limit of %s: %w", feature, err)
-		}
-		if tiered {
-			limit = int32(tier)
-		}
+	limit, err := s.dailyLimit(ctx, userID, feature)
+	if err != nil {
+		s.events.RecordQuota(ctx, feature, provider, "store_error", "tier_failed")
+		return Charge{}, err
 	}
 	row, err := s.queries.ChargeAIUsage(ctx, store.ChargeAIUsageParams{ID: platform.NewID(), UserID: userID, Feature: string(feature), DayLimit: limit})
 	if err != nil {
@@ -169,6 +163,39 @@ func (s *Service) Charge(ctx context.Context, userID string, feature ai.Feature,
 	}
 	s.events.RecordQuota(ctx, feature, provider, "charged", "")
 	return charge, nil
+}
+
+// Remaining is how many more calls of the feature the user can make today.
+// It takes nothing: the answer is for showing, and Charge decides.
+func (s *Service) Remaining(ctx context.Context, userID string, feature ai.Feature) (int, error) {
+	if _, ok := limits[feature]; !ok {
+		return 0, fmt.Errorf("quota: no limit for feature %q", feature)
+	}
+	limit, err := s.dailyLimit(ctx, userID, feature)
+	if err != nil {
+		return 0, err
+	}
+	used, err := s.queries.AIUsageToday(ctx, store.AIUsageTodayParams{UserId: userID, Feature: string(feature)})
+	if err != nil {
+		return 0, fmt.Errorf("quota: today's use of %s: %w", feature, err)
+	}
+	// A tier's limit can fall below what was used under the one before.
+	return int(max(limit-used, 0)), nil
+}
+
+// dailyLimit is the user's limit of a feature that has one: their tier's
+// while tiers hold.
+func (s *Service) dailyLimit(ctx context.Context, userID string, feature ai.Feature) (int32, error) {
+	if s.tiers != nil {
+		tier, tiered, err := s.tiers.DailyLimit(ctx, userID, feature)
+		if err != nil {
+			return 0, fmt.Errorf("quota: the tier's limit of %s: %w", feature, err)
+		}
+		if tiered {
+			return int32(tier), nil
+		}
+	}
+	return limits[feature], nil
 }
 
 // Day is the day (in Uzbekistan) an allowed charge was taken from: kept

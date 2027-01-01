@@ -3351,6 +3351,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumFeatureCalendarHint => 'Plan your outfits day by day';
 
   @override
+  String get buyingTitle => 'Worth buying?';
+
+  @override
+  String get premiumFeatureBuyingHint => 'Does it go with what you own';
+
+  @override
   String get paywallPlanMonthly => 'Monthly';
 
   @override
@@ -3717,10 +3723,328 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String premiumLimitChecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count buying checks a day',
+      one: '$count buying check a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String premiumLimitFree(int count) {
     return '$count on the free plan';
   }
 
   @override
   String get telegramToSms => 'Sign in with an SMS code';
+
+  @override
+  String get buyingIntro =>
+      'Give us a photo of a garment from a shop or the internet. We’ll tell you whether it suits your wardrobe.';
+
+  @override
+  String get buyingCamera => 'Take a photo';
+
+  @override
+  String buyingLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count checks left today',
+      one: '1 check left today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get buyingNoneLeft => 'Today’s checks are used up. The limit resets at midnight Tashkent time.';
+
+  @override
+  String get buyingRecent => 'Recent checks';
+
+  @override
+  String get buyingRecentKept => 'Kept for 7 days';
+
+  @override
+  String get buyingRecentFailed => 'Your recent checks could not be opened.';
+
+  @override
+  String get buyingStateAnalysing => 'Checking';
+
+  @override
+  String get buyingStateFailed => 'Not analysed';
+
+  @override
+  String get buyingStateUnclear => 'Not recognised';
+
+  @override
+  String get buyingTooMany => 'Your earlier checks are still being analysed. Try again once one of them is done.';
+
+  @override
+  String get buyingWaitTitle => 'Comparing it with your wardrobe';
+
+  @override
+  String get buyingStepSending => 'Uploading the photo';
+
+  @override
+  String get buyingStepSent => 'Photo uploaded';
+
+  @override
+  String get buyingStepRecognise => 'Recognising the garment';
+
+  @override
+  String get buyingStepOutfits => 'Putting outfits together';
+
+  @override
+  String get buyingPhoto => 'The garment being checked';
+
+  @override
+  String get buyingKeptTitle => 'Check this photo?';
+
+  @override
+  String get buyingKeptBody => 'This photo was kept when the app closed. It has not been sent yet.';
+
+  @override
+  String get buyingSend => 'Send for a check';
+
+  @override
+  String get buyingSendFailed => 'The photo was not sent';
+
+  @override
+  String get buyingResend => 'Send again';
+
+  @override
+  String get buyingOtherPhoto => 'Choose another photo';
+
+  @override
+  String get buyingRetryCost => 'Trying again uses one of today’s checks.';
+
+  @override
+  String get buyingUnclearTitle => 'No single garment is clear';
+
+  @override
+  String get buyingUnclearBody => 'Photograph one garment from closer up or crop the picture.';
+
+  @override
+  String get buyingTipOne => 'One garment in the frame';
+
+  @override
+  String get buyingTipLight => 'Take it in good light';
+
+  @override
+  String get buyingTipCrop => 'Crop the extra parts off a screenshot';
+
+  @override
+  String get buyingRetake => 'Take another photo';
+
+  @override
+  String get buyingWrong => 'Got it wrong?';
+
+  @override
+  String buyingStyleLine(String type, String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'casual style',
+      'smart_casual': 'smart casual style',
+      'formal': 'formal style',
+      'sporty': 'sporty style',
+      'bohemian': 'bohemian style',
+      'minimal': 'minimal style',
+      'streetwear': 'street style',
+      'classic': 'classic style',
+      'preppy': 'preppy style',
+      'other': 'other style',
+    });
+    return '$type, $_temp0';
+  }
+
+  @override
+  String get buyingWithYours => 'With your clothes';
+
+  @override
+  String buyingOutfit(int number) {
+    return 'Outfit $number';
+  }
+
+  @override
+  String get buyingWhy => 'Why';
+
+  @override
+  String get buyingGapTitle => 'Fills a gap';
+
+  @override
+  String buyingGapSeason(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'tops',
+      'bottom': 'bottoms',
+      'shoes': 'shoes',
+      'outerwear': 'outerwear',
+      'other': 'clothes',
+    });
+    return 'You are short of $_temp0 for this season.';
+  }
+
+  @override
+  String buyingGapKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'tops',
+      'bottom': 'bottoms',
+      'shoes': 'shoes',
+      'outerwear': 'outerwear',
+      'other': 'such clothes',
+    });
+    return 'Your wardrobe is short of $_temp0.';
+  }
+
+  @override
+  String get buyingUniqueTitle => 'Nothing like it';
+
+  @override
+  String get buyingUniqueBody => 'There is nothing similar in your wardrobe.';
+
+  @override
+  String get buyingStyleTitle => 'Fits your style';
+
+  @override
+  String get buyingStyleNear => 'It is close to a style you like.';
+
+  @override
+  String buyingStyleBody(String style) {
+    String _temp0 = intl.Intl.selectLogic(style, {
+      'casual': 'casual',
+      'smart_casual': 'smart casual',
+      'formal': 'formal',
+      'sporty': 'sporty',
+      'bohemian': 'bohemian',
+      'minimal': 'minimal',
+      'streetwear': 'streetwear',
+      'classic': 'classic',
+      'preppy': 'preppy',
+      'other': 'such',
+    });
+    return 'You mostly choose $_temp0 clothes.';
+  }
+
+  @override
+  String get buyingMissingTitle => 'What the outfit lacks';
+
+  @override
+  String buyingNewKind(String type) {
+    return 'New: $type';
+  }
+
+  @override
+  String get buyingHave => 'You have it';
+
+  @override
+  String buyingKindMissing(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'No top',
+      'bottom': 'No bottom',
+      'shoes': 'No shoes',
+      'outerwear': 'No outerwear',
+      'other': 'Nothing',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String buyingMissingHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'a top',
+      'bottom': 'a bottom',
+      'shoes': 'shoes',
+      'outerwear': 'outerwear',
+      'other': 'such clothes',
+    });
+    return 'If you have $_temp0, add them to your wardrobe: the result updates by itself.';
+  }
+
+  @override
+  String buyingAddKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'top': 'Add a top',
+      'bottom': 'Add a bottom',
+      'shoes': 'Add shoes',
+      'outerwear': 'Add outerwear',
+      'other': 'Add clothes',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get buyingCompare => 'Compare';
+
+  @override
+  String get buyingInStore => 'In the shop';
+
+  @override
+  String buyingSameKind(int count, String type) {
+    return 'In your wardrobe now: $count ($type).';
+  }
+
+  @override
+  String get buyingBought => 'Bought it, add to wardrobe';
+
+  @override
+  String get buyingAnother => 'Check another one';
+
+  @override
+  String get buyingInWardrobe => 'See it in the wardrobe';
+
+  @override
+  String get buyingDeleteTitle => 'Delete this check?';
+
+  @override
+  String get buyingDeleteBody => 'The photo and the result are deleted. The clothes in your wardrobe do not change.';
+
+  @override
+  String get buyingGone => 'This check was not found. It may have been deleted.';
+
+  @override
+  String get buyingEditTitle => 'Correct it';
+
+  @override
+  String get buyingEditBody => 'Correct its type or colour. The result updates at once and no daily check is used.';
+
+  @override
+  String get buyingEditKind => 'Type';
+
+  @override
+  String get buyingEditColor => 'Main colour';
+
+  @override
+  String get buyingEditPattern => 'Pattern';
+
+  @override
+  String get buyingOtherKind => 'Another type';
+
+  @override
+  String get buyingOtherColor => 'Another colour';
+
+  @override
+  String get buyingWordSweater => 'Sweater';
+
+  @override
+  String get buyingWordWindbreaker => 'Windbreaker';
+
+  @override
+  String get buyingWordPlain => 'Plain';
+
+  @override
+  String get addSheetTitle => 'What shall we do?';
+
+  @override
+  String get addSheetOwn => 'Add my clothes';
+
+  @override
+  String get addSheetOwnBody => 'I’ll add clothes I own to my wardrobe';
+
+  @override
+  String get addSheetCheck => 'Check a garment in a shop';
+
+  @override
+  String get addSheetCheckBody => 'I’ll know whether it suits me before buying';
 }

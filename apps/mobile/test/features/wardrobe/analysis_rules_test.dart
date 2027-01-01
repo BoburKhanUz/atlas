@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart' show WardrobeItemPatchRequestFitEnum;
 import 'package:atlas_mobile/core/analysis/confidence_rules.dart';
+import 'package:atlas_mobile/core/catalog/wardrobe_catalog.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';
-import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 

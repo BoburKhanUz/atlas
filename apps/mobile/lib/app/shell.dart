@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +12,9 @@ import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
 import '../core/widgets/tab_reselect.dart';
+import '../features/buying/providers.dart' show buyingOnProvider;
 import '../features/update/presentation/optional_update_sheet.dart';
+import 'add_sheet.dart';
 
 /// Order matches the router branches.
 List<LooklyTab> atlasTabs(AppLocalizations l) => [
@@ -27,16 +32,16 @@ List<LooklyTab> atlasTabs(AppLocalizations l) => [
 /// * Tapping the active tab returns it to its root and scrolls to the top.
 /// * Android back: inside a tab, pops that tab's stack; on another tab's
 ///   root, goes to Home; on Home, leaves the app.
-class AtlasShell extends StatefulWidget {
+class AtlasShell extends ConsumerStatefulWidget {
   const AtlasShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<AtlasShell> createState() => _AtlasShellState();
+  ConsumerState<AtlasShell> createState() => _AtlasShellState();
 }
 
-class _AtlasShellState extends State<AtlasShell> {
+class _AtlasShellState extends ConsumerState<AtlasShell> {
   final _reselect = ValueNotifier<int>(0);
 
   @override
@@ -50,6 +55,12 @@ class _AtlasShellState extends State<AtlasShell> {
     final again = index == shell.currentIndex;
     shell.goBranch(index, initialLocation: again);
     if (again) _reselect.value++;
+  }
+
+  /// "+": adds clothes; while the buying check is on, asks which of the two.
+  Future<void> _add() async {
+    final route = ref.read(buyingOnProvider) ? await showAddSheet(context) : AtlasRoutes.wardrobeAdd;
+    if (route != null && mounted) await context.push(route);
   }
 
   @override
@@ -100,7 +111,7 @@ class _AtlasShellState extends State<AtlasShell> {
                     selectedIndex: shell.currentIndex,
                     onSelected: _select,
                     addLabel: context.l10n.wardrobeAddItem,
-                    onAdd: () => context.push(AtlasRoutes.wardrobeAdd),
+                    onAdd: () => unawaited(_add()),
                   ),
                 ],
               ),

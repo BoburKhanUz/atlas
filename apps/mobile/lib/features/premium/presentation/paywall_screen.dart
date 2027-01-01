@@ -155,7 +155,11 @@ class _Offer extends ConsumerWidget {
     final offers = e.canBuy ? ref.watch(storeOffersProvider) : null;
     final chosen = offers?.of(plan) ?? offers?.offers.firstOrNull;
     final buying = flow.step == PurchaseStep.buying || flow.step == PurchaseStep.verifying;
-    final benefits = premiumBenefits(e, colorProfile: ref.watch(featureSwitchesProvider.select((f) => f.colorProfile)));
+    final benefits = premiumBenefits(
+      e,
+      colorProfile: ref.watch(featureSwitchesProvider.select((f) => f.colorProfile)),
+      buyingAdvisor: ref.watch(featureSwitchesProvider.select((f) => f.buyingAdvisor)),
+    );
     final trial = e.trialAvailable && e.paymentsEnabled;
     final state = PremiumLabels.state(e, now);
     // Restoring needs payments on (the server takes no purchase otherwise).

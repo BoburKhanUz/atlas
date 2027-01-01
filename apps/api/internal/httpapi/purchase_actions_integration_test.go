@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -404,6 +405,78 @@ func TestTheStylePartIsWorded(t *testing.T) {
 	}
 	if s := prefer(`["casual"]`, `[]`); s["matches"] != true || s["label"] != "Uslubingizga mos" {
 		t.Errorf("the user's style %v", s)
+	}
+	// The style it matches is named only when most of the wardrobe has it,
+	// not for being preferred.
+	if s := prefer(`["streetwear"]`, `[]`); s["matchedStyle"] != "casual" {
+		t.Errorf("the wardrobe's most common style %v", s)
+	}
+	w.exec(`UPDATE "WardrobeItem" SET style = 'streetwear' WHERE "userId" = $1`, w.user)
+	if s := prefer(`["streetwear"]`, `[]`); s["matches"] != true || s["matchedStyle"] != "streetwear" {
+		t.Errorf("a style of its family %v", s)
+	}
+	if s := prefer(`[]`, `["casual"]`); s["matches"] != false || s["matchedStyle"] != nil {
+		t.Errorf("no match %v", s)
+	}
+	w.exec(`UPDATE "WardrobeItem" SET style = 'formal' WHERE "userId" = $1`, w.user)
+	if s := prefer(`["casual"]`, `[]`); s["matches"] != true || s["label"] != "Uslubingizga mos" || s["matchedStyle"] != nil {
+		t.Errorf("preferred, but not what the wardrobe is made of %v", s)
+	}
+}
+
+// The list is the user's own checks: a count of today's units that could not
+// be read is left out, and the checks still come.
+func TestTheChecksAreListedWhenTheDaysCountCannotBeRead(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans()))
+	w.ready(garmentPhoto(t))
+	w.exec(`ALTER TABLE "AiUsage" RENAME TO "AiUsageAway"`)
+	got := w.do(checksCall(w.m))
+	w.is(got, http.StatusOK, "")
+	if _, said := got.body["remainingToday"]; said || len(got.body["checks"].([]any)) != 1 {
+		t.Errorf("the list %v", got.body)
+	}
+}
+
+// A user who leaves while the day's count is read is not a server error.
+func TestLeavingWhileTheDaysCountIsReadIsNoError(t *testing.T) {
+	t.Parallel()
+	w, _ := checkProviderWorld(t, says(jeans()))
+	bg := context.Background()
+	held, err := w.pool.Begin(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(bg) }()
+	if _, err := held.Exec(bg, `LOCK TABLE "AiUsage" IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, leave := context.WithCancel(bg)
+	defer leave()
+	r := httptest.NewRequest(http.MethodGet, "http://app.example.uz"+checksPath, nil).WithContext(ctx)
+	r.Header.Set("X-Atlas-Client", "mobile")
+	r.Header.Set("Authorization", "Bearer "+w.m.accessToken)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.handler.ServeHTTP(httptest.NewRecorder(), r)
+	}()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		var waiting int
+		if err := w.pool.QueryRow(bg, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the count was not read")
+		}
+	}
+	leave()
+	<-done
+	if strings.Contains(w.logs(), "could not be read") {
+		t.Errorf("logged as an error: %s", w.logs())
 	}
 }
 
