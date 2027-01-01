@@ -107,25 +107,33 @@ class _ConversationRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            // The time on the title's first line.
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Text(
-                  conversation.title ?? context.l10n.chatTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink),
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              // The time on the title's first line.
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(
+                    conversation.title ?? context.l10n.chatTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AtlasSpacing.xs),
-              Text(
-                conversationTime(conversation.updatedAt, DateTime.now()),
-                style: text.bodySmall?.copyWith(fontSize: 13, color: p.textSecondary),
-              ),
-            ],
+                const SizedBox(width: AtlasSpacing.xs),
+                // A date with its year is long in large text: it wraps
+                // rather than taking the title's half.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                  child: Text(
+                    conversationTime(conversation.updatedAt, DateTime.now()),
+                    textAlign: TextAlign.end,
+                    style: text.bodySmall?.copyWith(fontSize: 13, color: p.textSecondary),
+                  ),
+                ),
+              ],
+            ),
           ),
           if (conversation.lastMessage != null) ...[
             const SizedBox(height: 2),

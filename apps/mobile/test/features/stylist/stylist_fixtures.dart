@@ -127,7 +127,7 @@ Map<String, Object?> conversationJson(
     ),
 ]);
 
-Map<String, Object?> conversationsJson(List<String> ids) => {
+Map<String, Object?> conversationsJson(List<String> ids, {String updatedAt = '2026-10-05T10:00:00.000Z'}) => {
   'conversations': [
     for (final id in ids)
       {
@@ -135,7 +135,7 @@ Map<String, Object?> conversationsJson(List<String> ids) => {
         'title': 'Suhbat $id',
         'lastMessage': 'Oxirgi xabar $id',
         'lastRole': 'assistant',
-        'updatedAt': '2026-10-05T10:00:00.000Z',
+        'updatedAt': updatedAt,
       },
   ],
 };
