@@ -7,6 +7,11 @@ call: the attributes are written by hand, so the demo wardrobe is exactly what w
 
 ## Prepare
 
+The wardrobe in `wardrobe/` is ready to use: ten pictures of Lookly's own (the website's
+garments, four of them in a second colour) and their manifest. With it, only step 3 is left, and
+the commands below take `deploy/demo/wardrobe/manifest.json` (`/demo/wardrobe/manifest.json` in
+the container). To show other clothes:
+
 1. Photograph 8–20 clothes one by one, on a plain light background, in daylight
    (JPEG, PNG or WebP; at most 8 MB; each side 256–8000 px). Put them in
    `deploy/demo/photos/`.
@@ -21,7 +26,7 @@ call: the attributes are written by hand, so the demo wardrobe is exactly what w
    letter and a digit, at most 72 bytes: people outside Lookly get it, so make it long and random).
    The password is never printed.
 
-`photos/` and `manifest.json` are git-ignored: the photos may show real clothes and
+`photos/` and `manifest.json` in this folder are git-ignored: photos of somebody's real clothes
 stay out of the repository.
 
 ## Run
