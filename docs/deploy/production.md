@@ -99,22 +99,14 @@ purchase of any other account gives no Premium (ADR 0023).
 
 ## What a production start proves today
 
-**Until the lawyer's texts are in, production does not start** (D7,
-[`docs/release/legal-update.md`](../release/legal-update.md)): the API, the worker and the
-website stop with the legal message, so the first Deploy fails at its health wait, after
-the migrations, and says so.
+The legal texts are final since 2027-01-01 (D7,
+[`docs/release/legal-update.md`](../release/legal-update.md)), so a production server starts.
 
 What CI's production stack (`deploy/stack-test.sh production`, docker job) boots, and no
-more: PostgreSQL, then `lookly migrate` on it; then it runs `lookly serve` and
-`lookly worker` once each from the built API image and checks that each stops with exit 2
-and its one message: for the legal texts alone with clean settings, and for the fake SMS
-sender, Apple's Sandbox and Payme's test checkout one at a time. The API never answers a
-request there, and the worker, the website and Caddy never run: **a full production boot
-is blocked by D7**. The owner accepted this partial check on 2026-12-25, with no way around
-the legal guard; the full check (a production stack that starts, answers and turns
-healthy) is added to CI when the lawyer's final texts are in, before the first production
-deployment. A production server that answers requests is proven only by the Go
-tests with final test texts, and on a server only after the lawyer's texts exist.
+more: PostgreSQL, `lookly migrate`, the API and the worker from the built API image, which
+turn healthy; then the fake SMS sender, Apple's Sandbox and Payme's test checkout, one at a
+time, stop `lookly serve` and `lookly worker` with exit 2 and their one message. The website's
+image is started alone in production mode and serves the privacy policy.
 `deploy/check-stack.py` (the check through Caddy) runs in CI on a development stack only:
 it takes the outbox volume by name (`--outbox-volume`), not a Compose project, and is not
 run against a production stack.

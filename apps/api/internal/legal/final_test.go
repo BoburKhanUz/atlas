@@ -194,19 +194,12 @@ func TestUnreadableTextsAreNotFinal(t *testing.T) {
 	}
 }
 
-// The texts this server is built with are drafts today: counsel has not
-// approved them. When the lawyer's final texts are put in
-// (docs/release/legal-update.md), this test is changed with them.
-func TestTheCurrentTextsAreDrafts(t *testing.T) {
+// The texts this server is built with are final: a production server starts
+// with them (docs/release/legal-update.md).
+func TestTheCurrentTextsAreFinal(t *testing.T) {
 	t.Parallel()
-	err := legal.Current().CheckFinal()
-	if err == nil {
-		t.Fatal("the current texts are final")
-	}
-	for _, want := range []string{legal.Version, "marked as a draft", `"[Kompaniya nomi]" at documents[0].sections[0].paragraphs[0]`} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the reason does not name %q: %v", want, err)
-		}
+	if err := legal.Current().CheckFinal(); err != nil {
+		t.Fatal(err)
 	}
 }
 

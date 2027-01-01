@@ -7,7 +7,7 @@
 
 Sources: `docs/release/mobile-release-readiness.md` (Data safety row), `docs/ai/privacy.md`,
 `docs/ai/color-profile.md`, `docs/ai/monitoring.md`, the privacy policy
-(`apps/api/internal/legal/documents.json`, version `2026-12-13.1-draft`, served at
+(`apps/api/internal/legal/documents.json`, version `2027-01-01.1`, served at
 `https://lookly.uz/privacy` and `GET /api/v1/legal`), `apps/mobile/android/app/src/main/AndroidManifest.xml`,
 `apps/mobile/pubspec.yaml`, `apps/mobile/lib/core/weather/data/location.dart`,
 `apps/mobile/lib/core/logging/crash_reporter.dart`, `apps/api/internal/weather/service.go`.

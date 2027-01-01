@@ -10,7 +10,6 @@ import { register } from '@/instrumentation'
 import { legalBundle } from '@/lib/legal/documents'
 import { hasPlaceholder, legalStartRefusal, legalTextsProblem, type LegalTexts } from '@/lib/legal/final'
 import { refuseDraftLegalTextsInProduction } from '@/lib/legal/start-guard'
-import { LEGAL_VERSION } from '@/lib/legal/version'
 
 function clean(): LegalTexts {
   return {
@@ -42,6 +41,13 @@ const edited = (edit: (t: Editable) => void): LegalTexts => {
   edit(t)
   return t
 }
+
+/** Texts counsel has not approved: a draft version, marked as a draft. */
+const draftTexts = () =>
+  edited((t) => {
+    t.version = '2027-01-10.1-draft'
+    t.draft = true
+  })
 
 describe('placeholders', () => {
   const golden = JSON.parse(
@@ -102,32 +108,28 @@ describe('legalTextsProblem', () => {
     expect(legalTextsProblem(edited((t) => (t.documents = [])))).toBe('the legal texts cannot be read: no documents')
   })
 
-  // They are drafts today: counsel has not approved them. When the lawyer's
-  // final texts are put in (docs/release/legal-update.md), this test changes
-  // with them.
-  it('finds the current texts to be drafts', () => {
-    const problem = legalTextsProblem(legalBundle())
-    expect(problem).toContain(`the version "${LEGAL_VERSION}" is a draft`)
-    expect(problem).toContain('marked as a draft')
-    expect(problem).toContain('"[Kompaniya nomi]" at documents[0].sections[0].paragraphs[0]')
+  // A production website starts with them (docs/release/legal-update.md).
+  it('finds the current texts to be final', () => {
+    expect(legalTextsProblem(legalBundle())).toBeNull()
   })
 })
 
 describe('legalStartRefusal', () => {
-  const drafts = legalBundle()
+  const drafts = draftTexts()
 
   it('refuses production with draft texts, naming the reason and the runbook', () => {
     for (const env of ['production', ' production\n']) {
       const refusal = legalStartRefusal(env, drafts)
       expect(refusal).toMatch(/^LOOKLY_ENV=production refuses to start: the legal texts are not final: /)
-      expect(refusal).toContain(LEGAL_VERSION)
+      expect(refusal).toContain('"2027-01-10.1-draft" is a draft')
       expect(refusal).toContain('docs/release/legal-update.md')
     }
     expect(legalStartRefusal('production', edited((t) => (t.documents[0].title = '[x]')))).toContain('placeholder')
   })
 
-  it('lets production start with final texts', () => {
+  it('lets production start with final texts, the current ones among them', () => {
     expect(legalStartRefusal('production', clean())).toBeNull()
+    expect(legalStartRefusal('production', legalBundle())).toBeNull()
   })
 
   it('lets staging, development, test and an unset environment serve the drafts', () => {
@@ -161,7 +163,7 @@ describe('start-up', () => {
 
   it('stops the process with one message in production with draft texts', () => {
     const { exit, error } = spies()
-    expect(() => refuseDraftLegalTextsInProduction('production', legalBundle())).toThrow('exit 1')
+    expect(() => refuseDraftLegalTextsInProduction('production', draftTexts())).toThrow('exit 1')
     expect(exit).toHaveBeenCalledWith(1)
     expect(error).toHaveBeenCalledTimes(1)
     expect(String(error.mock.calls[0][0])).toMatch(/^LOOKLY_ENV=production refuses to start: /)
@@ -169,7 +171,7 @@ describe('start-up', () => {
 
   it('goes on in staging and in production with final texts', () => {
     const { exit, error } = spies()
-    refuseDraftLegalTextsInProduction('staging', legalBundle())
+    refuseDraftLegalTextsInProduction('staging', draftTexts())
     refuseDraftLegalTextsInProduction('production', clean())
     expect(exit).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
@@ -182,6 +184,9 @@ describe('start-up', () => {
     await register()
     expect(exit).not.toHaveBeenCalled()
     vi.stubEnv('LOOKLY_ENV', 'production')
+    await register()
+    expect(exit).not.toHaveBeenCalled()
+    vi.stubEnv('LOOKLY_ENV', 'prod')
     await expect(register()).rejects.toThrow('exit 1')
     expect(exit).toHaveBeenCalledWith(1)
   })

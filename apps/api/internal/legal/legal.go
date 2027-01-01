@@ -17,7 +17,7 @@ import (
 const (
 	// Version is the version of the texts a user accepts when registering.
 	// Format YYYY-MM-DD.N, with "-draft" while counsel has not approved them.
-	Version = "2026-12-13.1-draft"
+	Version = "2027-01-01.1"
 
 	// MinConsentVersion is the oldest accepted version that still counts. A
 	// user whose consents are all older must accept the current texts
@@ -25,7 +25,7 @@ const (
 	// consent (a new use of data, a new provider, new terms); leave it for
 	// wording fixes. Once the texts are final it is no draft (a test holds
 	// that).
-	MinConsentVersion = "2026-10-17.2-draft"
+	MinConsentVersion = "2027-01-01.1"
 )
 
 var versionFormat = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})\.(\d+)(-draft)?$`)
