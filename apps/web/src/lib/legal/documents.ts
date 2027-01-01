@@ -26,18 +26,18 @@ const PRIVACY: LegalDocument = {
   title: 'Maxfiylik siyosati',
   sections: [
     {
-      heading: '1. Ma’lumotlaringizni kim qayta ishlaydi',
+      heading: 'Ma’lumotlaringizni kim qayta ishlaydi',
       paragraphs: [
         'Lookly mobil ilovasi va lookly.uz veb-saytini Lookly egasi taqdim etadi. U shaxsga doir ma’lumotlar bazasining mulkdori va operatori. Aloqa uchun: support@lookly.uz. Ushbu hujjatda u “biz”, ilova va sayt esa “Lookly” deb yuritiladi.',
         'Ushbu siyosat qanday ma’lumot yig‘ishimiz, undan nima uchun foydalanishimiz, kimga berishimiz, qancha saqlashimiz va sizning huquqlaringizni tushuntiradi.',
       ],
     },
     {
-      heading: '2. Qanday ma’lumotlarni yig‘amiz',
+      heading: 'Qanday ma’lumotlarni yig‘amiz',
       paragraphs: [
         'Siz beradigan ma’lumotlar',
         '• Hisob: telefon raqamingiz yoki email manzilingiz (ikkalasi ham bo‘lishi mumkin) va ixtiyoriy ismingiz. Ilovaga parol bilan emas, bir martalik kod bilan kirasiz.',
-        '• Telegram: Telegram orqali kirsangiz yoki uni hisobingizga ulasangiz, Telegram’dagi raqamli identifikatoringiz, ulangan vaqti va tanlagan bildirishnomalaringiz. Kirishda botga telefon raqamingizni o‘zingiz ulashasiz. Botga yozganingizda Telegram bizga ismingiz va foydalanuvchi nomingizni ham yuboradi, lekin ularni saqlamaymiz.',
+        '• Telegram: Telegram orqali kirsangiz yoki uni hisobingizga ulasangiz, Telegram’dagi raqamli identifikatoringiz, ulangan vaqti va tanlagan bildirishnoma sozlamalaringiz. Kirishda botga telefon raqamingizni o‘zingiz ulashasiz. Botga yozganingizda Telegram bizga ismingiz va foydalanuvchi nomingizni ham yuboradi, lekin ularni saqlamaymiz.',
         '• Tug‘ilgan sana: kiritish majburiy. Undan 18 yoshga to‘lganingizni tekshirish uchun foydalanamiz. U boshqa foydalanuvchilarga ko‘rsatilmaydi va sun’iy intellekt (AI) xizmatlariga yuborilmaydi.',
         '• Profil va uslub: siz tanlagan kiyim yo‘nalishi (ayollar yoki erkaklar), bichim, uslub va rang afzalliklari, ilova tili.',
         '• Garderob: siz yuklagan kiyim rasmlari va ularning kichiklashtirilgan nusxalari, AI aniqlagan va siz tuzatgan belgilar: toifa, rang, mavsum va boshqalar. Rasmda boshqa odam yoki uni tanitadigan belgi tasodifan ko‘rinishi mumkin. Bunday rasmni yuklashdan oldin yuzlar va shaxsiy ma’lumotlarni qirqib tashlang yoki yashiring.',
@@ -59,7 +59,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '3. Ma’lumotlardan nima uchun foydalanamiz',
+      heading: 'Ma’lumotlardan nima uchun foydalanamiz',
       paragraphs: [
         '• Xizmatni ko‘rsatish: kiyimlaringizni tahlil qilish, obraz tavsiya qilish, stilist javoblari, xariddan oldingi tekshiruv va ob-havoga moslash.',
         '• Hisob xavfsizligi: kirishni tekshirish, telefon yoki emailni tasdiqlash, suiiste’molni aniqlash va cheklash.',
@@ -71,7 +71,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '4. Qayta ishlash asosi va roziligingiz',
+      heading: 'Qayta ishlash asosi va roziligingiz',
       paragraphs: [
         'Ma’lumotlaringizni roziligingiz, siz bilan tuzilgan shartnomani (Foydalanish shartlarini) bajarish va qonun talablari asosida qayta ishlaymiz. Roziliklar alohida so‘raladi:',
         '• Ro‘yxatdan o‘tishda: Foydalanish shartlarini qabul qilish va ushbu siyosat bilan tanishganingiz.',
@@ -84,7 +84,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '5. Ma’lumotlar kimga beriladi',
+      heading: 'Ma’lumotlar kimga beriladi',
       paragraphs: [
         'Ma’lumotlarni faqat xizmatni ko‘rsatish uchun zarur hajmda quyidagi xizmat ko‘rsatuvchilarga beramiz:',
         '• OpenAI (AQSH), garderob va xariddan oldingi tekshiruv rasmlarini tahlil qilish. Rasm yuborishdan oldin qayta kodlanadi, undan suratga olingan joy va qurilma haqidagi yashirin ma’lumotlar (EXIF, GPS) olib tashlanadi. Fayl nomi yuborilmaydi.',
@@ -102,14 +102,14 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '6. Ma’lumotlar qayerda saqlanadi va chet elga uzatilishi',
+      heading: 'Ma’lumotlar qayerda saqlanadi va chet elga uzatilishi',
       paragraphs: [
         'Ma’lumotlaringiz O‘zbekiston Respublikasi hududidagi serverlarda saqlanadi. 5-bo‘limda ko‘rsatilgan ayrim xizmat ko‘rsatuvchilar O‘zbekistondan tashqarida joylashgan, shu sababli ma’lumotlarning o‘sha yerda ko‘rsatilgan qismi chet elga uzatiladi.',
         'Uzatish O‘zbekiston Respublikasining “Shaxsga doir ma’lumotlar to‘g‘risida”gi Qonuni talablariga muvofiq amalga oshiriladi. AI uchun chet elga yuborishga rozilik 4-bo‘limda ko‘rsatilganidek alohida so‘raladi.',
       ],
     },
     {
-      heading: '7. Saqlash muddatlari',
+      heading: 'Saqlash muddatlari',
       paragraphs: [
         '• Hisob, profil, Telegram ulanishi, garderob, obrazlar, stilist suhbatlari: hisobingiz mavjud bo‘lguncha yoki o‘zingiz o‘chirguningizcha.',
         '• Tasdiqlash kodi yozuvi va so‘ralgan IP manzil: kod muddati tugaganidan keyin 1 kun.',
@@ -125,7 +125,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '8. Hisobni o‘chirish',
+      heading: 'Hisobni o‘chirish',
       paragraphs: [
         'Hisobingizni ilovada o‘chirishingiz mumkin: Profil → Hisobni o‘chirish. Ilovasiz o‘chirish tartibi lookly.uz/delete-account sahifasida yozilgan, bunday so‘rov 7 kun ichida bajariladi.',
         'Hisob o‘chirilganda ma’lumotlaringiz, rasmlaringiz va shikoyatlaringiz ishchi tizimdan o‘chiriladi, Telegram ulanishi uziladi va bot xabarlari to‘xtaydi. Quyidagilar vaqtincha qoladi:',
@@ -135,7 +135,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '9. Ma’lumotlarni kim ko‘ra oladi',
+      heading: 'Ma’lumotlarni kim ko‘ra oladi',
       paragraphs: [
         'Boshqa foydalanuvchilar garderobingiz, obrazlaringiz va suhbatlaringizni ko‘rmaydi. O‘zingiz ulashgan obraz rasmi bundan mustasno.',
         'Administratorlarning boshqaruv panelida rasmlaringiz, kiyimlaringiz va stilist suhbatlaringiz ko‘rsatilmaydi. Yagona istisno: siz shikoyat yuborsangiz, vakolatli administrator shikoyatdagi matnni ko‘radi va bu amal jurnalga yoziladi.',
@@ -143,7 +143,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '10. Huquqlaringiz',
+      heading: 'Huquqlaringiz',
       paragraphs: [
         'Siz quyidagi huquqlarga egasiz:',
         '• ma’lumotlaringiz qayta ishlanayotganini bilish va ularning nusxasini so‘rash;',
@@ -156,7 +156,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '11. Yosh chegarasi',
+      heading: 'Yosh chegarasi',
       paragraphs: [
         'Lookly faqat 18 yoshga to‘lgan shaxslar uchun mo‘ljallangan. Kiritilgan tug‘ilgan sana foydalanuvchi 18 yoshga to‘lmaganini ko‘rsatsa, uni ro‘yxatdan o‘tkazmaymiz. Biz 18 yoshga to‘lmaganlardan ataylab ma’lumot yig‘maymiz.',
         'Tug‘ilgan sanani foydalanuvchining o‘zi ma’lum qiladi, uni hujjat bilan tekshirmaymiz. Yosh noto‘g‘ri ko‘rsatilgani haqida asosli xabar olsak, hisobni vaqtincha cheklaymiz, AI’ga ma’lumot yuborishni to‘xtatamiz va foydalanuvchidan izoh so‘raymiz.',
@@ -164,7 +164,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '12. Xavfsizlik',
+      heading: 'Xavfsizlik',
       paragraphs: [
         '• Ma’lumotlar ilova va server o‘rtasida shifrlangan (HTTPS) holda uzatiladi.',
         '• Rasmlaringiz faqat sizga, qisqa muddat amal qiladigan imzolangan havolalar orqali ko‘rsatiladi.',
@@ -174,7 +174,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '13. Siyosatdagi o‘zgarishlar',
+      heading: 'Siyosatdagi o‘zgarishlar',
       paragraphs: [
         'Siyosat o‘zgarsa, yangi matn va kuchga kirish sanasini lookly.uz/privacy sahifasida va ilovada e’lon qilamiz. Quyidagi hollarda ilova orqali qayta rozilik so‘raymiz:',
         '• yangi turdagi ma’lumot yig‘ila boshlasa;',
@@ -184,7 +184,7 @@ const PRIVACY: LegalDocument = {
       ],
     },
     {
-      heading: '14. Aloqa',
+      heading: 'Aloqa',
       paragraphs: [
         'support@lookly.uz',
       ],
@@ -197,27 +197,27 @@ const TERMS: LegalDocument = {
   title: 'Foydalanish shartlari',
   sections: [
     {
-      heading: '1. Shartnoma haqida',
+      heading: 'Shartnoma haqida',
       paragraphs: [
         'Ushbu shartlar siz va Lookly egasi (keyingi o‘rinlarda “biz”) o‘rtasidagi shartnoma hisoblanadi. Ro‘yxatdan o‘tishda tegishli belgini qo‘yib, siz ushbu shartlarni qabul qilasiz va Maxfiylik siyosati bilan tanishganingizni tasdiqlaysiz. Bu belgi AI’da qayta ishlash va chet elga yuborish roziliklarining o‘rnini bosmaydi, ular alohida so‘raladi.',
       ],
     },
     {
-      heading: '2. Xizmat haqida',
+      heading: 'Xizmat haqida',
       paragraphs: [
         'Lookly garderobingizdagi kiyimlar asosida obraz tavsiya qiluvchi va AI stilist bilan suhbatlashish imkonini beruvchi ilova. Tavsiyalar maslahat xarakterida.',
         'Xizmatni rivojlantiramiz, shuning uchun ayrim funksiyalar qo‘shilishi, o‘zgarishi yoki vaqtincha to‘xtatilishi mumkin. Texnik ishlar paytida xizmat ishlamay turishi mumkin. Muhim o‘zgarishlar haqida oldindan xabar beramiz. Bu band pullik xizmat uchun to‘laganingizdan keyingi qonuniy huquqlaringizni cheklamaydi.',
       ],
     },
     {
-      heading: '3. Kim foydalanishi mumkin',
+      heading: 'Kim foydalanishi mumkin',
       paragraphs: [
         'Lookly’dan faqat 18 yoshga to‘lgan shaxslar foydalanishi mumkin. Ro‘yxatdan o‘tishda haqiqiy tug‘ilgan sanangizni kiritasiz.',
         '18 yoshga to‘lmagan shaxs noto‘g‘ri sana kiritib ro‘yxatdan o‘tgani ma’lum bo‘lsa, hisobni cheklaymiz va o‘chiramiz.',
       ],
     },
     {
-      heading: '4. Hisobingiz',
+      heading: 'Hisobingiz',
       paragraphs: [
         '• Hisobga telefon raqami, email manzili yoki Telegram orqali kirish mumkin. Faqat o‘zingizga tegishli raqam, email va Telegram hisobidan foydalaning, ma’lumotlarni to‘g‘ri kiriting. Telegram orqali kirish va Telegram xabarlarini sozlash alohida amallardir.',
         '• Tasdiqlash kodlarini hech kimga bermang. Biz ularni sizdan hech qachon so‘ramaymiz.',
@@ -226,14 +226,14 @@ const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: '5. Siz yuklaydigan kontent',
+      heading: 'Siz yuklaydigan kontent',
       paragraphs: [
         'Faqat o‘zingizga tegishli yoki yuklashga huquqingiz bor rasmlarni yuklang. Boshqa odamlarning yuzi yoki shaxsiy ma’lumotlari ko‘ringan rasmlarni yuklamang, ularni avval qirqib tashlang yoki yashiring. Voyaga yetmaganlarning rasmlarini, noqonuniy yoki haqoratli kontentni yuklash taqiqlanadi.',
         'Rasmlaringiz va matnlaringiz sizniki bo‘lib qoladi. Siz bizga ularni saqlash, kichraytirish, texnik qayta ishlash va Maxfiylik siyosatida ko‘rsatilgan xizmat ko‘rsatuvchilarga uzatishga ruxsat berasiz. Bu ruxsat faqat xizmatni ko‘rsatish, shikoyatni ko‘rib chiqish va xavfsizlik uchun. Kontentingizni reklamada yoki AI modellarini o‘qitishda ishlatmaymiz. Ruxsat kontent yoki hisob o‘chirilganda tugaydi, zaxira nusxalar o‘z muddati tugaguncha saqlanadi.',
       ],
     },
     {
-      heading: '6. Sun’iy intellekt (AI) haqida',
+      heading: 'Sun’iy intellekt (AI) haqida',
       paragraphs: [
         '• AI tahlili va tavsiyalari xato bo‘lishi mumkin. Kiyim belgilarini tekshiring va kerak bo‘lsa tuzating. AI natijasi asosida siz uchun yuridik oqibat keltirib chiqaradigan qaror qabul qilinmaydi.',
         '• “Olishga arziydimi?” natijasi maslahat, xolos. Kiyimning asl brend ekanini, sifatini, narxi maqbulligini va o‘lchami mosligini kafolatlamaymiz. Xarid qarorini o‘zingiz qabul qilasiz.',
@@ -243,11 +243,11 @@ const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: '7. Taqiqlangan harakatlar',
+      heading: 'Taqiqlangan harakatlar',
       paragraphs: [
         'Quyidagilar taqiqlanadi:',
         '• xizmat ishini buzish yoki himoyasini chetlab o‘tishga urinish;',
-        '• boshqa foydalanuvchilarning rasmlari va ma’lumotlariga kirishga yoki ularni ruxsatsiz olishga urinish;',
+        '• boshqa odamlarning rasmlari va ma’lumotlariga kirishga yoki ularni ruxsatsiz olishga urinish;',
         '• boshqa shaxslarning mualliflik yoki boshqa huquqlarini buzadigan kontent yuklash;',
         '• ommaviy avtomatlashtirilgan so‘rovlar yuborish yoki limitlarni chetlab o‘tish;',
         '• AI’dan noqonuniy, haqoratli yoki boshqa shaxsga zarar yetkazadigan kontent yaratish uchun foydalanish;',
@@ -255,19 +255,19 @@ const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: '8. Ilovaga bo‘lgan huquqlar',
+      heading: 'Ilovaga bo‘lgan huquqlar',
       paragraphs: [
         'Lookly nomi, logotipi, dizayni va dasturiy ta’minotiga bo‘lgan huquqlar bizga yoki tegishli huquq egalariga tegishli. Sizga ilovadan shaxsiy, notijorat maqsadda foydalanish huquqi beriladi. Bu huquqni boshqa shaxsga o‘tkazib bo‘lmaydi.',
       ],
     },
     {
-      heading: '9. To‘lovlar',
+      heading: 'To‘lovlar',
       paragraphs: [
         'Hozirda Lookly’dan foydalanish bepul. Pullik imkoniyatlar joriy etilsa, ularning narxi va shartlarini oldindan e’lon qilamiz. Sizning aniq roziligingizsiz pul yechilmaydi.',
       ],
     },
     {
-      heading: '10. Hisobni o‘chirish va cheklash',
+      heading: 'Hisobni o‘chirish va cheklash',
       paragraphs: [
         'Hisobingizni istalgan vaqtda ilovada o‘chirishingiz mumkin: Profil → Hisobni o‘chirish. O‘chirilgan hisobni tiklab bo‘lmaydi.',
         '7-bo‘limdagi taqiqlar buzilsa, yosh talabi bajarilmasa yoki hisob xavfsizligiga tahdid bo‘lsa, hisobni cheklashimiz mumkin. Xavfsizlikka tahdid, firibgarlik, boshqalarning huquqlarini buzish yoki noqonuniy foydalanishda cheklov darhol qo‘llanadi. Boshqa holatlarda, imkon qadar, avval ogohlantiramiz.',
@@ -275,7 +275,7 @@ const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: '11. Javobgarlik',
+      heading: 'Javobgarlik',
       paragraphs: [
         'Xizmatni uzluksiz va xavfsiz ishlatish uchun oqilona choralarni ko‘ramiz, lekin uning doimo uzilishsiz yoki xatosiz ishlashiga kafolat bermaymiz.',
         'AI yaratgan tavsiyalar taxminiy bo‘lib, har doim ham ehtiyojingizga to‘liq mos kelmasligi mumkin. Biz majburiyatlarimizni O‘zbekiston Respublikasi qonunchiligiga muvofiq bajaramiz va qonunda belgilangan javobgarlikdan ozod bo‘lmaymiz. AI xato qilishi mumkinligi bizni ma’lumotlaringizni himoya qilish va xizmatni lozim darajada ko‘rsatish majburiyatidan ozod qilmaydi.',
@@ -283,19 +283,19 @@ const TERMS: LegalDocument = {
       ],
     },
     {
-      heading: '12. Shartlardagi o‘zgarishlar',
+      heading: 'Shartlardagi o‘zgarishlar',
       paragraphs: [
         'Shartlar o‘zgarsa, yangi matn va kuchga kirish sanasini lookly.uz/terms sahifasida va ilovada e’lon qilamiz. Muhim o‘zgarishlarda ilova orqali qayta rozilik so‘raymiz. Yangi shartlarga rozi bo‘lmasangiz, hisobingizni o‘chirishingiz mumkin.',
       ],
     },
     {
-      heading: '13. Qo‘llaniladigan qonun va nizolar',
+      heading: 'Qo‘llaniladigan qonun va nizolar',
       paragraphs: [
         'Ushbu shartlarga O‘zbekiston Respublikasi qonunchiligi qo‘llaniladi. Nizolarni avval muzokara yo‘li bilan hal qilishga harakat qilamiz. Kelishuvga erishilmasa, nizo qonunchilikda belgilangan hududiy va protsessual qoidalar bo‘yicha vakolatli sudda ko‘riladi. Bu band iste’molchining qonunda belgilangan sudga murojaat qilish huquqini cheklamaydi.',
       ],
     },
     {
-      heading: '14. Aloqa',
+      heading: 'Aloqa',
       paragraphs: [
         'support@lookly.uz',
       ],

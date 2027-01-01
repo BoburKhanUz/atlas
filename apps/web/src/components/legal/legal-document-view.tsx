@@ -60,9 +60,9 @@ export function LegalDocumentView({ id }: { id: LegalDocumentId }) {
           </div>
         )}
 
-        {doc.sections.map((section) => (
+        {doc.sections.map((section, index) => (
           <section key={section.heading} className="mt-8">
-            <h2 className="display-md text-foreground mb-3">{section.heading}</h2>
+            <h2 className="display-md text-foreground mb-3">{`${index + 1}. ${section.heading}`}</h2>
             <div className="space-y-3 text-sm text-foreground leading-relaxed">
               {toBlocks(section.paragraphs).map((block, i) =>
                 block.kind === 'list' ? (

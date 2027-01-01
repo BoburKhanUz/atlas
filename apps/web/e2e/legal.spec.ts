@@ -7,6 +7,8 @@ test.describe('legal pages', () => {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
       await expect(page.getByRole('main')).toContainText(LEGAL_VERSION)
+      // Numbered once, as in the app: the texts refer to sections by number.
+      await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(/^1\. \D/)
     })
   }
 })

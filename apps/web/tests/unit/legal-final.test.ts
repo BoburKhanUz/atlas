@@ -69,6 +69,14 @@ describe('placeholders', () => {
   })
 })
 
+describe('section headings', () => {
+  it('carry no number of their own: the website and the app both number the sections', () => {
+    const headings = legalBundle().documents.flatMap((d) => d.sections.map((s) => s.heading))
+    expect(headings.length).toBeGreaterThan(0)
+    expect(headings.filter((h) => /^\d/.test(h))).toEqual([])
+  })
+})
+
 describe('legalTextsProblem', () => {
   it('finds nothing in final texts', () => {
     expect(legalTextsProblem(clean())).toBeNull()
