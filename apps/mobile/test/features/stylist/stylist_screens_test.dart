@@ -707,6 +707,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Its date carries the year, so it is the longest one the row shows.
+    testWidgets('layouts hold ($name): a conversation of an earlier year', (tester) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = StylistApp(tester);
+      app.h.backend.handlers[P.conversations] = (_) =>
+          JsonReply(200, conversationsJson(['c1'], updatedAt: '2020-11-28T07:00:00.000Z'));
+      await app.start();
+      await app.openList();
+      final row = find.byKey(const Key('stylist.conversation.c1'));
+      final title = find.descendant(of: row, matching: find.text('Suhbat c1'));
+      final date = find.descendant(of: row, matching: find.text('28-noyabr, 2020'));
+      expect(date, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(title).width, greaterThanOrEqualTo(tester.getSize(row).width * 0.3));
+    });
+
     testWidgets('layouts hold ($name): the stylist switched off, list and chat', (tester) async {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;

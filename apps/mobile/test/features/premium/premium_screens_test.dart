@@ -424,7 +424,13 @@ void main() {
       var now = DateTime.utc(2026, 10, 5, 10);
       final app = ProfileApp(tester);
       app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson(payments: true))]);
-      await app.start(overrides: [subscriptionClockProvider.overrideWithValue(() => now)]);
+      await app.start(
+        overrides: [
+          subscriptionClockProvider.overrideWithValue(() => now),
+          // The end date is shown with its year when it is not this one's.
+          premiumClockProvider.overrideWithValue(() => now),
+        ],
+      );
       await tester.pump(const Duration(seconds: 1));
       await app.settle();
       final first = app.h.backend.calls(P.subscription);
