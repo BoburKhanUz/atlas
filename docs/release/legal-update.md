@@ -17,7 +17,10 @@ read and approved (2027-01-01; the owner keeps the answer). It covers signing in
 Telegram bot and its notifications, 18+, the two AI consents, the buying check, ML Kit, backups
 and the admin log, and was checked against the code. On the owner's word it was shortened when
 it was put in: the operator is "Lookly egasi" (Lookly's owner) with `support@lookly.uz` as the
-contact, and the hosting and mail providers are described without their names. A name, if one
+contact, and the hosting and mail providers are described without their names;
+and three facts were put right after a review against the code (the city kept for the morning
+outfit, the mails about a changed sign-in method, the IP address in a failed request's log
+entry). A name, if one
 is added later, goes in one place: the privacy policy's first section.
 
 ## Where the texts live
@@ -89,7 +92,8 @@ At start-up, with `LOOKLY_ENV=production`:
   server overlay `deploy/compose.server.yml` give it from the same setting as the API
   (`deploy/server.env` on a server; `deploy/compose-test.sh` checks it). `next build`
   does not run the check, so one image serves staging and production; CI's docker job
-  runs the built image with `LOOKLY_ENV=production` and expects the refusal.
+  runs the built image in production, where it must start, and with an environment it does
+  not know, which the same check must refuse.
 
 Either refuses to start, with exit code 2 (Go) or 1 (website) and one message naming
 every reason, when:

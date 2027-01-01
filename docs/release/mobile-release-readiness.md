@@ -29,7 +29,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | SDK levels | `minSdk` 24, `targetSdk` 36 (what Google Play requires since 2026-08-31), `compileSdk` 37 (flutter_local_notifications, ADR 0014), written out in `build.gradle.kts` and checked in the finished bundle. Check Google Play's target level again at submission |
 | Generated API client equals the contract | `tool/openapi/generate_api.sh --check` in CI |
 | Account deletion in the app | Profile → delete account; widget and backend tests; public page `/delete-account` (W0) |
-| Privacy policy and terms at a public address | `/privacy`, `/terms` on the website, linked in the app. The texts are drafts until legal review (below) |
+| Privacy policy and terms at a public address | `/privacy`, `/terms` on the website, linked in the app. The texts are final (below) |
 | Crash reports | Dart errors and Android native crashes reach the server log and are kept without the stack for 90 days for the admin panel (`POST /api/v1/client-errors`, `docs/ai/monitoring.md`) |
 | Old apps are sent to the store | The per-platform policy in the admin panel (`LOOKLY_MIN_APP_VERSION` for requests without a platform); the update screen with the owner's store link or the built-in Google Play link (M7, P0, `docs/plan/M7.md`, `docs/plan/P0-app-policy.md`); device check A48 |
 | A new version is offered; the app can be paused | The optional update sheet ("Keyinroq": 3 days per version) and the maintenance screen (P0.5, `docs/plan/P0-app-policy.md`); device checks A49, A50 |
