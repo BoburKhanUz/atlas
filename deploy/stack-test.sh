@@ -7,15 +7,12 @@
 #               Then each setting that takes real money, one at a time, stops
 #               serve and worker with exit 2 and its own message: Apple's
 #               Production, Payme's live checkout, Click.
-#   production  PostgreSQL and lookly migrate run in production mode. The API
-#               and the worker stop at start-up with exit 2 and the one message
-#               of the draft legal texts (D7): the settings' own checks of a clean
-#               production configuration passed (the start-up steps after the
-#               legal check, such as the database and storage, are not reached).
-#               Then each other staging-only
-#               setting, one at a time, stops them with exit 2 and its own
-#               message instead: the fake SMS sender, Apple's Sandbox and a Payme
-#               checkout other than the live one.
+#   production  PostgreSQL, lookly migrate, the API and the worker start and turn
+#               healthy in production mode, with clean settings and the final
+#               legal texts (D7). Then each staging-only setting, one at a time,
+#               stops serve and worker with exit 2 and its own message: the fake
+#               SMS sender, Apple's Sandbox and a Payme checkout other than the
+#               live one.
 # It writes a throwaway deploy/server.env, refuses to run when one exists (a
 # real server's settings are never touched) and removes the stack and its
 # volumes at the end. No network service is called.
@@ -66,8 +63,8 @@ refuses() {
   shift 2
   for command in serve worker; do
     code=0
-    # A refusal comes within seconds; a command that starts instead (final
-    # legal texts) is stopped after 120 s and counted as a failure. No
+    # A refusal comes within seconds; a command that starts instead is
+    # stopped after 120 s and counted as a failure. No
     # standard input: under timeout the command runs in the background and
     # would stop at a read from a terminal.
     out=$(timeout 120 deploy/compose.sh run --rm --no-deps -T "$@" api "$command" </dev/null 2>&1) || code=$?
@@ -81,14 +78,14 @@ refuses() {
   done
 }
 
+if compose up -d --no-build --wait --wait-timeout 180 api worker; then
+  ok "$env: PostgreSQL, migrate, the API and the worker start and turn healthy"
+else
+  bad "$env: the stack did not turn healthy"
+  compose logs --no-color --tail 50 migrate api worker >&2 || true
+fi
+if out=$(compose exec -T api /lookly health 2>&1); then ok "$env: the API answers its health check"; else bad "$env: the API's health check: $out"; fi
 if [ "$env" = staging ]; then
-  if compose up -d --no-build --wait --wait-timeout 180 api worker; then
-    ok "staging: PostgreSQL, migrate, the API and the worker start and turn healthy (fake SMS on)"
-  else
-    bad "staging: the stack did not turn healthy"
-    compose logs --no-color --tail 50 migrate api worker >&2 || true
-  fi
-  if out=$(compose exec -T api /lookly health 2>&1); then ok "staging: the API answers its health check"; else bad "staging: the API's health check: $out"; fi
   # Staging takes no real money (owner decision, 2026-12-25).
   refuses "Apple's Production" "LOOKLY_APPLE_ENVIRONMENT: Production takes real purchases: not on staging" \
     -e LOOKLY_APPLE_ROOT_CA_FILE=/apple-root.cer -e LOOKLY_APPLE_ENVIRONMENT=Production
@@ -96,13 +93,6 @@ if [ "$env" = staging ]; then
     -e LOOKLY_PAYME_CHECKOUT_URL=https://checkout.paycom.uz
   refuses "Click" "LOOKLY_CLICK_SERVICE_ID: Click has no test checkout: not on staging" -e LOOKLY_CLICK_SERVICE_ID=1
 else
-  compose up -d --no-build --wait --wait-timeout 120 postgres
-  if out=$(compose run --rm -T migrate 2>&1); then
-    ok "production: lookly migrate runs in production mode"
-  else
-    bad "production: lookly migrate failed: $out"
-  fi
-  refuses "clean settings, the draft legal texts" "$legal"
   sed -i 's/^LOOKLY_SMS_PROVIDER=$/LOOKLY_SMS_PROVIDER=fake/' deploy/server.env
   refuses "the fake SMS sender" "LOOKLY_SMS_PROVIDER: fake only writes files"
   sed -i 's/^LOOKLY_SMS_PROVIDER=fake$/LOOKLY_SMS_PROVIDER=/' deploy/server.env
@@ -110,9 +100,6 @@ else
     -e LOOKLY_APPLE_ROOT_CA_FILE=/apple-root.cer -e LOOKLY_APPLE_ENVIRONMENT=Sandbox
   refuses "Payme's test checkout" "LOOKLY_PAYME_CHECKOUT_URL: must be https://checkout.paycom.uz (Payme's live checkout) in production" \
     -e LOOKLY_PAYME_CHECKOUT_URL=https://checkout.test.paycom.uz
-  # The refusals came from the settings: the same run with none of them is
-  # stopped only by the legal texts again.
-  refuses "clean settings again" "$legal"
 fi
 
 if [ "$failures" -gt 0 ]; then

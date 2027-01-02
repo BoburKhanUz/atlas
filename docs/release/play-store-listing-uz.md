@@ -89,7 +89,7 @@ Facts behind the text (where each claim is checked):
 | Share an outfit as one picture through the share sheet | R2 (real share sheet on a phone still to be checked: A55) |
 | Not sold, no ads; EXIF/GPS removed; delete in the app | privacy policy (`apps/api/internal/legal/documents.json`), `docs/release/mobile-release-readiness.md` |
 | Daily AI limits; advice may be wrong | terms ("AI cheklovlari") |
-| 18 and older | owner decision 2026-12-28 (`docs/plan/A1-adults-and-consents.md`); the terms and the privacy policy follow with the lawyer's text |
+| 18 and older | owner decision 2026-12-28 (`docs/plan/A1-adults-and-consents.md`); the terms and the privacy policy say so |
 
 Owner's choices in the text:
 
@@ -118,11 +118,10 @@ Before submitting, **egasi tekshirsin**:
 
 - `lookly.uz` runs **staging** today; production is not set up. The URLs above must serve
   the production website when the app is submitted.
-- The privacy policy and terms are drafts (`2026-12-13.1-draft`) with placeholders
-  (`[Kompaniya nomi]`, `[aloqa email manzili]`, `[hosting provayderi]`, backup and log
-  retention). Google expects the policy to name the developer and a contact; they must
-  be filled in (lawyer) before submission.
-- The developer name in the console should match the company named in the policy
+- The privacy policy and terms (`2027-01-01.1`) are final. They name the app, "Lookly egasi"
+  and `support@lookly.uz`, not a person (owner decision); Google expects the policy to name the
+  developer or the app, so check the console's answer.
+- If a name is added to the policy, it should match the developer name in the console
   (organisation account, owner decision 2026-12-19).
 
 ## 2. Screenshot plan (phone)

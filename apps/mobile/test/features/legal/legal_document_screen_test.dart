@@ -26,6 +26,9 @@ import 'legal_test.dart' show LegalApp;
 final Map<String, Object?> _real =
     jsonDecode(File('../api/internal/legal/documents.json').readAsStringSync()) as Map<String, Object?>;
 
+/// The same texts marked as a draft, which adds the draft card.
+final Map<String, Object?> _draft = {..._real, 'draft': true};
+
 List<Map<String, Object?>> _sections(String id) {
   final docs = (_real['documents']! as List).cast<Map<String, Object?>>();
   return (docs.firstWhere((d) => d['id'] == id)['sections']! as List).cast<Map<String, Object?>>();
@@ -66,7 +69,7 @@ void main() {
     tester,
   ) async {
     _phone(tester);
-    await _open(tester, AtlasRoutes.privacy);
+    await _open(tester, AtlasRoutes.privacy, body: _draft);
     expect(find.byType(AppBar), findsNothing, reason: 'the round back button and the centred title instead');
     expect(tester.widget<RoundIconButton>(_key('legal.back')).glyph, LucideGlyph.chevronLeft);
     expect(find.text('Maxfiylik siyosati'), findsOneWidget);
@@ -289,7 +292,7 @@ void main() {
         _phone(tester, w: w, h: h, top: top, bottom: bottom);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await _open(tester, route);
+        await _open(tester, route, body: _draft);
         expect(tester.takeException(), isNull);
 
         final back = tester.getRect(_key('legal.back'));

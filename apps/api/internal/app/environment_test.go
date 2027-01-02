@@ -70,8 +70,8 @@ func stagingOnlySettings() []stagingOnly {
 		{"a checkout other than Click's live one", func(*testing.T) map[string]string {
 			return map[string]string{"LOOKLY_CLICK_CHECKOUT_URL": "https://test.click.uz/services/pay"}
 		}, final, []string{"invalid configuration:", "LOOKLY_CLICK_CHECKOUT_URL: must be https://my.click.uz/services/pay (Click's live checkout) in production"}},
-		{"draft legal texts", none, func(*testing.T) legal.Texts { return legal.Current() },
-			[]string{`LOOKLY_ENV=production refuses to start: the legal texts are not final: the version "` + legal.Version + `" is a draft`}},
+		{"draft legal texts", none, draftLegalTexts,
+			[]string{`LOOKLY_ENV=production refuses to start: the legal texts are not final: the version "2027-01-10.1-draft" is a draft`}},
 	}
 }
 

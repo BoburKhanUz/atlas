@@ -31,6 +31,17 @@ func finalLegalTexts(t *testing.T, paragraph string) legal.Texts {
 	return legal.Texts{Version: version, Documents: raw}
 }
 
+// draftLegalTexts are texts counsel has not approved, written for these tests:
+// a draft version, marked as a draft.
+func draftLegalTexts(t *testing.T) legal.Texts {
+	t.Helper()
+	texts := finalLegalTexts(t, "Fixture text.")
+	version := texts.Version + "-draft"
+	raw := strings.Replace(string(texts.Documents), `"draft":false`, `"draft":true`, 1)
+	raw = strings.Replace(raw, `"`+texts.Version+`"`, `"`+version+`"`, 1)
+	return legal.Texts{Version: version, Documents: []byte(raw)}
+}
+
 // productionVars is a valid production configuration whose database is down.
 func productionVars(t *testing.T) map[string]string {
 	return configtest.Env(map[string]string{
@@ -69,15 +80,14 @@ func refused(t *testing.T, name string, run func(ctx context.Context, stdout, st
 	}
 }
 
-// The texts this server is built with are drafts today: no command that
-// serves users starts in production with them (D7).
-func TestProductionRefusesTheCurrentDraftLegalTexts(t *testing.T) {
+// No command that serves users starts in production with draft texts (D7).
+func TestProductionRefusesDraftLegalTexts(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{"serve"}, {"worker"}, {"demo-seed", "--manifest", "/nonexistent/manifest.json"}} {
 		vars := productionVars(t)
 		refused(t, args[0], func(ctx context.Context, stdout, stderr *syncBuffer) int {
-			return app.Run(ctx, args, env(vars), stdout, stderr)
-		}, vars["LOOKLY_HTTP_ADDR"], `the version "`+legal.Version+`" is a draft`)
+			return app.RunWithLegalTexts(ctx, args, env(vars), draftLegalTexts(t), stdout, stderr)
+		}, vars["LOOKLY_HTTP_ADDR"], `the version "2027-01-10.1-draft" is a draft`)
 	}
 }
 
@@ -142,10 +152,10 @@ func TestProductionStartsWithFinalLegalTexts(t *testing.T) {
 	}
 }
 
-// Staging and test servers serve the current draft texts.
-func TestStagingAndTestStartWithTheCurrentDraftLegalTexts(t *testing.T) {
+// Production, staging and test servers start with the texts they are built with.
+func TestEveryServerStartsWithTheCurrentLegalTexts(t *testing.T) {
 	t.Parallel()
-	for _, environment := range []string{"staging", "test"} {
+	for _, environment := range []string{"production", "staging", "test"} {
 		vars := productionVars(t)
 		vars["LOOKLY_ENV"] = environment
 		listens(t, vars, func(ctx context.Context, stdout, stderr *syncBuffer) int {
