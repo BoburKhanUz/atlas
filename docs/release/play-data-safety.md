@@ -7,7 +7,7 @@
 
 Sources: `docs/release/mobile-release-readiness.md` (Data safety row), `docs/ai/privacy.md`,
 `docs/ai/color-profile.md`, `docs/ai/monitoring.md`, the privacy policy
-(`apps/api/internal/legal/documents.json`, version `2026-12-13.1-draft`, served at
+(`apps/api/internal/legal/documents.json`, version `2027-01-01.1`, served at
 `https://lookly.uz/privacy` and `GET /api/v1/legal`), `apps/mobile/android/app/src/main/AndroidManifest.xml`,
 `apps/mobile/pubspec.yaml`, `apps/mobile/lib/core/weather/data/location.dart`,
 `apps/mobile/lib/core/logging/crash_reporter.dart`, `apps/api/internal/weather/service.go`.
@@ -21,7 +21,7 @@ Where data leaves our server:
 | OpenAI (paid API) | Garment photos (re-encoded, no EXIF/GPS, no file name); stylist messages; catalog attributes of clothes; style and colour preferences; rounded weather values; occasion | API terms; DPA **REQUIRES LEGAL REVIEW** (`docs/ai/privacy.md`) |
 | Open-Meteo | Rounded coordinates of a ~1 km cell only (no user, no account) | Public weather API; no contract in the repository |
 | sms.onlinegroup.uz | Phone number and the SMS code text | **egasi tekshirsin** (contract) |
-| E-mail sending service (SMTP) | E-mail address and a one-time code (sign-in, linking the address, registration, password reset) or reset link | Not named yet (`[pochta xizmati nomi va joylashuvi]` in the policy) |
+| E-mail sending service (SMTP) | E-mail address and a one-time code (sign-in, linking the address, registration, password reset) or reset link; a mail about a changed sign-in method | Not named in the policy |
 | Google (ML Kit, via Play services) | No photos; possibly anonymous diagnostics about the API calls (ML Kit terms) | Google's SDK terms |
 
 As far as Claude remembers Google's definitions (not verified this session): a transfer to
@@ -71,14 +71,15 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | **App info and performance → Diagnostics** | Yes | No | Analytics | Required | App and OS version, platform, the open screen's route, in the same reports. AI call records hold no user data |
 | Device or other IDs | No | — | — | — | The app reads no Android ID or advertising ID; the session's device name is just "Android". **egasi tekshirsin** the release bundle's merged manifest has no `AD_ID` permission, and answer "No" to the advertising-ID question |
 
-Not a Play data type but worth knowing: the IP address is used briefly for rate limiting
-and not stored (policy, "Texnik ma’lumotlar").
+Not a Play data type but worth knowing: the IP address is used briefly, as a keyed hash, for
+rate limiting; the address a code was asked from is kept until a day after the code expires
+(policy, section 2).
 
 **SDK data — egasi tekshirsin:** ML Kit subject segmentation (Google Play services) may
 send Google anonymous diagnostic and usage data about its API calls, no images
 (`docs/ai/privacy.md`). Google publishes what each SDK collects for the Data safety form;
 check ML Kit's page and add what it says (likely App info and performance). The privacy
-policy does not mention it yet (marked **REQUIRES LEGAL REVIEW** there).
+policy says so (section 5).
 
 ## Security practices section
 
@@ -92,8 +93,8 @@ policy does not mention it yet (marked **REQUIRES LEGAL REVIEW** there).
 
 Points about deletion — **egasi tekshirsin**:
 
-- Backups keep deleted data until the backup is removed; the retention period is still a
-  placeholder (`[zaxira nusxalar saqlanish muddati]`). Set it before production.
+- Backups keep deleted data until the backup is removed; up to 6 months, as the policy
+  says (section 7).
 - Admin audit entries about an account (its e-mail or phone) stay 2 years after deletion
   (policy). Play may ask whether some data is kept after deletion: answer that this log
   is kept for security.

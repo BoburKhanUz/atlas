@@ -213,17 +213,26 @@ jobs:
           } > "$RUNNER_TEMP/ci.env"
       - name: Build the images (API, website, backup)
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" --profile ops build
-      # The built website image stops at start-up in production while the legal
-      # texts are drafts (D7, docs/release/legal-update.md). No network.
-      - name: The website image refuses draft legal texts in production
+      # The built website image starts in production mode with the final legal
+      # texts (D7, docs/release/legal-update.md) and serves them. No network.
+      - name: The website image starts in production and serves the final legal texts
         run: |
-          set +e
-          out=$(timeout 120 docker run --rm --network none -e LOOKLY_ENV=production "lookly-web:$LOOKLY_VERSION" 2>&1)
-          code=$?
-          set -e
+          docker run -d --name web-production --network none -e LOOKLY_ENV=production "lookly-web:$LOOKLY_VERSION"
+          # /privacy, asked from inside the container; prints ok once it answers without a draft version.
+          check='fetch("http://127.0.0.1:3000/privacy").then(async r => { const t = await r.text(); if (r.status !== 200 || !/\d{4}-\d{2}-\d{2}\.\d+/.test(t) || /\d-draft/.test(t)) throw new Error("status " + r.status); console.log("ok") }).catch(e => { console.error(String(e)); process.exit(1) })'
+          for _ in $(seq 30); do
+            if docker exec web-production node -e "$check"; then started=yes; break; fi
+            sleep 2
+          done
+          docker logs web-production
+          docker rm -f web-production
+          test "${started:-}" = yes
+          # The start-up check runs in the built image: it refuses an unknown environment.
+          code=0
+          out=$(timeout 60 docker run --rm --network none -e LOOKLY_ENV=prod "lookly-web:$LOOKLY_VERSION" 2>&1) || code=$?
           printf '%s\n' "$out"
           test "$code" -eq 1
-          printf '%s\n' "$out" | grep -q '^LOOKLY_ENV=production refuses to start: the legal texts are not final: '
+          printf '%s\n' "$out" | grep -q 'LOOKLY_ENV must be production, staging, development or test'
       # The whole stack of docker-compose.yml (PostgreSQL, lookly migrate, the
       # API, the worker, the website, Caddy), checked through Caddy: routing,
       # security headers, sign-up, an upload, its signed image, its analysis, the reset mail.
@@ -313,12 +322,11 @@ jobs:
       # (the website and Caddy run in the stack check above, as development).
       - name: A staging stack starts (project atlas)
         run: deploy/stack-test.sh staging
-      # Production: PostgreSQL and lookly migrate run; the API and the worker
-      # stop at start-up only for the draft legal texts (D7: no production start
-      # before the lawyer's texts), so the settings' own checks passed (the later
-      # start-up steps are not reached); each staging-only setting, one at a
-      # time, stops them with exit 2 and its own message instead.
-      - name: A production stack refuses each staging-only setting (project lookly-production)
+      # Production: PostgreSQL, lookly migrate, the API and the worker start and
+      # turn healthy with clean settings and the final legal texts (D7); each
+      # staging-only setting, one at a time, stops the API and the worker with
+      # exit 2 and its own message.
+      - name: A production stack starts and refuses each staging-only setting (project lookly-production)
         run: deploy/stack-test.sh production
       - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance
         run: |
