@@ -47,7 +47,7 @@ without giving it. Encryption in transit applies to all rows (see the end).
 
 | Play data type | Collected? | Shared? | Purpose (Play's list) | Optional? | Facts |
 |---|---|---|---|---|---|
-| **Location → Approximate location** | Yes | Open-Meteo gets the rounded cell: shared, or not, per the decision above | App functionality (weather) | Optional (permission, or the user picks a city) | `ACCESS_COARSE_LOCATION` only, read once per request, no background; rounded to 2 decimals (~1.1 km) on the phone; not stored against the account. A weather cache keeps the cell's weather for 30 minutes without a user id, so "processed ephemerally" is safer answered **No** — **egasi tekshirsin** |
+| **Location → Approximate location** | Yes | Open-Meteo gets the rounded cell: shared, or not, per the decision above | App functionality (weather) | Optional (permission, or the user picks a city) | `ACCESS_COARSE_LOCATION` only, read once per request, no background; rounded to 2 decimals (~1.1 km) on the phone; not stored against the account, with one exception: the city chosen for the morning outfit in Telegram is kept on the account while that message is on (`TelegramAccount."morningCity"`). A weather cache keeps the cell's weather for 30 minutes without a user id, so "processed ephemerally" is safer answered **No** — **egasi tekshirsin** |
 | Location → Precise location | No | — | — | — | No `ACCESS_FINE_LOCATION` in the manifest |
 | **Personal info → Name** | Yes | No | Account management, App functionality | Optional | Optional name in the profile; never sent to AI |
 | **Personal info → Email address** | Yes | Mail service (codes and the reset link): service provider | Account management, Developer communications (code and reset e-mails only) | Required for an e-mail account; a phone-only account has none | **egasi tekshirsin** how Play wants "either e-mail or phone" marked (one of the two is required) |
@@ -72,8 +72,8 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | Device or other IDs | No | — | — | — | The app reads no Android ID or advertising ID; the session's device name is just "Android". **egasi tekshirsin** the release bundle's merged manifest has no `AD_ID` permission, and answer "No" to the advertising-ID question |
 
 Not a Play data type but worth knowing: the IP address is used briefly, as a keyed hash, for
-rate limiting; the address a code was asked from is kept until a day after the code expires
-(policy, section 2).
+rate limiting; the address a code was asked from is kept until a day after the code expires,
+and a technical log entry about a request that failed may hold it (policy, section 2).
 
 **SDK data — egasi tekshirsin:** ML Kit subject segmentation (Google Play services) may
 send Google anonymous diagnostic and usage data about its API calls, no images

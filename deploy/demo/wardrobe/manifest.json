@@ -1,0 +1,16 @@
+{
+  "name": "Dilnoza",
+  "preferences": {"preferredStyles": ["smart_casual", "classic"], "favoriteColors": ["beige", "navy", "white"]},
+  "items": [
+    {"file": "photos/gray-coat.jpg", "colors": ["gray"], "style": "classic", "formality": "smart_casual", "category": "outerwear", "subcategory": "coat", "material": "wool", "sleeveLength": "long", "fit": "relaxed", "season": ["autumn", "winter"], "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/beige-coat.jpg", "colors": ["beige"], "style": "smart_casual", "formality": "smart_casual", "category": "outerwear", "subcategory": "coat", "material": "wool", "sleeveLength": "long", "fit": "relaxed", "season": ["autumn", "winter"], "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/cream-knit.jpg", "colors": ["cream"], "style": "minimal", "formality": "smart_casual", "category": "shirt", "subcategory": "knit", "material": "knit", "sleeveLength": "long", "fit": "regular", "season": ["autumn", "winter"], "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/white-shirt.jpg", "colors": ["white"], "style": "classic", "formality": "formal", "season": ["spring", "summer", "autumn", "winter"], "category": "shirt", "subcategory": "oxford_shirt", "material": "cotton", "sleeveLength": "long", "fit": "regular", "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/navy-trousers.jpg", "colors": ["navy"], "style": "classic", "formality": "formal", "category": "pants", "subcategory": "trousers", "material": "blend", "fit": "relaxed", "season": ["spring", "autumn", "winter"], "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/beige-trousers.jpg", "colors": ["beige"], "style": "smart_casual", "formality": "smart_casual", "category": "pants", "subcategory": "trousers", "material": "blend", "fit": "relaxed", "season": ["spring", "autumn", "winter"], "gender": "unisex", "pattern": "solid"},
+    {"file": "photos/black-boots.jpg", "colors": ["black"], "style": "casual", "formality": "smart_casual", "category": "shoes", "subcategory": "boots", "material": "leather", "season": ["autumn", "winter"], "gender": "unisex"},
+    {"file": "photos/brown-boots.jpg", "colors": ["brown"], "style": "classic", "formality": "smart_casual", "category": "shoes", "subcategory": "boots", "material": "leather", "season": ["autumn", "winter"], "gender": "unisex"},
+    {"file": "photos/brown-bag.jpg", "colors": ["brown"], "style": "classic", "formality": "smart_casual", "category": "bag", "subcategory": "crossbody", "material": "leather", "season": ["spring", "summer", "autumn", "winter"], "gender": "female"},
+    {"file": "photos/black-bag.jpg", "colors": ["black"], "style": "minimal", "formality": "formal", "category": "bag", "subcategory": "crossbody", "material": "leather", "season": ["spring", "summer", "autumn", "winter"], "gender": "female"}
+  ]
+}

@@ -122,6 +122,12 @@ void main() {
       expect(group![1], contains('${ref[1]} /* PrivacyInfo.xcprivacy */'));
     });
 
+    test('approximate location is linked to the user: the morning outfit keeps its city on the account', () {
+      final text = File('ios/Runner/PrivacyInfo.xcprivacy').readAsStringSync();
+      final after = text.split('<string>NSPrivacyCollectedDataTypeCoarseLocation</string>').last;
+      expect(after.trimLeft(), matches(RegExp(r'^<key>NSPrivacyCollectedDataTypeLinked</key>\s*<true/>')));
+    });
+
     test('says the app does not track and names the data it collects', () {
       final text = manifest.readAsStringSync();
       expect(text, contains('<key>NSPrivacyTracking</key>\n\t<false/>'));

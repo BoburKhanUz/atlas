@@ -49,7 +49,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Upload key and Play App Signing | Owner, with Claude's steps | Steps: `android-release.md`, "Once, before the first release". The key stays outside the repository (the GitHub environment `android-release` and a password manager) |
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
 | Release App Bundle on the internal testing track | The workflow "Release Android" builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
-| Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored), no selfie (the colour profile is switched off, `docs/plan/CP-color-profile.md`), chat messages, crash reports (kept 90 days on our server, no stack) |
+| Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored; the city chosen for the morning outfit in Telegram is kept while that message is on), no selfie (the colour profile is switched off, `docs/plan/CP-color-profile.md`), chat messages, crash reports (kept 90 days on our server, no stack) |
 | Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the age rule: 18 and older (owner decision 2026-12-28) |
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
 | Legal texts final | Done 2027-01-01 | Version `2027-01-01.1`, the owner's fourth version, approved by their lawyer as the owner reports; the operator is not named (owner decision). Every account accepts them once after the deploy ([`legal-update.md`](legal-update.md)) |
@@ -70,7 +70,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 - Premium's trial on the iPhone (owner to decide before the TestFlight review): the 7-day trial is the server's own (`POST /subscription/trial`), not an App Store introductory offer, so Apple's review may question it under guideline 3.1.1 (unlocking features in the app without in-app purchase). Options: keep it and explain it in the review notes, set up a free-trial introductory offer on the App Store products instead, or hide the server's trial on the iPhone (`docs/plan/B11.md`).
 - `NSCameraUsageDescription` names only the wardrobe; the camera is also used for the colour-analysis selfie.
 - The App Store link on the update screen (`lib/features/update/store_link.dart`) once the App Store record exists.
-- App Privacy answers (the same data as Google Play's form, and the same types as `PrivacyInfo.xcprivacy`: name, e-mail, phone number, account id, photos, stylist messages and other profile data linked to the user; approximate location and crash data not linked; nothing for tracking).
+- App Privacy answers (the same data as Google Play's form, and the same types as `PrivacyInfo.xcprivacy`: name, e-mail, phone number, account id, photos, stylist messages, other profile data and approximate location linked to the user (the city of the morning outfit in Telegram is kept on the account while that message is on); crash data not linked; nothing for tracking).
 
 ## Known limitations of the first release
 

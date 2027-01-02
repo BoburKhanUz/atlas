@@ -88,7 +88,7 @@ Facts behind the text (where each claim is checked):
 | Statistics, balance 0–100, tips | G1, `wardrobe_stats_screen.dart` |
 | Share an outfit as one picture through the share sheet | R2 (real share sheet on a phone still to be checked: A55) |
 | Not sold, no ads; EXIF/GPS removed; delete in the app | privacy policy (`apps/api/internal/legal/documents.json`), `docs/release/mobile-release-readiness.md` |
-| Daily AI limits; advice may be wrong | terms ("AI cheklovlari") |
+| Daily AI limits; advice may be wrong | terms ("Sun’iy intellekt (AI) haqida") |
 | 18 and older | owner decision 2026-12-28 (`docs/plan/A1-adults-and-consents.md`); the terms and the privacy policy say so |
 
 Owner's choices in the text:
